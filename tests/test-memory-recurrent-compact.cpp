@@ -7,6 +7,7 @@
 #include "ggml-cpp.h"
 #include "ggml-cpu.h"
 #include "testing.h"
+#include "common.h"
 
 #include <cstring>
 #include <random>
@@ -176,6 +177,36 @@ struct fixture {
 
 int main() {
     testing t;
+    t.test("recurrent_speculation_requires_explicit_rollback_placement", [](testing & t) {
+        common_params rollback;
+        rollback.shared_device_memory_bytes = size_t(4096)*1024*1024;
+        rollback.kv_stream_auxiliary_layers = 1;
+        rollback.speculative.types = {COMMON_SPECULATIVE_TYPE_DRAFT_MTP};
+        rollback.speculative.draft.n_max = 3;
+        t.assert_equal(COMMON_RECURRENT_ROLLBACK_UNSPECIFIED, rollback.recurrent_rollback);
+        std::unique_ptr<llama_model> qwen(llama_model_create(LLM_ARCH_QWEN35, llama_model_default_params()));
+        qwen->hparams.n_layer_nextn = 1;
+        bool rejected = false;
+        try { common_context_params_to_llama(rollback, qwen.get()); }
+        catch (const std::invalid_argument & error) {
+            rejected = std::string(error.what()).find("--recurrent-rollback") != std::string::npos;
+        }
+        t.assert_true(rejected);
+        for (auto mode : {COMMON_RECURRENT_ROLLBACK_RAM, COMMON_RECURRENT_ROLLBACK_VRAM, COMMON_RECURRENT_ROLLBACK_COMPACT}) {
+            auto chosen = rollback;
+            chosen.recurrent_rollback = mode;
+            t.assert_equal(uint32_t(3), common_context_params_to_llama(chosen, qwen.get()).n_rs_seq);
+        }
+        common_params target;
+        t.assert_equal(uint32_t(0), common_context_params_to_llama(target, qwen.get()).n_rs_seq);
+        std::unique_ptr<llama_model> gemma(llama_model_create(LLM_ARCH_GEMMA4, llama_model_default_params()));
+        gemma->gguf_kv["general.architecture"] = "gemma4";
+        auto assistant = rollback;
+        assistant.n_parallel = 1;
+        assistant.kv_stream_auxiliary_layers = 0;
+        assistant.speculative.draft.mparams.path = "assistant.gguf";
+        t.assert_equal(uint32_t(0), common_context_params_to_llama(assistant, gemma.get()).n_rs_seq);
+    });
     t.test("native_exact_prefixes_sparse_ids_workspace_checkpoint_and_retry", [](testing & t) {
         const std::vector<llama_seq_id> ids={255,5,17,0};
         for (uint32_t count=1;count<=4;++count) for (uint32_t depth=1;depth<=7;++depth) {

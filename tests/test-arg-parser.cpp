@@ -1,6 +1,5 @@
 #include "arg.h"
 #include "common.h"
-#include "../src/llama-model.h"
 #include "download.h"
 #include "llama.h"
 #include "speculative.h"
@@ -487,25 +486,6 @@ static void test(void) {
         assert(common_context_params_to_llama(rollback).n_rs_seq == 3);
         assert(!llama_context_default_params().recurrent_rollback_ram);
         assert(!common_context_params_to_llama(rollback).recurrent_rollback_ram);
-        {
-            assert(rollback.recurrent_rollback==COMMON_RECURRENT_ROLLBACK_UNSPECIFIED);
-            std::unique_ptr<llama_model> qwen(llama_model_create(LLM_ARCH_QWEN35,llama_model_default_params()));
-            qwen->hparams.n_layer_nextn=1;
-            bool rejected=false;
-            try { common_context_params_to_llama(rollback,qwen.get()); }
-            catch (const std::invalid_argument & error) { rejected=std::string(error.what()).find("--recurrent-rollback")!=std::string::npos; }
-            assert(rejected && "recurrent decoding must require an explicit storage mode");
-            for (auto mode : {COMMON_RECURRENT_ROLLBACK_RAM,COMMON_RECURRENT_ROLLBACK_VRAM,COMMON_RECURRENT_ROLLBACK_COMPACT}) {
-                auto chosen=rollback;chosen.recurrent_rollback=mode;
-                assert(common_context_params_to_llama(chosen,qwen.get()).n_rs_seq==3);
-            }
-            common_params target;
-            assert(common_context_params_to_llama(target,qwen.get()).n_rs_seq==0);
-            std::unique_ptr<llama_model> gemma(llama_model_create(LLM_ARCH_GEMMA4,llama_model_default_params()));
-            gemma->gguf_kv["general.architecture"]="gemma4";
-            auto assistant=rollback;assistant.n_parallel=1;assistant.kv_stream_auxiliary_layers=0;assistant.speculative.draft.mparams.path="assistant.gguf";
-            assert(common_context_params_to_llama(assistant,gemma.get()).n_rs_seq==0);
-        }
         {
             auto ram_argv=argv;
             ram_argv.insert(ram_argv.end(),{"--recurrent-rollback","ram"});
