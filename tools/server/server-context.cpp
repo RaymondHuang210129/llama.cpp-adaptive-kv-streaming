@@ -2757,7 +2757,8 @@ private:
     }
 
     // n_tokens_cur: the number of tokens added to the batch for the current slot
-    void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max) {
+    void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
+            std::shared_ptr<llama_context_group_checkpoint> snapshot = {}) {
         const int id_task = slot.task->id;
 
         // evict checkpoints within min-step of a previous checkpoint, unless they were
@@ -2812,8 +2813,8 @@ private:
         cur.update_pos(slot.prompt.n_tokens() - n_tokens_cur, pos_min, pos_max);
 
         if (stream_contexts) {
-            park_stream_context();cur.streamed=std::make_shared<llama_context_group_checkpoint>();
-            if (!stream_contexts->save_request(uint32_t(slot.id),*cur.streamed,false)) throw std::runtime_error("stream checkpoint export failed");
+            if (!snapshot) throw std::runtime_error("missing selected checkpoint snapshot");
+            cur.streamed=std::move(snapshot);
         } else {
             cur.update_tgt(ctx_tgt, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
             cur.update_dft(ctx_dft, slot.id, LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
@@ -3795,10 +3796,16 @@ private:
         std::unique_ptr<llama_context> auxiliary;
     };
 
-    pending_stream_contexts make_pending_stream_contexts(const std::vector<llama_seq_id> & selected) {
+    pending_stream_contexts make_pending_stream_contexts(const std::vector<llama_seq_id> & selected,
+            const llama_recurrent_representation * placement=nullptr) {
         auto params=common_context_params_to_llama(params_base,model_tgt);
         params.n_ctx=stream_contexts->source_table()->limits().slot_limit;
-        pending_stream_contexts result;result.target=std::make_unique<llama_context>(*model_tgt,params,selected);
+        if (placement) {
+            params.recurrent_rollback_auto=false;
+            params.recurrent_rollback_ram=*placement==llama_recurrent_representation::dense_host;
+            params.recurrent_rollback_compact=*placement==llama_recurrent_representation::gdn_fp32;
+        }
+        pending_stream_contexts result;result.target=std::make_unique<llama_context>(*model_tgt,params,selected,stream_contexts->metadata_context());
         auto & pending=*result.target;
         if (!pending.bind_group_samplers_from(*stream_contexts->metadata_context()))
             throw std::runtime_error("selected sampling graph could not be measured");
@@ -3820,8 +3827,8 @@ private:
             child_params.n_outputs_max_per_seq=metadata->get_cparams().n_outputs_max_per_seq;
             if (!block && !params.kv_stream_auxiliary_layers) child_params.n_batch=child_params.n_ubatch=
                 std::min({llama_n_seq_max(&pending),llama_n_batch(&pending),llama_n_ubatch(&pending)});
-            result.auxiliary=block ? std::make_unique<llama_context>(metadata->get_model(),child_params,selected,metadata->get_cparams().serial_block_rows) :
-                std::make_unique<llama_context>(metadata->get_model(),child_params,selected);
+            result.auxiliary=block ? std::make_unique<llama_context>(metadata->get_model(),child_params,selected,metadata->get_cparams().serial_block_rows,metadata) :
+                std::make_unique<llama_context>(metadata->get_model(),child_params,selected,metadata);
             result.auxiliary->set_embeddings_nextn(true,!block);
             if (!result.auxiliary->bind_group_samplers_from(*metadata)) throw std::runtime_error("selected speculative sampling graph could not be measured");
         }
@@ -3849,20 +3856,30 @@ private:
                 auxiliary_identities.push_back({cache->host()->cache_id(),cache->content()->generation()});
             }
         }
-        auto contexts=make_pending_stream_contexts(selected);auto & pending=*contexts.target;
-        llama_context_group_plan quote;
         llama_memory_phase_cache_identity bounded_identity;
         if (!llama_context_group_bounded_identity(identities,auxiliary_identities,bounded_identity))
             throw std::runtime_error("selected cache identities are invalid");
-        const auto result=pending.quote_target_group(batch,identities,bounded_identity,
-            phase,1,params.shared_device_memory_bytes,quote,contexts.auxiliary.get(),auxiliary_identities);
-        if (result.status==llama_context_memory_create_status::insufficient_budget) {
-            SRV_INF("stream selection capacity: selected=%zu required=%zu available=%zu\n",selected.size(),result.required_bytes,result.available_bytes);
-            return false;
+        const bool automatic=params.recurrent_rollback_auto && params.n_rs_seq &&
+            stream_contexts->metadata_context()->get_kv_resources().recurrent;
+        // Admission needs one feasible plan; avoid measuring larger banks before a compact plan that fits.
+        const std::array<llama_recurrent_representation,3> alternatives={
+            llama_recurrent_representation::gdn_fp32,llama_recurrent_representation::dense_host,
+            llama_recurrent_representation::dense_device};
+        size_t minimum=SIZE_MAX;
+        for (size_t i=0;i<(automatic ? alternatives.size() : 1);++i) {
+            auto contexts=make_pending_stream_contexts(selected,automatic ? &alternatives[i] : nullptr);
+            auto & pending=*contexts.target;
+            llama_context_group_plan quote;
+            const auto result=pending.quote_target_group(batch,identities,bounded_identity,
+                phase,1,params.shared_device_memory_bytes,quote,contexts.auxiliary.get(),auxiliary_identities);
+            if (result.status==llama_context_memory_create_status::success) return true;
+            if (result.status!=llama_context_memory_create_status::insufficient_budget)
+                throw std::runtime_error("joint workload is unavailable during group selection");
+            minimum=std::min(minimum,result.required_bytes);
         }
-        if (result.status!=llama_context_memory_create_status::success)
-            throw std::runtime_error("native joint workload is unavailable during group selection");
-        return true;
+        SRV_INF("stream selection capacity: selected=%zu required=%zu available=%zu\n",selected.size(),minimum,
+            params.shared_device_memory_bytes);
+        return false;
     }
 
     static bool admit_stream_selection(const llama_kv_stream_selection & selection, void * data) {
@@ -4131,6 +4148,33 @@ private:
         return stream_requests->selected(uint32_t(slot.id),handle.generation);
     }
 
+    bool stream_prefill_workload_fits(const llama_batch & input,bool causal) {
+        auto * active=stream_contexts->context();
+        const auto & params=active->get_cparams();
+        const auto placement=params.recurrent_rollback_compact ? llama_recurrent_representation::gdn_fp32 :
+            params.recurrent_rollback_ram ? llama_recurrent_representation::dense_host : llama_recurrent_representation::dense_device;
+        std::vector<llama_seq_id> selected;
+        std::vector<llama_memory_phase_cache_identity> sources,auxiliary;
+        for (const auto & member:stream_selection.slots) {
+            selected.push_back(llama_seq_id(member.id));
+            const auto handle=stream_contexts->source_handles()[member.id];
+            for (uint32_t role=0;role<=params.kv_stream_auxiliary_layers;++role) {
+                std::shared_ptr<llama_kv_stream_logical_cache> cache;
+                if (!stream_contexts->source_table()->get(handle,role,cache) || !cache->ready()) return false;
+                (role ? auxiliary : sources).push_back({cache->identity().id,cache->content()->generation()});
+            }
+        }
+        try {
+            auto pending=make_pending_stream_contexts(selected,&placement);
+            llama_set_causal_attn(pending.target.get(),causal);
+            llama_memory_phase_cache_identity bounded;llama_context_group_plan quote;
+            if (!llama_context_group_bounded_identity(sources,auxiliary,bounded) ||
+                    pending.target->quote_target_group(input,sources,bounded,llama_memory_work_phase::target_prefill,1,SIZE_MAX,
+                        quote,pending.auxiliary.get(),auxiliary).status!=llama_context_memory_create_status::success) return false;
+            return active->prepare_group_prefill_reuse(quote);
+        } catch (const std::bad_alloc &) {return false;}
+    }
+
     bool ensure_stream_execution(llama_batch * supplied=nullptr, bool causal=true,
             llama_context_memory_create_result * rejected=nullptr) {
         if (!stream_contexts) return true;
@@ -4161,8 +4205,14 @@ private:
         auto * active=stream_contexts->context();
         const bool embedded=representative.embd!=nullptr;
         if (active && embedded==stream_embedded && active->get_cparams().causal_attn==causal &&
-                (shape==stream_shape || (spec && phase==llama_memory_work_phase::target_verify)) &&
-                active->get_cparams().kv_stream_decode==(phase==llama_memory_work_phase::target_verify)) return true;
+                active->get_cparams().kv_stream_decode==(phase==llama_memory_work_phase::target_verify)) {
+            if (shape==stream_shape || (spec && phase==llama_memory_work_phase::target_verify)) return true;
+            if (phase==llama_memory_work_phase::target_prefill && stream_prefill_workload_fits(representative,causal)) {
+                SRV_DBG("stream prefill frame reuse: rows=%d revision=%" PRIu64 "\n",representative.n_tokens,stream_binding_revision);
+                stream_shape=std::move(shape);
+                return true;
+            }
+        }
         park_stream_context();
         llama_set_causal_attn(stream_contexts->metadata_context(),causal);
         auto selection=stream_selection;selection.history_tokens=0;
@@ -4235,6 +4285,13 @@ private:
     }
 
     void pre_decode() {
+        struct pending_checkpoint {
+            uint32_t slot;
+            int task;
+            int64_t pending_tokens;
+            llama_pos pos_min,pos_max;
+        };
+        std::vector<pending_checkpoint> checkpoints;
         prepare_stream_slots();
         if (stream_contexts && spec && stream_requests->phase()==llama_kv_stream_group_phase::decode) {
             auto input=llama_batch_init(int32_t(stream_selection.slots.size()),0,1);
@@ -5088,7 +5145,8 @@ private:
                     // note: we create the checkpoint before calling llama_decode(), so the current batch is not
                     //       yet processed and therefore it is not part of the checkpoint.
                     if (do_checkpoint) {
-                        create_checkpoint(slot, n_tokens_cur, pos_min, pos_max);
+                        if (stream_contexts) checkpoints.push_back({uint32_t(slot.id),slot.task->id,int64_t(n_tokens_cur),pos_min,pos_max});
+                        else create_checkpoint(slot, n_tokens_cur, pos_min, pos_max);
                     }
                 }
 
@@ -5096,6 +5154,28 @@ private:
                     slot_batched = &slot;
                 }
             });
+        }
+        if (!checkpoints.empty()) {
+            std::vector<uint32_t> selected;
+            for (const auto & checkpoint : checkpoints) {
+                const auto & slot=slots[checkpoint.slot];
+                if (!slot.task || slot.task->id!=checkpoint.task) throw std::runtime_error("checkpoint request changed during batch preparation");
+                selected.push_back(checkpoint.slot);
+            }
+            std::vector<llama_context_group_checkpoint> saved;
+            if (!stream_contexts->snapshot_requests(selected,saved,false) || saved.size()!=checkpoints.size())
+                throw std::runtime_error("selected checkpoint export failed");
+            std::vector<std::shared_ptr<llama_context_group_checkpoint>> retained;retained.reserve(saved.size());
+            for (size_t i=0;i<saved.size();++i) {
+                const auto & checkpoint=checkpoints[i];const auto & slot=slots[checkpoint.slot];
+                if (saved[i].slot!=checkpoint.slot || saved[i].target.tokens!=size_t(slot.prompt.n_tokens()-checkpoint.pending_tokens))
+                    throw std::runtime_error("checkpoint frontier includes unsubmitted input");
+                retained.push_back(std::make_shared<llama_context_group_checkpoint>(std::move(saved[i])));
+            }
+            for (size_t i=0;i<checkpoints.size();++i) {
+                const auto & checkpoint=checkpoints[i];
+                create_checkpoint(slots[checkpoint.slot],checkpoint.pending_tokens,checkpoint.pos_min,checkpoint.pos_max,std::move(retained[i]));
+            }
         }
     }
 

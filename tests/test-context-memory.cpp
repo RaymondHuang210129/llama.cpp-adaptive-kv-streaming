@@ -155,6 +155,51 @@ static void benchmark(ggml_backend_dev_t dev) {
 
 int main(int argc, char ** argv) {
     testing t;
+    t.test("prefill_reuse_checks_each_live_region_and_member", [](testing & t) {
+        llama_context_group_plan capacity;
+        auto & q=capacity.target;
+        q.buffer_type=ggml_backend_cpu_buffer_type();
+        q.writer_bytes=8192;q.attention_bytes=4096;q.encoded_stage_bytes=2048;q.publication_bytes=1024;
+        q.pool_minimum_bytes=4096;q.host_compute_bytes=2048;q.host_descriptor_bytes=1024;
+        q.measurement.graph_bytes={16384};q.measurement.alignment=128;
+        q.measurement.workload.selected_count=2;q.measurement.workload.microbatch_rows=256;
+        for (uint32_t i=0;i<2;++i) {
+            llama_memory_workload_requirement member;
+            member.phase=llama_memory_work_phase::target_prefill;member.cache={i+1,1};
+            member.input_rows=member.query_rows=128;member.output_rows=1;
+            member.microbatch_rows=256;member.writes_cache=true;
+            q.measurement.workload.members.push_back(member);
+        }
+        capacity.current_state_bytes=1024;capacity.bounded.allocation.bytes=2048;
+        capacity.budget.host_feature_peak_bytes=4096;
+        auto required=capacity;
+        for (auto & member:required.target.measurement.workload.members) {
+            member.input_rows=member.query_rows=13;member.cache.generation=5;
+        }
+        required.target.measurement.graph_bytes={8192};
+        t.assert_true("smaller exactly measured shape fits",llama_context_group_prefill_fits(required,capacity));
+        const auto rejected=[&](const std::function<void(llama_context_group_plan &)> & change) {
+            auto wrong=required;change(wrong);t.assert_true(!llama_context_group_prefill_fits(wrong,capacity));
+        };
+        for (auto field : {&llama_context_group_workload_quote::writer_bytes,&llama_context_group_workload_quote::attention_bytes,
+                &llama_context_group_workload_quote::encoded_stage_bytes,&llama_context_group_workload_quote::publication_bytes,
+                &llama_context_group_workload_quote::pool_minimum_bytes,&llama_context_group_workload_quote::host_compute_bytes,
+                &llama_context_group_workload_quote::host_descriptor_bytes})
+            rejected([&](auto & plan) {plan.target.*field=capacity.target.*field+1;});
+        rejected([&](auto & plan) {plan.target.measurement.graph_bytes={16385};});
+        rejected([&](auto & plan) {plan.current_state_bytes=1025;});
+        rejected([&](auto & plan) {plan.bounded.allocation.bytes=2049;});
+        rejected([&](auto & plan) {plan.budget.host_feature_peak_bytes=4097;});
+        rejected([&](auto & plan) {plan.target.measurement.alignment=256;});
+        rejected([&](auto & plan) {plan.target.buffer_type=nullptr;});
+        rejected([&](auto & plan) {plan.target.measurement.workload.members[0].cache.id=99;});
+        rejected([&](auto & plan) {plan.target.measurement.workload.members[0].input_rows=129;});
+        rejected([&](auto & plan) {plan.target.measurement.workload.members[0].phase=llama_memory_work_phase::target_verify;});
+        rejected([&](auto & plan) {plan.target.measurement.workload.members[0].causal=false;});
+        rejected([&](auto & plan) {plan.target.measurement.workload.members.pop_back();});
+        rejected([&](auto & plan) {plan.target.measurement.workload.selected_count=3;});
+        rejected([&](auto & plan) {plan.target.measurement.workload.microbatch_rows=512;});
+    });
     t.test("group_graph_catalog_covers_native_shapes_with_bounded_count", [](testing & t) {
         using shape=std::tuple<uint32_t,uint32_t,uint32_t>;
         for (uint32_t selected : {3u,4u,8u,64u,256u}) for (bool recurrent : {false,true}) {
@@ -678,6 +723,109 @@ int main(int argc, char ** argv) {
             }
             f.rebuild(); f.run(t,*parent,4);
         }
+    });
+    t.test("recurrent_quote_can_trade_old_workspace_for_a_larger_state_bank", [&](testing & t) {
+        fixture f(dev);
+        llama_compute_workspace_plan plan;plan.groups=f.groups;
+        for (auto & group : plan.groups) group.size=8192;
+        plan.phase_sizes.assign(2,std::vector<size_t>(plan.groups.size(),8192));
+        auto owner=llama_context_memory::create(f.sched.get(),f.backends,plan,nullptr,nullptr,false,{},16384);
+        if (!t.assert_true(bool(owner))) return;
+        auto state=owner->reserve_recurrent_state(4096);
+        if (!t.assert_true(bool(state))) return;
+        for (auto & group : plan.groups) group.size=4096;
+        for (auto & phase : plan.phase_sizes) std::fill(phase.begin(),phase.end(),4096);
+        llama_context_memory_create_result admission;size_t pool=0;
+        const auto generation=owner->shared_arena_generation();
+        t.assert_true("a replacement quote releases the previous target's scratch envelope",
+            owner->quote_recurrent_state(12288,0,plan,text_phase::decode,admission,pool));
+        t.assert_equal(size_t(16384),admission.required_bytes);
+        t.assert_equal(generation,owner->shared_arena_generation());
+        fixture draft(dev);
+        auto draft_plan=plan;
+        for (auto & group : draft_plan.groups) group.size=8192;
+        for (auto & phase : draft_plan.phase_sizes) std::fill(phase.begin(),phase.end(),8192);
+        auto child=llama_context_memory::create(draft.sched.get(),draft.backends,draft_plan,nullptr,owner.get());
+        if (!t.assert_true(bool(child))) return;
+        t.assert_true("a smaller target cannot discard the live child's scratch requirement",
+            !owner->quote_recurrent_state(12288,0,plan,text_phase::decode,admission,pool) &&
+            admission.status==llama_context_memory_create_status::insufficient_budget);
+    });
+    t.test("recurrent_state_prefix_coexists_with_fixed_suffixes_and_protects_its_bytes", [&](testing & t) {
+        fixture f(dev);
+        llama_compute_workspace_plan plan;plan.groups=f.groups;
+        plan.phase_sizes.assign(2,std::vector<size_t>(f.groups.size()));
+        for (auto & phase : plan.phase_sizes) for (size_t i=0;i<f.groups.size();++i) phase[i]=f.groups[i].size;
+        auto parent=llama_context_memory::create(f.sched.get(),f.backends,plan,nullptr,nullptr,false,{},16384);
+        if (!t.assert_true(bool(parent))) return;
+        llama_context_memory_create_result admitted;
+        auto recurrent=parent->reserve_recurrent_state(2048,&admitted);
+        if (!t.assert_true(bool(recurrent) && admitted.status==llama_context_memory_create_status::success)) return;
+        ggml_backend_memory_region region{};
+        t.assert_true(ggml_backend_memory_lease_get_region(recurrent->lease(),&region));
+        t.assert_equal(size_t(0),region.offset);t.assert_equal(size_t(2048),region.size);
+        auto * buffer=ggml_backend_memory_lease_buffer(recurrent->lease());
+        ggml_backend_buffer_clear(buffer,0x5a);
+        auto staging=parent->reserve_staging(1024);
+        if (!t.assert_true(bool(staging))) return;
+        llama_memory_cache_requirement cache;
+        cache.identity={804,1};cache.role=llama_memory_cache_role::bounded_resident;
+        cache.layers=1;cache.history_rows=4096;cache.window_rows=16;cache.headroom_rows=16;cache.row_padding=32;
+        cache.format={GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,32,32,1,false};cache.row_bytes=52;
+        llama_memory_bounded_kv_layout layout;
+        if (!t.assert_true(llama_memory_bounded_kv_layout_make(cache,{9},f.groups[0].buft,layout))) return;
+        auto bounded=parent->reserve_bounded_cache(layout);
+        if (!t.assert_true(bool(bounded) && parent->covers_workspace(plan))) return;
+        fixture draft(dev);
+        llama_compute_workspace_plan child_plan;child_plan.groups=draft.groups;
+        child_plan.phase_sizes.assign(2,std::vector<size_t>(draft.groups.size()));
+        for (auto & phase : child_plan.phase_sizes) for (size_t i=0;i<draft.groups.size();++i) phase[i]=draft.groups[i].size;
+        auto child=llama_context_memory::create(draft.sched.get(),draft.backends,child_plan,nullptr,parent.get());
+        if (!t.assert_true("create child beside the recurrent prefix",bool(child))) return;
+        if (!t.assert_true("handoff preserves the recurrent prefix",child->prepare_serial_draft(text_phase::decode))) return;
+        draft.rebuild();draft.run(t,*child,7);
+        if (!t.assert_true(parent->prepare_serial_target())) return;
+        f.rebuild();f.run(t,*parent,4);
+        ggml_context_ptr ctx(ggml_init({4096+ggml_tensor_overhead(),nullptr,true}));
+        auto * tensor=ggml_new_tensor_1d(ctx.get(),GGML_TYPE_F32,512);
+        t.assert_true(ggml_backend_tensor_alloc(buffer,tensor,ggml_backend_buffer_get_base(buffer))==GGML_STATUS_SUCCESS);
+        std::vector<uint8_t> bytes(2048);ggml_backend_tensor_get(tensor,bytes.data(),0,bytes.size());
+        t.assert_true(std::all_of(bytes.begin(),bytes.end(),[](uint8_t x){return x==0x5a;}));
+        t.assert_true(!parent->reserve_recurrent_state(4096));
+        llama_context_memory_create_result shortfall;
+        t.assert_true(!parent->reserve_recurrent_state(16384,&shortfall));
+        const auto before_quote=parent->shared_arena_generation();
+        size_t pool=0;
+        t.assert_true(parent->quote_recurrent_state(4096,0,plan,text_phase::decode,shortfall,pool));
+        t.assert_true(shortfall.status==llama_context_memory_create_status::success);
+        t.assert_true(!parent->quote_recurrent_state(16384,0,plan,text_phase::decode,shortfall,pool));
+        t.assert_true(shortfall.status==llama_context_memory_create_status::insufficient_budget && shortfall.required_bytes>16384);
+        t.assert_equal(before_quote,parent->shared_arena_generation());
+        const auto * physical_parent=parent->shared_parent();
+        if (!t.assert_true(parent->begin_recurrent_replan())) return;
+        t.assert_true(!child->serial_ready() && !parent->serial_ready());
+        auto smaller=plan;
+        for (auto & group : smaller.groups) group.size=4096;
+        for (auto & phase : smaller.phase_sizes) for (auto & size : phase) size=4096;
+        recurrent.reset();
+        t.assert_true("releasing state keeps all scratch suspended",parent->workspace_leases().empty());
+        if (!t.assert_true(parent->reconfigure_recurrent_workspace(smaller))) return;
+        auto larger=parent->reserve_recurrent_state(4096,&admitted);
+        if (!t.assert_true(bool(larger))) return;
+        ggml_backend_buffer_clear(ggml_backend_memory_lease_buffer(larger->lease()),0x6b);
+        t.assert_true("a failed scratch rebuild leaves recurrent migration gated",
+            !parent->finish_recurrent_replan(text_phase::decode,[]{return false;}) &&
+            !parent->serial_ready() && !child->serial_ready());
+        if (!t.assert_true(parent->finish_recurrent_replan(text_phase::decode))) return;
+        t.assert_true(physical_parent==parent->shared_parent());
+        f.rebuild();f.run(t,*parent,5);
+        if (!t.assert_true(child->prepare_serial_draft(text_phase::decode))) return;
+        draft.rebuild();draft.run(t,*child,9);
+        auto * new_buffer=ggml_backend_memory_lease_buffer(larger->lease());
+        auto * new_tensor=ggml_new_tensor_1d(ctx.get(),GGML_TYPE_F32,1024);
+        t.assert_true(ggml_backend_tensor_alloc(new_buffer,new_tensor,ggml_backend_buffer_get_base(new_buffer))==GGML_STATUS_SUCCESS);
+        bytes.resize(4096);ggml_backend_tensor_get(new_tensor,bytes.data(),0,bytes.size());
+        t.assert_true(std::all_of(bytes.begin(),bytes.end(),[](uint8_t x){return x==0x6b;}));
     });
     t.test("bounded_cache_stays_in_parent_across_workspace_handoff_and_cleanup", [&](testing & t) {
         fixture f(dev);

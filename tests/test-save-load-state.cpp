@@ -241,13 +241,28 @@ static bool test_seq_rm_isolated(
         return true;
     };
 
-    std::vector<uint8_t> state_before;
-    if (!get_seq_state(1, state_before)) {
+    std::vector<uint8_t> removed_state, state_before;
+    if (!get_seq_state(0, removed_state) || !get_seq_state(1, state_before)) {
         return false;
     }
 
+    const auto memory = llama_get_memory(ctx.get());
+    const auto peer_min = llama_memory_seq_pos_min(memory, 1);
+    const auto peer_max = llama_memory_seq_pos_max(memory, 1);
     if (!llama_memory_seq_rm(llama_get_memory(ctx.get()), 0, -1, -1)) {
         LOG_ERR("%s: failed to remove sequence 0\n", __func__);
+        return false;
+    }
+
+    if (llama_memory_seq_pos_min(memory, 0) != -1 || llama_memory_seq_pos_max(memory, 0) != -1 ||
+        llama_memory_seq_pos_min(memory, 1) != peer_min || llama_memory_seq_pos_max(memory, 1) != peer_max) {
+        LOG_ERR("%s: sequence removal changed the wrong history\n", __func__);
+        return false;
+    }
+
+    // Snapshots include the shared allocation cursor. Restore the removed peer to compare at the same cursor.
+    if (llama_state_seq_set_data(ctx.get(), removed_state.data(), removed_state.size(), 0) != removed_state.size()) {
+        LOG_ERR("%s: failed to restore sequence 0\n", __func__);
         return false;
     }
 

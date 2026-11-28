@@ -26,7 +26,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benchmarks/server-ab"))
 sys.path.insert(0, str(ROOT / "benchmarks"))
-from server_ab import request_json  # noqa: E402
+from server_ab import http_error_details, request_json  # noqa: E402
 from run_dflash_controls import ngram_command, ngram_settings, speculative_source_stats, validate_mixed_sources  # noqa: E402
 
 SPEC = importlib.util.spec_from_file_location("arena_sweep", ROOT / "benchmarks/run-fixed-span-sweep.py")
@@ -69,8 +69,14 @@ def arguments(argv=None):
     parser.add_argument("--copy-probe", action="store_true",
                         help="also validate a separate 32-output copying path; always enabled for mixed K4V, optional for matched non-mixed sizing")
     parser.add_argument("--no-webui", action="store_true", help="disable the test server's web UI")
-    parser.add_argument("--recurrent-rollback-ram", action="store_true",
-                        help="store recurrent rollback snapshots in RAM; default keeps them in VRAM")
+    parser.add_argument("--recurrent-rollback", choices=("ram", "vram", "compact"),
+                        help="explicit rollback storage: ram, vram, or compact; required for recurrent speculative rollback")
+    parser.add_argument("--measure-decode", action="store_true",
+                        help="record token arrival timelines and a common decode window for each probe cohort")
+    parser.add_argument("--distinct-probe-histories", action="store_true",
+                        help="give slots different corpus ranges; the corpus must cover slots times prompt tokens")
+    parser.add_argument("--probe-token-offset", type=int, default=0,
+                        help="start text histories at this corpus token offset, retaining the initial special token")
     parser.add_argument("--no-warmup", action="store_true", help="skip startup warmup; retain all real workload probes")
     parser.add_argument("--verbosity", type=int, default=3, help="server log threshold 0-5; route proofs require at least 4")
     parser.add_argument("--decode-tokens", type=int, default=256)
@@ -78,11 +84,21 @@ def arguments(argv=None):
     parser.add_argument("--ubatch-size", type=int, default=256)
     parser.add_argument("--image-min-tokens", type=int, help="minimum image budget (auto: projector metadata; explicit images: 64)")
     parser.add_argument("--image-max-tokens", type=int, help="image-budget search ceiling (auto: projector metadata; explicit images: 4096)")
+    parser.add_argument("--fixed-image-budget", action="store_true",
+                        help="fit the arena with --image-max-tokens fixed for every reported ratio; requires --mmproj and no --image")
     parser.add_argument("--initial-arena-mib", type=int, default=2240, help="optional initial search guess, not the final arena size or a safety reserve")
     parser.add_argument("--port", type=int, default=1249)
     parser.add_argument("--request-timeout", type=float, default=3600)
     parser.add_argument("--output", type=Path, default=ROOT /"benchmarks/results/arena-fit")
     args = parser.parse_args(argv)
+    if args.probe_token_offset<0 or args.image and args.probe_token_offset:
+        parser.error("probe token offset must be nonnegative and applies to text histories only")
+    if args.measure_decode and args.decode_tokens<2:
+        parser.error("decode-window measurement needs at least two output tokens")
+    args.recurrent_rollback_ram = args.recurrent_rollback == "ram"
+    args.recurrent_rollback_compact = args.recurrent_rollback == "compact"
+    if args.fixed_image_budget and (not args.mmproj or args.image or args.image_max_tokens is None):
+        parser.error("--fixed-image-budget requires --mmproj, an explicit --image-max-tokens and no --image")
     if args.image:
         if args.image_min_tokens is None:args.image_min_tokens=64
         if args.image_max_tokens is None:args.image_max_tokens=4096
@@ -136,8 +152,8 @@ def server_command(args, arena_mib):
         command.append("--kv-unified")
     if args.no_webui:
         command.append("--no-webui")
-    if args.recurrent_rollback_ram:
-        command.append("--recurrent-rollback-ram")
+    if args.recurrent_rollback is not None:
+        command += ["--recurrent-rollback", args.recurrent_rollback]
     if getattr(args, "no_warmup", False):
         command.append("--no-warmup")
     if args.draft_length:
@@ -204,6 +220,21 @@ def loaded_runtime_libraries(pid):
     return result
 
 
+def process_memory(pid):
+    if type(pid) is not int or pid<=0:
+        return None
+    try:
+        text=Path(f"/proc/{pid}/status").read_text()
+    except OSError:
+        return None
+    fields=dict(re.findall(r"^(VmHWM|VmRSS):\s+(\d+) kB$",text,re.MULTILINE))
+    if "VmHWM" not in fields:
+        return None
+    return {"peak_rss_bytes":int(fields["VmHWM"]) *1024,
+            "current_rss_bytes":int(fields.get("VmRSS",0)) *1024,
+            "scope":"process RSS through completed requests, including startup and mapped pages"}
+
+
 def shell_commands(command):
     def quote(value):
         return "'" +value.replace("'", "''") +"'"
@@ -253,13 +284,20 @@ def multi_slot_probe_profiles(args):
     slots = args.parallel
     count = probe_text_tokens(args)
     active = min(slots, getattr(args, "probe_selected", None) or slots, args.context_size // (args.decode_tokens + 16),
-                 args.batch_size // (args.draft_length + 1))
+                 args.batch_size // (max(args.draft_length,(ngram_settings(args) or {}).get("ngram_m",0)) + 1))
     if not active:
         raise ValueError("context cannot fit even one probe request")
     joint = min(count, (args.context_size - active * (args.decode_tokens + 15)) // active)
     profiles = [{"label":f"single-{slot}", "slots":[slot], "prompt_tokens":[count], "selected_max":1}
                 for slot in range(slots)]
     profiles.append({"label":"joint", "slots":list(range(active)), "prompt_tokens":[joint] * active, "selected_max":active})
+    if args.probe_mode == "preflight":
+        chunk=max(1,min(args.batch_size,args.ubatch_size or args.batch_size) //active)
+        wide=joint -(joint +1) %chunk
+        if 0<wide<joint:
+            # A nearly full tail exercises dispatch routes omitted by an aligned short prompt.
+            profiles.append({"label":"joint-wide-tail", "slots":list(range(active)),
+                             "prompt_tokens":[wide] *active, "selected_max":active})
     if slots > 2 and active > 1:
         profiles.append({"label":"asymmetric", "slots":list(range(active)),
                          "prompt_tokens":[max(1, joint // 2)] + [joint] * (active - 1), "selected_max":active})
@@ -298,6 +336,8 @@ def request_completion_group(url, body, timeout):
         if len(data) > 64 *1048576:
             raise RuntimeError("completion group response exceeds 64 MiB")
         rows = json.loads(data)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"completion group request failed for {url}: {http_error_details(error)}") from error
     except (urllib.error.URLError, json.JSONDecodeError) as error:
         raise RuntimeError(f"completion group request failed for {url}: {error}") from error
     if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
@@ -308,7 +348,20 @@ def request_completion_group(url, body, timeout):
 def observed_completion(args, url, body, label, grouped=False):
     log_path = getattr(args, "_source_log_path", None)
     before = speculative_source_stats(log_path.read_text(errors="replace")) if log_path else {}
-    result = request_completion_group(url +"/completion", body, timeout=args.request_timeout) if grouped else request_json(url +"/completion", body, timeout=args.request_timeout)
+    try:
+        if getattr(args, "measure_decode", False):
+            from recurrent_measurement import stream_completions
+            body["stream"] = True
+            rows = stream_completions(url +"/completion", body, len(body["prompt"]) if grouped else 1, args.request_timeout)
+            result = rows if grouped else rows[0]
+        else:
+            result = request_completion_group(url +"/completion", body, timeout=args.request_timeout) if grouped else request_json(url +"/completion", body, timeout=args.request_timeout)
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"probe {label} request failed: {http_error_details(error)}") from error
+    except SWEEP.ArenaTooSmallError:
+        raise
+    except RuntimeError as error:
+        raise RuntimeError(f"probe {label} request failed: {error}") from error
     if log_path:
         after = speculative_source_stats(log_path.read_text(errors="replace"))
         fields = ("generated_tokens", "accepted_tokens", "accept_calls", "prediction_forwards")
@@ -335,10 +388,24 @@ def image_slot_requests(args, url, prompt, images):
     return rows
 
 
+def multi_slot_probe_prompts(args, tokens, profile):
+    stride=probe_text_tokens(args) if getattr(args,"distinct_probe_histories",False) else 0
+    prompts=[]
+    for slot,count in zip(profile["slots"],profile["prompt_tokens"]):
+        first=getattr(args,"probe_token_offset",0) +slot *stride
+        prompt=tokens[first:first +count]
+        if len(prompt)!=count:
+            raise ValueError("corpus is too short for the selected independent probe histories")
+        if first and prompt:
+            prompt=[tokens[0],*prompt[1:]]
+        prompts.append(prompt)
+    return prompts
+
+
 def multi_slot_requests(args, url, tokens, candidate, log_path):
     observations = []
     for profile in multi_slot_probe_profiles(args):
-        prompts = [tokens[:count] for count in profile["prompt_tokens"]]
+        prompts = multi_slot_probe_prompts(args,tokens,profile)
         if any(len(prompt) != count for prompt, count in zip(prompts, profile["prompt_tokens"])):
             raise ValueError("corpus is too short for multi-slot probes")
         body = payload(args, prompts[0] if len(prompts) == 1 else prompts, [])
@@ -436,7 +503,7 @@ def mixed_image_route_probe(args, url, images, candidate):
             "scope":"Separate image-conditioned target-biased copy and genuine-miss resource checks. Not performance or image quality evidence."}
 
 
-def validate_completed_image_sources(text, completed, groups=None):
+def validate_completed_image_sources(text, completed, groups=None, ngram_min_hits=1):
     totals = {key:sum(row["timings"].get(key,0) for row in completed) for key in ("draft_n","draft_n_accepted")}
     result = validate_mixed_sources(text,generated_tokens=totals["draft_n"],accepted_tokens=totals["draft_n_accepted"])
     if groups is not None:
@@ -452,8 +519,8 @@ def validate_completed_image_sources(text, completed, groups=None):
             if group["label"] == "image-copy" and not (
                     delta["ngram-map-k4v"]["generated_tokens"] > 0
                     and delta["ngram-map-k4v"]["accept_calls"] > 0
-                    and delta["draft-dflash"]["prediction_forwards"] == 0):
-                raise RuntimeError("image copy group did not use K4V without a neural forward")
+                    and delta["draft-dflash"]["prediction_forwards"] == (ngram_min_hits -1) *group["members"]):
+                raise RuntimeError("image copy group did not use K4V with only its configured cold-lookup fallbacks")
             if group["label"] == "image-miss" and not (
                     delta["draft-dflash"]["generated_tokens"] > 0
                     and delta["draft-dflash"]["prediction_forwards"] > 0
@@ -501,6 +568,7 @@ def _runtime_probe(args, candidate):
     multi_profiles = None
     observed_context = None
     runtime_libraries = []
+    host_memory = None
     image_rows = None
     response_path = None
     prompt_sha256 = None
@@ -543,7 +611,7 @@ def _runtime_probe(args, candidate):
                 tokens = request_json(url +"/tokenize", {"content":corpus, "add_special":True}, timeout=args.request_timeout)["tokens"]
                 if len(tokens) < expected:
                     raise ValueError("corpus is too short; provide more text or set --prompt-tokens")
-                prompt, images = tokens[:expected], []
+                prompt, images = multi_slot_probe_prompts(args,tokens,{"slots":[0],"prompt_tokens":[expected]})[0], []
             if getattr(args, "parallel", 1) > 1 and not images:
                 multi_profiles = multi_slot_requests(args, url, tokens, candidate, log_path)
                 result = multi_profiles[0]["responses"][0]
@@ -551,7 +619,11 @@ def _runtime_probe(args, candidate):
                 image_rows = image_slot_requests(args, url, prompt, images)
                 result = image_rows[0]
             else:
-                result = request_json(url +"/completion", payload(args,prompt,images), timeout=args.request_timeout)
+                if getattr(args,"measure_decode",False):
+                    from recurrent_measurement import stream_completions
+                    result=stream_completions(url +"/completion",payload(args,prompt,images),1,args.request_timeout)[0]
+                else:
+                    result = request_json(url +"/completion", payload(args,prompt,images), timeout=args.request_timeout)
             response_path = args.output /f"arena-{candidate}-response.json"
             response_path.write_text(json.dumps(result, indent=2) +"\n")
             if not args.image:
@@ -596,6 +668,7 @@ def _runtime_probe(args, candidate):
         except Exception as error:
             failure = error
         finally:
+            host_memory=process_memory(getattr(process,"pid",None))
             SWEEP.stop_process(process)
     text = log_path.read_text(encoding="utf-8", errors="replace")
     if re.search(r"illegal memory access|misaligned address|device-side assert|unspecified launch failure", text, re.IGNORECASE):
@@ -620,7 +693,8 @@ def _runtime_probe(args, candidate):
                 if mixed_proof is None:
                     raise RuntimeError("missing completed mixed route probe")
                 mixed_proof["source_stats"] = (
-                    validate_completed_image_sources(text, completed, groups=getattr(args, "_source_groups", None))
+                    validate_completed_image_sources(text, completed, groups=getattr(args, "_source_groups", None),
+                                                     ngram_min_hits=ngram_settings(args)["ngram_min_hits"])
                     if mixed_image else validate_mixed_sources(
                         text, generated_tokens=sum(row["timings"].get("draft_n", 0) for row in completed),
                         accepted_tokens=sum(row["timings"].get("draft_n_accepted", 0) for row in completed)))
@@ -638,10 +712,12 @@ def _runtime_probe(args, candidate):
     context_limit=bool(failure and getattr(args,"_vision_capacity_probe",False)
                        and re.search(r"request .*exceeds the available context size|request .*exceeds.*context size",text,re.I))
     if failure and not context_limit and not SWEEP.is_arena_capacity_failure(text):
-        raise RuntimeError(f"probe failed; not a physical OOM: {failure}; see {log_path}") from failure
+        raise RuntimeError(f"probe failed with an unclassified runtime error; arena search stopped: {failure}; see {log_path}") from failure
     return {"arena_mib":candidate, "fits":failure is None, "log":str(log_path), "command":command,
+            "observed_compact_recurrent":bool(re.search(r"representation=gdn-fp32",text)),
             "log_sha256":hashlib.sha256(log_path.read_bytes()).hexdigest(),
             "loaded_runtime_libraries":runtime_libraries,
+            "process_memory":host_memory,
             "response":str(response_path) if response_path else None,
             "response_sha256":hashlib.sha256(response_path.read_bytes()).hexdigest() if response_path else None,
             "prompt_ids_sha256":prompt_sha256, "mixed_proof":mixed_proof, "completed_requests":completed,
@@ -808,10 +884,21 @@ def probe_with_vision(args, candidate):
         if minimum <= candidate *1048576:
             raise RuntimeError("no supported image shape is admitted by the selected configuration")
         raise SWEEP.ArenaTooSmallError((minimum +1048575) //1048576)
-    offset=next((i for i in range(plan["effective_image_max_tokens"] -plan["min_image_tokens"] +1)
-                 if all(row["budget_shape_ids"][i]>0 for row in plan["ratios"])),None)
-    if offset is None:raise RuntimeError("no common image budget is admitted for all listed ratios")
-    budget=plan["min_image_tokens"] +offset
+    if getattr(args,"fixed_image_budget",False):
+        budget=args.image_max_tokens
+        index=budget -plan["min_image_tokens"]
+        if index<0 or budget>plan["effective_image_max_tokens"]:
+            raise RuntimeError("fixed image budget is outside the projector's supported budget range")
+        rejected=[row for row in plan["ratios"] if row["budget_shape_ids"][index]<=0]
+        if rejected:
+            minimum=max(((row.get("minimum_rejected_bytes") or 0) for row in rejected),default=0)
+            if minimum>candidate *1048576:raise SWEEP.ArenaTooSmallError((minimum +1048575) //1048576)
+            raise RuntimeError("fixed image budget is not admitted for every reported aspect ratio")
+    else:
+        offset=next((i for i in range(plan["effective_image_max_tokens"] -plan["min_image_tokens"] +1)
+                     if all(row["budget_shape_ids"][i]>0 for row in plan["ratios"])),None)
+        if offset is None:raise RuntimeError("no common image budget is admitted for all listed ratios")
+        budget=plan["min_image_tokens"] +offset
     bootstrap=[]
     for row in plan["ratios"]:
         shape=vision_shape_at_budget(plan,row,budget)
@@ -881,6 +968,18 @@ def vision_capacity(args, candidate, plan):
               "scope":"Per-source-aspect single-image capacity. The native planner measures every budget; runtime uses a boundary search ordered by processed token count. These are validated fits, not proof that every larger shape fails. Native alignment can change the processed ratio. Independent maxima have row-specific settings; the common command is validated for all listed ratios. Arbitrary ratios and image batches are not validated."}
     directory = args.output /"vision-capacity"
     directory.mkdir()
+    if getattr(args,"fixed_image_budget",False):
+        budget=args.image_max_tokens
+        sequence=vision_common_sequence(args,candidate,plan,budget,directory /("common-sequence-" +str(budget)))
+        if not sequence["fits"]:
+            raise RuntimeError("fixed image budget failed its common runtime sequence; no launch command published")
+        rows=[{"ratio":row["ratio"],"maximum":dict(vision_shape_at_budget(plan,row,budget),validated=True,
+               record=sequence["record"],limiting_factor="fixed_image_budget")} for row in plan["ratios"]]
+        result.update(ratios=rows,common={"image_max_tokens":budget,"ratios":rows,"validated":True,"sequence":sequence},
+                      common_image_max_tokens=budget,all_ratios_validated=True,
+                      scope="Fixed image budget validated for every reported aspect ratio in one server lifetime; no image-budget downgrade.")
+        (directory /"results.json").write_text(json.dumps(result,indent=2) +"\n")
+        return result
     cache = {}
 
     def check(ratio,shape,attempt):
@@ -998,7 +1097,8 @@ def fit(args, report_vision=False):
         sys.stdout.write(str(json.dumps(logged)) + "\n")
         sys.stdout.flush()
         return record["fits"]
-    maximum = SWEEP.find_max_arena_mib(args.initial_arena_mib, checked)
+    maximum = (SWEEP.find_max_arena_mib(args.initial_arena_mib, checked, upper_limit=args._arena_upper_limit)
+               if hasattr(args,"_arena_upper_limit") else SWEEP.find_max_arena_mib(args.initial_arena_mib, checked))
     next_rejected = any(row["arena_mib"] == maximum +1 and not row["fits"] for row in records)
     selected = next((row for row in records if row["arena_mib"] == maximum and row.get("fits")), None)
     runtime_validated = selected is not None and selected.get("timings") is not None
@@ -1031,6 +1131,24 @@ def fit(args, report_vision=False):
             raise RuntimeError(f"selected arena full workload validation failed: {error}; see {full.output}") from error
         (full.output /"record.json").write_text(json.dumps(selected_validation,indent=2) +"\n")
         if not selected_validation["fits"]:
+            if args.probe_mode=="preflight" and selected_validation.get("limiting_factor")=="runtime_capacity" and maximum>1:
+                retry=argparse.Namespace(**vars(command_args))
+                retry.probe_mode,retry.validate_selected="full",False
+                retry.output=args.output /"full-search"
+                retry.output.mkdir()
+                retry.initial_arena_mib=maximum -1
+                retry._arena_upper_limit=maximum -1
+                if capacity:retry.fixed_image_budget=True
+                sys.stdout.write("Preflight did not fit the full workload; fitting the full workload without a reserve.\n")
+                sys.stdout.flush()
+                report=fit(retry,report_vision=report_vision)
+                report["preflight_arena_mib"]=maximum
+                report["preflight_full_validation_record"]=str(full.output /"record.json")
+                if report["arena_mib"]==maximum -1:report["next_mib_rejected"]=maximum
+                (args.output /"result.json").write_text(json.dumps(report,indent=2) +"\n",encoding="utf-8")
+                (args.output /"command.txt").write_text(report["shell_command"] +"\n",encoding="utf-8")
+                (args.output /"command.ps1").write_text(report["powershell_command"] +"\n",encoding="utf-8-sig")
+                return report
             raise RuntimeError(f"selected arena failed full workload validation; no fit published; see {full.output}")
         if capacity and selected_validation.get("command") != server_command(command_args,maximum):
             raise RuntimeError("full workload validation used a different vision launch configuration")
@@ -1039,6 +1157,11 @@ def fit(args, report_vision=False):
               "next_mib_rejected":maximum +1 if next_rejected else None,
               "command":server_command(command_args,maximum), "uvm":False, "reserve_mib":0,
               "recurrent_rollback_ram":args.recurrent_rollback_ram,
+              "recurrent_rollback_compact":args.recurrent_rollback_compact,
+              "recurrent_rollback":args.recurrent_rollback,
+              "measured_decode_windows":args.measure_decode,
+              "distinct_probe_histories":args.distinct_probe_histories,
+              "probe_token_offset":args.probe_token_offset,
               "context_size":args.context_size, "context_semantics":context_semantics(args),
               "selection_profiles":(selected or {}).get("selection_profiles"),
               "requested_probe_selected_slots":args.probe_selected,
@@ -1052,6 +1175,7 @@ def fit(args, report_vision=False):
               "model_draft":str(args.model_draft) if args.model_draft else None,
               "prompt_file":str(args.prompt_file) if args.prompt_file else None,
               "projector_configured":bool(args.mmproj), "vision_capacity":capacity,
+              "fixed_image_budget":getattr(args,"fixed_image_budget",False),
               "vision_execution_validated":runtime_validated and (bool(args.image) or bool((selected or {}).get("vision_bootstrap"))),
               "probe_mode":args.probe_mode, "runtime_probe_validated":runtime_validated,
               "startup_warmup":not args.no_warmup,

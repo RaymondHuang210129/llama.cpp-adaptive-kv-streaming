@@ -22,6 +22,8 @@ struct ggml_backend_operator_phase_workspace {
     size_t count = 0, bytes = 0, alignment = 256;
 };
 using ggml_backend_operator_workspace_prepare_t = ggml_backend_operator_workspace_status (*)(ggml_backend_t);
+// Initialize only library banks discovered by prior graph queries, before committing device storage.
+using ggml_backend_operator_workspace_prepare_libraries_t = ggml_backend_operator_workspace_status (*)(ggml_backend_t);
 using ggml_backend_operator_workspace_query_t = ggml_backend_operator_workspace_status (*)(
     ggml_backend_t,const ggml_tensor *,ggml_backend_operator_workspace *);
 
@@ -37,6 +39,8 @@ using ggml_backend_operator_workspace_graph_query_t = ggml_backend_operator_work
 using ggml_backend_operator_workspace_bind_t = ggml_backend_operator_workspace_status (*)(
     ggml_backend_t,const ggml_backend_operator_workspace_binding *);
 using ggml_backend_operator_workspace_release_t = ggml_backend_operator_workspace_status (*)(ggml_backend_t);
+// Controllers reject unbound work that needs scratch; nested measurement schedulers retain independent claims.
+using ggml_backend_operator_workspace_control_t = ggml_backend_operator_workspace_status (*)(ggml_backend_t,bool);
 
 static inline bool ggml_backend_operator_workspace_align(size_t bytes,size_t alignment,size_t & output) {
     if (!alignment || (alignment&(alignment-1)) || bytes>SIZE_MAX-(alignment-1)) return false;

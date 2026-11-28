@@ -70,6 +70,32 @@ inline bool llama_context_group_bounded_identity(const std::vector<llama_memory_
     return false;
 }
 
+// Both quotes must describe the same prepared models and selected sources. No region may borrow another region's spare bytes.
+inline bool llama_context_group_prefill_fits(const llama_context_group_plan & required,const llama_context_group_plan & capacity) {
+    const auto & a=required.target;const auto & b=capacity.target;
+    const auto & work=a.measurement.workload;const auto & admitted=b.measurement.workload;
+    if (!a.buffer_type || a.buffer_type!=b.buffer_type || !a.measurement.alignment || a.measurement.alignment!=b.measurement.alignment ||
+            work.selected_count!=admitted.selected_count || work.microbatch_rows!=admitted.microbatch_rows ||
+            work.members.empty() || work.members.size()!=admitted.members.size() ||
+            a.measurement.graph_bytes.empty() || b.measurement.graph_bytes.empty()) return false;
+    for (size_t i=0;i<work.members.size();++i) {
+        const auto & member=work.members[i];const auto & limit=admitted.members[i];
+        if (member.phase!=llama_memory_work_phase::target_prefill || limit.phase!=member.phase ||
+                member.cache.id!=limit.cache.id || !member.input_rows || member.input_rows>limit.input_rows ||
+                member.query_rows>limit.query_rows || member.causal!=limit.causal ||
+                member.writes_cache!=limit.writes_cache || member.rollback_depth!=limit.rollback_depth ||
+                member.microbatch_rows!=limit.microbatch_rows) return false;
+    }
+    for (auto field : {&llama_context_group_workload_quote::writer_bytes,&llama_context_group_workload_quote::attention_bytes,
+            &llama_context_group_workload_quote::encoded_stage_bytes,&llama_context_group_workload_quote::publication_bytes,
+            &llama_context_group_workload_quote::pool_minimum_bytes,&llama_context_group_workload_quote::host_compute_bytes,
+            &llama_context_group_workload_quote::host_descriptor_bytes}) if (a.*field>b.*field) return false;
+    return *std::max_element(a.measurement.graph_bytes.begin(),a.measurement.graph_bytes.end())<=
+            *std::max_element(b.measurement.graph_bytes.begin(),b.measurement.graph_bytes.end()) &&
+        required.current_state_bytes<=capacity.current_state_bytes && required.bounded.allocation.bytes<=capacity.bounded.allocation.bytes &&
+        required.budget.host_feature_peak_bytes<=capacity.budget.host_feature_peak_bytes;
+}
+
 // Native state banks grow monotonically with selected count. This bound does not admit graph workspaces or attention.
 inline bool llama_context_group_state_limit(uint32_t maximum,size_t capacity,
         const std::function<bool(uint32_t,size_t &)> & measure,uint32_t & output) {
@@ -121,6 +147,7 @@ struct llama_context_memory_diagnostics {
     size_t borrowed_phase_bytes = 0;
     size_t persistent_cache_bytes = 0;
     size_t publication_stage_bytes = 0;
+    size_t recurrent_state_bytes = 0;
 };
 
 enum class llama_context_memory_create_status {
@@ -172,6 +199,19 @@ public:
         llama_context_memory_create_result * admission);
     // Stable publication staging stays disjoint from both graph scratch and elastic KV.
     LLAMA_API std::unique_ptr<llama_context_memory_loan> reserve_staging(size_t bytes);
+    // Keep recurrent storage in a fixed prefix, disjoint from graph/KV and fixed suffixes.
+    LLAMA_API std::unique_ptr<llama_context_memory_loan> reserve_recurrent_state(size_t bytes,
+        llama_context_memory_create_result * admission = nullptr);
+    LLAMA_API bool release_recurrent_state() noexcept;
+    // Drain every serial scheduler before changing recurrent storage or its workspace plan.
+    LLAMA_API bool begin_recurrent_replan() noexcept;
+    LLAMA_API bool finish_recurrent_replan(llama_memory_text_phase phase,
+        const std::function<bool()> & rebuild = {}) noexcept;
+    LLAMA_API bool reconfigure_recurrent_workspace(const llama_compute_workspace_plan & plan,
+        llama_context_memory_create_result * admission = nullptr) noexcept;
+    LLAMA_API bool quote_recurrent_state(size_t bytes,size_t publication,
+        const llama_compute_workspace_plan & plan,llama_memory_text_phase phase,
+        llama_context_memory_create_result & admission,size_t & kv_pool_bytes) const noexcept;
     // External leases prevent cleanup; the parent remains usable with the fixed region until they return.
     LLAMA_API bool release_bounded_cache() noexcept;
     LLAMA_API bool has_bounded_cache() const noexcept;
@@ -243,9 +283,9 @@ public:
 private:
     friend class llama_context_memory_loan;
     std::unique_ptr<llama_context_memory_loan> reserve_region(size_t bytes,const llama_memory_bounded_kv_layout * layout,
-        llama_context_memory_create_result * admission = nullptr);
+        llama_context_memory_create_result * admission = nullptr,bool recurrent = false);
     bool release_staging() noexcept;
-    bool release_region(bool cache) noexcept;
+    bool release_region(bool cache,bool recurrent = false) noexcept;
     struct implementation;
     explicit llama_context_memory(std::unique_ptr<implementation> impl);
     std::unique_ptr<implementation> impl;

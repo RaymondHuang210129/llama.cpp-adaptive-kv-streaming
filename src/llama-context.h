@@ -9,6 +9,7 @@
 #include "llama-adapter.h"
 #include "llama-impl.h"
 #include "llama-memory.h"
+#include "llama-memory-recurrent-provider.h"
 #include "llama-moe-cache.h"
 #include "llama-kv-stream-logical-cache.h"
 
@@ -34,6 +35,8 @@ struct llama_context_group_sequence_state {
     llama_pos draft_position = -1;
     std::vector<uint8_t> recurrent, bounded;
     std::vector<uint32_t> full_columns;
+    std::vector<uint32_t> full_rows;
+    uint32_t full_head = UINT32_MAX;
 };
 // Parked request checkpoint. No physical GPU ownership or process-local source identity is restored.
 struct llama_context_group_checkpoint {
@@ -91,9 +94,10 @@ struct llama_context {
     llama_context(const llama_model & model, llama_context_params params, llama_context_mode mode);
     bool is_measurement_only() const { return measurement_only; }
     // Selected-state metadata stays non-executable until all group grants are bound.
-    LLAMA_API llama_context(const llama_model & model, llama_context_params params, const std::vector<llama_seq_id> & selected);
+    LLAMA_API llama_context(const llama_model & model, llama_context_params params, const std::vector<llama_seq_id> & selected,
+        const llama_context * prepared = nullptr);
     LLAMA_API llama_context(const llama_model & model,llama_context_params params,
-        const std::vector<llama_seq_id> & selected,uint32_t prediction_rows);
+        const std::vector<llama_seq_id> & selected,uint32_t prediction_rows,const llama_context * prepared = nullptr);
     bool group_storage_pending() const noexcept { return group_initializing; }
     const llama_context * group_target_context() const noexcept { return group_target; }
     // The supplied owner and measured workspace cover all selected native state and graph users.
@@ -101,6 +105,9 @@ struct llama_context {
         std::shared_ptr<llama_kv_stream_slot_projection> projection,std::unique_ptr<llama_memory_phase_owner> & owner,
         llama_memory_work_phase phase,uint32_t profile,uint64_t selection_revision);
     bool group_submission_allowed() const noexcept;
+    // Check an exact prefill quote against the live frame, without retiring its grants.
+    LLAMA_API bool group_prefill_workload_fits(const llama_context_group_plan & quote) const;
+    LLAMA_API bool prepare_group_prefill_reuse(const llama_context_group_plan & quote);
     bool group_mtp_ready(uint32_t future_tokens) const noexcept;
     // Selected recurrent destinations are retained outside every draft workspace view.
     LLAMA_API bool group_recurrent_restore_isolated() const noexcept;
@@ -108,14 +115,20 @@ struct llama_context {
     // Borrow already initialized chains from the same model's non-executing metadata context.
     // The frontend retains their RNG/grammar ownership through group retirement.
     LLAMA_API bool bind_group_samplers_from(const llama_context & prepared);
+    // Internal phase-boundary operation; no model submission may be in progress.
+    // Cost templates are advisory; replacing storage always refreshes graph measurement and admission.
+    LLAMA_API bool set_serial_recurrent_placement(llama_recurrent_representation representation,
+        llama_recurrent_placement_plan * quote = nullptr);
     // Compose the measured group on one caller-retained parent, or allocate its first parent.
+    // quote_only describes an unbounded candidate without allocating. Normal admission is still required.
     bool initialize_group_execution(std::shared_ptr<llama_kv_stream_slot_table> table,
         std::shared_ptr<llama_kv_stream_slot_projection> projection,const llama_batch & representative,
         llama_memory_work_phase phase,uint32_t profile,uint64_t selection_revision,
         ggml_backend_buffer_t parent = nullptr,const std::vector<llama_context_group_sequence_state> & states = {},
         llama_context_memory_create_result * result = nullptr,llama_context * auxiliary = nullptr,
         std::shared_ptr<llama_kv_stream_slot_projection> auxiliary_projection = {},
-        const std::vector<llama_context_group_sequence_state> & auxiliary_states = {});
+        const std::vector<llama_context_group_sequence_state> & auxiliary_states = {},
+        llama_context_group_plan * quote_only = nullptr);
     LLAMA_API ggml_backend_buffer_t group_parent() const noexcept;
     // Export only selected current/SWA roles after all group work has completed.
     bool save_group_sequences(std::vector<llama_context_group_sequence_state> & output);
@@ -344,7 +357,7 @@ private:
         const llama_context * target,const llama_context * draft,llama_sampler * const * samplers,size_t count);
     llama_context(const llama_model & model, llama_context_params params,
         uint32_t serial_prediction_rows, bool serial_image_inputs, llama_context_mode mode,
-        const std::vector<llama_seq_id> & selected = {});
+        const std::vector<llama_seq_id> & selected = {},const llama_context * prepared = nullptr);
     bool no_alloc() const;
 
     //
@@ -513,9 +526,11 @@ private:
     std::vector<swap_info> output_swaps;
 
     ggml_backend_t backend_cpu = nullptr;
-    std::vector<ggml_backend_ptr> backends;
+    // Selected contexts share the non-executing metadata context's initialized queues and library handles.
+    std::vector<std::shared_ptr<ggml_backend>> backends;
     std::unique_ptr<llama_context_memory_loan> serial_cache;
     std::unique_ptr<llama_context_memory_loan> publication_stage;
+    std::unique_ptr<llama_context_memory_loan> recurrent_storage;
     // Memory consumers may drain backend work during teardown, including constructor-failure unwinding.
     llama_memory_ptr memory;
     llama_memory_kv_resources kv_resources;
@@ -527,6 +542,23 @@ private:
     std::unique_ptr<llama_context_memory> compute_memory;
     // A serial child can replan the parent's grants between target decode calls.
     uint64_t compute_memory_graph_revision = 0;
+    llama_compute_workspace_plan serial_recurrent_workspace_plan;
+    bool choose_serial_recurrent_placement(llama_memory_text_phase phase);
+    llama_recurrent_placement_state serial_placement;
+    llama_recurrent_placement_choice serial_placement_choice;
+    llama_memory_text_phase serial_placement_phase = llama_memory_text_phase::unspecified;
+    uint64_t serial_placement_generation = 0, serial_placement_workload = 0;
+    uint64_t serial_placement_rollbacks = 0, serial_placement_prefix_rows = 0;
+    struct serial_recurrent_quote {
+        llama_recurrent_representation representation = llama_recurrent_representation::dense_device;
+        llama_compute_workspace_plan workspace;
+        size_t state_bytes = 0, publication_bytes = 0;
+        bool supported = false;
+    };
+    std::array<std::unique_ptr<serial_recurrent_quote>,3> serial_recurrent_quotes;
+    bool serial_recurrent_cost(const serial_recurrent_quote & quote,const llama_memory_recurrent & current,
+        llama_memory_text_phase phase,llama_recurrent_placement_plan & cost,
+        const llama_compute_workspace_plan * current_workspace = nullptr) const;
     // Validated source context outlives this MTP context; no cross-context ownership cycle.
     llama_context * mtp_target_ctx = nullptr;
     llama_context * serial_target_ctx = nullptr;
@@ -624,6 +656,8 @@ private:
     const llama_context * group_target = nullptr;
     bool group_restore_failed = false;
     std::vector<llama_seq_id> group_selected;
+    double placement_elapsed_ms = 0, placement_expected_ms = 0;
+    uint64_t placement_steps = 0;
     struct group_execution_binding;
     std::unique_ptr<group_execution_binding> group_execution;
     std::weak_ptr<llama_kv_stream_slot_table> group_source_table;
@@ -655,6 +689,8 @@ public:
         llama_context_memory_create_result * result = nullptr);
     // Save selected roles before retiring their GPU grants; failed retirement keeps the owner closed.
     LLAMA_API bool park();
+    // A parked native checkpoint can enter any supported provider at the next activation.
+    LLAMA_API bool set_recurrent_placement(llama_recurrent_representation representation);
     // Discard selected native state after failure; reset those request namespaces before reuse.
     LLAMA_API bool discard() noexcept;
     LLAMA_API llama_context * context() const noexcept;
@@ -665,6 +701,9 @@ public:
     LLAMA_API const std::vector<llama_kv_stream_slot_handle> & source_handles() const noexcept;
     // Export only parked sources. Loading starts a new namespace at the destination's reserved addresses.
     LLAMA_API bool save_request(uint32_t slot,llama_context_group_checkpoint & output,bool copy_bytes=true) const;
+    // Snapshot selected requests at a completed batch boundary without retiring their device grants.
+    LLAMA_API bool snapshot_requests(const std::vector<uint32_t> & slots,
+        std::vector<llama_context_group_checkpoint> & output,bool copy_bytes=false) const;
     // Versioned native-endian checkpoint. Caller supplies the actual remaining input bytes.
     LLAMA_API bool write_request(uint32_t slot,llama_io_write_i & output) const;
     LLAMA_API bool read_request(uint32_t slot,llama_io_read_i & input,size_t available);
@@ -677,6 +716,8 @@ public:
     LLAMA_API size_t parked_payload_bytes() const noexcept;
 private:
     llama_context_group();
+    bool make_request_checkpoint(uint32_t slot,llama_context_group_checkpoint & output,bool copy_bytes,
+        llama_context_group_sequence_state target,llama_context_group_sequence_state auxiliary) const;
     struct implementation;
     std::unique_ptr<implementation> impl;
 };

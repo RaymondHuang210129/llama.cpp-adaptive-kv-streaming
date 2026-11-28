@@ -1,6 +1,7 @@
 #include "llama.h"
 #include "../src/llama-memory-hybrid.h"
 #include "../src/llama-context.h"
+#include "../src/llama-context-memory.h"
 #include "../src/llama-memory-workspace.h"
 #include "../src/llama-batch.h"
 #include "../src/llama-model.h"
@@ -47,6 +48,8 @@ static bool mtp_memory_probe = false, mtp_sustained_control = false, mtp_sustain
 static bool target_drift_control = false, target_drift_rs_control = false;
 static bool rollback_probe = false;
 static bool wide_rollback_control = false;
+static bool compact_rollback_control = false;
+static bool auto_rollback_control = false;
 static bool vision_mtp_handoff = false;
 static bool dflash_vision_readiness = false;
 static uint32_t dflash_vision_microbatch = 256;
@@ -356,6 +359,7 @@ struct dflash_compute_failure {
     size_t calls=0,queued=0,injected=0,fail_call;
     ggml_status status;
     bool after_queue;
+    std::function<void()> before_compute;
     dflash_compute_failure(llama_context * context,ggml_status status,size_t fail_call=1,bool after_queue=false) :
         fail_call(fail_call),status(status),after_queue(after_queue) {
         GGML_ASSERT(!active);active=this;
@@ -367,6 +371,7 @@ struct dflash_compute_failure {
             backend->iface.graph_compute=[](ggml_backend_t backend,ggml_cgraph * graph) {
                 auto & fault=*active;
                 const bool fail=++fault.calls==fault.fail_call;
+                if (fault.before_compute) fault.before_compute();
                 if (fail && !fault.after_queue) {++fault.injected;return fault.status;}
                 const auto status=fault.compute.at(backend)(backend,graph);
                 if (status==GGML_STATUS_SUCCESS) ++fault.queued;
@@ -887,6 +892,8 @@ static void test_wide_target_rollback(testing & t,llama_model * model) {
             params.type_k=GGML_TYPE_Q8_0; params.type_v=GGML_TYPE_Q4_0;
             params.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
             // Include a real phase-arena handoff while other streamed cases force a small physical ring.
+            params.recurrent_rollback_ram=streamed && !compact_rollback_control;
+            params.recurrent_rollback_compact=streamed && compact_rollback_control;
             if (streamed && depth == 7 && prefix == 505) params.shared_device_memory_bytes=size_t(2240)*1048576;
             else params.kv_stream_pool_bytes=streamed ? 16*1048576 : 0;
             context_ptr ctx(llama_init_from_model(model,params),llama_free);
@@ -896,11 +903,12 @@ static void test_wide_target_rollback(testing & t,llama_model * model) {
             auto * recurrent=hybrid->get_mem_recr();
             auto * kv=hybrid->get_mem_attn();
             auto * stream=kv->get_kv_stream();
-            t.assert_equal(streamed,recurrent->spill_enabled());
+            t.assert_equal(streamed && !compact_rollback_control,recurrent->spill_enabled());
+            t.assert_equal(streamed && compact_rollback_control,recurrent->compact_enabled());
             if (streamed) {
                 if (!t.assert_true(stream && !stream->auxiliary_cache())) return;
-                t.out << "rollback D=" << depth << " prefix=" << prefix << " stage MiB=" <<
-                    double(recurrent->spill_bank()->staged_device_bytes())/1048576 << '\n';
+                t.out << "rollback D=" << depth << " prefix=" << prefix << " representation=" <<
+                    (compact_rollback_control ? "gdn-fp32" : "dense-host") << '\n';
             }
             const auto drain=[&] {
                 llama_synchronize(ctx.get());
@@ -968,7 +976,7 @@ static void test_wide_target_rollback(testing & t,llama_model * model) {
             state("rejected_context_end");
             if (streamed) oracle.finish();
         }
-        t.out << "D=" << depth << " prefix=" << prefix << " native/spilled rollback bits match (" <<
+        t.out << "D=" << depth << " prefix=" << prefix << " native/candidate rollback bits match (" <<
             oracle.records() << " records, " << oracle.byte_count() << " bytes)\n";
     }
 }
@@ -2191,8 +2199,9 @@ static void test_group_initialization(testing & t,llama_model * model) {
     cp.type_k=GGML_TYPE_Q8_0;cp.type_v=GGML_TYPE_Q4_0;
     cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
     cp.shared_device_memory_bytes=size_t(1024)*1024*1024;
+    llama_context prepared(*model,cp,std::vector<llama_seq_id>{0,1});
     for (const std::vector<llama_seq_id> & selected : {std::vector<llama_seq_id>{0,1},std::vector<llama_seq_id>{1}}) {
-        llama_context context(*model,cp,selected);
+        llama_context context(*model,cp,selected,&prepared);
         t.assert_true(!context.is_measurement_only() && context.group_storage_pending());
         const auto resources=context.get_kv_resources();
         if (!t.assert_true(resources.full && resources.full->full_storage_pending() && !resources.full->get_kv_stream())) return;
@@ -2200,6 +2209,11 @@ static void test_group_initialization(testing & t,llama_model * model) {
         if (resources.bounded) t.assert_true(resources.bounded->bounded_storage_pending());
         for (const auto & entry : context.get_memory()->memory_breakdown()) t.assert_equal(size_t(0),entry.second);
         auto * scheduler=context.get_sched();
+        auto * original=prepared.get_sched();
+        if (!t.assert_equal(ggml_backend_sched_get_n_backends(original),ggml_backend_sched_get_n_backends(scheduler))) return;
+        for (int i=0;i<ggml_backend_sched_get_n_backends(scheduler);++i)
+            t.assert_true("selected work reuses the metadata owner's native resources",
+                ggml_backend_sched_get_backend(original,i)==ggml_backend_sched_get_backend(scheduler,i));
         for (int i=0;i<ggml_backend_sched_get_n_backends(scheduler);++i)
             t.assert_equal(size_t(0),ggml_backend_sched_get_buffer_size(scheduler,ggml_backend_sched_get_backend(scheduler,i)));
         llama_batch empty{};
@@ -2624,6 +2638,399 @@ static bool make_group_fixture_sources(testing & t,llama_context & context,llama
             if (!t.assert_true(cache && table->bind(slot,{cache},handles[slot]))) return false;
         }
     return true;
+}
+
+static void test_group_park_continuation(testing & t,llama_model * model,bool floating=false,int placement=0) {
+    auto base=llama_context_default_params();base.n_ctx=512;base.n_batch=base.n_ubatch=32;base.n_seq_max=2;
+    base.kv_unified=true;base.swa_full=false;base.type_k=floating ? GGML_TYPE_F16 : GGML_TYPE_Q8_0;
+    base.type_v=floating ? GGML_TYPE_F16 : GGML_TYPE_Q4_0;base.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    base.n_threads=base.n_threads_batch=4;
+    auto batch=llama_batch_init(8,0,1);
+    struct release_batch {llama_batch & batch;~release_batch(){llama_batch_free(batch);}} release{batch};
+    const auto input=[&](int step) {
+        batch.n_tokens=8;
+        for(int slot=0;slot<2;++slot)for(int row=0;row<4;++row) {
+            const int i=slot*4+row;batch.token[i]=10+slot*17+step*4+row;batch.pos[i]=step*4+row;
+            batch.n_seq_id[i]=1;batch.seq_id[i][0]=slot;batch.logits[i]=row==3;
+        }
+    };
+    std::vector<std::vector<float>> continuous,composed;
+    for(int variant=0;variant<4;++variant) {
+        const bool grouped=variant%2,restore=variant>=2;
+        auto params=base;params.shared_device_memory_bytes=grouped ? size_t(2096)*1024*1024 : 0;
+        params.n_rs_seq=grouped && placement ? 3 : 0;
+        params.recurrent_rollback_compact=grouped && placement==1;params.recurrent_rollback_ram=grouped && placement==2;
+        std::unique_ptr<llama_context> native;
+        std::unique_ptr<llama_context_group> group;
+        std::vector<llama_kv_stream_slot_handle> handles;
+        if(grouped) {
+            group=llama_context_group::create(*model,params);if(!t.assert_true(bool(group)))return;
+            handles=group->source_handles();llama_kv_stream_selection selection;
+            if(!t.assert_true(llama_kv_stream_select({512,2},{{0,0},{1,0}},selection)==llama_kv_stream_selection_status::success))return;
+            input(0);if(!t.assert_true(group->activate(selection,handles,batch,llama_memory_work_phase::target_prefill,1,1)))return;
+        } else native=std::make_unique<llama_context>(*model,params);
+        double maximum=0,continuous_difference=0;
+        for(int step=0;step<6;++step) {
+            if(restore && step==2) {
+                if(grouped) {
+                    if(!t.assert_true(group->park()))return;
+                    llama_kv_stream_selection selection;
+                    if(!t.assert_true(llama_kv_stream_select({512,2},{{0,8},{1,8}},selection)==llama_kv_stream_selection_status::success))return;
+                    input(step);if(!t.assert_true(group->activate(selection,handles,batch,llama_memory_work_phase::target_prefill,1,2)))return;
+                } else {
+                    std::vector<std::vector<uint8_t>> states(2);
+                    for(int slot=0;slot<2;++slot) {
+                        states[slot].resize(llama_state_seq_get_size(native.get(),slot));
+                        if(!t.assert_equal(states[slot].size(),llama_state_seq_get_data(native.get(),states[slot].data(),states[slot].size(),slot)))return;
+                    }
+                    native.reset();native=std::make_unique<llama_context>(*model,params);
+                    for(int slot=0;slot<2;++slot)
+                        if(!t.assert_equal(states[slot].size(),llama_state_seq_set_data(native.get(),states[slot].data(),states[slot].size(),slot)))return;
+                }
+            }
+            input(step);auto * context=grouped ? group->context() : native.get();
+            if(!t.assert_equal(0,context->decode(batch)))return;
+            for(size_t slot=0;slot<2;++slot) {
+                const auto * values=llama_get_logits_ith(context,int32_t(slot*4+3));if(!t.assert_true(values!=nullptr))return;
+                const size_t index=size_t(step)*2+slot;
+                if(variant==0)continuous.emplace_back(values,values+model->vocab.n_tokens());
+                if(variant==2)composed.emplace_back(values,values+model->vocab.n_tokens());
+                const auto & oracle=restore ? composed[index] : continuous[index];
+                double diff=0,peer=0;
+                for(size_t i=0;i<oracle.size();++i) {
+                    diff=std::max(diff,double(std::abs(values[i]-oracle[i])));
+                    peer=std::max(peer,double(std::abs(values[i]-continuous[index][i])));
+                }
+                maximum=std::max(maximum,diff);continuous_difference=std::max(continuous_difference,peer);
+                t.out<<"COMPOSITION variant="<<variant<<" floating="<<floating<<" placement="<<placement<<" step="<<step
+                    <<" slot="<<slot<<" top_token_changed="<<(std::max_element(values,values+model->vocab.n_tokens())-values != std::max_element(continuous[index].begin(),continuous[index].end())-continuous[index].begin())<<" native_same_layout_max_abs="<<diff<<" native_continuous_max_abs="<<peer<<'\n';
+            }
+        }
+        t.out<<"SUMMARY variant="<<variant<<" floating="<<floating<<" placement="<<placement
+            <<" native_same_layout_max_abs="<<maximum<<" native_continuous_max_abs="<<continuous_difference<<'\n';
+        if(grouped)t.assert_true("group matches native server under the same restore/layout history",maximum==0);
+        if(restore)t.assert_true("save/restore preserves uninterrupted logits bit for bit",continuous_difference==0);
+    }
+}
+
+static void test_group_prefill_reuse(testing & t,llama_model * model,uint32_t configured,const std::vector<llama_seq_id> & selected) {
+    auto cp=llama_context_default_params();cp.n_ctx=512;cp.n_batch=cp.n_ubatch=32;cp.n_seq_max=configured;
+    cp.kv_unified=true;cp.swa_full=false;cp.type_k=test_cache_k;cp.type_v=test_cache_v;
+    cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;cp.n_threads=cp.n_threads_batch=4;
+    auto batch=llama_batch_init(int32_t(8*selected.size()),0,1);
+    struct release_batch {llama_batch & batch;~release_batch(){llama_batch_free(batch);}} release{batch};
+    std::vector<std::vector<float>> reference;
+    for (bool grouped : {false,true}) {
+        std::unique_ptr<llama_context> native;
+        std::unique_ptr<llama_context_group> group;
+        auto params=cp;
+        if (grouped) {
+            params.shared_device_memory_bytes=size_t(2096)*1024*1024;
+            for (uint32_t layer=0;layer<model->hparams.n_layer();++layer) if (model->hparams.is_recr(layer)) {
+                params.n_rs_seq=3;params.recurrent_rollback_compact=true;break;
+            }
+            group=llama_context_group::create(*model,params);if (!t.assert_true(bool(group))) return;
+        } else native=std::make_unique<llama_context>(*model,params);
+        uint32_t first=0;size_t record=0;llama_context * frame=nullptr;ggml_backend_buffer_t parent=nullptr;ggml_backend_sched_t scheduler=nullptr;
+        for (uint32_t rows : {8u,3u,7u,1u,8u}) {
+            batch.n_tokens=0;
+            for (auto id : selected) for (uint32_t row=0;row<rows;++row) {
+                const auto i=batch.n_tokens++;batch.token[i]=10+id*7+(first+row)%5;batch.pos[i]=first+row;
+                batch.n_seq_id[i]=1;batch.seq_id[i][0]=id;batch.logits[i]=row+1==rows;
+            }
+            if (grouped && !frame) {
+                llama_kv_stream_selection selection;std::vector<llama_kv_stream_selection_slot> histories;
+                std::vector<llama_kv_stream_slot_handle> handles;
+                for (auto id:selected) {histories.push_back({uint32_t(id),0});handles.push_back(group->source_handles()[id]);}
+                if (!t.assert_true(llama_kv_stream_select({512,configured},histories,selection)==llama_kv_stream_selection_status::success &&
+                        group->activate(selection,handles,batch,llama_memory_work_phase::target_prefill,1,1))) return;
+                frame=group->context();parent=frame->group_parent();scheduler=frame->get_sched();
+            }
+            auto * context=grouped ? frame : native.get();
+            if (grouped) {
+                llama_context pending(*model,params,selected,group->metadata_context());
+                std::vector<llama_memory_phase_cache_identity> sources;
+                for (auto id:selected) {
+                    std::shared_ptr<llama_kv_stream_logical_cache> cache;
+                    if (!t.assert_true(group->source_table()->get(group->source_handles()[id],0,cache))) return;
+                    sources.push_back({cache->identity().id,cache->content()->generation()});
+                }
+                llama_memory_phase_cache_identity bounded;llama_context_group_plan quote;
+                if (!t.assert_true(llama_context_group_bounded_identity(sources,{},bounded) &&
+                        pending.quote_target_group(batch,sources,bounded,llama_memory_work_phase::target_prefill,1,SIZE_MAX,quote).status==
+                            llama_context_memory_create_status::success)) return;
+                if (!t.assert_true("exact smaller prefill quote fits the original frame",frame->group_prefill_workload_fits(quote))) return;
+                if (!t.assert_true("reuse prepares the measured frame",frame->prepare_group_prefill_reuse(quote))) return;
+                auto oversized=quote;oversized.target.writer_bytes=SIZE_MAX;
+                t.assert_true("an oversized region rejects reuse",!frame->group_prefill_workload_fits(oversized));
+            }
+            if (!t.assert_equal(0,context->decode(batch))) return;
+            for (size_t slot=0;slot<selected.size();++slot) {
+                const auto * values=llama_get_logits_ith(context,int32_t((slot+1)*rows-1));
+                if (!t.assert_true(values!=nullptr)) return;
+                if (!grouped) reference.emplace_back(values,values+model->vocab.n_tokens());
+                else if (!t.assert_true("variable prefill frame preserves native logits bit for bit",
+                        !std::memcmp(values,reference[record].data(),model->vocab.n_tokens()*sizeof(float)))) return;
+                ++record;
+            }
+            if (grouped) t.assert_true("shape changes retain execution and its grants",group->context()==frame &&
+                frame->group_parent()==parent && frame->get_sched()==scheduler && group->parked_payload_bytes()==0);
+            first+=rows;
+        }
+    }
+}
+
+static void test_active_group_checkpoint(testing & t,llama_model * model,uint32_t configured,
+        const std::vector<llama_seq_id> & selected,int placement=0) {
+    auto cp=llama_context_default_params();
+    cp.n_ctx=512;cp.n_batch=cp.n_ubatch=32;cp.n_seq_max=configured;cp.kv_unified=true;cp.swa_full=false;
+    cp.type_k=test_cache_k;cp.type_v=test_cache_v;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cp.n_threads=cp.n_threads_batch=4;cp.shared_device_memory_bytes=size_t(2096)*1024*1024;
+    cp.n_rs_seq=placement ? 3 : 0;cp.recurrent_rollback_compact=placement==1;cp.recurrent_rollback_ram=placement==2;
+    constexpr uint32_t width=4;
+    auto batch=llama_batch_init(int32_t(width*selected.size()),0,1);
+    struct release_batch {llama_batch & batch;~release_batch() {llama_batch_free(batch);}} release{batch};
+    const auto input=[&](int step) {
+        batch.n_tokens=0;
+        for (auto id : selected) for (uint32_t row=0;row<width;++row) {
+            const auto i=batch.n_tokens++;batch.token[i]=llama_token(20+id*13+step*width+row);
+            batch.pos[i]=step*width+row;batch.n_seq_id[i]=1;batch.seq_id[i][0]=id;batch.logits[i]=row+1==width;
+        }
+    };
+    std::vector<std::vector<float>> control,restored_control;
+    for (bool recompose : {false,true}) {
+        auto params=cp;params.shared_device_memory_bytes=0;params.n_rs_seq=0;
+        params.recurrent_rollback_compact=false;params.recurrent_rollback_ram=false;
+        auto native=std::make_unique<llama_context>(*model,params);
+        for (int step=0;step<6;++step) {
+            if (recompose && step==2) {
+                std::vector<std::vector<uint8_t>> states(selected.size());
+                for (size_t row=0;row<selected.size();++row) {
+                    auto & state=states[row];state.resize(llama_state_seq_get_size(native.get(),selected[row]));
+                    if (!t.assert_equal(state.size(),llama_state_seq_get_data(native.get(),state.data(),state.size(),selected[row]))) return;
+                }
+                native.reset();native=std::make_unique<llama_context>(*model,params);
+                for (size_t row=0;row<selected.size();++row)
+                    if (!t.assert_equal(states[row].size(),llama_state_seq_set_data(native.get(),states[row].data(),states[row].size(),selected[row]))) return;
+            }
+            input(step);if (!t.assert_equal(0,native->decode(batch))) return;
+            if (recompose && step<2) continue;
+            auto & output=recompose ? restored_control : control;
+            for (size_t row=0;row<selected.size();++row) {
+                const auto * values=llama_get_logits_ith(native.get(),int32_t((row+1)*width-1));
+                if (!t.assert_true(values!=nullptr)) return;
+                if (recompose && !t.assert_true("native sequence restore preserves uninterrupted logits",
+                        !std::memcmp(values,control[size_t(step)*selected.size()+row].data(),model->vocab.n_tokens()*sizeof(float)))) return;
+                output.emplace_back(values,values+model->vocab.n_tokens());
+            }
+        }
+    }
+    std::vector<llama_context_group_sequence_state> expected;
+    for (bool snapshot : {false,true}) {
+        auto group=llama_context_group::create(*model,cp);
+        if (!t.assert_true(bool(group))) return;
+        auto handles=group->source_handles();std::vector<llama_kv_stream_slot_handle> chosen;
+        std::vector<llama_kv_stream_selection_slot> candidates;
+        for (auto id : selected) {chosen.push_back(handles[id]);candidates.push_back({uint32_t(id),0});}
+        llama_kv_stream_selection selection;
+        if (!t.assert_true(llama_kv_stream_select({cp.n_ctx,selected.size()},candidates,selection)==llama_kv_stream_selection_status::success)) return;
+        input(0);
+        if (!t.assert_true(group->activate(selection,chosen,batch,llama_memory_work_phase::target_prefill,1,1))) return;
+        auto * context=group->context();auto * parent=context->group_parent();auto * scheduler=context->get_sched();
+        std::vector<llama_context_group_checkpoint> saved,later,raw_saved;
+        std::vector<std::vector<uint8_t>> immutable;
+        bool restoring=false;
+        const auto logits=[&](int step) {
+            for (size_t row=0;row<selected.size();++row) {
+                const auto * values=llama_get_logits_ith(group->context(),int32_t((row+1)*width-1));
+                if (!t.assert_true(values!=nullptr)) return false;
+                {
+                    const auto & reference=restoring ? restored_control : control;
+                    const auto & expected=reference[size_t(restoring ? step-2 : step)*selected.size()+row];
+                    const bool exact=!std::memcmp(values,expected.data(),model->vocab.n_tokens()*sizeof(float));
+                    if (!exact) {
+                        double maximum=0;for (size_t i=0;i<expected.size();++i) maximum=std::max(maximum,double(std::abs(values[i]-expected[i])));
+                        t.out << "checkpoint mismatch step=" << step << " slot=" << selected[row] << " restoring=" << restoring << " max_abs=" << maximum << '\n';
+                    }
+                    if (!t.assert_true("snapshot matches native execution with the same restore history exactly",exact)) return false;
+                }
+            }
+            return true;
+        };
+        std::vector<uint32_t> slots;for (auto id : selected) slots.push_back(uint32_t(id));
+        for (int step=0;step<6;++step) {
+            input(step);int result=0;
+            if (snapshot && step==0) {
+                bool attempted=false,accepted=false;
+                std::vector<llama_context_group_checkpoint> untouched(1);untouched[0].slot=UINT32_MAX;
+                dflash_compute_failure probe(context,GGML_STATUS_SUCCESS,SIZE_MAX);
+                probe.before_compute=[&] {
+                    if (probe.calls!=1) return;
+                    attempted=true;accepted=group->snapshot_requests(slots,untouched);
+                };
+                result=group->context()->decode(batch);
+                t.assert_true("an executing group cannot publish a checkpoint",attempted && !accepted && untouched.size()==1 && untouched[0].slot==UINT32_MAX);
+            } else result=group->context()->decode(batch);
+            if (!t.assert_equal(0,result) || !logits(step)) return;
+            if (snapshot && step==1) {
+                std::vector<llama_context_group_checkpoint> untouched(1);untouched[0].slot=UINT32_MAX;
+                t.assert_true(!group->snapshot_requests({},untouched) && untouched.size()==1 && untouched[0].slot==UINT32_MAX);
+                t.assert_true(!group->snapshot_requests({slots.front(),slots.front()},untouched) && untouched[0].slot==UINT32_MAX);
+                t.assert_true(!group->snapshot_requests({configured},untouched) && untouched[0].slot==UINT32_MAX);
+                if (!t.assert_true("idle selected requests snapshot without parking",group->snapshot_requests(slots,saved))) return;
+                if (!t.assert_true(group->snapshot_requests(slots,raw_saved,true))) return;
+                if (!t.assert_equal(selected.size(),saved.size())) return;
+                t.assert_true("snapshot retains active execution and arena",group->context()==context &&
+                    context->group_parent()==parent && context->get_sched()==scheduler && group->parked_payload_bytes()==0);
+                for (size_t row=0;row<saved.size();++row) {
+                    t.assert_equal(slots[row],saved[row].slot);t.assert_equal(size_t(2*width),saved[row].target.tokens);
+                    t.assert_true(saved[row].histories[0].bytes.empty() && saved[row].histories[0].prefix &&
+                        saved[row].cells[0]->get_used()==2*width);
+                    immutable.push_back(saved[row].target.recurrent);
+                    const auto after=group->source_handles()[slots[row]];
+                    t.assert_equal(handles[slots[row]].generation,after.generation);
+                    llama_context_group_checkpoint parked;
+                    t.assert_true("parked-only export still rejects a live group",!group->save_request(slots[row],parked));
+                }
+                if (auto * recurrent=context->get_kv_resources().recurrent) {
+                    auto it=std::find_if(recurrent->r_l.begin(),recurrent->r_l.end(),[](ggml_tensor * tensor) {return tensor!=nullptr;});
+                    if (!t.assert_true(it!=recurrent->r_l.end())) return;
+                    native_state_copy_fault fault((*it)->buffer,false);
+                    t.assert_true("failed export does not publish a partial checkpoint",!group->snapshot_requests(slots,untouched) &&
+                        untouched.size()==1 && untouched[0].slot==UINT32_MAX && fault.calls==2);
+                    t.assert_true(group->context()==context && context->group_parent()==parent);
+                }
+            }
+            if (snapshot && step==3 && !t.assert_true(group->snapshot_requests(slots,later))) return;
+        }
+        std::vector<llama_context_group_sequence_state> final;
+        if (!t.assert_true(group->context()->save_group_sequences(final))) return;
+        if (!snapshot) {expected=std::move(final);continue;}
+        for (size_t row=0;row<final.size();++row) {
+            t.assert_true(final[row].recurrent==expected[row].recurrent && final[row].bounded==expected[row].bounded);
+            std::shared_ptr<llama_kv_stream_logical_cache> cache;
+            if (!t.assert_true(group->source_table()->get(chosen[row],0,cache))) return;
+            t.assert_true(saved[row].target.recurrent==immutable[row] && cache->accepts(saved[row].histories[0]) &&
+                saved[row].cells[0]->get_used()==2*width);
+        }
+        if (!t.assert_true(group->park())) return;
+        {
+            auto invalid=saved.front();
+            invalid.target.full_rows[1]=invalid.target.full_rows[0];
+            t.assert_true("duplicate saved attention rows are rejected",!group->load_request(slots.front(),invalid));
+            invalid=saved.front();invalid.target.full_head=UINT32_MAX;
+            t.assert_true("invalid saved allocation head is rejected",!group->load_request(slots.front(),invalid));
+            invalid=saved.front();invalid.target.full_rows.back()=UINT32_MAX;
+            t.assert_true("out of range saved attention rows are rejected",!group->load_request(slots.front(),invalid));
+        }
+        restoring=true;
+        chosen.clear();candidates.clear();
+        for (size_t row=0;row<slots.size();++row) {
+            if (!t.assert_true(group->load_request(slots[row],saved[row]))) return;
+            chosen.push_back(group->source_handles()[slots[row]]);candidates.push_back({slots[row],2*width});
+            std::shared_ptr<llama_kv_stream_logical_cache> cache;
+            if (!t.assert_true(group->source_table()->get(chosen.back(),0,cache))) return;
+            t.assert_true("restoring a shorter prefix invalidates later checkpoints",!cache->accepts(later[row].histories[0]));
+        }
+        if (!t.assert_true(llama_kv_stream_select({cp.n_ctx,selected.size()},candidates,selection)==llama_kv_stream_selection_status::success)) return;
+        input(2);
+        if (!t.assert_true(group->activate(selection,chosen,batch,llama_memory_work_phase::target_prefill,1,2))) return;
+        t.assert_true(group->context()->group_parent()==parent);
+        std::vector<llama_context_group_sequence_state> restored_states;
+        if (!t.assert_true(group->context()->save_group_sequences(restored_states))) return;
+        std::vector<llama_context_group_checkpoint> raw_restored;
+        if (!t.assert_true(group->snapshot_requests(slots,raw_restored,true))) return;
+        for (size_t row=0;row<slots.size();++row) {
+            t.assert_true("restore preserves all serialized recurrent bytes",restored_states[row].recurrent==saved[row].target.recurrent);
+            t.assert_true("restore preserves bounded cache bytes",restored_states[row].bounded==saved[row].target.bounded);
+            t.assert_true("append and restore preserve the saved host KV prefix",raw_restored[row].histories[0].bytes==raw_saved[row].histories[0].bytes);
+        }
+        for (int step=2;step<6;++step) {
+            input(step);if (!t.assert_equal(0,group->context()->decode(batch)) || !logits(step)) return;
+        }
+    }
+}
+
+static void test_active_dflash_checkpoint(testing & t,llama_model * model,const char * path) {
+    auto mp=llama_model_default_params();mp.n_gpu_layers=999;
+    model_ptr draft(llama_model_load_from_file(path,mp),llama_model_free);
+    if (!t.assert_true(draft && model->arch==LLM_ARCH_QWEN35)) return;
+    auto cp=llama_context_default_params();cp.n_ctx=512;cp.n_batch=cp.n_ubatch=32;cp.n_seq_max=2;
+    cp.kv_unified=true;cp.swa_full=false;cp.n_outputs_max=16;cp.n_outputs_max_per_seq=8;
+    cp.n_rs_seq=7;cp.recurrent_rollback_compact=true;cp.shared_device_memory_bytes=size_t(2096)*1024*1024;
+    cp.type_k=GGML_TYPE_Q8_0;cp.type_v=GGML_TYPE_Q4_0;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cp.n_threads=cp.n_threads_batch=4;
+    auto batch=llama_batch_init(8,0,1);
+    struct release_batch {llama_batch & batch;~release_batch(){llama_batch_free(batch);}} release{batch};
+    const auto input=[&](int step) {
+        batch.n_tokens=8;
+        for (int slot=0;slot<2;++slot) for (int row=0;row<4;++row) {
+            const int i=slot*4+row;batch.token[i]=20+slot*13+step*4+row;batch.pos[i]=step*4+row;
+            batch.n_seq_id[i]=1;batch.seq_id[i][0]=slot;batch.logits[i]=true;
+        }
+    };
+    std::vector<std::vector<float>> control;
+    std::vector<llama_context_group_sequence_state> target_control,draft_control;
+    for (bool snapshot : {false,true}) {
+        auto group=llama_context_group::create(*model,cp);if (!t.assert_true(bool(group))) return;
+        auto child=cp;child.n_rs_seq=0;child.shared_device_memory_bytes=0;child.recurrent_rollback_compact=false;
+        child.ctx_other=group->metadata_context();
+        if (!t.assert_true(group->prepare_dflash(*draft,child,8))) return;
+        common_params_speculative params;params.types={COMMON_SPECULATIVE_TYPE_DRAFT_DFLASH};
+        params.draft.ctx_tgt=group->metadata_context();params.draft.ctx_dft=group->auxiliary_metadata_context();
+        params.draft.n_max=7;params.draft.n_min=0;params.draft.p_min=0;params.draft.backend_sampling=false;
+        common_speculative_ptr spec(common_speculative_init(params,2));if (!t.assert_true(bool(spec))) return;
+        const auto handles=group->source_handles();llama_kv_stream_selection selection;
+        if (!t.assert_true(llama_kv_stream_select({512,2},{{0,0},{1,0}},selection)==llama_kv_stream_selection_status::success)) return;
+        input(0);if (!t.assert_true(group->activate(selection,handles,batch,llama_memory_work_phase::target_prefill,1,1))) return;
+        auto * target=group->context();auto * auxiliary=group->auxiliary_context();auto * parent=target->group_parent();
+        if (!t.assert_true(common_speculative_rebind(spec.get(),target,auxiliary))) return;
+        for (int step=0;step<4;++step) {
+            input(step);
+            common_batch processed(target);
+            for (int row=0;row<batch.n_tokens;++row)
+                processed.add(batch.token[row],batch.pos[row],batch.seq_id[row][0],batch.logits[row]);
+            if (!t.assert_equal(0,target->decode(*processed.get()))) return;
+            for (int slot=0;slot<2;++slot) {
+                const auto * values=llama_get_logits_ith(target,slot*4+3);if (!t.assert_true(values!=nullptr)) return;
+                if (!snapshot) control.emplace_back(values,values+model->vocab.n_tokens());
+                else if (!t.assert_true(!std::memcmp(values,control[size_t(step)*2+slot].data(),model->vocab.n_tokens()*sizeof(float)))) return;
+            }
+            if (!t.assert_true(common_speculative_process(spec.get(),processed))) return;
+            if (snapshot && step==1) {
+                std::vector<llama_context_group_checkpoint> saved;
+                if (!t.assert_true(group->snapshot_requests({1,0},saved))) return;
+                t.assert_true(saved.size()==2 && saved[0].slot==1 && saved[1].slot==0);
+                for (const auto & value : saved)
+                    t.assert_true(value.auxiliary.model==draft.get() && value.target.tokens==8 && value.auxiliary.tokens==8 &&
+                        !value.auxiliary.bounded.empty() && value.histories[0].bytes.empty());
+                t.assert_true(group->context()==target && group->auxiliary_context()==auxiliary && target->group_parent()==parent);
+                std::vector<llama_context_group_checkpoint> untouched(1);untouched[0].slot=UINT32_MAX;
+                {
+                    native_state_copy_fault fault(auxiliary->get_kv_resources().bounded->get_k_storage(0)->buffer,false);
+                    t.assert_true("auxiliary export failure cannot publish target-only snapshots",
+                        !group->snapshot_requests({0,1},untouched) && untouched.size()==1 && untouched[0].slot==UINT32_MAX && fault.calls==2);
+                }
+                if (!t.assert_true(common_speculative_rebind(spec.get(),group->metadata_context(),group->auxiliary_metadata_context()) && group->park())) return;
+                for (const auto & checkpoint : saved)
+                    if (!t.assert_true(group->load_request(checkpoint.slot,checkpoint))) return;
+                if (!t.assert_true(llama_kv_stream_select({512,2},{{0,8},{1,8}},selection)==llama_kv_stream_selection_status::success)) return;
+                input(2);
+                if (!t.assert_true(group->activate(selection,group->source_handles(),batch,llama_memory_work_phase::target_prefill,1,2))) return;
+                target=group->context();auxiliary=group->auxiliary_context();
+                if (!t.assert_true(common_speculative_rebind(spec.get(),target,auxiliary))) return;
+            }
+        }
+        std::vector<llama_context_group_sequence_state> target_state,draft_state;
+        if (!t.assert_true(target->save_group_sequences(target_state) && auxiliary->save_group_sequences(draft_state))) return;
+        if (!snapshot) {target_control=std::move(target_state);draft_control=std::move(draft_state);}
+        else for (size_t i=0;i<target_state.size();++i) {
+            t.assert_true("checkpoint leaves target state identical",target_state[i].recurrent==target_control[i].recurrent);
+            t.assert_true("checkpoint leaves draft state identical",draft_state[i].bounded==draft_control[i].bounded &&
+                draft_state[i].draft_position==draft_control[i].draft_position);
+        }
+        if (!t.assert_true(common_speculative_rebind(spec.get(),group->metadata_context(),group->auxiliary_metadata_context()) && group->park())) return;
+    }
 }
 
 static void test_owned_group_context(testing & t,llama_model * model,uint32_t queries=1,bool managed=false,bool final_output_only=false,bool checkpoint=false,bool relocate=false,bool serialized=false,bool compact=false,bool swap=false) {
@@ -4599,6 +5006,8 @@ static void test_group_n_mtp_exact(testing & t,llama_model * model,uint32_t coun
         if (!execute(target,child)) return;
     }
     oracle.compare();cp.shared_device_memory_bytes=size_t(2048)*1024*1024;
+    cp.recurrent_rollback_compact=compact_rollback_control;
+    cp.recurrent_rollback_auto=auto_rollback_control;
     cp.kv_stream_auxiliary_layers=gemma ? 0 : 1;cp.kv_stream_verify_max=gemma ? depth+1 : 0;
     auto group=llama_context_group::create(*model,cp);
     if (!t.assert_true(group!=nullptr)) return;
@@ -6739,8 +7148,125 @@ static void test_group_dflash_metadata(testing & t,llama_model * model,const cha
     }
 }
 
+static void test_serial_recurrent_switch(testing & t,llama_model * model) {
+    auto cp=llama_context_default_params();cp.n_ctx=8192;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=1;
+    cp.n_rs_seq=3;cp.n_outputs_max=4;cp.n_outputs_max_per_seq=4;cp.type_k=GGML_TYPE_Q8_0;cp.type_v=GGML_TYPE_Q4_0;
+    cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;cp.n_threads=cp.n_threads_batch=4;
+    std::vector<std::vector<float>> reference;const auto vocabulary=model->vocab.n_tokens();
+    std::vector<std::vector<uint8_t>> states;
+    const auto run=[&](llama_context & context,bool compare,bool automatic=false) {
+        auto batch=llama_batch_init(32,0,1);
+        struct cleanup {llama_batch & b;~cleanup(){llama_batch_free(b);}} cleanup{batch};
+        for (int step=0;step<4;++step) {
+            const uint32_t past=step==0 ? 0 : step==1 ? 32 : step==2 ? 34 : 35;
+            batch.n_tokens=step==0 ? 32 : step==2 ? 1 : 4;
+            if (automatic) llama_set_kv_stream_decode(&context,step>0);
+            if (compare && !automatic && step && !t.assert_true(context.set_serial_recurrent_placement(step==1 ?
+                    llama_recurrent_representation::dense_host : step==2 ? llama_recurrent_representation::gdn_fp32 :
+                    llama_recurrent_representation::dense_device))) return;
+            for (int row=0;row<batch.n_tokens;++row) {
+                batch.token[row]=llama_token(100+past+row);batch.pos[row]=past+row;batch.n_seq_id[row]=1;
+                batch.seq_id[row][0]=0;batch.logits[row]=row+1==batch.n_tokens;
+            }
+            if (!t.assert_equal(0,context.decode(batch))) return;
+            const auto * logits=llama_get_logits_ith(&context,-1);
+            if (!t.assert_true(logits!=nullptr)) return;
+            if (compare) {
+                size_t differences=0,first=0;
+                for (size_t i=0;i<vocabulary;++i) if (std::memcmp(logits+i,reference[step].data()+i,sizeof(float))) {
+                    if (!differences) first=i;
+                    ++differences;
+                }
+                if (differences) fprintf(stderr,"serial switch step=%d mismatches=%zu first=%zu actual=%a expected=%a\n",
+                    step,differences,first,double(logits[first]),double(reference[step][first]));
+                t.assert_true("provider switches preserve native logits",differences==0);
+            }
+            else reference.emplace_back(logits,logits+vocabulary);
+            image_writer state;context.get_kv_resources().recurrent->state_write(state,0,0);
+            if (compare) {
+                if (state.bytes!=states[step]) {
+                    size_t different=0,first=0;
+                    for (size_t i=0;i<std::min(state.bytes.size(),states[step].size());++i) if (state.bytes[i]!=states[step][i]) {
+                        if (!different) first=i;
+                        ++different;
+                    }
+                    fprintf(stderr,"serial state step=%d different=%zu first=%zu sizes=%zu/%zu\n",step,different,first,state.bytes.size(),states[step].size());
+                }
+                t.assert_true("provider switches preserve native recurrent bytes",state.bytes==states[step]);
+            }
+            else states.push_back(std::move(state.bytes));
+            if (compare && !automatic && step==0) {
+                llama_recurrent_placement_plan first,second;
+                if (!t.assert_true(context.set_serial_recurrent_placement(llama_recurrent_representation::gdn_fp32,&first))) return;
+                auto * owner=llama_context_compute_memory(&context);
+                const auto revision=owner->graph_binding_revision();
+                if (!t.assert_true(context.set_serial_recurrent_placement(llama_recurrent_representation::gdn_fp32,&second))) return;
+                t.assert_equal("reusing an advisory quote keeps the active executable",revision,owner->graph_binding_revision());
+                t.assert_equal(first.peak_bytes,second.peak_bytes);
+                auto stage=owner->reserve_staging(1048576);
+                if (!t.assert_true(bool(stage))) return;
+                llama_recurrent_placement_plan changed;
+                t.assert_true(context.set_serial_recurrent_placement(llama_recurrent_representation::gdn_fp32,&changed) &&
+                    changed.peak_bytes>=second.peak_bytes+1048576);
+            }
+            if (step==1 && !t.assert_true(llama_memory_seq_rm(context.get_memory(),0,34,-1))) return;
+        }
+    };
+    {llama_context native(*model,cp);run(native,false);}
+    if (!t.assert_equal(size_t(4),reference.size())) return;
+    cp.shared_device_memory_bytes=size_t(3072)*1048576;
+    {
+        llama_context streamed(*model,cp);auto * parent=llama_context_compute_memory(&streamed)->shared_parent();
+        run(streamed,true);
+        t.assert_true(parent==llama_context_compute_memory(&streamed)->shared_parent());
+    }
+    cp.recurrent_rollback_auto=true;
+    for (size_t arena_mib : {size_t(512),size_t(3072)}) {
+        cp.shared_device_memory_bytes=arena_mib*1048576;
+        llama_context automatic(*model,cp);auto * owner=llama_context_compute_memory(&automatic);
+        auto * parent=owner->shared_parent();
+        if (arena_mib==512) t.assert_true("an over-budget migration is rejected before state retirement",
+            !automatic.set_serial_recurrent_placement(llama_recurrent_representation::dense_device));
+        run(automatic,true,true);
+        t.assert_true("automatic placement preserves the one parent allocation",parent==owner->shared_parent());
+        if (arena_mib==512) t.assert_true("automatic serial placement starts when native rollback cannot fit",
+            automatic.get_cparams().recurrent_rollback_ram);
+    }
+}
+
+static void test_serial_recurrent_arena(testing & t,llama_model * model) {
+    auto cp=llama_context_default_params();cp.n_ctx=8192;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=1;
+    cp.n_rs_seq=3;cp.n_outputs_max=4;cp.n_outputs_max_per_seq=4;
+    cp.type_k=GGML_TYPE_Q8_0;cp.type_v=GGML_TYPE_Q4_0;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cp.n_threads=cp.n_threads_batch=4;
+    for (int provider=0;provider<3;++provider) {
+        auto params=cp;params.shared_device_memory_bytes=size_t(2096)*1048576;
+        params.recurrent_rollback_ram=provider==1;params.recurrent_rollback_compact=provider==2;
+        llama_context context(*model,params);
+        auto * recurrent=context.get_kv_resources().recurrent;
+        auto * owner=llama_context_compute_memory(&context);
+        if (!t.assert_true(recurrent && owner && owner->shared_parent())) return;
+        auto * parent=owner->shared_parent();
+        const auto first=uintptr_t(ggml_backend_buffer_get_base(parent));const auto bytes=ggml_backend_buffer_get_size(parent);
+        const auto contained=[&](ggml_tensor * tensor) {
+            if (!tensor) return true;
+            if (!tensor->buffer || !tensor->data) return false;
+            const auto pointer=uintptr_t(tensor->data);
+            return pointer>=first && pointer-first<=bytes && ggml_nbytes(tensor)<=bytes-(pointer-first);
+        };
+        for (auto * tensor : recurrent->r_l) t.assert_true("serial recurrent history is arena-owned",contained(tensor));
+        for (auto * tensor : recurrent->s_l) t.assert_true("serial recurrent matrices are arena-owned",contained(tensor));
+        ggml_backend_buffer_type_t type=nullptr;size_t state_bytes=0;
+        if (!t.assert_true(recurrent->current_storage_requirements(type,state_bytes))) return;
+        llama_context_memory_diagnostics diagnostics;
+        t.assert_true(owner->diagnostics(diagnostics));
+        t.assert_equal(state_bytes,diagnostics.recurrent_state_bytes);
+        t.assert_equal(params.shared_device_memory_bytes,diagnostics.parent_bytes);
+    }
+}
+
 static void test_group_rollback(testing & t,llama_model * model,bool recurrent=false,bool owner_failure=false,
-        uint32_t maximum=3,bool endpoints=false,bool interleave=false) {
+        uint32_t maximum=3,bool endpoints=false,bool interleave=false,bool migrate=false) {
     if (!t.assert_equal(recurrent ? LLM_ARCH_QWEN35 : LLM_ARCH_GEMMA4,model->arch)) return;
     auto cp=llama_context_default_params();
     cp.n_ctx=recurrent ? 512 : 4096;cp.n_batch=cp.n_ubatch=256;cp.n_rs_seq=recurrent ? maximum : 0;cp.n_seq_max=2;cp.kv_unified=true;cp.swa_full=false;
@@ -6785,7 +7311,9 @@ static void test_group_rollback(testing & t,llama_model * model,bool recurrent=f
     const auto native_params=cp;
     const auto check=[&](const control & item) {
         auto cp=native_params;
-        cp.shared_device_memory_bytes=size_t(1024)*1024*1024;cp.kv_stream_verify_max=recurrent ? 0 : maximum+1;
+        cp.shared_device_memory_bytes=size_t(migrate ? 3072 : 1024)*1024*1024;cp.kv_stream_verify_max=recurrent ? 0 : maximum+1;
+        cp.recurrent_rollback_compact=migrate ? item.accepted[0]!=0 : compact_rollback_control;
+        cp.recurrent_rollback_auto=!migrate && auto_rollback_control;
         t.out<<"rollback depth="<<item.depth<<" accepted="<<item.accepted[0]<<','<<item.accepted[1]<<std::endl;
         auto group=llama_context_group::create(*model,cp);if (!t.assert_true(group!=nullptr)) return false;
         llama_set_embeddings_nextn(group->metadata_context(),true,false);
@@ -6794,10 +7322,15 @@ static void test_group_rollback(testing & t,llama_model * model,bool recurrent=f
         input({5,5},{0,0},false);
         if (!t.assert_true(group->activate(selection,group->source_handles(),batch,llama_memory_work_phase::target_prefill,1,1))) return false;
         if (!t.assert_equal(0,group->context()->decode(batch)) || !t.assert_true(group->park())) return false;
+        if (migrate && !t.assert_true(group->set_recurrent_placement(llama_recurrent_representation::dense_host))) return false;
         if (!t.assert_true(llama_kv_stream_select({cp.n_ctx,2},{{0,5},{1,5}},selection)==llama_kv_stream_selection_status::success)) return false;
         input({item.depth+1,item.depth+1},{5,5});
         if (!t.assert_true(group->activate(selection,group->source_handles(),batch,llama_memory_work_phase::target_verify,1,2))) return false;
         auto * context=group->context();
+        if (migrate) {
+            t.assert_true(context->get_kv_resources().recurrent->spill_enabled());
+            t.assert_true(!group->set_recurrent_placement(llama_recurrent_representation::dense_device));
+        }
         t.out<<"rollback phase=verify"<<std::endl;
         if (!t.assert_equal(0,context->decode(batch)) || !compare(*context,item.verify)) return false;
         if (owner_failure) {
@@ -6867,6 +7400,8 @@ static void test_group_rollback(testing & t,llama_model * model,bool recurrent=f
         }
         auto * parent=context->group_parent();
         if (!t.assert_true(group->park())) return false;
+        if (migrate && !t.assert_true(group->set_recurrent_placement(item.accepted[0] ?
+                llama_recurrent_representation::dense_device : llama_recurrent_representation::gdn_fp32))) return false;
         if (!t.assert_true(llama_kv_stream_select({cp.n_ctx,2},{{0,7+item.accepted[0]},{1,7+item.accepted[1]}},selection)==llama_kv_stream_selection_status::success)) return false;
         input({1,1},{7+item.accepted[0],7+item.accepted[1]});
         if (!t.assert_true(group->activate(selection,group->source_handles(),batch,llama_memory_work_phase::target_verify,1,3))) return false;
@@ -7247,9 +7782,14 @@ static void test_target_workload_quote(testing & t,llama_model * model) {
         ggml_backend_dev_backend_reg(ggml_backend_get_device(backend)),"ggml_backend_kv_stream_copy_ops"));
     const auto * copy=get_copy ? get_copy() : nullptr;
     if (!t.assert_true(copy && copy->version>=12 && copy->prepare && copy->free_prepared)) return;
+    const auto first=resources.full->get_layer_ids().front();
+    const auto & hp=model->hparams;
+    ggml_kv_stream_layout page;
+    if (!t.assert_true(ggml_kv_stream_layout_make({cp.type_k,cp.type_v,hp.n_embd_head_k(first),hp.n_embd_head_v(first),
+            hp.n_head_kv(first),256,128},256,page).status==ggml_kv_stream_status::success)) return;
     std::vector<std::shared_ptr<void>> prepared;
     for (size_t slot=0;slot<sources.size();++slot) {
-        auto * bank=copy->prepare(backend,minimum/plan.target.encoded_stage_bytes,true);
+        auto * bank=copy->prepare(backend,minimum/page.bytes,true);
         if (!t.assert_true(bank != nullptr)) return;
         prepared.emplace_back(bank,copy->free_prepared);
     }
@@ -9125,6 +9665,10 @@ static void test_gemma_bounded_cache(testing & t, llama_model * model) {
 }
 
 int main(int argc,char ** argv) {
+    if (std::any_of(argv+1,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--quiet-graphs");}))
+        llama_log_set([](ggml_log_level level,const char * text,void *) {
+            if (level!=GGML_LOG_LEVEL_DEBUG) std::fputs(text,stderr);
+        },nullptr);
     int baseline=0;
     bool exact_options = false, cache_options = false;
     for (int i = 1; i < argc; ++i) {
@@ -9566,6 +10110,8 @@ int main(int argc,char ** argv) {
         target_drift_control = target_drift_control || target_drift_rs_control;
         rollback_probe = rollback_probe || !std::strcmp(argv[i],"--mtp-rs-rollback-probe");
         wide_rollback_control = wide_rollback_control || !std::strcmp(argv[i],"--target-rs-rollback");
+        compact_rollback_control = compact_rollback_control || !std::strcmp(argv[i],"--compact-rollback");
+        auto_rollback_control = auto_rollback_control || !std::strcmp(argv[i],"--auto-rollback");
         vision_mtp_handoff = vision_mtp_handoff || !std::strcmp(argv[i],"--vision-mtp-handoff");
         serial_workspace_growth = serial_workspace_growth || !std::strcmp(argv[i],"--serial-workspace-growth");
     }
@@ -9866,6 +10412,19 @@ int main(int argc,char ** argv) {
         });
         return t.summary();
     }
+    if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--serial-recurrent-switch-only");})) {
+        t.test("Serial_provider_switch_preserves_native_logits_and_parent",[&](testing & t){test_serial_recurrent_switch(t,model.get());});
+        return t.summary();
+    }
+    if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--serial-recurrent-arena-only");})) {
+        t.test("Serial_recurrent_state_has_no_external_device_bank",[&](testing & t) {test_serial_recurrent_arena(t,model.get());});
+        return t.summary();
+    }
+    if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-placement-switch-only");})) {
+        t.test("Drained_provider_switches_preserve_native_prefixes_and_parent",[&](testing & t) {
+            test_group_rollback(t,model.get(),true,false,7,true,false,true);
+        });return t.summary();
+    }
     if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-rollback-owner-failure-only");})) {
         t.test("Failed_hybrid_rollback_closes_admission_before_reconstruction",[&](testing & t) {test_group_rollback(t,model.get(),true,true);});
         return t.summary();
@@ -9904,6 +10463,40 @@ int main(int argc,char ** argv) {
     }
     if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-checkpoint-swap-only");})) {
         t.test("Swapped_group_histories_match_native_checkpoints_with_the_same_destination_column_order",[&](testing & t) {test_owned_group_context(t,model.get(),1,true,false,true,false,false,false,true);});
+        return t.summary();
+    }
+    if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-park-continuation-only");})) {
+        for (bool floating : {false,true}) t.test("Existing_group_park_restore_matches_native_"+std::to_string(floating),[&](testing & t) {
+            test_group_park_continuation(t,model.get(),floating);
+        });
+        return t.summary();
+    }
+    for (int i=3;i+1<argc;++i) if (!std::strcmp(argv[i],"--group-active-dflash-checkpoint")) {
+        t.test("Active_checkpoint_preserves_target_and_draft_and_rejects_partial_export",[&](testing & t) {test_active_dflash_checkpoint(t,model.get(),argv[i+1]);});
+        return t.summary();
+    }
+    if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-prefill-reuse-only");})) {
+        for (uint32_t count=1;count<=4;++count) {
+            std::vector<llama_seq_id> selected;for (uint32_t i=0;i<count;++i) selected.push_back(llama_seq_id(i));
+            t.test("Variable_prefill_reuses_"+std::to_string(count)+"_selected_sources",[&](testing & t) {
+                test_group_prefill_reuse(t,model.get(),std::max(2u,count),selected);
+            });
+        }
+        t.test("Variable_prefill_preserves_sparse_source_ordinals",[&](testing & t) {test_group_prefill_reuse(t,model.get(),4,{1,3});});
+        return t.summary();
+    }
+    if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-active-checkpoint-only") || !std::strcmp(arg,"--group-active-checkpoint-f16");})) {
+        if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-active-checkpoint-f16");})) test_cache_k=test_cache_v=GGML_TYPE_F16;
+        const int compact=model->arch==LLM_ARCH_QWEN35 ? 1 : 0;
+        for (uint32_t count=1;count<=4;++count) {
+            std::vector<llama_seq_id> selected;for (uint32_t i=0;i<count;++i) selected.push_back(llama_seq_id(i));
+            t.test("Active_checkpoint_retains_"+std::to_string(count)+"_selected_sources",[&](testing & t) {
+                test_active_group_checkpoint(t,model.get(),std::max(2u,count),selected,compact);
+            });
+        }
+        t.test("Active_checkpoint_preserves_sparse_source_ordinals",[&](testing & t) {test_active_group_checkpoint(t,model.get(),4,{1,3},compact);});
+        if (compact) for (int placement : {2,3}) t.test("Active_checkpoint_preserves_recurrent_provider_"+std::to_string(placement),
+            [&](testing & t) {test_active_group_checkpoint(t,model.get(),4,{1,3},placement);});
         return t.summary();
     }
     if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-checkpoint-prefix-only");})) {

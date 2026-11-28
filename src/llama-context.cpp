@@ -44,9 +44,9 @@ static void llama_log_memory_phase(const llama_context_memory * memory) {
     llama_context_memory_diagnostics d;
     if (!memory || !memory->diagnostics(d)) return;
     const char * phase = d.kv_device_suspended ? "suspended" : d.phase == llama_memory_text_phase::decode ? "decode" : "prefill";
-    LLAMA_LOG_WARN("memory_phase: phase=%s parent=%zu compute=%zu kv_pool=%zu writer=%zu attention=%zu persistent_kv=%zu publication_stage=%zu unused=%zu reclaimed_compute=%zu capture=external transition_us=%" PRIu64 " arena_gen=%" PRIu64 " kv_revision=%" PRIu64 " resident_pages=%u ring_slots=%u active_pages=%u streaming=%d last_h2d_bytes=%zu last_h2d_calls=%zu copy_ms=%.3f elapsed_ms=%.3f\n",
+    LLAMA_LOG_WARN("memory_phase: phase=%s parent=%zu compute=%zu kv_pool=%zu writer=%zu attention=%zu persistent_kv=%zu publication_stage=%zu recurrent_state=%zu unused=%zu reclaimed_compute=%zu capture=external transition_us=%" PRIu64 " arena_gen=%" PRIu64 " kv_revision=%" PRIu64 " resident_pages=%u ring_slots=%u active_pages=%u streaming=%d last_h2d_bytes=%zu last_h2d_calls=%zu copy_ms=%.3f elapsed_ms=%.3f\n",
         phase,d.parent_bytes,d.workspace_bytes,d.kv_pool_bytes,d.kv_writer_bytes,
-        d.kv_attention_bytes,d.persistent_cache_bytes,d.publication_stage_bytes,d.unused_bytes,d.reclaimed_workspace_bytes,
+        d.kv_attention_bytes,d.persistent_cache_bytes,d.publication_stage_bytes,d.recurrent_state_bytes,d.unused_bytes,d.reclaimed_workspace_bytes,
         d.last_transition_us,d.arena_generation,d.layout_revision,
         d.resident_pages_per_layer,d.ring_slots,d.active_pages,
         int(d.streaming_active),d.last_copy_bytes,d.last_copy_calls,
@@ -493,12 +493,12 @@ llama_context::llama_context(const llama_model & model, llama_context_params par
     llama_context(model, params, serial_prediction_rows, serial_image_inputs, llama_context_mode::execution) {}
 
 llama_context::llama_context(const llama_model & model,llama_context_params params,
-        const std::vector<llama_seq_id> & selected) :
-    llama_context(model,params,0,false,llama_context_mode::group_initialization,selected) {}
+        const std::vector<llama_seq_id> & selected,const llama_context * prepared) :
+    llama_context(model,params,0,false,llama_context_mode::group_initialization,selected,prepared) {}
 
 llama_context::llama_context(const llama_model & model,llama_context_params params,
-        const std::vector<llama_seq_id> & selected,uint32_t prediction_rows) :
-    llama_context(model,params,prediction_rows,false,llama_context_mode::group_initialization,selected) {}
+        const std::vector<llama_seq_id> & selected,uint32_t prediction_rows,const llama_context * prepared) :
+    llama_context(model,params,prediction_rows,false,llama_context_mode::group_initialization,selected,prepared) {}
 
 bool llama_context::group_submission_allowed() const noexcept {
     return group_execution && !group_initializing && !group_execution->failed && group_execution->admission!=0;
@@ -719,7 +719,7 @@ llama_context::llama_context(
         const llama_model & model,
               llama_context_params params,
               uint32_t serial_prediction_rows, bool serial_image_inputs, llama_context_mode mode,
-        const std::vector<llama_seq_id> & selected) :
+        const std::vector<llama_seq_id> & selected,const llama_context * prepared) :
     model(model),
     cvec(std::make_unique<llama_adapter_cvec>()),
     loras(std::make_unique<llama_adapter_loras>()),
@@ -964,6 +964,19 @@ llama_context::llama_context(
     cparams.kv_stream_auxiliary_layers = params.kv_stream_auxiliary_layers;
     cparams.kv_stream_verify_max = params.kv_stream_verify_max;
     cparams.recurrent_rollback_ram = params.recurrent_rollback_ram;
+    cparams.recurrent_rollback_compact = params.recurrent_rollback_compact;
+    cparams.recurrent_rollback_auto = params.recurrent_rollback_auto;
+    if (params.recurrent_rollback_ram && params.recurrent_rollback_compact)
+        throw std::runtime_error("recurrent RAM and compact rollback policies are mutually exclusive");
+    if (params.recurrent_rollback_auto && (params.recurrent_rollback_ram || params.recurrent_rollback_compact))
+        throw std::runtime_error("automatic recurrent placement conflicts with explicit placement");
+    if (params.recurrent_rollback_auto && std::getenv("LLAMA_RS_HOST_SPILL") &&
+            std::strcmp(std::getenv("LLAMA_RS_HOST_SPILL"),"1")==0)
+        throw std::runtime_error("automatic recurrent placement conflicts with LLAMA_RS_HOST_SPILL; use the explicit RAM option");
+    // Start with the smallest device bank. The first safe text boundary selects a complete plan.
+    if (params.recurrent_rollback_auto && !group_initializing && cparams.n_rs_seq &&
+            cparams.shared_device_memory_bytes && cparams.n_seq_max==1 && params.ctx_type==LLAMA_CONTEXT_TYPE_DEFAULT)
+        cparams.recurrent_rollback_ram=true;
     if (cparams.kv_stream_verify_max && (!cparams.kv_streaming() || model.arch != LLM_ARCH_GEMMA4 ||
             params.ctx_type != LLAMA_CONTEXT_TYPE_DEFAULT || params.ctx_other || (!group_initializing && cparams.n_seq_max != 1) ||
             cparams.kv_stream_verify_max > 4 || cparams.kv_stream_verify_max > cparams.n_ubatch)) {
@@ -1205,33 +1218,40 @@ llama_context::llama_context(
     }
 
     if (!hparams.vocab_only) {
-        // GPU backends
-        for (const auto & dev : model.devices) {
-            ggml_backend_t backend = ggml_backend_dev_init(dev.dev, nullptr);
-            if (backend == nullptr) {
-                throw std::runtime_error(format("failed to initialize %s backend", ggml_backend_dev_name(dev.dev)));
-            }
-            backends.emplace_back(backend);
-        }
-
-        // add ACCEL backends (such as BLAS)
-        for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
-            ggml_backend_dev_t dev = ggml_backend_dev_get(i);
-            if (ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_ACCEL) {
-                ggml_backend_t backend = ggml_backend_dev_init(dev, nullptr);
+        if (prepared) {
+            if (!group_initializing || &prepared->model!=&model || !prepared->group_initializing ||
+                    prepared->group_execution || prepared->backends.empty())
+                throw std::runtime_error("selected backends require a compatible metadata owner");
+            backends=prepared->backends;backend_cpu=prepared->backend_cpu;
+        } else {
+            // GPU backends
+            for (const auto & dev : model.devices) {
+                ggml_backend_t backend = ggml_backend_dev_init(dev.dev, nullptr);
                 if (backend == nullptr) {
-                    throw std::runtime_error(format("failed to initialize %s backend", ggml_backend_dev_name(dev)));
+                    throw std::runtime_error(format("failed to initialize %s backend", ggml_backend_dev_name(dev.dev)));
                 }
-                backends.emplace_back(backend);
+                backends.emplace_back(backend,ggml_backend_free);
             }
-        }
 
-        // add CPU backend
-        backend_cpu = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_CPU, nullptr);
-        if (backend_cpu == nullptr) {
-            throw std::runtime_error("failed to initialize CPU backend");
+            // add ACCEL backends (such as BLAS)
+            for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+                ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+                if (ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_ACCEL) {
+                    ggml_backend_t backend = ggml_backend_dev_init(dev, nullptr);
+                    if (backend == nullptr) {
+                        throw std::runtime_error(format("failed to initialize %s backend", ggml_backend_dev_name(dev)));
+                    }
+                    backends.emplace_back(backend,ggml_backend_free);
+                }
+            }
+
+            // add CPU backend
+            backend_cpu = ggml_backend_init_by_type(GGML_BACKEND_DEVICE_TYPE_CPU, nullptr);
+            if (backend_cpu == nullptr) {
+                throw std::runtime_error("failed to initialize CPU backend");
+            }
+            backends.emplace_back(backend_cpu,ggml_backend_free);
         }
-        backends.emplace_back(backend_cpu);
 
         // create a list of the set_n_threads functions in the backends
         for (auto & backend : backends) {
@@ -1283,6 +1303,7 @@ llama_context::llama_context(
             params_mem.kv_stream_selected_sequences.clear();
         }
         params_mem.kv_stream_rs_rollback=cparams.recurrent_rollback_ram && cparams.n_rs_seq!=0;
+        params_mem.kv_stream_rs_compact=cparams.recurrent_rollback_compact && cparams.kv_streaming() && cparams.n_rs_seq!=0;
         if (model.arch == LLM_ARCH_GEMMA4 && cparams.shared_device_memory_bytes) {
             if (params.swa_full) throw std::runtime_error("Gemma arena streaming requires bounded SWA storage (swa_full=false)");
             params_mem.defer_bounded_cache=true;
@@ -1435,6 +1456,18 @@ llama_context::llama_context(
 
         sched_reserve();
 
+        if (group_initializing && !prepared) {
+            if (cparams.serial_block_rows) {
+                std::vector<size_t> prefill(backend_ptrs.size());
+                const uint32_t width=std::min(cparams.n_ctx,cparams.n_ubatch);
+                auto full=memory->init_full();
+                if (!full || !graph_reserve(width,1,std::min(width,cparams.n_outputs_max),full.get(),true,prefill.data()))
+                    throw std::runtime_error("failed to measure draft prefill library requirements");
+            }
+            if (!ggml_backend_sched_prepare_operator_libraries(sched.get()))
+                throw std::runtime_error("failed to initialize selected native libraries before arena allocation");
+        }
+
         if (!cparams.flash_attn) {
             if (ggml_is_quantized(params.type_v)) {
                 throw std::runtime_error("quantized V cache was requested, but this requires Flash Attention");
@@ -1457,6 +1490,14 @@ llama_context::~llama_context() {
     // wait for any pending asynchronous copies into the output buffers before they are freed
     synchronize();
     if (cparams.kv_shared_read) finish_shared_kv_read();
+    if (!group_initializing && !measurement_only && cparams.n_seq_max==1 && kv_resources.recurrent &&
+            std::getenv("LLAMA_ROLLBACK_PROFILE") && std::strcmp(std::getenv("LLAMA_ROLLBACK_PROFILE"),"1")==0) {
+        const auto & recurrent=*kv_resources.recurrent;
+        const auto * bank=recurrent.spill_bank();
+        const auto transfers=bank ? bank->transfer_stats() : llama_recurrent_transfer_stats{};
+        LLAMA_LOG_INFO("rollback serial state profile: host_d2h_bytes=%zu host_h2d_bytes=%zu replay_calls=%" PRIu64 " replay_prefix_rows=%" PRIu64 " replay_ms=%.3f\n",
+            transfers.d2h_bytes,transfers.h2d_bytes,recurrent.compact_replay_calls,recurrent.compact_replay_rows,recurrent.compact_replay_ms);
+    }
 
     // when training, ggml_opt allocates extra buffers through the scheduler, so the sizes no longer match the expectation
     if (!no_alloc() && !opt_ctx) {
@@ -1489,7 +1530,9 @@ llama_context::~llama_context() {
     if (kv_resources.full && kv_resources.full->get_group_model()) kv_resources.full->get_group_model()->unbind();
     group_execution.reset();
     compute_memory.reset();
-    if (serial_cache || publication_stage) { memory.reset(); serial_cache.reset(); publication_stage.reset(); }
+    if (serial_cache || publication_stage || recurrent_storage) {
+        memory.reset();serial_cache.reset();publication_stage.reset();recurrent_storage.reset();
+    }
     sched.reset();
     compute_arenas.clear();
 }
@@ -1609,12 +1652,14 @@ bool llama_context::prepare_compute_arenas(
     if (!llama_compute_workspace_plan_make(backend_buft, measurements, n_phases, plan)) {
         return false;
     }
+    if (!group_execution && cparams.shared_device_memory_bytes && cparams.n_seq_max==1)
+        serial_recurrent_workspace_plan=plan;
     // A sampler can change the child's graph footprint after construction. Its graphs are retired before measurement.
     if (compute_memory && cparams.kv_shared_read && compute_memory->borrows_serial_parent() &&
             !compute_memory->covers_workspace(plan)) {
         compute_memory.reset();
     }
-    if (compute_memory && (serial_cache || publication_stage || compute_memory->has_bounded_cache() ||
+    if (compute_memory && (serial_cache || publication_stage || recurrent_storage || compute_memory->has_bounded_cache() ||
             (cparams.kv_shared_read && compute_memory->borrows_serial_parent()))) {
         if (!compute_memory->covers_workspace(plan) && !compute_memory->grow_workspace(plan)) return false;
         compute_memory_graph_revision=compute_memory->graph_binding_revision();
@@ -1634,7 +1679,7 @@ bool llama_context::prepare_compute_arenas(
         llama_context_memory_create_result admission;
         compute_memory = llama_context_memory::create(
             sched.get(),backend_ptrs,plan,stream,serial_parent,false,{},0,&admission);
-        if (!compute_memory && serial_parent && !cparams.serial_block_rows && !cparams.kv_shared_read &&
+        if (!compute_memory && serial_parent && !source->recurrent_storage && !cparams.serial_block_rows && !cparams.kv_shared_read &&
                 admission.status == llama_context_memory_create_status::insufficient_budget) {
             // Keep separate scratch if the shared budget cannot hold the draft graph and live KV scratch.
             LLAMA_LOG_WARN("%s: MTP graph exceeds shared arena quota: available=%zu required=%zu additional=%zu bytes; trying a separate workspace\n",
@@ -1653,6 +1698,32 @@ bool llama_context::prepare_compute_arenas(
                 llama_context_memory_create_status_name(admission.status) + "; required=" +
                 std::to_string(admission.required_bytes) + ", available=" + std::to_string(admission.available_bytes) +
                 ", additional=" + std::to_string(admission.additional_bytes) + " bytes");
+        }
+        if (compute_memory && kv_resources.recurrent && kv_resources.recurrent->current_storage_pending() &&
+                cparams.shared_device_memory_bytes && !recurrent_storage) {
+            auto * recurrent=kv_resources.recurrent;
+            ggml_backend_buffer_type_t type=nullptr;size_t bytes=0;
+            if (!recurrent->current_storage_requirements(type,bytes) || type!=ggml_backend_buffer_get_type(compute_memory->shared_parent()))
+                throw std::runtime_error("invalid serial recurrent allocation quote");
+            llama_context_memory_create_result state_admission;
+            auto loan=compute_memory->reserve_recurrent_state(bytes,&state_admission);
+            if (!loan) throw std::runtime_error(std::string("serial recurrent state does not fit the declared arena: ")+
+                llama_context_memory_create_status_name(state_admission.status)+"; required="+std::to_string(state_admission.required_bytes)+
+                ", available="+std::to_string(state_admission.available_bytes)+", additional="+std::to_string(state_admission.additional_bytes)+" bytes");
+            if (!compute_memory->retire_graph()) throw std::runtime_error("failed to retire serial recurrent reservation graphs");
+            ggml_backend_sched_reset(sched.get());
+            if (gf_res_reserve) gf_res_reserve->reset();
+            if (!recurrent->bind_current_storage(loan->lease())) throw std::runtime_error("failed to bind serial recurrent state");
+            recurrent_storage=std::move(loan);
+            size_t staging=0;ggml_backend_buffer_type_t stage_type=nullptr;
+            if (recurrent->spill_enabled() && recurrent->spill_stage_requirements(stage_type,staging)) {
+                auto publication=compute_memory->reserve_staging(staging);
+                if (!publication || !recurrent->bind_spill_stage(publication->lease()))
+                    throw std::runtime_error("serial recurrent publication staging does not fit the arena");
+                publication_stage=std::move(publication);
+            }
+            recurrent->clear(true);
+            if (!compute_memory->prepare_serial_target()) throw std::runtime_error("failed to recapture arena-owned recurrent state");
         }
         if (compute_memory && kv_resources.bounded && kv_resources.bounded->bounded_storage_pending()) {
             auto * local=kv_resources.bounded;
@@ -1716,7 +1787,7 @@ void llama_context::sched_reserve() {
 
     synchronize();
     release_kv_workspaces(false);
-    const bool keep_parent=compute_memory && (serial_cache || publication_stage || compute_memory->has_bounded_cache() ||
+    const bool keep_parent=compute_memory && (serial_cache || publication_stage || recurrent_storage || compute_memory->has_bounded_cache() ||
         (cparams.kv_shared_read && compute_memory->borrows_serial_parent()));
     if (keep_parent) {
         if (!compute_memory->retire_graph()) throw std::runtime_error("failed to retire serial arena graph");
@@ -1758,6 +1829,12 @@ void llama_context::sched_reserve() {
     gf_res_prev_active = nullptr;
 
     if (!keep_parent) sched.reset(ggml_backend_sched_new(backend_ptrs.data(), backend_buft.data(), backend_ptrs.size(), max_nodes, cparams.pipeline_parallel, cparams.op_offload));
+    const bool bounded_operators=cparams.shared_device_memory_bytes || group_initializing || measurement_only ||
+        (serial_target_ctx && serial_target_ctx->cparams.shared_device_memory_bytes) ||
+        (mtp_target_ctx && mtp_target_ctx->cparams.shared_device_memory_bytes);
+    if (bounded_operators &&
+            !ggml_backend_sched_set_operator_workspace(sched.get()))
+        throw std::runtime_error("shared arena requires bounded native operator workspaces");
     ggml_backend_sched_set_copy_callback(sched.get(), sched_copy_experts, this);
 
     llama_memory_context_ptr mctx;
@@ -1811,6 +1888,16 @@ void llama_context::sched_reserve() {
             n_seqs, n_seqs, n_seqs, mctx.get(), true,
             measurements.data() + backend_ptrs.size());
         if (!gf_pp || !gf_tg) return false;
+        if (cparams.serial_block_rows) {
+            const uint32_t width=std::min(cparams.n_ctx,cparams.n_ubatch);
+            if (width>n_tokens) {
+                std::vector<size_t> prefill(backend_ptrs.size());
+                cparams.kv_stream_decode=false;cparams.mtp_span_attention=false;
+                if (!graph_reserve(width,1,std::min(width,cparams.n_outputs_max),mctx.get(),true,prefill.data())) return false;
+                for (size_t i=0;i<prefill.size();++i) measurements[i]=std::max(measurements[i],prefill[i]);
+                cparams.kv_stream_decode=cparams.kv_streaming();cparams.mtp_span_attention=cparams.mtp_publish_host;
+            }
+        }
         if (n_seqs_pp != n_seqs) {
             std::vector<size_t> single(backend_ptrs.size());
             cparams.kv_stream_decode = false;
@@ -1900,7 +1987,8 @@ void llama_context::sched_reserve() {
                         std::max(verify_one[i], verify_all[i]));
             }
         }
-        return prepare_compute_arenas(measurements, 2);
+        return (!bounded_operators || ggml_backend_sched_prepare_operator_libraries(sched.get())) &&
+            prepare_compute_arenas(measurements, 2);
     };
 
     if (!no_alloc() && !prepare_arenas()) {
@@ -1920,6 +2008,9 @@ void llama_context::sched_reserve() {
                 sched.reset();
                 compute_arenas.clear();
                 sched.reset(ggml_backend_sched_new(backend_ptrs.data(), backend_buft.data(), backend_ptrs.size(), max_nodes, false, cparams.op_offload));
+                if (bounded_operators &&
+                        !ggml_backend_sched_set_operator_workspace(sched.get()))
+                    throw std::runtime_error("shared arena requires bounded native operator workspaces");
                 ggml_backend_sched_set_copy_callback(sched.get(), sched_copy_experts, this);
                 if (no_alloc() || prepare_arenas()) {
                     gf = graph_reserve(n_tokens, n_seqs, n_outputs_pp, mctx.get());
@@ -2837,6 +2928,9 @@ bool llama_context::publish_mtp_kv(const llama_ubatch & ubatch, const llm_graph_
 llm_graph_result * llama_context::process_ubatch(
         const llama_ubatch & ubatch, llm_graph_type gtype, llama_memory_context_i * mctx,
         llama_memory_text_phase phase, ggml_status & ret) {
+    const bool placement_measure=placement_expected_ms>0 && phase==llama_memory_text_phase::decode &&
+        gtype==LLM_GRAPH_TYPE_DEFAULT && ubatch.n_seq_tokens>1;
+    const int64_t placement_start=placement_measure ? ggml_time_us() : 0;
     llama_memory_recurrent * rs_spill = nullptr;
     if (model.arch == LLM_ARCH_QWEN35 && cparams.n_rs_seq && gtype == LLM_GRAPH_TYPE_DEFAULT && memory) {
         rs_spill = kv_resources.recurrent;
@@ -2938,11 +3032,14 @@ llm_graph_result * llama_context::process_ubatch(
             }
             return true;
         };
-        bool isolated=group_restore || (compute_memory && restore_target->compute_memory &&
-            disjoint(restore_target->compute_memory->shared_parent()));
-        if (!group_restore && compute_memory) for (auto * lease : compute_memory->workspace_leases())
-            isolated=isolated && lease && disjoint(ggml_backend_memory_lease_buffer(lease));
-        // Group state has its own persistent lease; serial state is outside the draft arena.
+        bool isolated=group_restore || (compute_memory && restore_target->compute_memory);
+        if (!group_restore && compute_memory) {
+            isolated=isolated && !compute_memory->workspace_leases().empty();
+            for (auto * lease : compute_memory->workspace_leases())
+                isolated=isolated && lease && disjoint(ggml_backend_memory_lease_buffer(lease));
+            if (serial_cache) isolated=isolated && disjoint(ggml_backend_memory_lease_buffer(serial_cache->lease()));
+        }
+        // Both paths retain recurrent destinations outside every active draft view.
         if (isolated) restore_target->synchronize();
         if (!isolated) {
             LLAMA_LOG_ERROR("%s: target recurrent restore overlaps draft storage\n",__func__);
@@ -3040,6 +3137,25 @@ llm_graph_result * llama_context::process_ubatch(
         return nullptr;
     }
 
+    struct compact_capture_guard {
+        llama_memory_recurrent * owner;
+        uint64_t generation=0;
+        ~compact_capture_guard() {if (generation) owner->cancel_compact_capture();}
+    } compact_capture{rs_spill};
+    if (rs_spill && rs_spill->compact_enabled()) {
+        ggml_backend_t execution=nullptr;
+        for (auto * tensor : rs_spill->r_l) if (tensor) {
+            auto * device=ggml_backend_buft_get_device(ggml_backend_buffer_get_type(tensor->buffer));
+            for (auto & backend : backends) if (ggml_backend_get_device(backend.get())==device) execution=backend.get();
+            break;
+        }
+        compact_capture.generation=rs_spill->begin_compact_capture(execution,ubatch,phase==llama_memory_text_phase::prefill);
+        if (!compact_capture.generation) {
+            LLAMA_LOG_ERROR("%s: compact recurrent transaction rejected\n",__func__);
+            ret=GGML_STATUS_FAILED;return nullptr;
+        }
+    }
+
     // set the input data for the input tensors
     {
         //const auto t_start_us = ggml_time_us();
@@ -3111,9 +3227,26 @@ llm_graph_result * llama_context::process_ubatch(
     if (cparams.kv_shared_read && !finish_shared_kv_read()) {
         ret=GGML_STATUS_FAILED; return nullptr;
     }
+    if (compact_capture.generation && !rs_spill->finish_compact_capture(
+            ubatch,res->get_recurrent_checkpoints(),compact_capture.generation)) {
+        LLAMA_LOG_ERROR("%s: compact recurrent publication failed\n",__func__);
+        ret=GGML_STATUS_FAILED;return nullptr;
+    }
+    compact_capture.generation=0;
     spill_capture.active=false;
     streaming.completed = true;
     ret = GGML_STATUS_SUCCESS;
+
+    if (stream && std::getenv("LLAMA_ROLLBACK_PROFILE") && std::strcmp(std::getenv("LLAMA_ROLLBACK_PROFILE"),"1")==0) {
+        const auto stats=stream->sequence_stats(llama_kv_stream_access_role::append);
+        LLAMA_LOG_INFO("rollback serial KV profile: decode=%d rows=%u h2d_bytes=%zu h2d_calls=%zu reused_bytes=%zu\n",
+            phase==llama_memory_text_phase::decode,ubatch.n_tokens,stats.copy_bytes,stats.copy_calls,stats.reused_bytes);
+    }
+
+    if (placement_measure) {
+        placement_elapsed_ms+=double(ggml_time_us()-placement_start)/1000;
+        ++placement_steps;
+    }
 
     return res;
 }
@@ -3564,6 +3697,12 @@ int llama_context::decode(const llama_batch_ext & batch_inp) {
             !compute_memory->borrows_serial_parent() &&
             !compute_memory->prepare_serial_target()) {
         LLAMA_LOG_ERROR("%s: failed to hand off shared graph scratch to target\n", __func__);
+        return -2;
+    }
+    if (!group_execution && cparams.recurrent_rollback_auto && recurrent_storage &&
+            (serial_placement_phase!=text_phase || !kv_resources.full->get_kv_stream()->tokens()) &&
+            !choose_serial_recurrent_placement(text_phase)) {
+        LLAMA_LOG_ERROR("%s: no admitted serial recurrent placement\n",__func__);
         return -2;
     }
     if (compute_memory && (cparams.mtp_publish_host || cparams.serial_block_rows || cparams.kv_shared_read) && compute_memory->borrows_serial_parent() &&
@@ -4959,7 +5098,9 @@ bool llama_context::measure_target_workload(const llama_batch & input,
         if (!llama_kv_stream_writer::requirements(next.buffer_type,shape,cparams.n_ubatch,next.writer_bytes)) return false;
         ggml_kv_stream_layout encoded;
         if (ggml_kv_stream_layout_make(shape,256,encoded).status!=ggml_kv_stream_status::success) return false;
-        next.encoded_stage_bytes=encoded.bytes;
+        const size_t stage_tiles=cparams.n_seq_max>1 ? std::max(size_t(1),std::min(size_t(64),size_t(16)*1024*1024/encoded.bytes)) : 1;
+        if (encoded.bytes>SIZE_MAX/stage_tiles) return false;
+        next.encoded_stage_bytes=encoded.bytes*stage_tiles;
         llama_kv_stream_policy_config policy;
         policy.shape=shape; policy.capabilities=ops->capabilities(backend,shape.type_k,shape.type_v);
         policy.layers=uint32_t(layers.size());
@@ -5218,7 +5359,7 @@ bool llama_context::measure_workspace_impl(const llama_ubatch * native_batch, ui
                     ggml_kv_stream_status::success;
             },
             [](void *,ggml_backend_t,ggml_tensor *) {return GGML_STATUS_FAILED;},
-            [](void *) {return true;},[](void *) {},[](void *) {}};
+            [](void *) {return true;},[](void *) {},[](void *) {},true};
         const ggml_backend_execution_io io{&owner,
             [](void *,const ggml_tensor *,void *,size_t,size_t) {return false;},
             [](void *,const ggml_tensor *,const void *,size_t,size_t) {return false;},
@@ -5287,6 +5428,10 @@ ggml_cgraph * llama_context::graph_reserve(
         ggml_backend_sched_ptr temporary(ggml_backend_sched_new(backend_ptrs.data(),backend_buft.data(),
             backend_ptrs.size(),size_t(gf_res_reserve->get_max_nodes()),cparams.pipeline_parallel,cparams.op_offload));
         if (!temporary) return nullptr;
+        if ((cparams.shared_device_memory_bytes || group_initializing || measurement_only ||
+                (serial_target_ctx && serial_target_ctx->cparams.shared_device_memory_bytes) ||
+                (mtp_target_ctx && mtp_target_ctx->cparams.shared_device_memory_bytes)) &&
+                !ggml_backend_sched_set_operator_workspace(temporary.get())) return nullptr;
         ggml_backend_sched_set_copy_callback(temporary.get(),sched_copy_experts,this);
         measuring.saved=std::move(sched);
         sched=std::move(temporary);
@@ -5299,6 +5444,7 @@ ggml_cgraph * llama_context::graph_reserve(
     if (split_only) {
         if (sizes) {
             ggml_backend_sched_reserve_size(sched.get(), gf, sizes);
+            for (size_t i=0;i<backend_ptrs.size();++i) if (sizes[i]==SIZE_MAX) return nullptr;
         } else {
             ggml_backend_sched_split_graph(sched.get(), gf);
         }
@@ -5575,11 +5721,14 @@ private:
 class llama_io_write_host : public llama_io_write_i {
 public:
     llama_io_write_host(
-            uint8_t * p, size_t len) : ptr(p), buf_size(len) {}
+            uint8_t * p, size_t len,bool flush_on_destroy=true) : ptr(p), buf_size(len),flush_on_destroy(flush_on_destroy) {}
 
-    ~llama_io_write_host() {
+    ~llama_io_write_host() { if (flush_on_destroy) flush(); }
+
+    void flush() {
         // TODO: add backend support to batch tensor_get? or some other way to speed this up
-        for (const auto & winfo : winfos) {
+        auto pending=std::move(winfos);winfos.clear();
+        for (const auto & winfo : pending) {
             ggml_backend_tensor_get(winfo.tensor, winfo.ptr, winfo.offset, winfo.size);
         }
     }
@@ -5615,6 +5764,7 @@ private:
     uint8_t * ptr;
     size_t buf_size = 0;
     size_t size_written = 0;
+    bool flush_on_destroy;
 
     struct write_info {
         ggml_tensor * tensor;
@@ -6712,6 +6862,8 @@ llama_context_params llama_context_default_params() {
         /*.kv_stream_auxiliary_layers   =*/ 0,
         /*.kv_stream_verify_max         =*/ 0,
         /*.recurrent_rollback_ram        =*/ false,
+        /*.recurrent_rollback_compact    =*/ false,
+        /*.recurrent_rollback_auto       =*/ false,
     };
 
     return result;
@@ -7518,6 +7670,234 @@ llama_context * llama_get_ctx_other(struct llama_context * ctx) {
     return ctx->get_cparams().ctx_other;
 }
 
+bool llama_context::serial_recurrent_cost(const serial_recurrent_quote & quote,const llama_memory_recurrent & current,
+        llama_memory_text_phase phase,llama_recurrent_placement_plan & output,
+        const llama_compute_workspace_plan * current_workspace) const {
+    if (!quote.supported || !compute_memory || !kv_resources.full) return false;
+    const auto * stream=kv_resources.full->get_kv_stream();
+    if (!stream || !stream->complete()) return false;
+    llama_context_memory_create_result admission;size_t pool_bytes=0;
+    const auto admitted=compute_memory->quote_recurrent_state(quote.state_bytes,quote.publication_bytes,
+        current_workspace ? *current_workspace : quote.workspace,phase,admission,pool_bytes);
+    llama_recurrent_placement_plan cost;cost.representation=quote.representation;cost.peak_bytes=admission.required_bytes;
+    if (!admitted && admission.status!=llama_context_memory_create_status::insufficient_budget)
+        return false;
+    double current_bytes=0,matrix=0;
+    for (auto * tensor : current.r_l) if (tensor) current_bytes+=ggml_row_size(tensor->type,tensor->ne[0]);
+    for (auto * tensor : current.s_l) if (tensor) matrix+=ggml_row_size(tensor->type,tensor->ne[0]);
+    current_bytes+=matrix;
+    llama_kv_stream_memory_requirements resources;
+    const auto host=stream->host();
+    if (!host || !stream->memory_requirements(resources))
+        return false;
+    const auto tokens=stream->tokens()+cparams.n_rs_seq+1;
+    const auto & layout=host->layout();
+    const long double required=static_cast<long double>((tokens+255)/256*256)*
+        (layout.k_token_bytes+layout.v_token_bytes)*host->config().layers;
+    if (required>SIZE_MAX) return false;
+    const auto available=pool_bytes>resources.pool_decode_min_bytes ? pool_bytes-resources.pool_decode_min_bytes : 0;
+    cost.kv_stream_bytes=required>available ? size_t(required)-available : 0;
+    constexpr double device_bytes_per_ms=512.0*1024*1024;
+    const double rows=cparams.n_rs_seq+1;
+    const auto events=current.rollback_events>=serial_placement_rollbacks ?
+        current.rollback_events-serial_placement_rollbacks : current.rollback_events;
+    const auto prefix_rows=current.rollback_prefix_rows>=serial_placement_prefix_rows ?
+        current.rollback_prefix_rows-serial_placement_prefix_rows : current.rollback_prefix_rows;
+    const double fraction=placement_steps ? std::min(1.0,double(events)/placement_steps) : .5;
+    const double prefix=events ? double(prefix_rows)/events : rows/2;
+    cost.compute_ms=model.size()/device_bytes_per_ms;
+    if (quote.representation==llama_recurrent_representation::dense_host) {
+        cost.d2h_bytes=size_t(current_bytes*cparams.n_rs_seq);cost.h2d_bytes=size_t(current_bytes*fraction);
+        cost.compute_ms+=current_bytes*rows/device_bytes_per_ms;
+    } else if (quote.representation==llama_recurrent_representation::gdn_fp32) {
+        const double factors=std::max(0.0,double(quote.state_bytes)-2*current_bytes);
+        cost.compute_ms+=(2*current_bytes+factors)/device_bytes_per_ms;
+        cost.restore_ms=fraction*(2*matrix+factors*prefix/rows)/device_bytes_per_ms;
+    } else cost.compute_ms+=current_bytes*(rows+1)/device_bytes_per_ms;
+    output=cost;return true;
+}
+
+bool llama_context::set_serial_recurrent_placement(llama_recurrent_representation representation,
+        llama_recurrent_placement_plan * quote) {
+    auto * hybrid=dynamic_cast<llama_memory_hybrid *>(memory.get());
+    auto * stream=kv_resources.full ? kv_resources.full->get_kv_stream() : nullptr;
+    if (!hybrid || group_execution || cparams.n_seq_max!=1 || !cparams.shared_device_memory_bytes ||
+            !compute_memory || !recurrent_storage || !stream || !stream->complete() ||
+            size_t(representation)>size_t(llama_recurrent_representation::gdn_fp32)) return false;
+    auto * previous=hybrid->get_mem_recr();
+    const auto old_ram=cparams.recurrent_rollback_ram,old_compact=cparams.recurrent_rollback_compact;
+    const auto old_decode=cparams.kv_stream_decode;
+    const auto current=old_compact ? llama_recurrent_representation::gdn_fp32 : old_ram ?
+        llama_recurrent_representation::dense_host : llama_recurrent_representation::dense_device;
+    if (!quote && current==representation) return true;
+    const auto phase=old_decode ?
+        llama_memory_text_phase::decode : llama_memory_text_phase::prefill;
+    auto & cached=serial_recurrent_quotes[size_t(representation)];
+    if (quote && cached) return serial_recurrent_cost(*cached,*previous,phase,*quote,
+        current==representation ? &serial_recurrent_workspace_plan : nullptr);
+    llama_compute_workspace_plan old_plan;
+    std::vector<uint8_t> checkpoint;
+    std::unique_ptr<llama_memory_recurrent> old;
+    bool released=false,begun=false;
+    const auto reset_graphs=[&] {
+        ggml_backend_sched_reset(sched.get());
+        for (auto & graph : gf_res_prev) if (graph) graph->reset();
+        if (gf_res_reserve) gf_res_reserve->reset();
+        gf_res_prev_active=nullptr;
+    };
+    const auto bind=[&](llama_memory_recurrent & state) {
+        ggml_backend_buffer_type_t type=nullptr;size_t bytes=0;
+        if (!state.current_storage_requirements(type,bytes)) return false;
+        llama_context_memory_create_result admitted;
+        auto loan=compute_memory->reserve_recurrent_state(bytes,&admitted);
+        if (!loan || !state.bind_current_storage(loan->lease())) return false;
+        recurrent_storage=std::move(loan);
+        size_t stage=0;ggml_backend_buffer_type_t stage_type=nullptr;
+        if (state.spill_enabled() && state.spill_stage_requirements(stage_type,stage)) {
+            if (!publication_stage) publication_stage=compute_memory->reserve_staging(stage);
+            if (!publication_stage || !state.bind_spill_stage(publication_stage->lease())) return false;
+        }
+        state.clear(true);
+        llama_io_read_host restore(checkpoint.data(),checkpoint.size());state.state_read(restore,0,0);
+        return restore.n_bytes()==checkpoint.size();
+    };
+    try {
+        if (!quote) old_plan=serial_recurrent_workspace_plan;
+        synchronize();
+        if (!quote) {
+            llama_io_write_dummy size(false);previous->state_write(size,0,0);checkpoint.resize(size.n_bytes());
+            llama_io_write_host save(checkpoint.data(),checkpoint.size());previous->state_write(save,0,0);
+        }
+        if (!compute_memory->prepare_serial_target() || !compute_memory->retire_graph()) return false;
+        reset_graphs();
+        auto layer=std::find_if(previous->r_l.begin(),previous->r_l.end(),[](auto * value){return value!=nullptr;});
+        if (layer==previous->r_l.end()) return false;
+        const auto index=size_t(layer-previous->r_l.begin());
+        auto candidate=std::make_unique<llama_memory_recurrent>(model,previous->r_l[index]->type,previous->s_l[index]->type,
+            true,previous->size,1,previous->n_rs_seq,[&](int32_t i){return model.hparams.is_recr(i);},
+            representation==llama_recurrent_representation::dense_host,true,true,
+            representation==llama_recurrent_representation::gdn_fp32);
+        if (!candidate->configure_selected_sequences({0}) ||
+                (representation==llama_recurrent_representation::gdn_fp32 && !candidate->compact_enabled())) {
+            if (quote) {
+                cached=std::make_unique<serial_recurrent_quote>();cached->representation=representation;
+            } else LLAMA_LOG_ERROR("serial recurrent migration: provider unavailable\n");
+            compute_memory->prepare_serial_target();return false;
+        }
+        old=std::move(hybrid->mem_recr);hybrid->mem_recr=std::move(candidate);
+        kv_resources=llama_memory_kv_resources_get(memory.get());
+        cparams.recurrent_rollback_ram=representation==llama_recurrent_representation::dense_host;
+        cparams.recurrent_rollback_compact=representation==llama_recurrent_representation::gdn_fp32;
+        std::vector<size_t> measurements(2*backend_ptrs.size());
+        for (int p=0;p<2;++p) {
+            cparams.kv_stream_decode=p!=0;
+            const auto rows=p ? std::min(cparams.n_ubatch,cparams.kv_stream_decode_rows()) : std::min(cparams.n_ubatch,cparams.n_ctx);
+            std::vector<size_t> sizes(backend_ptrs.size());
+            auto full=memory->init_full();
+            if (!full || !graph_reserve(rows,1,std::min(rows,cparams.n_outputs_max),full.get(),true,sizes.data()))
+                throw std::runtime_error("serial recurrent graph quote failed");
+            std::copy(sizes.begin(),sizes.end(),measurements.begin()+p*backend_ptrs.size());
+        }
+        llama_compute_workspace_plan plan;
+        if (!llama_compute_workspace_plan_make(backend_buft,measurements,2,plan)) throw std::runtime_error("invalid recurrent workspace quote");
+        reset_graphs();
+        ggml_backend_buffer_type_t type=nullptr,stage_type=nullptr;
+        size_t state_bytes=0,stage_bytes=0,pool_bytes=0;
+        auto & state=*hybrid->mem_recr;
+        if (!state.current_storage_requirements(type,state_bytes) ||
+                (state.spill_enabled() && !state.spill_stage_requirements(stage_type,stage_bytes)))
+            throw std::runtime_error("invalid serial recurrent storage quote");
+        if (quote) {
+            auto prepared=std::make_unique<serial_recurrent_quote>();
+            prepared->representation=representation;prepared->workspace=std::move(plan);
+            prepared->state_bytes=state_bytes;prepared->publication_bytes=stage_bytes;prepared->supported=true;
+            llama_recurrent_placement_plan cost;
+            if (!serial_recurrent_cost(*prepared,*previous,phase,cost)) throw std::runtime_error("serial recurrent complete quote failed");
+            hybrid->mem_recr=std::move(old);kv_resources=llama_memory_kv_resources_get(memory.get());
+            cparams.recurrent_rollback_ram=old_ram;cparams.recurrent_rollback_compact=old_compact;cparams.kv_stream_decode=old_decode;
+            sched_reserve_state.invalidate();
+            if (!compute_memory->prepare_serial_target()) return false;
+            cached=std::move(prepared);*quote=cost;return true;
+        }
+        llama_context_memory_create_result admission;
+        const auto admitted=compute_memory->quote_recurrent_state(state_bytes,stage_bytes,plan,phase,admission,pool_bytes);
+        if (!admitted) throw std::runtime_error("serial recurrent candidate exceeds arena budget");
+        if (!compute_memory->begin_recurrent_replan()) throw std::runtime_error("recurrent replan gate rejected");
+        begun=true;
+        if (!old->park_spill_stage() || !old->release_current_storage()) throw std::runtime_error("recurrent retirement failed");
+        recurrent_storage.reset();released=true;
+        if (!compute_memory->reconfigure_recurrent_workspace(plan)) throw std::runtime_error("serial recurrent workspace admission failed");
+        if (!bind(*hybrid->mem_recr)) throw std::runtime_error("serial recurrent state binding failed");
+        serial_recurrent_workspace_plan=std::move(plan);
+        cparams.kv_stream_decode=old_decode;
+        if (!compute_memory->finish_recurrent_replan(phase)) throw std::runtime_error("serial recurrent activation failed");
+        sched_reserve_state.invalidate();compute_memory_graph_revision=compute_memory->graph_binding_revision();return true;
+    } catch (...) {
+        try {throw;} catch (const std::exception & error) {LLAMA_LOG_ERROR("serial recurrent migration: %s\n",error.what());}
+        catch (...) {LLAMA_LOG_ERROR("serial recurrent migration: unknown failure\n");}
+        reset_graphs();
+        if (old) {
+            if (released && recurrent_storage) {
+                hybrid->mem_recr->park_spill_stage();hybrid->mem_recr->release_current_storage();recurrent_storage.reset();
+            }
+            hybrid->mem_recr=std::move(old);kv_resources=llama_memory_kv_resources_get(memory.get());
+        }
+        cparams.recurrent_rollback_ram=old_ram;cparams.recurrent_rollback_compact=old_compact;
+        cparams.kv_stream_decode=old_decode;
+        if (released) {
+            if (!compute_memory->reconfigure_recurrent_workspace(old_plan) || !bind(*hybrid->mem_recr)) return false;
+            serial_recurrent_workspace_plan=std::move(old_plan);
+        }
+        if (begun) compute_memory->finish_recurrent_replan(phase);else compute_memory->prepare_serial_target();
+        sched_reserve_state.invalidate();return false;
+    }
+}
+
+bool llama_context::choose_serial_recurrent_placement(llama_memory_text_phase phase) {
+    if (!compute_memory || !recurrent_storage || serial_placement_generation==UINT64_MAX) return false;
+    const auto * stream=kv_resources.full ? kv_resources.full->get_kv_stream() : nullptr;
+    if (!stream || !stream->complete()) return false;
+    if (serial_placement.chosen && placement_steps)
+        llama_recurrent_placement_observe(serial_placement,serial_placement_choice.representation,
+            serial_placement_workload,serial_placement_choice.predicted_ms,placement_elapsed_ms/placement_steps);
+    llama_recurrent_placement_request request;
+    request.budget=cparams.shared_device_memory_bytes;request.generation=serial_placement_generation+1;
+    request.workload=(uint64_t(cparams.n_rs_seq)<<40) | (uint64_t(kv_resources.full->type_k())<<32) |
+        (uint64_t(kv_resources.full->type_v())<<24) | (uint64_t(phase)<<20) | (stream->tokens()/16384);
+    request.safe_boundary=true;
+    if (sched_reserve_state.begin()) for (auto & quote : serial_recurrent_quotes) quote.reset();
+    llama_recurrent_placement_state policy;llama_recurrent_placement_choice choice;
+    bool reused=false,chosen=false;
+    for (unsigned attempt=0;attempt<2 && !chosen;++attempt) {
+        reused=std::any_of(serial_recurrent_quotes.begin(),serial_recurrent_quotes.end(),[](const auto & quote){return bool(quote);});
+        request.plans.clear();
+        for (auto representation : {llama_recurrent_representation::dense_device,
+                llama_recurrent_representation::dense_host,llama_recurrent_representation::gdn_fp32}) {
+            llama_recurrent_placement_plan quote;
+            if (set_serial_recurrent_placement(representation,&quote)) request.plans.push_back(quote);
+        }
+        policy=serial_placement;
+        // Templates advise cost. A different winner is measured and admitted again before replacing storage.
+        chosen=llama_recurrent_placement_choose(request,policy,choice) && set_serial_recurrent_placement(choice.representation);
+        if (!chosen) {
+            if (!reused) return false;
+            for (auto & quote : serial_recurrent_quotes) quote.reset();
+        }
+    }
+    if (!chosen) return false;
+    serial_placement=policy;serial_placement_choice=choice;serial_placement_generation=request.generation;
+    serial_placement_workload=request.workload;serial_placement_phase=phase;
+    placement_elapsed_ms=0;placement_steps=0;
+    serial_placement_rollbacks=kv_resources.recurrent->rollback_events;
+    serial_placement_prefix_rows=kv_resources.recurrent->rollback_prefix_rows;
+    placement_expected_ms=phase==llama_memory_text_phase::decode ? choice.predicted_ms : 0;
+    LLAMA_LOG_INFO("rollback placement: provider=%s selected=1 history=%zu advisory_peak=%zu budget=%zu predicted_ms=%.3f quote_reused=%d safe_boundary=1 serial=1\n",
+        choice.representation==llama_recurrent_representation::gdn_fp32 ? "gdn-fp32" :
+        choice.representation==llama_recurrent_representation::dense_host ? "dense-host" : "dense-device",
+        stream->tokens(),choice.peak_bytes,request.budget,choice.predicted_ms,reused);
+    return true;
+}
+
 bool llama_context::save_group_sequences(std::vector<llama_context_group_sequence_state> & output) {
     if (!group_execution || group_execution->failed || group_execution->admission ||
             !group_execution->table->projection_current(*group_execution->projection) ||
@@ -7529,7 +7909,8 @@ bool llama_context::save_group_sequences(std::vector<llama_context_group_sequenc
             if (!memory) return;
             llama_io_write_dummy size(false);memory->state_write(size,sequence,0);
             bytes.resize(size.n_bytes());
-            llama_io_write_host data(bytes.data(),bytes.size());memory->state_write(data,sequence,0);
+            llama_io_write_host data(bytes.data(),bytes.size(),false);memory->state_write(data,sequence,0);
+            data.flush();
             if (data.n_bytes()!=bytes.size()) throw std::runtime_error("native selected-state size changed during export");
         };
         std::vector<llama_context_group_sequence_state> next;
@@ -7557,9 +7938,10 @@ bool llama_context::save_group_sequences(std::vector<llama_context_group_sequenc
             for (uint32_t row=0;row<native.used_max_p1();++row) if (!native.is_empty(row) && native.seq_has(row,state.sequence)) {
                 const auto column=group_execution->projection->columns[row];
                 if (native.seq_count(row)!=1 || column.source!=next.size() || column.token>=state.tokens || seen[column.token]) return false;
-                seen[column.token]=true;state.full_columns.push_back(uint32_t(column.token));
+                seen[column.token]=true;state.full_columns.push_back(uint32_t(column.token));state.full_rows.push_back(row);
             }
             if (state.full_columns.size()!=state.tokens) return false;
+            state.full_head=(block ? group_target->kv_resources.full : kv_resources.full)->get_head(0);
             save(kv_resources.recurrent,state.sequence,state.recurrent);
             save(block ? memory.get() : kv_resources.bounded,state.sequence,state.bounded);
             next.push_back(std::move(state));
@@ -7658,6 +8040,7 @@ namespace {
 using group_lease_ptr=std::unique_ptr<ggml_backend_memory_lease,decltype(&ggml_backend_memory_lease_free)>;
 struct group_execution_resources {
     llama_context & context;
+    llama_context_group_plan capacity;
     std::shared_ptr<llama_kv_stream_slot_table> table;
     std::shared_ptr<llama_kv_stream_slot_projection> projection;
     ggml_backend_t backend=nullptr;
@@ -7673,6 +8056,9 @@ struct group_execution_resources {
     std::unique_ptr<llama_context_memory> workspace;
     std::unique_ptr<llama_memory_phase_owner> owner;
     bool decode=false,shared_roles=false;
+    bool profile=std::getenv("LLAMA_ROLLBACK_PROFILE") && std::strcmp(std::getenv("LLAMA_ROLLBACK_PROFILE"),"1")==0;
+    size_t profile_resident_bytes=0;
+    uint32_t profile_rows=0;
     std::function<bool()> reader_admission={};
 
     explicit group_execution_resources(llama_context & context) : context(context) {}
@@ -7740,6 +8126,7 @@ struct group_execution_resources {
         return reader->complete_publication(layer,rows,committed);
     }
     bool ensure_reader(ggml_backend_memory_lease_t reader_staging,bool prepare,uint32_t rows=1) {
+        profile_rows=rows;
         std::vector<llama_kv_stream_group_frontier> frontiers;
         frontiers.reserve(sources.size());
         std::vector<llama_kv_stream_group_reader_source> visible;
@@ -7793,6 +8180,7 @@ struct group_execution_resources {
         const bool decode_mode=reader_admission || decode_transport(size_t(op->src[0]->ne[1]));
         const auto okay=decode_mode && !reader_admission ? reader->enqueue_attention(layer,columns,op,workspace,true) :
             reader->attention(layer,columns,op,workspace,decode_mode);
+        if (okay && profile) profile_resident_bytes+=reader->resident_upload_bytes();
         if (okay && layer+1==sources[reader_sources.front()].host->config().layers && !context.group_restore_recurrent_after_attention()) {
             LLAMA_LOG_ERROR("%s: grouped recurrent restore after attention failed\n",__func__);return false;
         }
@@ -7807,7 +8195,7 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
         llama_memory_work_phase phase,uint32_t profile,uint64_t selection_revision,ggml_backend_buffer_t existing_parent,
         const std::vector<llama_context_group_sequence_state> & states,llama_context_memory_create_result * result,
         llama_context * auxiliary,std::shared_ptr<llama_kv_stream_slot_projection> auxiliary_projection,
-        const std::vector<llama_context_group_sequence_state> & auxiliary_states) {
+        const std::vector<llama_context_group_sequence_state> & auxiliary_states,llama_context_group_plan * quote_only) {
     if (result) *result={};
     const bool readonly=auxiliary && model.arch==LLM_ARCH_GEMMA4 && auxiliary->model.arch==LLM_ARCH_GEMMA4_ASSISTANT &&
         auxiliary->group_target==this && auxiliary->cparams.ctx_other==this && !cparams.kv_stream_auxiliary_layers;
@@ -7855,9 +8243,10 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
         llama_context_group_plan quote;llama_memory_phase_cache_identity bounded_identity;
         if (!llama_context_group_bounded_identity(identities,child_identities,bounded_identity)) return false;
         const auto admission=quote_target_group(representative,identities,bounded_identity,phase,
-            profile,cparams.shared_device_memory_bytes,quote,auxiliary,child_identities);
+            profile,quote_only ? SIZE_MAX : cparams.shared_device_memory_bytes,quote,auxiliary,child_identities);
         if (result) *result=admission;
         if (admission.status!=llama_context_memory_create_status::success) return false;
+        if (quote_only) {*quote_only=std::move(quote);return true;}
         if (result) result->status=llama_context_memory_create_status::invalid_configuration;
         if (existing_parent && (ggml_backend_buffer_get_type(existing_parent)!=quote.target.buffer_type ||
                 ggml_backend_buffer_get_size(existing_parent)!=cparams.shared_device_memory_bytes)) return false;
@@ -7891,7 +8280,7 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
         };
         if ((quote.current_state_bytes && !reserve(101,quote.current_state_bytes)) ||
                 (quote.bounded.allocation.bytes && !reserve(102,quote.bounded.allocation.bytes)) || !reserve(201,graph_bytes) ||
-                !reserve(202,quote.target.writer_bytes) || !reserve(203,quote.target.attention_bytes) || !reserve(204,page.bytes) ||
+                !reserve(202,quote.target.writer_bytes) || !reserve(203,quote.target.attention_bytes) || !reserve(204,quote.target.encoded_stage_bytes) ||
                 (quote.target.publication_bytes && !reserve(205,quote.target.publication_bytes))) return false;
         if (cursor>SIZE_MAX-(alignment-1)) return false;
         const size_t pools_first=(cursor+alignment-1)/alignment*alignment,count=projection->handles.size();
@@ -7911,6 +8300,11 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
         for (const auto & region : regions) if (!ggml_backend_memory_arena_reserve_at(resources->parent.get(),region.id,
                 region.offset,region.size,region.alignment,region.flags,nullptr)) return false;
         if (!ggml_backend_memory_arena_commit(resources->parent.get())) return false;
+        if (resources->profile)
+            LLAMA_LOG_INFO("rollback arena profile: selected=%zu phase=%u recurrent=%zu bounded=%zu graph=%zu writer=%zu attention=%zu publication=%zu kv_pool=%zu parent=%zu unused=%zu\n",
+                count,unsigned(phase),quote.current_state_bytes,quote.bounded.allocation.bytes,graph_bytes,
+                quote.target.writer_bytes,quote.target.attention_bytes,quote.target.publication_bytes,
+                pages*page.bytes+conversion,cparams.shared_device_memory_bytes,cparams.shared_device_memory_bytes-cursor);
         if (child) child->parent.reset(ggml_backend_memory_arena_retain(resources->parent.get()));
         if (kv_resources.recurrent) {
             resources->recurrent_state=resources->acquire(101);
@@ -8231,7 +8625,17 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
                 auto retained=weak.lock();return retained && retained->ensure_reader(staging,true,rows);
             };
             context.group_execution->reader_finish=[weak] {
-                auto retained=weak.lock();return retained && (!retained->reader || retained->reader->finish());
+                auto retained=weak.lock();
+                if (!retained || (retained->reader && !retained->reader->finish())) return false;
+                if (retained->profile && retained->reader) {
+                    const auto stats=retained->reader->sequence_stats();
+                    LLAMA_LOG_INFO("rollback KV profile: role=%u decode=%d selected=%zu rows=%u ring_h2d_bytes=%zu ring_h2d_calls=%zu resident_h2d_bytes=%zu reused_bytes=%zu\n",
+                        retained->projection->role,retained->context.get_cparams().kv_stream_decode,
+                        retained->projection->handles.size(),retained->profile_rows,stats.copy_bytes,stats.copy_calls,
+                        retained->profile_resident_bytes,stats.reused_bytes);
+                    retained->profile_resident_bytes=0;
+                }
+                return true;
             };
         };
         bind_readers(*this,resources,staging);
@@ -8241,6 +8645,7 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
             child->leases.emplace_back(child_staging,ggml_backend_memory_lease_free);
             bind_readers(*auxiliary,child,child_staging);
         }
+        resources->capacity=std::move(quote);
         group_execution->resources=std::move(resources);
         if (result) result->status=llama_context_memory_create_status::success;
         return true;
@@ -8250,6 +8655,25 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
     } catch (const std::exception & error) {
         LLAMA_LOG_ERROR("%s: group initialization failed: %s\n",__func__,error.what());return false;
     }
+}
+
+bool llama_context::group_prefill_workload_fits(const llama_context_group_plan & quote) const {
+    if (!group_execution || group_execution->failed || group_execution->admission || cparams.kv_stream_decode ||
+            !group_execution->resources || !group_execution->table->projection_current(*group_execution->projection)) return false;
+    const auto * peer=group_execution->peer;
+    if (peer && (peer->failed || peer->admission)) return false;
+    const auto resources=std::static_pointer_cast<group_execution_resources>(group_execution->resources);
+    return llama_context_group_prefill_fits(quote,resources->capacity);
+}
+
+bool llama_context::prepare_group_prefill_reuse(const llama_context_group_plan & quote) {
+    if (!group_prefill_workload_fits(quote)) return false;
+    return group_execution->mutate([&] {
+        if (kv_resources.bounded) kv_resources.bounded->prune_checkpoint_rows();
+        if (const auto * peer=group_execution->peer)
+            if (peer->context.kv_resources.bounded) peer->context.kv_resources.bounded->prune_checkpoint_rows();
+        return true;
+    });
 }
 
 ggml_backend_buffer_t llama_context::group_parent() const noexcept {
@@ -8337,6 +8761,18 @@ struct llama_context_group::implementation {
     std::unique_ptr<llama_context> active;
     std::unique_ptr<llama_context> active_auxiliary;
     std::vector<llama_seq_id> selected;
+    llama_recurrent_placement_state placement;
+    llama_recurrent_placement_choice active_placement;
+    uint64_t active_placement_workload=0;
+    double partial_fraction=.5,partial_rows=2;
+    struct placement_quote {
+        llama_recurrent_representation representation;
+        llama_context_params params;
+        llama_context_group_plan quote;
+    };
+    std::vector<placement_quote> placement_quotes;
+    std::vector<llama_seq_id> quoted_selection;
+    llama_memory_work_phase quoted_phase=llama_memory_work_phase::target_prefill;
 };
 
 llama_context_group::llama_context_group() = default;
@@ -8365,9 +8801,17 @@ bool llama_context_group::selected_state_limit(uint32_t maximum,uint32_t & outpu
             const auto * recurrent=impl->metadata->get_kv_resources().recurrent;
             if (recurrent) {
                 auto params=impl->params;params.samplers=nullptr;params.n_samplers=0;
-                llama_context pending(*impl->model,params,selected);
-                ggml_backend_buffer_type_t current_type=nullptr;
-                if (!pending.get_kv_resources().recurrent->current_storage_requirements(current_type,total) || current_type!=type) return false;
+                const bool automatic=params.recurrent_rollback_auto;params.recurrent_rollback_auto=false;
+                size_t smallest=SIZE_MAX;
+                for (int alternative=0;alternative<(automatic ? 3 : 1);++alternative) {
+                    if (automatic) {params.recurrent_rollback_ram=alternative==1;params.recurrent_rollback_compact=alternative==2;}
+                    llama_context pending(*impl->model,params,selected,impl->metadata.get());
+                    ggml_backend_buffer_type_t current_type=nullptr;size_t bytes=0;
+                    const auto * current=pending.get_kv_resources().recurrent;
+                    if (!current || !current->current_storage_requirements(current_type,bytes) || current_type!=type) return false;
+                    smallest=std::min(smallest,bytes);
+                }
+                total=smallest;
             }
             if (!bounded(*impl->metadata) || (impl->block_model && (!impl->auxiliary_metadata || !bounded(*impl->auxiliary_metadata)))) return false;
             // Shared MTP aliases the target bank; its storage must not be charged twice.
@@ -8587,15 +9031,74 @@ bool restore_parked_group_projection(const llama_model & model,const std::shared
         if (!table->get_cells(handle,projection->role,cells)) return false;
         canonical.push_back(std::move(cells));states.push_back(std::move(saved));
     }
-    // Native sequence checkpoints retain physical column order, including reused rollback holes.
+    // Preserve global row placement as well as each source's token order.
+    const auto capacity=projection->cells->size();
+    const uint32_t head=states.front().full_head;
+    bool preserve=head<=capacity;
+    std::vector<bool> occupied(capacity,false);
+    for (const auto & state : states) {
+        if (state.full_rows.size()!=state.tokens || state.full_head!=head) {preserve=false;break;}
+        for (auto row : state.full_rows) {
+            if (row>=capacity || occupied[row]) {preserve=false;break;}
+            occupied[row]=true;
+        }
+        if (!preserve) break;
+    }
     projection->cells->reset();uint32_t first=0;
+    std::fill(projection->columns.begin(),projection->columns.end(),ggml_kv_stream_gather_row{UINT32_MAX,0});
     for (size_t i=0;i<states.size();++i) {
         const auto & order=states[i].full_columns;
-        projection->cells->set(first,canonical[i]->cp(order));
-        for (size_t row=0;row<order.size();++row) projection->columns[first+row]={uint32_t(i),order[row]};
+        if (preserve) projection->cells->set(states[i].full_rows,canonical[i]->cp(order));
+        else projection->cells->set(first,canonical[i]->cp(order));
+        for (size_t row=0;row<order.size();++row)
+            projection->columns[preserve ? states[i].full_rows[row] : first+row]={uint32_t(i),order[row]};
         first+=uint32_t(order.size());
     }
+    projection->head=preserve ? head : 0;
     output=std::move(states);return true;
+}
+
+bool group_placement_plan(const llama_context & context,const llama_context_group_plan & quote,
+        const llama_kv_stream_slot_projection & projection,llama_recurrent_representation representation,
+        double partial_fraction,double partial_rows,llama_recurrent_placement_plan & output) {
+    const auto * recurrent=context.get_kv_resources().recurrent;
+    const auto & params=context.get_cparams();
+    if (!recurrent || !params.n_rs_seq || quote.target.pool_minimum_bytes>quote.budget.parent_minimum_bytes) return false;
+    const size_t count=projection.handles.size();
+    if (!count || projection.sources.size()!=count) return false;
+    double current=0,matrix=0;
+    for (auto * tensor : recurrent->r_l) if (tensor) current+=double(tensor->ne[0])*ggml_type_size(tensor->type)*count;
+    for (auto * tensor : recurrent->s_l) if (tensor) matrix+=double(tensor->ne[0])*ggml_type_size(tensor->type)*count;
+    current+=matrix;
+    const size_t mandatory=quote.budget.parent_minimum_bytes-quote.target.pool_minimum_bytes;
+    const size_t pool=mandatory<params.shared_device_memory_bytes ? params.shared_device_memory_bytes-mandatory : 0;
+    long double required=0;
+    if (quote.caches.size()!=quote.cache_allocations.size()) return false;
+    size_t source=0;
+    for (size_t i=0;i<quote.caches.size();++i) if (!quote.cache_allocations[i].bytes) {
+        const auto & cache=quote.caches[i];
+        const auto tokens=projection.sources[source++%count].tokens+params.n_rs_seq+1;
+        required+=static_cast<long double>((tokens+255)/256*256)*cache.row_bytes*cache.layers;
+    }
+    if (required>SIZE_MAX) return false;
+    // Conservative seeds; only drained real-work samples update the bounded correction.
+    constexpr double device_bytes_per_ms=512.0*1024*1024;
+    const double rows=params.n_rs_seq+1;
+    llama_recurrent_placement_plan next;
+    next.representation=representation;next.peak_bytes=quote.budget.parent_minimum_bytes;
+    next.kv_stream_bytes=required>pool ? size_t(required)-pool : 0;
+    next.compute_ms=context.get_model().size()/device_bytes_per_ms;
+    if (representation==llama_recurrent_representation::dense_host) {
+        const double writes=current*params.n_rs_seq;
+        if (writes>SIZE_MAX) return false;
+        next.d2h_bytes=size_t(writes);next.h2d_bytes=size_t(current*partial_fraction);
+        next.compute_ms+=current*rows/device_bytes_per_ms;
+    } else if (representation==llama_recurrent_representation::gdn_fp32) {
+        const double factors=std::max(0.0,double(quote.current_state_bytes)-2*current);
+        next.compute_ms+=(2*current+factors)/device_bytes_per_ms;
+        next.restore_ms=partial_fraction*(2*matrix+factors*partial_rows/rows)/device_bytes_per_ms;
+    } else next.compute_ms+=current*(rows+1)/device_bytes_per_ms;
+    output=next;return true;
 }
 }
 
@@ -8616,57 +9119,151 @@ bool llama_context_group::activate(const llama_kv_stream_selection & selection,
             selected.push_back(llama_seq_id(handle.slot));
         }
         if (!restore_parked_group_projection(*impl->model,impl->table,projection,impl->parked,states)) return false;
-        auto candidate=std::make_unique<llama_context>(*impl->model,impl->params,selected);
-        if (impl->metadata) {
-            const auto & prepared=impl->metadata->get_cparams();
-            candidate->set_causal_attn(prepared.causal_attn);
-            candidate->set_embeddings_nextn(prepared.embeddings_nextn,prepared.embeddings_nextn_masked);
-            if (!candidate->bind_group_samplers_from(*impl->metadata)) return false;
-        }
-        if (impl->block_model) {
-            candidate->serial_feature_layers=impl->block_model->target_layer_ids;candidate->serial_feature_producer=true;
-            candidate->serial_feature_images=impl->metadata->serial_feature_images;
-            for (auto layer : candidate->serial_feature_layers) candidate->set_embeddings_layer_inp(uint32_t(layer),true);
-        }
-        std::unique_ptr<llama_context> child;
+        std::unique_ptr<llama_context> candidate,child;
         std::shared_ptr<llama_kv_stream_slot_projection> child_projection;
         std::vector<llama_context_group_sequence_state> child_states;
-        if (impl->params.kv_stream_auxiliary_layers || impl->shared_model || impl->block_model) {
-            if (impl->shared_model || impl->block_model) child_projection=projection;
-            else {
-                child_projection=std::make_shared<llama_kv_stream_slot_projection>();
-                if (!impl->table->project(selection,handles,1,*child_projection)) return false;
-                if (!restore_parked_group_projection(*impl->model,impl->table,child_projection,impl->parked_auxiliary,child_states)) return false;
+        const auto prepare=[&](llama_context_params params) {
+            child.reset();candidate.reset();child_projection.reset();child_states.clear();
+            candidate=std::make_unique<llama_context>(*impl->model,params,selected,impl->metadata.get());
+            if (impl->metadata) {
+                const auto & prepared=impl->metadata->get_cparams();
+                candidate->set_causal_attn(prepared.causal_attn);
+                candidate->set_embeddings_nextn(prepared.embeddings_nextn,prepared.embeddings_nextn_masked);
+                if (!candidate->bind_group_samplers_from(*impl->metadata)) return false;
             }
-            auto child_params=impl->shared_model || impl->block_model ? impl->shared_params : impl->params;
-            child_params.ctx_type=impl->block_model ? LLAMA_CONTEXT_TYPE_DEFAULT : LLAMA_CONTEXT_TYPE_MTP;child_params.ctx_other=candidate.get();
-            child_params.shared_device_memory_bytes=0;child_params.n_rs_seq=0;child_params.kv_stream_auxiliary_layers=0;
-            child_params.samplers=nullptr;child_params.n_samplers=0;
             if (impl->block_model) {
-                if (std::any_of(projection->sources.begin(),projection->sources.end(),[](const auto & source) {return source.tokens!=0;})) {
-                    for (size_t i=0;i<handles.size();++i) {
-                        const auto handle=handles[i];const auto & source=projection->sources[i];
-                        auto saved=impl->parked_auxiliary[handle.slot];
-                        if (!source.tokens && !saved.model && saved.sequence==-1 && !saved.request_epoch && !saved.cache_id &&
-                                !saved.cache_generation && !saved.tokens && saved.recurrent.empty() && saved.bounded.empty() && saved.full_columns.empty()) {
-                            saved=states[i];saved.model=impl->block_model;
+                candidate->serial_feature_layers=impl->block_model->target_layer_ids;candidate->serial_feature_producer=true;
+                candidate->serial_feature_images=impl->metadata->serial_feature_images;
+                for (auto layer : candidate->serial_feature_layers) candidate->set_embeddings_layer_inp(uint32_t(layer),true);
+            }
+            if (impl->params.kv_stream_auxiliary_layers || impl->shared_model || impl->block_model) {
+                if (impl->shared_model || impl->block_model) child_projection=projection;
+                else {
+                    child_projection=std::make_shared<llama_kv_stream_slot_projection>();
+                    if (!impl->table->project(selection,handles,1,*child_projection)) return false;
+                    if (!restore_parked_group_projection(*impl->model,impl->table,child_projection,impl->parked_auxiliary,child_states)) return false;
+                }
+                auto child_params=impl->shared_model || impl->block_model ? impl->shared_params : params;
+                child_params.recurrent_rollback_auto=false;
+                child_params.ctx_type=impl->block_model ? LLAMA_CONTEXT_TYPE_DEFAULT : LLAMA_CONTEXT_TYPE_MTP;child_params.ctx_other=candidate.get();
+                child_params.shared_device_memory_bytes=0;child_params.n_rs_seq=0;child_params.kv_stream_auxiliary_layers=0;
+                child_params.samplers=nullptr;child_params.n_samplers=0;
+                if (impl->block_model) {
+                    if (std::any_of(projection->sources.begin(),projection->sources.end(),[](const auto & source) {return source.tokens!=0;})) {
+                        for (size_t i=0;i<handles.size();++i) {
+                            const auto handle=handles[i];const auto & source=projection->sources[i];
+                            auto saved=impl->parked_auxiliary[handle.slot];
+                            if (!source.tokens && !saved.model && saved.sequence==-1 && !saved.request_epoch && !saved.cache_id &&
+                                    !saved.cache_generation && !saved.tokens && saved.recurrent.empty() && saved.bounded.empty() && saved.full_columns.empty()) {
+                                saved=states[i];saved.model=impl->block_model;
+                            }
+                            if (saved.model!=impl->block_model || saved.sequence!=llama_seq_id(handle.slot) ||
+                                    saved.request_epoch!=handle.generation || saved.cache_id!=source.id ||
+                                    saved.cache_generation!=source.generation || saved.tokens!=source.tokens ||
+                                    saved.full_columns!=states[i].full_columns) return false;
+                            child_states.push_back(std::move(saved));
                         }
-                        if (saved.model!=impl->block_model || saved.sequence!=llama_seq_id(handle.slot) ||
-                                saved.request_epoch!=handle.generation || saved.cache_id!=source.id ||
-                                saved.cache_generation!=source.generation || saved.tokens!=source.tokens ||
-                                saved.full_columns!=states[i].full_columns) return false;
-                        child_states.push_back(std::move(saved));
+                    }
+                    child=std::make_unique<llama_context>(*impl->block_model,child_params,selected,impl->prediction_rows,impl->auxiliary_metadata.get());
+                } else child=std::make_unique<llama_context>(impl->shared_model ? *impl->shared_model : *impl->model,child_params,selected,impl->auxiliary_metadata.get());
+                child->set_embeddings_nextn(true,!impl->block_model);
+                if (impl->auxiliary_metadata && !child->bind_group_samplers_from(*impl->auxiliary_metadata)) return false;
+            }
+            return true;
+        };
+        const bool automatic=impl->params.recurrent_rollback_auto && impl->params.n_rs_seq &&
+            impl->metadata && impl->metadata->get_kv_resources().recurrent;
+        for (unsigned attempt=0;attempt<2;++attempt) {
+            auto policy=impl->placement;
+            llama_recurrent_placement_choice choice;
+            uint64_t workload=0;
+            auto chosen_params=impl->params;chosen_params.recurrent_rollback_auto=false;
+            std::vector<implementation::placement_quote> fresh;
+            bool cached=false;
+            if (automatic) {
+                llama_recurrent_placement_request request;
+                request.budget=impl->params.shared_device_memory_bytes;
+                request.generation=selection_revision;request.safe_boundary=true;
+                workload=(uint64_t(selected.size())<<48) | (uint64_t(impl->params.n_rs_seq)<<40) |
+                    (uint64_t(impl->params.type_k)<<32) | (uint64_t(impl->params.type_v)<<24) |
+                    (uint64_t(phase)<<20) | (projection->selected.history_tokens/16384);
+                request.workload=workload;
+                cached=!attempt && !impl->placement_quotes.empty() && impl->quoted_selection==selected;
+                if (cached && impl->quoted_phase!=phase) for (const auto & item : impl->placement_quotes) {
+                    const auto & q=item.quote;
+                    // A narrower graph can admit a representation that failed in prefill.
+                    if (q.budget.parent_minimum_bytes>request.budget && q.bounded.allocation.bytes<=request.budget &&
+                            q.current_state_bytes<=request.budget-q.bounded.allocation.bytes) cached=false;
+                }
+                const auto describe=[&](const std::vector<implementation::placement_quote> & quotes) {
+                    request.plans.clear();
+                    for (const auto & item : quotes) {
+                        llama_recurrent_placement_plan plan;
+                        if (!group_placement_plan(*impl->metadata,item.quote,*projection,item.representation,
+                                impl->partial_fraction,impl->partial_rows,plan)) return false;
+                        request.plans.push_back(plan);
+                    }
+                    return true;
+                };
+                if (cached) {
+                    if (!describe(impl->placement_quotes) || !llama_recurrent_placement_choose(request,policy,choice)) cached=false;
+                    else if (!impl->placement.chosen || choice.representation!=impl->placement.current) cached=false;
+                }
+                if (!cached) {
+                    policy=impl->placement;
+                    for (auto representation : {llama_recurrent_representation::dense_device,
+                            llama_recurrent_representation::dense_host,llama_recurrent_representation::gdn_fp32}) {
+                        auto params=chosen_params;
+                        params.recurrent_rollback_ram=representation==llama_recurrent_representation::dense_host;
+                        params.recurrent_rollback_compact=representation==llama_recurrent_representation::gdn_fp32;
+                        if (!prepare(params)) return false;
+                        const auto * recurrent=candidate->get_kv_resources().recurrent;
+                        if (!recurrent || (params.recurrent_rollback_compact && !recurrent->compact_enabled())) continue;
+                        llama_context_group_plan quote;llama_context_memory_create_result described;
+                        if (!candidate->initialize_group_execution(impl->table,projection,representative,phase,profile,
+                                selection_revision,impl->parent.get(),states,&described,child.get(),child_projection,child_states,&quote)) return false;
+                        fresh.push_back({representation,params,std::move(quote)});
+                    }
+                    if (!describe(fresh) || !llama_recurrent_placement_choose(request,policy,choice)) {
+                        if (result) {
+                            result->status=llama_context_memory_create_status::insufficient_budget;
+                            result->available_bytes=request.budget;result->required_bytes=SIZE_MAX;
+                            for (const auto & plan : request.plans) result->required_bytes=std::min(result->required_bytes,plan.peak_bytes);
+                            result->additional_bytes=result->required_bytes>request.budget ? result->required_bytes-request.budget : 0;
+                        }
+                        return false;
                     }
                 }
-                child=std::make_unique<llama_context>(*impl->block_model,child_params,selected,impl->prediction_rows);
-            } else child=std::make_unique<llama_context>(impl->shared_model ? *impl->shared_model : *impl->model,child_params,selected);
-            child->set_embeddings_nextn(true,!impl->block_model);
-            if (impl->auxiliary_metadata && !child->bind_group_samplers_from(*impl->auxiliary_metadata)) return false;
+                const auto & quotes=cached ? impl->placement_quotes : fresh;
+                const auto found=std::find_if(quotes.begin(),quotes.end(),[&](const auto & item) {
+                    return item.representation==choice.representation;
+                });
+                chosen_params=found->params;
+                LLAMA_LOG_INFO("rollback placement: provider=%s selected=%zu history=%zu advisory_peak=%zu budget=%zu predicted_ms=%.3f adjusted_ms=%.3f samples=%u quote_reused=%d safe_boundary=1\n",
+                    choice.representation==llama_recurrent_representation::gdn_fp32 ? "gdn-fp32" :
+                    choice.representation==llama_recurrent_representation::dense_host ? "dense-host" : "dense-device",
+                    selected.size(),projection->selected.history_tokens,choice.peak_bytes,request.budget,
+                    choice.predicted_ms,choice.adjusted_ms,policy.samples[size_t(choice.representation)],cached);
+            }
+            if (!prepare(chosen_params)) return false;
+            auto quoted_selection=automatic && !cached ? selected : std::vector<llama_seq_id>{};
+            llama_context_memory_create_result local;
+            auto * admission=result ? result : &local;
+            // Cached quotes advise cost only. This fresh quote still gates every GPU allocation.
+            if (!candidate->initialize_group_execution(impl->table,projection,representative,phase,profile,selection_revision,
+                    impl->parent.get(),states,admission,child.get(),child_projection,child_states)) {
+                if (cached && admission->status==llama_context_memory_create_status::insufficient_budget) continue;
+                return false;
+            }
+            if (!impl->parent) impl->parent.reset(ggml_backend_buffer_retain(candidate->group_parent()));
+            if (automatic) {
+                impl->placement=policy;impl->active_placement=choice;impl->active_placement_workload=workload;
+                if (!cached) {impl->placement_quotes=std::move(fresh);impl->quoted_selection=std::move(quoted_selection);impl->quoted_phase=phase;}
+                if (phase==llama_memory_work_phase::target_verify) candidate->placement_expected_ms=choice.predicted_ms;
+            }
+            impl->active=std::move(candidate);impl->active_auxiliary=std::move(child);impl->selected=std::move(selected);return true;
         }
-        if (!candidate->initialize_group_execution(impl->table,projection,representative,phase,profile,selection_revision,
-                impl->parent.get(),states,result,child.get(),child_projection,child_states)) return false;
-        if (!impl->parent) impl->parent.reset(ggml_backend_buffer_retain(candidate->group_parent()));
-        impl->active=std::move(candidate);impl->active_auxiliary=std::move(child);impl->selected=std::move(selected);return true;
+        return false;
     } catch (const std::bad_alloc &) {
         if (result) result->status=llama_context_memory_create_status::allocation_failed;
         return false;
@@ -8684,13 +9281,55 @@ bool llama_context_group::park() {
             if (state.sequence<0 || size_t(state.sequence)>=impl->parked.size()) return false;
         for (const auto & state : auxiliary_states)
             if (state.sequence<0 || size_t(state.sequence)>=impl->parked_auxiliary.size()) return false;
+        if (std::getenv("LLAMA_ROLLBACK_PROFILE") && std::strcmp(std::getenv("LLAMA_ROLLBACK_PROFILE"),"1")==0) {
+            if (const auto * recurrent=impl->active->get_kv_resources().recurrent) {
+                llama_recurrent_transfer_stats total;
+                for (auto sequence : impl->selected) if (const auto * bank=recurrent->spill_bank(sequence)) {
+                    const auto stats=bank->transfer_stats();total.d2h_bytes+=stats.d2h_bytes;total.h2d_bytes+=stats.h2d_bytes;
+                    total.d2h_calls+=stats.d2h_calls;total.h2d_calls+=stats.h2d_calls;
+                }
+                LLAMA_LOG_INFO("rollback state profile: selected=%zu host_d2h_bytes=%zu host_h2d_bytes=%zu host_d2h_calls=%zu host_h2d_calls=%zu replay_calls=%" PRIu64 " replay_prefix_rows=%" PRIu64 " replay_ms=%.3f\n",
+                    impl->selected.size(),total.d2h_bytes,total.h2d_bytes,total.d2h_calls,total.h2d_calls,
+                    recurrent->compact_replay_calls,recurrent->compact_replay_rows,recurrent->compact_replay_ms);
+            }
+        }
         if (impl->active_auxiliary && !impl->active_auxiliary->detach_group_execution()) return false;
         if (!impl->active->detach_group_execution()) return false;
+        if (impl->params.recurrent_rollback_auto && impl->active->placement_steps) {
+            const auto steps=impl->active->placement_steps;
+            llama_recurrent_placement_observe(impl->placement,impl->active_placement.representation,
+                impl->active_placement_workload,impl->active_placement.predicted_ms,impl->active->placement_elapsed_ms/steps);
+            if (const auto * recurrent=impl->active->get_kv_resources().recurrent) {
+                impl->partial_fraction=std::min(1.0,double(recurrent->rollback_events)/(steps*impl->selected.size()));
+                impl->partial_rows=recurrent->rollback_events ? double(recurrent->rollback_prefix_rows)/recurrent->rollback_events : 1;
+            }
+        }
         // Publish only exported members after retirement succeeds; keep parked peers in place.
         static_assert(std::is_nothrow_move_assignable<llama_context_group_sequence_state>::value,"state publication must not allocate");
         for (auto & state : states) impl->parked[size_t(state.sequence)]=std::move(state);
         for (auto & state : auxiliary_states) impl->parked_auxiliary[size_t(state.sequence)]=std::move(state);
         impl->active_auxiliary.reset();impl->active.reset();impl->selected.clear();return true;
+    } catch (...) {return false;}
+}
+
+bool llama_context_group::set_recurrent_placement(llama_recurrent_representation representation) {
+    if (!impl || impl->active || impl->active_auxiliary || impl->vision_lent || !impl->metadata ||
+            size_t(representation)>size_t(llama_recurrent_representation::gdn_fp32)) return false;
+    try {
+        auto params=impl->params;
+        params.recurrent_rollback_auto=false;
+        params.recurrent_rollback_ram=representation==llama_recurrent_representation::dense_host;
+        params.recurrent_rollback_compact=representation==llama_recurrent_representation::gdn_fp32;
+        if (!params.n_rs_seq || !impl->metadata->get_kv_resources().recurrent) {
+            if (representation!=llama_recurrent_representation::dense_device) return false;
+        } else {
+            auto probe=params;probe.samplers=nullptr;probe.n_samplers=0;
+            llama_context pending(*impl->model,probe,std::vector<llama_seq_id>{0},impl->metadata.get());
+            const auto * recurrent=pending.get_kv_resources().recurrent;
+            if (!recurrent || (params.recurrent_rollback_ram && !recurrent->spill_enabled()) ||
+                    (params.recurrent_rollback_compact && !recurrent->compact_enabled())) return false;
+        }
+        impl->params=params;impl->placement={};impl->placement_quotes.clear();impl->quoted_selection.clear();return true;
     } catch (...) {return false;}
 }
 
@@ -8716,6 +9355,14 @@ const std::vector<llama_kv_stream_slot_handle> & llama_context_group::source_han
 bool llama_context_group::save_request(uint32_t slot,llama_context_group_checkpoint & output,bool copy_bytes) const {
     if (!impl || impl->active || impl->vision_lent || slot>=impl->handles.size()) return false;
     try {
+        return make_request_checkpoint(slot,output,copy_bytes,impl->parked[slot],impl->parked_auxiliary[slot]);
+    } catch (const std::bad_alloc &) {return false;}
+}
+
+bool llama_context_group::make_request_checkpoint(uint32_t slot,llama_context_group_checkpoint & output,bool copy_bytes,
+        llama_context_group_sequence_state target,llama_context_group_sequence_state auxiliary) const {
+    if (!impl || impl->vision_lent || slot>=impl->handles.size()) return false;
+    try {
         llama_context_group_checkpoint saved;
         saved.model=impl->model;saved.auxiliary_model=impl->block_model ? impl->block_model : impl->shared_model;saved.slot=slot;
         const auto handle=impl->handles[slot];
@@ -8726,13 +9373,54 @@ bool llama_context_group::save_request(uint32_t slot,llama_context_group_checkpo
                     !impl->table->get_cells(handle,role,cells) || cells->get_used()!=history.tokens) return false;
             saved.histories.push_back(std::move(history));saved.cells.push_back(std::make_shared<llama_kv_cells>(*cells));
         }
-        saved.target=impl->parked[slot];saved.auxiliary=impl->parked_auxiliary[slot];
+        saved.target=std::move(target);saved.auxiliary=std::move(auxiliary);
         const auto & source=saved.histories.front();
         std::shared_ptr<llama_kv_stream_logical_cache> cache;
         if (!impl->table->get(handle,0,cache)) return false;
         if (source.tokens && (saved.target.model!=impl->model || saved.target.sequence!=llama_seq_id(slot) ||
                 saved.target.request_epoch!=handle.generation || saved.target.tokens!=source.tokens ||
                 saved.target.cache_id!=cache->identity().id || saved.target.cache_generation!=cache->identity().generation)) return false;
+        output=std::move(saved);return true;
+    } catch (const std::bad_alloc &) {return false;}
+}
+
+bool llama_context_group::snapshot_requests(const std::vector<uint32_t> & slots,
+        std::vector<llama_context_group_checkpoint> & output,bool copy_bytes) const {
+    if (!impl || !impl->active || impl->vision_lent || slots.empty() || slots.size()>impl->selected.size()) return false;
+    const auto idle=[](const llama_context & context) {
+        const auto * execution=context.group_execution.get();
+        return execution && !execution->failed && !execution->admission;
+    };
+    if (!idle(*impl->active) || (impl->active_auxiliary && !idle(*impl->active_auxiliary))) return false;
+    try {
+        std::vector<bool> seen(impl->handles.size(),false);
+        for (auto slot : slots) {
+            if (slot>=seen.size() || seen[slot] ||
+                    std::find(impl->selected.begin(),impl->selected.end(),llama_seq_id(slot))==impl->selected.end()) return false;
+            seen[slot]=true;
+        }
+        std::vector<llama_context_group_sequence_state> target,auxiliary;
+        if (!impl->active->save_group_sequences(target)) return false;
+        const bool native_auxiliary=impl->params.kv_stream_auxiliary_layers || impl->block_model;
+        if (native_auxiliary && (!impl->active_auxiliary || !impl->active_auxiliary->save_group_sequences(auxiliary))) return false;
+        std::vector<llama_context_group_checkpoint> saved;saved.reserve(slots.size());
+        for (auto slot : slots) {
+            auto current=std::find_if(target.begin(),target.end(),[&](const auto & state) {return state.sequence==llama_seq_id(slot);});
+            if (current==target.end()) return false;
+            llama_context_group_sequence_state child;
+            if (native_auxiliary) {
+                auto found=std::find_if(auxiliary.begin(),auxiliary.end(),[&](const auto & state) {return state.sequence==llama_seq_id(slot);});
+                if (found==auxiliary.end()) return false;
+                std::shared_ptr<llama_kv_stream_logical_cache> cache;
+                if (!impl->table->get(impl->handles[slot],impl->params.kv_stream_auxiliary_layers ? 1 : 0,cache) ||
+                        found->request_epoch!=impl->handles[slot].generation || found->cache_id!=cache->identity().id ||
+                        found->cache_generation!=cache->identity().generation || found->tokens!=cache->tokens()) return false;
+                child=std::move(*found);
+            }
+            llama_context_group_checkpoint checkpoint;
+            if (!make_request_checkpoint(slot,checkpoint,copy_bytes,std::move(*current),std::move(child))) return false;
+            saved.push_back(std::move(checkpoint));
+        }
         output=std::move(saved);return true;
     } catch (const std::bad_alloc &) {return false;}
 }
@@ -8775,6 +9463,11 @@ bool llama_context_group::load_request(uint32_t slot,const llama_context_group_c
                 if (row>=seen.size() || seen[row]) return false;
                 seen[row]=true;
             }
+            if (!state.full_rows.empty()) {
+                if (state.full_rows.size()!=history.tokens || state.full_head>impl->table->limits().slot_storage) return false;
+                for (size_t i=0;i<state.full_rows.size();++i)
+                    if (state.full_rows[i]>=impl->table->limits().slot_storage || (i && state.full_rows[i]<=state.full_rows[i-1])) return false;
+            }
             return true;
         };
         if (saved.histories.front().tokens && !validate(target,impl->model,saved.histories.front(),impl->metadata.get(),false)) return false;
@@ -8808,7 +9501,7 @@ bool llama_context_group::load_request(uint32_t slot,const llama_context_group_c
 
 namespace {
 constexpr uint32_t group_checkpoint_magic=0x47534350;
-constexpr uint32_t group_checkpoint_version=2;
+constexpr uint32_t group_checkpoint_version=3;
 
 std::array<uint64_t,8> group_checkpoint_model(const llama_model * model) {
     if (!model) return {};
@@ -8865,6 +9558,9 @@ bool llama_context_group::write_checkpoint(const llama_context_group_checkpoint 
             }
             const uint64_t columns=state->full_columns.size();io.write(&columns,sizeof(columns));
             io.write(state->full_columns.data(),state->full_columns.size()*sizeof(uint32_t));
+            io.write(&state->full_head,sizeof(state->full_head));
+            const uint64_t rows=state->full_rows.size();io.write(&rows,sizeof(rows));
+            io.write(state->full_rows.data(),state->full_rows.size()*sizeof(uint32_t));
         }
         return true;
     } catch (const std::exception &) {return false;}
@@ -8886,7 +9582,7 @@ bool llama_context_group::read_checkpoint(uint32_t slot,llama_io_read_i & io,siz
             if (bytes) io.read(destination,bytes);
         };
         std::array<uint32_t,3> header{};read(header.data(),sizeof(header));
-        if (header[0]!=group_checkpoint_magic || header[1]!=group_checkpoint_version || header[2]>=LLAMA_MAX_SEQ) return false;
+        if (header[0]!=group_checkpoint_magic || (header[1]!=group_checkpoint_version && header[1]!=2) || header[2]>=LLAMA_MAX_SEQ) return false;
         llama_context_group_checkpoint saved;saved.slot=header[2];saved.model=impl->model;
         saved.auxiliary_model=impl->block_model ? impl->block_model : impl->shared_model;
         for (const auto * model : {saved.model,saved.auxiliary_model}) {
@@ -8947,6 +9643,15 @@ bool llama_context_group::read_checkpoint(uint32_t slot,llama_io_read_i & io,siz
             uint64_t columns;read(&columns,sizeof(columns));const auto consumed=io.n_bytes()-start;
             if (columns!=tokens || columns>SIZE_MAX/sizeof(uint32_t) || consumed>available || columns*sizeof(uint32_t)>available-consumed) return false;
             state->full_columns.resize(size_t(columns));read(state->full_columns.data(),state->full_columns.size()*sizeof(uint32_t));
+            if (header[1]>=3) {
+                read(&state->full_head,sizeof(state->full_head));
+                uint64_t rows;read(&rows,sizeof(rows));const auto used=io.n_bytes()-start;
+                if ((rows && rows!=tokens) || rows>SIZE_MAX/sizeof(uint32_t) || used>available || rows*sizeof(uint32_t)>available-used) return false;
+                state->full_rows.resize(size_t(rows));read(state->full_rows.data(),state->full_rows.size()*sizeof(uint32_t));
+                if (rows && state->full_head>impl->table->limits().slot_storage) return false;
+                for (size_t i=0;i<state->full_rows.size();++i)
+                    if (state->full_rows[i]>=impl->table->limits().slot_storage || (i && state->full_rows[i]<=state->full_rows[i-1])) return false;
+            }
         }
         if (saved.slot!=slot) {
             for (size_t role=0;role<saved.cells.size();++role) for (uint32_t row=0;row<saved.histories[role].tokens;++row) {
@@ -8971,6 +9676,8 @@ size_t llama_context_group_checkpoint::payload_size() const noexcept {
         add(state->recurrent.size());add(state->bounded.size());
         if (state->full_columns.size()>SIZE_MAX/sizeof(uint32_t)) return SIZE_MAX;
         add(state->full_columns.size()*sizeof(uint32_t));
+        if (state->full_rows.size()>SIZE_MAX/sizeof(uint32_t)) return SIZE_MAX;
+        add(state->full_rows.size()*sizeof(uint32_t));
     }
     return bytes;
 }
@@ -8979,7 +9686,7 @@ size_t llama_context_group::parked_payload_bytes() const noexcept {
     if (!impl) return 0;
     size_t bytes=0;
     for (const auto * states : {&impl->parked,&impl->parked_auxiliary}) for (const auto & state : *states)
-        bytes+=state.recurrent.size()+state.bounded.size()+state.full_columns.size()*sizeof(uint32_t);
+        bytes+=state.recurrent.size()+state.bounded.size()+(state.full_columns.size()+state.full_rows.size())*sizeof(uint32_t);
     return bytes;
 }
 

@@ -60,6 +60,39 @@ def request_configuration(args):
     return ids, counts, files
 
 
+def prefill_bindings(text, maximum):
+    first_decode=text.find('phase=decode revision=')
+    assert first_decode>=0, 'missing decode transition'
+    binds=re.findall(r'stream group bind: selected=(\d+) rows=(\d+) phase=prefill revision=(\d+)',text[:first_decode])
+    assert binds and len(binds)<=maximum, 'prefill rebuilt its frame unnecessarily'
+    return [{'selected':int(n),'rows':int(rows),'revision':int(revision)} for n,rows,revision in binds]
+
+
+def checkpoint_coverage(text, expected):
+    expected=set(expected);tasks={};frontiers={};checkpoints={}
+    for line in text.splitlines():
+        event=re.search(r'id\s+(\d+) \| task (\d+) \| (.*)',line)
+        if not event:
+            continue
+        slot,task,msg=int(event[1]),int(event[2]),event[3]
+        prompt=re.search(r'new prompt,.*task.n_tokens = (\d+)',msg)
+        if prompt and (slot,int(prompt[1])) in expected:
+            tasks[task]=(slot,int(prompt[1]));checkpoints[task]=[]
+        if task not in tasks:
+            continue
+        cached=re.search(r'cached n_tokens = (\d+)',msg)
+        if cached:
+            frontiers[task]=int(cached[1])
+        checkpoint=re.search(r'created context checkpoint .*n_tokens = (\d+)',msg)
+        if checkpoint:
+            n=int(checkpoint[1])
+            assert n==frontiers.get(task) and 0<n<tasks[task][1], 'checkpoint includes unsubmitted tokens'
+            checkpoints[task].append(n)
+    assert set(tasks.values())==expected, 'missing checkpoint workload requests'
+    assert all(checkpoints.values()), 'eligible sibling request has no prefill checkpoint'
+    return [{'task':task,'slot':tasks[task][0],'prefixes':values} for task,values in checkpoints.items()]
+
+
 def qualify(args):
     slot_ids, prompt_counts, token_files = request_configuration(args)
     request_count = len(slot_ids)
@@ -73,7 +106,8 @@ def qualify(args):
                "--flash-attn", "on", "--cache-type-k", args.cache_type_k, "--cache-type-v", args.cache_type_v,
                "--shared-device-memory-mib", str(args.arena_mib), "--fit", "off", "--no-mmproj", "--offline",
                "--no-context-shift", "--no-warmup", "--cache-ram", "0", "--no-webui", "--threads", "4",
-               "--threads-batch", "4", "--host", "127.0.0.1", "--port", str(port), "-lv", "3"]
+               "--threads-batch", "4", "--host", "127.0.0.1", "--port", str(port), "-lv",
+               "4" if args.check_checkpoint_coverage else "3"]
     if args.context_checkpoints is not None:
         command += ["--ctx-checkpoints", str(args.context_checkpoints)]
     if args.parallel > 1:
@@ -91,12 +125,19 @@ def qualify(args):
         if args.mode == "dflash7k4v":
             command += ["--spec-ngram-map-k4v-size-n", "12", "--spec-ngram-map-k4v-size-m", "7",
                         "--spec-ngram-map-k4v-min-hits", "2"]
+    if args.recurrent_rollback is not None:
+        command += ["--recurrent-rollback", args.recurrent_rollback]
     if args.sanitizer:
         command = [str(args.sanitizer), "--tool", "memcheck", "--report-api-errors", "all", "--error-exitcode", "99"] + command
     env = dict(os.environ, LD_LIBRARY_PATH=str(args.server.resolve().parent) + ":/usr/local/cuda/lib64",
                CUDA_MODULE_LOADING="LAZY", LLAMA_MEDIA_MARKER="<__media__>")
     env.pop("GGML_CUDA_ENABLE_UNIFIED_MEMORY", None)
     env.pop("LD_PRELOAD", None)
+    guard = args.output / "cublas-create-disabled"
+    if args.cuda_library_guard:
+        guard.unlink(missing_ok=True)
+        env["LD_PRELOAD"] = str(args.cuda_library_guard.resolve())
+        env["GGML_TEST_CUBLAS_CREATE_GUARD_FILE"] = str(guard.resolve())
     (args.output / "command.json").write_text(json.dumps(command, indent=2) + "\n")
     report = {"passed": False, "mode": args.mode, "parallel": args.parallel, "arrival_phase": args.arrival_phase,
               "harness_sha256": hashlib.sha256(TEST_SOURCE).hexdigest(), "closed_group_reference": args.closed_group_reference}
@@ -115,6 +156,8 @@ def qualify(args):
                 time.sleep(0.1)
             else:
                 raise RuntimeError("server startup timed out")
+            if args.cuda_library_guard:
+                guard.touch()
             if args.mmproj and not args.late_vision:
                 from test_adaptive_vision import png
                 image = request(port, "/v1/chat/completions", {
@@ -232,6 +275,10 @@ def qualify(args):
                     assert final["timings"]["cache_n"] == 256
                     report["cached_prefix_tokens"] = 256
             text = (args.output / "server.log").read_text()
+            if args.max_prefill_bindings is not None:
+                report['initial_prefill_bindings']=prefill_bindings(text,args.max_prefill_bindings)
+            if args.check_checkpoint_coverage:
+                report['checkpoint_coverage']=checkpoint_coverage(text,zip(slot_ids,prompt_counts))
             prefill = re.findall(r"stream group bind: selected=(\d+) rows=(\d+) phase=prefill", text)
             decode = re.findall(r"stream group bind: selected=(\d+) rows=(\d+) phase=decode", text)
             prompt_token_counts = [len(value) for value in prompts]
@@ -293,6 +340,9 @@ def qualify(args):
                 assert retried["tokens_predicted"] == 16
                 report["cancelled_request_retry"] = True
             assert request(port, "/health")["status"] == "ok"
+            if args.cuda_library_guard:
+                assert "test_cublas: rejected late handle creation" not in text
+                report["no_library_creation_after_startup"] = True
             report["passed"] = True
         except BaseException as error:
             report["error"] = repr(error)
@@ -320,6 +370,7 @@ def qualify(args):
                 if not report["sanitizer_zero_errors"]:
                     report.update(passed=False, error="missing zero-error CUDA memcheck summary")
             (args.output / "status.json").write_text(json.dumps(report, indent=2) + "\n")
+            guard.unlink(missing_ok=True)
     assert report["passed"], report
 
 
@@ -362,7 +413,11 @@ if __name__ == "__main__":
     parser.add_argument("--cached-prefix", action="store_true")
     parser.add_argument("--context-size", type=int, default=32768)
     parser.add_argument("--context-checkpoints", type=int)
+    parser.add_argument("--check-checkpoint-coverage", action="store_true")
+    parser.add_argument("--max-prefill-bindings", type=int)
     parser.add_argument("--timeout-seconds", type=int, default=240)
     parser.add_argument("--sanitizer", type=Path)
+    parser.add_argument("--cuda-library-guard", type=Path, help="test fault shim rejecting handle creation after startup")
+    parser.add_argument("--recurrent-rollback", choices=("ram", "vram", "compact"))
     parser.add_argument("--output", type=Path, required=True)
     qualify(parser.parse_args())
