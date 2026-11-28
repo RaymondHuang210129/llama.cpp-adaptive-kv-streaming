@@ -2,7 +2,8 @@ import importlib.util
 from pathlib import Path
 import unittest
 
-SPEC=importlib.util.spec_from_file_location("compact_qualification",Path(__file__).parents[1]/"qualify-recurrent-compact.py")
+SPEC=importlib.util.spec_from_file_location("compact_qualification",Path(__file__).parents[1] /"qualify-recurrent-compact.py")
+assert SPEC is not None and SPEC.loader is not None
 QUALIFICATION=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(QUALIFICATION)
 
@@ -11,7 +12,7 @@ class QualificationMatrixTests(unittest.TestCase):
     def test_every_supported_dimension_is_enumerated_without_model_name_rules(self):
         manifest={"models":[
             {"name":"A","model":"a.gguf","mmproj":"p.gguf","modes":{"none":[0],"mtp":[1,2,3],
-                "dflash":list(range(1,8)),"dflash-k4v":list(range(1,8))}},
+                                                                    "dflash":list(range(1,8)),"dflash-k4v":list(range(1,8))}},
             {"name":"B","model":"b.gguf","mmproj":"p2.gguf","modes":{"none":[0],"mtp":[1,2,3]}}]}
         cases=QUALIFICATION.cases(manifest)
         self.assertEqual(len(cases),528)

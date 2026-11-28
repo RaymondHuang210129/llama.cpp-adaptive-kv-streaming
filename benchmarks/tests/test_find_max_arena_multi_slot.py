@@ -126,10 +126,10 @@ class MultiSlotFinder(unittest.TestCase):
         self.assertEqual(wide['slots'],[0,1,2])
         self.assertEqual(wide['selected_max'],3)
         self.assertLess(wide['prompt_tokens'][0],regular['prompt_tokens'][0])
-        chunk=min(args.batch_size,args.ubatch_size)//3
-        for held_back in range(args.draft_length+1):
-            self.assertGreater((wide['prompt_tokens'][0]-held_back)%chunk,16)
-        self.assertLessEqual(sum(wide['prompt_tokens'])+3*(args.decode_tokens+15),args.context_size)
+        chunk=min(args.batch_size,args.ubatch_size) //3
+        for held_back in range(args.draft_length +1):
+            self.assertGreater((wide['prompt_tokens'][0] -held_back) %chunk,16)
+        self.assertLessEqual(sum(wide['prompt_tokens']) +3 *(args.decode_tokens +15),args.context_size)
         full=self.args('--parallel','3','--context-size','262144','--probe-mode','full')
         self.assertFalse(any(row['label']=='joint-wide-tail' for row in finder.multi_slot_probe_profiles(full)))
 
@@ -224,11 +224,11 @@ class MultiSlotFinder(unittest.TestCase):
             'ngram-map-k4v': dict(zero, generated_tokens=7, accepted_tokens=7, accept_calls=1)})
         with patch.object(finder, 'validate_mixed_sources', return_value={'draft-dflash': {}, 'ngram-map-k4v': {}}):
             finder.validate_completed_image_sources('', [dict(label='image-copy', timings=timings)],
-                groups=[group], ngram_min_hits=2)
+                                                    groups=[group], ngram_min_hits=2)
             group['source_stats']['draft-dflash']['prediction_forwards'] = 2
             with self.assertRaises(RuntimeError):
                 finder.validate_completed_image_sources('', [dict(label='image-copy', timings=timings)],
-                    groups=[group], ngram_min_hits=2)
+                                                        groups=[group], ngram_min_hits=2)
 
 
 if __name__ == '__main__':

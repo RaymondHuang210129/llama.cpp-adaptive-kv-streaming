@@ -4166,7 +4166,7 @@ private:
         }
         try {
             auto pending=make_pending_stream_contexts(selected,&placement);
-            pending.target->set_causal_attn(causal);
+            llama_set_causal_attn(pending.target.get(),causal);
             llama_memory_phase_cache_identity bounded;llama_context_group_plan quote;
             if (!llama_context_group_bounded_identity(sources,auxiliary,bounded) ||
                     pending.target->quote_target_group(input,sources,bounded,llama_memory_work_phase::target_prefill,1,SIZE_MAX,

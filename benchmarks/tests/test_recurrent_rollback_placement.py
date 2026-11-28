@@ -25,7 +25,8 @@ class RecurrentRollbackPlacementTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("LLAMA_ROLLBACK_TEST_DRAFT"), "set the matching DFlash2 draft path")
     def test_explicit_compact_mode_admits_four_slots(self):
         with socket.socket() as listener:
-            listener.bind(("127.0.0.1",0));port=listener.getsockname()[1]
+            listener.bind(("127.0.0.1",0))
+            port=listener.getsockname()[1]
         destination=os.environ.get("LLAMA_ROLLBACK_TEST_OUTPUT")
         manager=contextlib.nullcontext(destination) if destination else tempfile.TemporaryDirectory()
         with manager as temporary:
@@ -36,9 +37,10 @@ class RecurrentRollbackPlacementTests(unittest.TestCase):
                 "--context-size","262144","--parallel","4","--cache-type-k","q8_0","--cache-type-v","q4_0",
                 "--spec-mode","dflash","--draft-length","7","--prompt-tokens","64","--decode-tokens","16",
                 "--probe-mode","preflight","--recurrent-rollback","compact","--no-warmup","--no-webui","--verbosity","4","--port",str(port)])
-            args.output=Path(temporary);args.output.mkdir(exist_ok=True)
+            args.output=Path(temporary)
+            args.output.mkdir(exist_ok=True)
             record=FINDER.probe(args,3072)
-            (args.output/"record.json").write_text(json.dumps(record,indent=2)+"\n")
+            (args.output /"record.json").write_text(json.dumps(record,indent=2) +"\n")
             self.assertTrue(record["fits"],record.get("error"))
             joint=next(row for row in record["selection_profiles"] if row["profile"]["label"]=="joint")
             self.assertEqual(4,max(joint["decode_selections"],default=0))

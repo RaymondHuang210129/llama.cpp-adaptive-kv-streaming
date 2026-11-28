@@ -74,6 +74,31 @@ int main() {
     testing t;
     ggml_backend_ptr backend(ggml_backend_cpu_init());
     const std::vector<uint32_t> first{0, 4, 8, 12}, second{1, 5, 9, 13};
+    t.test("removing_peer_preserves_rows_and_payload_but_rewinds_shared_head", [&](testing & t) {
+        for (bool transposed : {false, true}) {
+            fixture source(0, 32, transposed); source.place(0, first); source.place(1, second);
+            const auto head = source.cache->get_head(0);
+            t.assert_true(source.cache->seq_rm(0, -1, -1));
+            t.assert_true(source.cache->get_head(0) != head);
+            t.assert_equal(uint32_t(0), source.cache->get_head(0));
+            t.assert_equal(second.size(), source.cache->get_cells(0).get_used());
+            for (size_t i = 0; i < second.size(); ++i) {
+                const auto row = second[i];
+                const auto & cells = source.cache->get_cells(0);
+                t.assert_equal(llama_pos(i), cells.pos_get(row));
+                t.assert_true(cells.seq_has(row, 1) && !cells.seq_has(row, 0));
+                for (bool key : {true, false}) {
+                    auto * tensor = key ? source.cache->get_k_storage(0) : source.cache->get_v_storage(0);
+                    for (size_t feature = 0; feature < 8; ++feature) {
+                        const auto offset = !key && transposed ? feature*32 + row : row*8 + feature;
+                        float value = 0;
+                        ggml_backend_tensor_get(tensor, &value, offset*sizeof(float), sizeof(value));
+                        t.assert_equal(float(offset + 1), value);
+                    }
+                }
+            }
+        }
+    });
     t.test("sliding_window_frame_reuse_matches_checkpoint_pruning_and_head", [&](testing & t) {
         fixture source(0,32,false,4);source.place(0,{0,4,8,12,16,20,24,28});
         source.place(1,second);

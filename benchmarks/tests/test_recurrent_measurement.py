@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location("recurrent_measurement", Path(__file__).parents[1] / "recurrent_measurement.py")
+assert SPEC is not None and SPEC.loader is not None
 MEASUREMENT = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MEASUREMENT)
 
@@ -40,11 +41,13 @@ class DecodeWindowTests(unittest.TestCase):
 
     def test_vector_streams_keep_their_tokens_slots_and_final_timings(self):
         import json
-        events = [{"index": i, "tokens": [100*i+t], "stop": False} for t in range(3) for i in range(2)]
-        events += [{"index": i, "tokens": [], "stop": True, "id_slot": i+3,
+        events: list[dict[str, object]] = [
+            {"index": i, "tokens": [100 * i + t], "stop": False} for t in range(3) for i in range(2)]
+        events += [{"index": i, "tokens": [], "stop": True, "id_slot": i +3,
                     "timings": {"predicted_n": 3}} for i in range(2)]
+
         class Response:
-            def __enter__(self): return iter(("data: "+json.dumps(event)+"\n").encode() for event in events)
+            def __enter__(self): return iter(("data: " +json.dumps(event) +"\n").encode() for event in events)
             def __exit__(self, *_): pass
         with patch.object(MEASUREMENT.urllib.request,"urlopen",return_value=Response()), \
                 patch.object(MEASUREMENT.time,"monotonic",side_effect=range(10)):

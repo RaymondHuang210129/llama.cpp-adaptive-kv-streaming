@@ -5,6 +5,7 @@ import unittest
 
 SPEC = importlib.util.spec_from_file_location(
     "compact_rollback_reference", Path(__file__).parents[1] / "compact-rollback-reference.py")
+assert SPEC is not None and SPEC.loader is not None
 REFERENCE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(REFERENCE)
 

@@ -170,6 +170,8 @@ def main():
     matrix = cases(manifest)
     args.output.mkdir(parents=True, exist_ok=True)
     spec = importlib.util.spec_from_file_location("arena_finder", ROOT / "find-max-arena.py")
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load the arena finder")
     finder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(finder)
     image = args.output / "fixture.png"
@@ -182,14 +184,16 @@ def main():
     for case in matrix:
         if args.limit is not None and new >= args.limit:
             break
-        print("CASE", case["key"], flush=True)
+        sys.stdout.write(f"CASE {case['key']}\n")
+        sys.stdout.flush()
         result, ran = run_case(finder, manifest, case, args.server, args.output, identity, image, args.port)
         new += ran
         done += 1
         tokens += result["matched_tokens"]
-        print("PASS", done, "/", len(matrix), case["key"], "tokens", result["matched_tokens"], flush=True)
+        sys.stdout.write(f"PASS {done} / {len(matrix)} {case['key']} tokens {result['matched_tokens']}\n")
+        sys.stdout.flush()
     (args.output / "summary.json").write_text(json.dumps({"total": len(matrix), "completed": done,
-          "new": new, "matched_tokens": tokens, "runtime": identity}, indent=2) + "\n")
+                                                          "new": new, "matched_tokens": tokens, "runtime": identity}, indent=2) + "\n")
 
 
 if __name__ == "__main__":

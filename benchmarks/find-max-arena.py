@@ -230,8 +230,8 @@ def process_memory(pid):
     fields=dict(re.findall(r"^(VmHWM|VmRSS):\s+(\d+) kB$",text,re.MULTILINE))
     if "VmHWM" not in fields:
         return None
-    return {"peak_rss_bytes":int(fields["VmHWM"])*1024,
-            "current_rss_bytes":int(fields.get("VmRSS",0))*1024,
+    return {"peak_rss_bytes":int(fields["VmHWM"]) *1024,
+            "current_rss_bytes":int(fields.get("VmRSS",0)) *1024,
             "scope":"process RSS through completed requests, including startup and mapped pages"}
 
 
@@ -292,12 +292,12 @@ def multi_slot_probe_profiles(args):
                 for slot in range(slots)]
     profiles.append({"label":"joint", "slots":list(range(active)), "prompt_tokens":[joint] * active, "selected_max":active})
     if args.probe_mode == "preflight":
-        chunk=max(1,min(args.batch_size,args.ubatch_size or args.batch_size)//active)
-        wide=joint-(joint+1)%chunk
+        chunk=max(1,min(args.batch_size,args.ubatch_size or args.batch_size) //active)
+        wide=joint -(joint +1) %chunk
         if 0<wide<joint:
             # A nearly full tail exercises dispatch routes omitted by an aligned short prompt.
             profiles.append({"label":"joint-wide-tail", "slots":list(range(active)),
-                             "prompt_tokens":[wide]*active, "selected_max":active})
+                             "prompt_tokens":[wide] *active, "selected_max":active})
     if slots > 2 and active > 1:
         profiles.append({"label":"asymmetric", "slots":list(range(active)),
                          "prompt_tokens":[max(1, joint // 2)] + [joint] * (active - 1), "selected_max":active})
@@ -392,8 +392,8 @@ def multi_slot_probe_prompts(args, tokens, profile):
     stride=probe_text_tokens(args) if getattr(args,"distinct_probe_histories",False) else 0
     prompts=[]
     for slot,count in zip(profile["slots"],profile["prompt_tokens"]):
-        first=getattr(args,"probe_token_offset",0)+slot*stride
-        prompt=tokens[first:first+count]
+        first=getattr(args,"probe_token_offset",0) +slot *stride
+        prompt=tokens[first:first +count]
         if len(prompt)!=count:
             raise ValueError("corpus is too short for the selected independent probe histories")
         if first and prompt:
@@ -519,7 +519,7 @@ def validate_completed_image_sources(text, completed, groups=None, ngram_min_hit
             if group["label"] == "image-copy" and not (
                     delta["ngram-map-k4v"]["generated_tokens"] > 0
                     and delta["ngram-map-k4v"]["accept_calls"] > 0
-                    and delta["draft-dflash"]["prediction_forwards"] == (ngram_min_hits-1)*group["members"]):
+                    and delta["draft-dflash"]["prediction_forwards"] == (ngram_min_hits -1) *group["members"]):
                 raise RuntimeError("image copy group did not use K4V with only its configured cold-lookup fallbacks")
             if group["label"] == "image-miss" and not (
                     delta["draft-dflash"]["generated_tokens"] > 0
@@ -694,7 +694,7 @@ def _runtime_probe(args, candidate):
                     raise RuntimeError("missing completed mixed route probe")
                 mixed_proof["source_stats"] = (
                     validate_completed_image_sources(text, completed, groups=getattr(args, "_source_groups", None),
-                        ngram_min_hits=ngram_settings(args)["ngram_min_hits"])
+                                                     ngram_min_hits=ngram_settings(args)["ngram_min_hits"])
                     if mixed_image else validate_mixed_sources(
                         text, generated_tokens=sum(row["timings"].get("draft_n", 0) for row in completed),
                         accepted_tokens=sum(row["timings"].get("draft_n_accepted", 0) for row in completed)))
@@ -886,13 +886,13 @@ def probe_with_vision(args, candidate):
         raise SWEEP.ArenaTooSmallError((minimum +1048575) //1048576)
     if getattr(args,"fixed_image_budget",False):
         budget=args.image_max_tokens
-        index=budget-plan["min_image_tokens"]
+        index=budget -plan["min_image_tokens"]
         if index<0 or budget>plan["effective_image_max_tokens"]:
             raise RuntimeError("fixed image budget is outside the projector's supported budget range")
         rejected=[row for row in plan["ratios"] if row["budget_shape_ids"][index]<=0]
         if rejected:
             minimum=max(((row.get("minimum_rejected_bytes") or 0) for row in rejected),default=0)
-            if minimum>candidate*1048576:raise SWEEP.ArenaTooSmallError((minimum+1048575)//1048576)
+            if minimum>candidate *1048576:raise SWEEP.ArenaTooSmallError((minimum +1048575) //1048576)
             raise RuntimeError("fixed image budget is not admitted for every reported aspect ratio")
     else:
         offset=next((i for i in range(plan["effective_image_max_tokens"] -plan["min_image_tokens"] +1)
@@ -970,7 +970,7 @@ def vision_capacity(args, candidate, plan):
     directory.mkdir()
     if getattr(args,"fixed_image_budget",False):
         budget=args.image_max_tokens
-        sequence=vision_common_sequence(args,candidate,plan,budget,directory /("common-sequence-"+str(budget)))
+        sequence=vision_common_sequence(args,candidate,plan,budget,directory /("common-sequence-" +str(budget)))
         if not sequence["fits"]:
             raise RuntimeError("fixed image budget failed its common runtime sequence; no launch command published")
         rows=[{"ratio":row["ratio"],"maximum":dict(vision_shape_at_budget(plan,row,budget),validated=True,
@@ -978,7 +978,7 @@ def vision_capacity(args, candidate, plan):
         result.update(ratios=rows,common={"image_max_tokens":budget,"ratios":rows,"validated":True,"sequence":sequence},
                       common_image_max_tokens=budget,all_ratios_validated=True,
                       scope="Fixed image budget validated for every reported aspect ratio in one server lifetime; no image-budget downgrade.")
-        (directory /"results.json").write_text(json.dumps(result,indent=2)+"\n")
+        (directory /"results.json").write_text(json.dumps(result,indent=2) +"\n")
         return result
     cache = {}
 
@@ -1134,17 +1134,20 @@ def fit(args, report_vision=False):
             if args.probe_mode=="preflight" and selected_validation.get("limiting_factor")=="runtime_capacity" and maximum>1:
                 retry=argparse.Namespace(**vars(command_args))
                 retry.probe_mode,retry.validate_selected="full",False
-                retry.output=args.output /"full-search";retry.output.mkdir()
-                retry.initial_arena_mib=maximum-1;retry._arena_upper_limit=maximum-1
+                retry.output=args.output /"full-search"
+                retry.output.mkdir()
+                retry.initial_arena_mib=maximum -1
+                retry._arena_upper_limit=maximum -1
                 if capacity:retry.fixed_image_budget=True
-                print("Preflight did not fit the full workload; fitting the full workload without a reserve.",flush=True)
+                sys.stdout.write("Preflight did not fit the full workload; fitting the full workload without a reserve.\n")
+                sys.stdout.flush()
                 report=fit(retry,report_vision=report_vision)
                 report["preflight_arena_mib"]=maximum
                 report["preflight_full_validation_record"]=str(full.output /"record.json")
-                if report["arena_mib"]==maximum-1:report["next_mib_rejected"]=maximum
-                (args.output /"result.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
-                (args.output /"command.txt").write_text(report["shell_command"]+"\n",encoding="utf-8")
-                (args.output /"command.ps1").write_text(report["powershell_command"]+"\n",encoding="utf-8-sig")
+                if report["arena_mib"]==maximum -1:report["next_mib_rejected"]=maximum
+                (args.output /"result.json").write_text(json.dumps(report,indent=2) +"\n",encoding="utf-8")
+                (args.output /"command.txt").write_text(report["shell_command"] +"\n",encoding="utf-8")
+                (args.output /"command.ps1").write_text(report["powershell_command"] +"\n",encoding="utf-8-sig")
                 return report
             raise RuntimeError(f"selected arena failed full workload validation; no fit published; see {full.output}")
         if capacity and selected_validation.get("command") != server_command(command_args,maximum):

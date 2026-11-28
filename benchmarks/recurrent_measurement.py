@@ -40,7 +40,7 @@ def stream_completions(url, payload, count, timeout):
     """A single vector-prompt request admits the cohort together; index identifies each stream."""
     body = dict(payload, stream=True, return_tokens=True)
     request = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
-                                    headers={"Content-Type": "application/json", "Accept": "text/event-stream"})
+                                     headers={"Content-Type": "application/json", "Accept": "text/event-stream"})
     started = time.monotonic()
     accumulators = [SSEAccumulator(started) for _ in range(count)]
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -102,9 +102,13 @@ class MemorySampler:
         return self
 
     def _run(self):
+        library = self.library
+        if library is None:
+            self.error = "NVML library is not initialized"
+            return
         while True:
             value = self.Memory()
-            if self.library.nvmlDeviceGetMemoryInfo(self.handle, ctypes.byref(value)) != 0:
+            if library.nvmlDeviceGetMemoryInfo(self.handle, ctypes.byref(value)) != 0:
                 self.error = "NVML memory query failed"
                 return
             self.samples.append({"time": time.monotonic(), "used": value.used, "total": value.total})

@@ -49,6 +49,8 @@ def main(argv):
     directory, arena = Path(argv[0]).resolve(), int(argv[1])
     directory.mkdir(parents=True, exist_ok=False)
     spec = importlib.util.spec_from_file_location("rollback_finder", Path(__file__).with_name("find-max-arena.py"))
+    if spec is None or spec.loader is None:
+        raise ImportError("cannot load the arena finder")
     finder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(finder)
     if "--recurrent-rollback" in argv[2:]:
@@ -76,7 +78,8 @@ def main(argv):
                 "gpu": subprocess.check_output(["nvidia-smi", "--query-gpu=name,uuid,driver_version,memory.total", "--format=csv,noheader"], text=True).strip(),
                 "matching_tokens": compare(*runs), "runs": runs}
     (directory / "reference.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    print(json.dumps({"output": str(directory), "matching_tokens": manifest["matching_tokens"]}), flush=True)
+    sys.stdout.write(json.dumps({"output": str(directory), "matching_tokens": manifest["matching_tokens"]}) + "\n")
+    sys.stdout.flush()
 
 
 if __name__ == "__main__":

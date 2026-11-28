@@ -1,4 +1,5 @@
 import importlib.util
+from email.message import Message
 import io
 import json
 import os
@@ -25,7 +26,7 @@ class ArenaFinderTests(unittest.TestCase):
         for measured,grouped,label in [(False,False,"single-1"),(False,True,"joint"),(True,False,"measured-single-0")]:
             with self.subTest(grouped=grouped,measured=measured):
                 body=json.dumps({"error":{"code":500,"message":message,"type":"server_error"}}).encode()
-                error=urllib.error.HTTPError("http://127.0.0.1:1249/completion",500,"Internal Server Error",{},io.BytesIO(body))
+                error=urllib.error.HTTPError("http://127.0.0.1:1249/completion",500,"Internal Server Error",Message(),io.BytesIO(body))
                 args=self.args()
                 args.measure_decode=measured
                 with patch.object(FINDER.urllib.request,"urlopen",side_effect=error),self.assertRaises(RuntimeError) as caught:
@@ -36,9 +37,9 @@ class ArenaFinderTests(unittest.TestCase):
                 self.assertIn("500",text)
 
     def test_http_error_body_is_bounded_and_non_json_is_readable(self):
-        for body in [b"CUDA operator initialization failed",b"x"*16384,b""]:
+        for body in [b"CUDA operator initialization failed",b"x" *16384,b""]:
             with self.subTest(size=len(body)):
-                error=urllib.error.HTTPError("http://127.0.0.1:1249/completion",500,"Internal Server Error",{},io.BytesIO(body))
+                error=urllib.error.HTTPError("http://127.0.0.1:1249/completion",500,"Internal Server Error",Message(),io.BytesIO(body))
                 with patch.object(FINDER.urllib.request,"urlopen",side_effect=error),self.assertRaises(RuntimeError) as caught:
                     FINDER.request_json(error.url,{"prompt":[1]})
                 text=str(caught.exception)
@@ -80,17 +81,23 @@ class ArenaFinderTests(unittest.TestCase):
     def test_failed_full_validation_refits_the_full_workload_without_a_reserve(self):
         args=self.args('--probe-mode','preflight','--validate-selected')
         calls=[]
+
         def probe(config,candidate):
             calls.append((config.probe_mode,config.output.name,candidate))
             if config.output.name=='selected-validation':
                 return {'arena_mib':candidate,'fits':False,'limiting_factor':'runtime_capacity','error':'CUDA out of memory'}
             return {'arena_mib':candidate,'fits':candidate<=(1024 if config.probe_mode=='preflight' else 1000),
                     'probe_mode':config.probe_mode,'timings':{'predicted_n':256}}
+
         def search(start,checked,**kwargs):
             if kwargs:
                 self.assertEqual(kwargs['upper_limit'],1023)
-                self.assertTrue(checked(1000));self.assertFalse(checked(1001));return 1000
-            self.assertTrue(checked(1024));self.assertFalse(checked(1025));return 1024
+                self.assertTrue(checked(1000))
+                self.assertFalse(checked(1001))
+                return 1000
+            self.assertTrue(checked(1024))
+            self.assertFalse(checked(1025))
+            return 1024
         with tempfile.TemporaryDirectory() as directory:
             args.output=Path(directory)
             with patch.object(FINDER,'probe',side_effect=probe),patch.object(FINDER.SWEEP,'find_max_arena_mib',side_effect=search):
@@ -100,8 +107,8 @@ class ArenaFinderTests(unittest.TestCase):
             self.assertEqual(report['reserve_mib'],0)
             self.assertTrue(report['full_workload_validated'])
             self.assertEqual(report['preflight_arena_mib'],1024)
-            self.assertEqual(json.loads((args.output/'result.json').read_text())['arena_mib'],1000)
-            self.assertIn('1000',(args.output/'command.txt').read_text())
+            self.assertEqual(json.loads((args.output /'result.json').read_text())['arena_mib'],1000)
+            self.assertIn('1000',(args.output /'command.txt').read_text())
             self.assertFalse(any(mode=='preflight' and folder=='full-search' for mode,folder,_ in calls))
 
     def test_preflight_caps_history_but_keeps_native_capacity_and_requested_decode(self):

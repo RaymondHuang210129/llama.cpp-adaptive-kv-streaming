@@ -4,7 +4,7 @@ import unittest
 import tempfile
 from unittest.mock import patch
 
-SPEC=importlib.util.spec_from_file_location("placement_selection",Path(__file__).parents[1]/"select-recurrent-placement.py")
+SPEC=importlib.util.spec_from_file_location("placement_selection",Path(__file__).parents[1] /"select-recurrent-placement.py")
 assert SPEC is not None and SPEC.loader is not None
 SELECTION=importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SELECTION)
@@ -26,10 +26,11 @@ class PlacementSelectionTests(unittest.TestCase):
         for reserve in (None,8):
             with self.subTest(reserve=reserve),tempfile.TemporaryDirectory() as directory:
                 root=Path(directory)
-                for name in ('server','model','corpus'):(root/name).write_text('fixture')
-                options=['--server',str(root/'server'),'--model',str(root/'model'),'--prefill-text',str(root/'corpus'),
-                         '--output',str(root/'results'),'--context-size','8192','--decode-tokens','64']
+                for name in ('server','model','corpus'):(root /name).write_text('fixture')
+                options=['--server',str(root /'server'),'--model',str(root /'model'),'--prefill-text',str(root /'corpus'),
+                         '--output',str(root /'results'),'--context-size','8192','--decode-tokens','64']
                 if reserve is not None:options+=['--placement-reserve-mib',str(reserve)]
+
                 def fit(config):
                     self.assertEqual(config.validate_selected,reserve is None)
                     self.assertEqual(config.decode_tokens,64 if reserve is None else 16)
@@ -43,7 +44,7 @@ class PlacementSelectionTests(unittest.TestCase):
     def test_nonfinite_missing_and_duplicate_measurements_are_rejected(self):
         for rows in [[],[{"provider":"native","fits":True,"tokens_per_second":float("nan")}],
                      [{"provider":"native","fits":True,"tokens_per_second":0}],
-                     [{"provider":"native","fits":True,"tokens_per_second":1}]*2]:
+                     [{"provider":"native","fits":True,"tokens_per_second":1}] *2]:
             with self.assertRaises(ValueError):SELECTION.choose(rows)
 
 

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def module(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
+    assert spec is not None and spec.loader is not None
     result = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(result)
     return result
@@ -22,13 +23,14 @@ SWEEP = module("compact_sweep", ROOT / "run-fixed-span-sweep.py")
 class CompactCommandTests(unittest.TestCase):
     def test_serial_state_quota_is_a_lower_bound_and_allocation_failure_is_not(self):
         prefix='serial recurrent state does not fit the declared arena: '
-        message=prefix+'insufficient arena quota; required=104857601, available=67108864, additional=37748737 bytes'
+        message=prefix +'insufficient arena quota; required=104857601, available=67108864, additional=37748737 bytes'
         minimum=SWEEP.arena_minimum_mib(message)
         self.assertEqual(101,minimum)
         self.assertFalse(SWEEP.is_arena_capacity_failure(message))
-        self.assertIsNone(SWEEP.arena_minimum_mib(prefix+'backend or host allocation failed'))
+        self.assertIsNone(SWEEP.arena_minimum_mib(prefix +'backend or host allocation failed'))
         self.assertEqual(2219,SWEEP.arena_minimum_mib(
             'workspace admission: insufficient arena quota; required=2326112384, available=2197815296, additional=128297088 bytes'))
+
         def probe(candidate):
             if candidate<minimum:raise SWEEP.ArenaTooSmallError(minimum)
             return candidate<=132
