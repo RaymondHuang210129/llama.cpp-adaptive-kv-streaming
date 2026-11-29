@@ -19,6 +19,7 @@
 #include <cinttypes>
 #include <chrono>
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <unordered_set>
@@ -1883,6 +1884,10 @@ struct llama_kv_stream_group_reader::implementation {
     source shared;
     size_t aggregate_role=0;
     bool aggregate_registered=false;
+    const bool trace_page_attention=[] {
+        const char * value=std::getenv("GGML_CUDA_KV_PAGE_TRACE");
+        return value && std::strcmp(value,"1")==0;
+    }();
     llama_kv_stream_feedback_context frame_context{1,true,false};
     source & transport(source & value) {return aggregate ? shared : value;}
     bool placement_current() const {
@@ -2490,7 +2495,7 @@ struct llama_kv_stream_group_reader::implementation {
         handled=true;next=columns.size();
         // Release fences the compute stream before the copy planner can overwrite these payload pages.
         if (!ring_pages.empty() && !release(sources.front(),ring_pages,columns.size())) return false;
-        LLAMA_LOG_INFO("kv_page_attention: layer=%u rows=%zu pages=%zu blocks=%u native_blocks=%u metadata_bytes=%zu\n",
+        if (trace_page_attention) LLAMA_LOG_DEBUG("kv_page_attention: layer=%u rows=%zu pages=%zu blocks=%u native_blocks=%u metadata_bytes=%zu\n",
             layer,columns.size(),pages.size(),receipt.launched_blocks,receipt.native_blocks,receipt.metadata_bytes);
         return true;
     }

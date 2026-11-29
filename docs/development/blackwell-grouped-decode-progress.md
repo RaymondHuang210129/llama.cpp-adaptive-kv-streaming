@@ -103,6 +103,8 @@ Local evidence is retained in `/home/raymond/LLM/blackwell-fused-20261128`, incl
 
 ## Running the retained checks
 
+Per-layer `kv_page_attention` diagnostics are disabled by default. To collect them, set `GGML_CUDA_KV_PAGE_TRACE=1` and use debug verbosity (`-lv 5` for the server). The reader caches this trace flag at creation, so normal decoding skips message formatting and log callbacks. Production decode-speed messages remain at their existing verbosity.
+
 Use a Release CUDA 13.0.88 build with `CMAKE_CUDA_ARCHITECTURES=120a-real`, `CMAKE_CUDA_FLAGS_RELEASE="-O3 -DNDEBUG"` and `GGML_CUDA_FA_ALL_QUANTS=ON`. Run `test-kv-stream-pages` and `test-cuda-fattn-resume-plan` on CPU. With an idle GPU, set `GGML_CUDA_KV_PAGE_DECODE=1` and run `test-kv-stream-vector-spans --cuda-pages`, `--cuda-page-reader` and `--cuda-page-reader-proof`; run `--cuda-page-reader-fallback` with the flag set to `0`. The head-512 native sentinel is `--cuda-d512-pipeline`.
 
 For independent backend references, `--cuda-pages-native <directory>` exports native fragments/checkpoints/output, and `--cuda-pages <directory>` checks the page path against those files. The qualification above compiled this export fixture against a separately frozen native application. CUDA `memcheck`, `racecheck` and `synccheck` wrap the backend and reader test commands.
