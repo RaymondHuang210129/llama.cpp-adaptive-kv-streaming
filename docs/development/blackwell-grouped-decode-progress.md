@@ -82,6 +82,30 @@ The shared native launch adapter also passes the existing head-512 pipeline matr
 
 The load-only benchmark measures encoded row loading plus dequantization, not complete attention or model throughput. At 131072 combined rows, summing the K and V measurements for three sources gives 323.9 microseconds for ideal contiguous input, 891.5 microseconds for a synthetic gather-then-load and 371.0 microseconds for asynchronous direct page loads. That is a component-level opportunity, not a predicted 2.4x server gain. The complete fixed-C4 attention prototype stays close to ideal native attention, about 1.3% slower in its large synthetic case; actual production C8 geometry is qualified separately.
 
+## Cached single-slot regression
+
+Live traffic exposed a case absent from the fresh-server serial sweep: a single selected request can retain sparse or interleaved native KV columns after batched prefill and later group changes. The numerical-continuity fix at `41adb957b` preserves those coordinates so restoration does not change floating-point reduction order. Canonical host histories remain compact, but attention still sees the preserved native projection. The native reader gathers fragmented columns into staging and executes many small attention waves.
+
+The page reader rejected every single-source operation, so the grouped optimization did not help this continuation. A matched reproduction confirms the distinction: the independent native build runs the post-parallel cached continuation at 43.47 tok/s, and the deployed page implementation runs it at 43.39 tok/s, despite accelerating the preceding three-slot cohort from 71.33 to 155.22 aggregate tok/s.
+
+The fix classifies an identity-mapped single-source projection during the existing aggregate row traversal. Such a projection retains the native path. An eligible fragmented single source can use the same direct page path as a multi-source cohort. Native coordinates, masks, partition IDs, conversion points and arithmetic remain intact. The existing idle gather staging grant holds the page metadata; no arena quote or persistent KV allocation is added. The SM120, format, geometry, readiness and ownership gates still apply.
+
+These matched runs use the same IQ4_XS target, loaded vision projector, DFlash7, Q8V4, compact rollback, three configured slots, 262144 combined context and 2314 MiB arena. SWE A/B/C supply 32K prompts with a code-review thinking suffix. Each request produces 512 tokens. The baseline is the pre-fix page application, not the pre-page native application.
+
+| Workload | Before fix tok/s | Fixed tok/s | Change |
+| --- | ---: | ---: | ---: |
+| Fresh single request in slot 2 | 109.48 | 110.08 | +0.56% |
+| Simple cached single continuation | 115.10 | 115.70 | +0.53% |
+| 3 x 32K cohort, aggregate common decode interval | 155.22 | 154.55 | -0.43% |
+| Cached single continuation after that cohort | 43.39 | 94.08 | +116.85% |
+| Fresh single request, temperature 1 | 82.09 | 81.84 | -0.30% |
+
+All 3584 output tokens and all per-request draft proposal/acceptance counts match exactly. Ordinary controls remain within 0.6% in these single matched runs. The continued request retains its larger sparse native projection, so its fixed rate need not equal a fresh compact 32K request's rate. The pre-fix and fixed CUDA library `.text` and `.nv_fatbin` sections are byte-identical; this change affects reader admission, not CUDA arithmetic. [Machine-readable results](../../benchmarks/blackwell-grouped-decode/single-slot-continuation-20261129.json) retain the configuration and comparisons.
+
+The same final regression executable fails against the independently frozen pre-fix reader and passes against the fixed reader. Its 15 profiles cover contiguous, leading-hole and unaligned interleaved single-source layouts, dense/compact masks, admitted MMA query widths and unsupported native-vector fallback. All 891 assertions pass, including native output bits, complete native grid IDs, no gather on eligible page reads, ring reuse and arena canaries. Existing multi-source, disabled-extension, revoked-ownership and head-512 fallback checks also pass. CUDA memory, race and synchronization checks qualify the single-source matrix separately.
+
+One full-model attempt is excluded: binary-section inspection rewrote a mapped test library during prefill, causing SIGBUS before any decode tokens. Frozen file checksums still matched afterward. Only that failed measurement was rerun, without concurrent binary inspection; no successful timing was retried or warmed up. The original production container/image is restored after each isolated block. Live workload validation after deployment remains separate from the matched reproduction.
+
 ## Integration and remaining gates
 
 The optional page interface is separate from the existing version-15 partial-operation ABI. Its metadata borrows the idle existing gather staging lease; native continuation/fixup scratch and fallback storage remain quoted. Executable variants must be prepared before arena sizing. There is no new persistent VRAM bank or raw-KV pointer cache.
@@ -105,6 +129,6 @@ Local evidence is retained in `/home/raymond/LLM/blackwell-fused-20261128`, incl
 
 Per-layer `kv_page_attention` diagnostics are disabled by default. To collect them, set `GGML_CUDA_KV_PAGE_TRACE=1` and use debug verbosity (`-lv 5` for the server). The reader caches this trace flag at creation, so normal decoding skips message formatting and log callbacks. Production decode-speed messages remain at their existing verbosity.
 
-Use a Release CUDA 13.0.88 build with `CMAKE_CUDA_ARCHITECTURES=120a-real`, `CMAKE_CUDA_FLAGS_RELEASE="-O3 -DNDEBUG"` and `GGML_CUDA_FA_ALL_QUANTS=ON`. Run `test-kv-stream-pages` and `test-cuda-fattn-resume-plan` on CPU. With an idle GPU, set `GGML_CUDA_KV_PAGE_DECODE=1` and run `test-kv-stream-vector-spans --cuda-pages`, `--cuda-page-reader` and `--cuda-page-reader-proof`; run `--cuda-page-reader-fallback` with the flag set to `0`. The head-512 native sentinel is `--cuda-d512-pipeline`.
+Use a Release CUDA 13.0.88 build with `CMAKE_CUDA_ARCHITECTURES=120a-real`, `CMAKE_CUDA_FLAGS_RELEASE="-O3 -DNDEBUG"` and `GGML_CUDA_FA_ALL_QUANTS=ON`. Run `test-kv-stream-pages` and `test-cuda-fattn-resume-plan` on CPU. With an idle GPU, set `GGML_CUDA_KV_PAGE_DECODE=1` and run `test-kv-stream-vector-spans --cuda-pages`, `--cuda-page-reader`, `--cuda-page-reader-single` and `--cuda-page-reader-proof`; run `--cuda-page-reader-fallback` with the flag set to `0`. The head-512 native sentinel is `--cuda-d512-pipeline`.
 
 For independent backend references, `--cuda-pages-native <directory>` exports native fragments/checkpoints/output, and `--cuda-pages <directory>` checks the page path against those files. The qualification above compiled this export fixture against a separately frozen native application. CUDA `memcheck`, `racecheck` and `synccheck` wrap the backend and reader test commands.

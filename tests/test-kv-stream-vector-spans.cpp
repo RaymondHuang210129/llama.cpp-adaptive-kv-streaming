@@ -1501,6 +1501,7 @@ static bool gather_smoke=false;
 static bool page_reader_qualification=false;
 static bool page_reader_native_fallback=false;
 static bool page_reader_proof_failure=false;
+static bool page_reader_single=false;
 
 static void check_slot_joint_attention(testing & t,bool small,bool wide_only=false,bool managed=false,bool reader_errors=false,bool reader_grid=false,bool attention_adapter=false,size_t resident_pool_pages=0,bool pending_append=false,bool pipeline_probe=false,uint32_t prefill_queries=0,uint32_t pipeline_dimension=0,bool resident_direct=false,bool require_resident_wave=true,bool resident_rewind=false,bool stream_direct=false,bool large_stream_wave=false,bool device_publication=false,bool require_batched_gather=false,bool enqueue=false,bool double_buffer=false,uint32_t owning_layers=2,bool delayed_producer=false,bool aggregate=false,size_t history0=2049,size_t history1=0,uint32_t selected_maximum=2,bool workspace_gather=false) {
     ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
@@ -1530,8 +1531,8 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
         const ggml_kv_stream_shape shape{key,value,width,width,4,256,128};
         ggml_kv_stream_layout tile;
         if (!t.assert_true(ggml_kv_stream_layout_make(shape,256,tile).status==ggml_kv_stream_status::success)) return;
-        for (size_t selected : (selected_maximum>2 ? std::vector<size_t>{3,4} : std::vector<size_t>{1,2})) {
-            if ((reader_errors || reader_grid || pipeline_probe || resident_direct) && selected<2) continue;
+        for (size_t selected : (page_reader_single ? std::vector<size_t>{1} : selected_maximum>2 ? std::vector<size_t>{3,4} : std::vector<size_t>{1,2})) {
+            if ((reader_errors || reader_grid || pipeline_probe || resident_direct) && selected<2 && !page_reader_single) continue;
             if (wide_only && selected<2) continue;
             std::vector<std::pair<uint32_t,uint32_t>> widths={{1,1}};
             if (extended) {
@@ -1545,19 +1546,21 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             if (selected_maximum>2 && resident_direct) widths={{8,8}};
             if (prefill_queries) widths={{prefill_queries/2,prefill_queries/2}};
             if (workspace_gather && gather_smoke) widths={{1,3}};
-            for (auto query_counts : widths) for (size_t layout=0;layout<(selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
+            if (page_reader_single) widths={{1,1},{4,4},{8,8}};
+            for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 3u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
             for (bool compact : {false,true}) {
                 if (owning_layers>2 && layout!=1) continue;
-                if (workspace_gather && gather_smoke && layout<4 && !(page_reader_qualification && layout==0)) continue;
-                if (compact && layout!=0) continue;
+                if (workspace_gather && gather_smoke && layout<4 && !page_reader_single && !(page_reader_qualification && layout==0)) continue;
+                if (compact && layout!=0 && !(page_reader_single && layout==1)) continue;
                 if (wide_only && layout!=4) continue;
                 if (((double_buffer && (reader_errors || pending_append)) || (!double_buffer && (reader_errors || reader_grid || pipeline_probe))) && layout!=4) continue;
                 std::vector<uint32_t> own_queries(std::max(selected,size_t(2)),query_counts.second);own_queries.front()=query_counts.first;
                 uint32_t queries=0;for (size_t slot=0;slot<selected;++slot) queries+=own_queries[slot];
                 const uint32_t heads=width==256 ? 24 : 32;
                 std::vector<size_t> lengths(std::max(selected,size_t(2)),history1 ? history1 : (double_buffer ? 2049u : 769u));lengths.front()=history0;
-                const size_t gap=layout==3 ? 256 : 0;
+                const size_t gap=(layout==3 || (page_reader_single && layout==1)) ? 256 : 0;
                 size_t active=gap;for (size_t slot=0;slot<selected;++slot) active+=lengths[slot];
+                if (page_reader_single && layout==2) active=(lengths[0]-1)/85*256+(lengths[0]-1)%85+1;
                 const size_t padded=(active+255)/256*256;
                 ggml_kv_stream_resume_plan plan;
                 if (!t.assert_true(ggml_kv_stream_resume_plan_query(partial,backend.get(),{shape,heads,queries,padded},plan))) return;
@@ -1671,6 +1674,11 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                     for (size_t first=0;first<lengths[0];first+=85) for (size_t slot=0;slot<selected;++slot)
                         for (size_t token=first;token<std::min(first+85,lengths[slot]);++token) columns[cursor++]={uint32_t(slot),token};
                 }
+                if (page_reader_single && layout==2) {
+                    std::fill(columns.begin(),columns.end(),ggml_kv_stream_gather_row{});
+                    for (size_t token=0;token<lengths[0];++token) columns[token/85*256+token%85]={0,token};
+                    cursor=active;
+                }
                 if (!t.assert_equal(active,cursor)) return;
                 block_inputs input(reference,active,queries,false,heads);
                 std::vector<ggml_fp16_t> mask(padded*queries,ggml_fp32_to_fp16(-INFINITY));
@@ -1682,7 +1690,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                         mask[q*padded+col]=ggml_fp32_to_fp16(0);
                     ggml_backend_execution_mask_interval interval;
                     const bool representable=ggml_backend_execution_mask_interval_encode(mask.data()+q*padded,padded,interval);
-                    if (layout==0) {
+                    if (layout==0 || (page_reader_single && layout==1)) {
                         if (!t.assert_true(representable)) return;
                         std::memcpy(intervals.data()+4*q,&interval,sizeof(interval));
                     } else if (!t.assert_true("native interleaving requires its exact dense mask",!representable)) return;
@@ -1886,7 +1894,9 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                             if (!t.assert_true(read)) return;
                             if (page_reader_native_fallback && !t.assert_true("disabled extension retains native wave execution",
                                     pipeline && pipeline->page_receipts.empty())) return;
-                            if (page_reader_qualification && (layer==0 || !replay)) {
+                            if (page_reader_single && (layout==0 || !plan.span_resume || plan.kernel_config[0]!=2)) {
+                                if (!t.assert_true("contiguous or unsupported single-source decode retains its native path",pipeline && pipeline->page_receipts.empty())) return;
+                            } else if (page_reader_qualification && (layer==0 || !replay)) {
                                 if (!t.assert_true("eligible grouped reader uses one page attention compute grid",pipeline && pipeline->page_receipts.size()==1)) return;
                                 const auto & receipt=pipeline->page_receipts.front();
                                 if (!t.assert_true("whole-layer page grid retains all original native block IDs",
@@ -2139,7 +2149,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
-    t.assert_equal(size_t(page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192),profiles);
+    t.assert_equal(size_t(page_reader_single ? 15 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192),profiles);
 }
 
 static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t first = 0) {
@@ -2282,13 +2292,14 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
-    if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-single") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
             !std::strcmp(argv[1],"--cuda-page-reader-proof"))) {
         testing t;
         gather_smoke=true;
         page_reader_qualification=std::strcmp(argv[1],"--cuda-page-reader-fallback")!=0;
         page_reader_native_fallback=!page_reader_qualification;
         page_reader_proof_failure=!std::strcmp(argv[1],"--cuda-page-reader-proof");
+        page_reader_single=!std::strcmp(argv[1],"--cuda-page-reader-single");
         t.test("whole_layer_page_reader_preserves_native_bits_and_copy_retirement",[&](testing & t) {
             check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,256,true,false,
                 false,false,false,false,false,false,false,2,false,true,8193,4097,4,true);

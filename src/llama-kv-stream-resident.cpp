@@ -1876,7 +1876,7 @@ struct llama_kv_stream_group_reader::implementation {
     uint32_t layer=0,staging_tiles=1;
     size_t next=0,resident_bytes=0;
     bool active=false,wide_prefill=false,pending=false;
-    bool pipeline=false,sequence=false,retain_pages=false;
+    bool pipeline=false,sequence=false,retain_pages=false,contiguous_single=false;
     bool request_pipeline=false;
     uint32_t next_layer=0;
     llama_kv_stream_prefetch_stats stats;
@@ -2169,9 +2169,11 @@ struct llama_kv_stream_group_reader::implementation {
         const size_t padded=b.aggregate_layout.requirements.role_tokens[aggregate_role];
         const size_t layers=sources.front().placement.layers.size();
         stream.last_use.assign(padded/256,SIZE_MAX);
+        contiguous_single=sources.size()==1;
         for (size_t column=0;column<columns.size();++column) if (columns[column].source!=UINT32_MAX) {
             const auto & owner=sources[columns[column].source];
             stream.last_use[(owner.virtual_first+columns[column].token)/256]=column;
+            contiguous_single=contiguous_single && columns[column].token==column;
         }
         std::vector<std::vector<llama_kv_stream_prefetch_segment>> fragments(layers);
         bool nonresident=false;
@@ -2439,7 +2441,7 @@ struct llama_kv_stream_group_reader::implementation {
     bool attention_pages(const ggml_kv_stream_page_ops * ops, ggml_tensor * op,
             ggml_backend_memory_lease_t workspace, const ggml_kv_stream_resume_plan & native, bool & handled) {
         handled=false;
-        if (!ops || !aggregate || !pipeline || sources.size()<2 || !native.span_resume ||
+        if (!ops || !aggregate || !pipeline || contiguous_single || !native.span_resume ||
                 native.kernel_config[0]!=2 || !ops->supports(backend,op)) return true;
         if (!current(layer)) return false;
         std::vector<std::vector<uint32_t>> indices;
