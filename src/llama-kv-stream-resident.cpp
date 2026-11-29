@@ -4,6 +4,7 @@
 #include "ggml-cpp.h"
 #include "llama-kv-stream-writer.h"
 #include "../ggml/src/ggml-kv-stream-device.h"
+#include "../ggml/src/ggml-kv-stream-page-device.h"
 #include "../ggml/src/ggml-kv-stream-copy.h"
 #include "../ggml/src/ggml-kv-stream-registered-copy.h"
 #include "llama-kv-stream-prefetch.h"
@@ -27,6 +28,7 @@
 static std::atomic<uint64_t> next_feedback_epoch{1};
 using resident_lease_ptr = std::unique_ptr<ggml_backend_memory_lease,decltype(&ggml_backend_memory_lease_free)>;
 using resident_span_plan_ptr = std::unique_ptr<ggml_kv_stream_span_plan,decltype(&ggml_kv_stream_span_plan_free)>;
+using resident_page_plan_ptr = std::unique_ptr<ggml_kv_stream_page_plan,decltype(&ggml_kv_stream_page_plan_free)>;
 struct pending_resident_write;
 
 struct llama_kv_stream_resident::implementation {
@@ -1866,6 +1868,7 @@ struct llama_kv_stream_group_reader::implementation {
     const ggml_kv_stream_registered_copy_ops * registered=nullptr;
     resident_lease_ptr staging{nullptr,ggml_backend_memory_lease_free};
     std::vector<source> sources;
+    std::vector<resident_page_plan_ptr> page_plans;
     ggml_kv_stream_layout tile;
     std::function<bool(uint32_t)> current;
     std::vector<ggml_kv_stream_gather_row> columns;
@@ -2428,6 +2431,69 @@ struct llama_kv_stream_group_reader::implementation {
         }
         return true;
     }
+    bool attention_pages(const ggml_kv_stream_page_ops * ops, ggml_tensor * op,
+            ggml_backend_memory_lease_t workspace, const ggml_kv_stream_resume_plan & native, bool & handled) {
+        handled=false;
+        if (!ops || !aggregate || !pipeline || sources.size()<2 || !native.span_resume ||
+                native.kernel_config[0]!=2 || !ops->supports(backend,op)) return true;
+        if (!current(layer)) return false;
+        std::vector<std::vector<uint32_t>> indices;
+        indices.reserve(sources.size());
+        for (const auto & owner:sources) indices.emplace_back((owner.config.tokens+255)/256,GGML_KV_STREAM_ZERO_ROW);
+        std::vector<ggml_kv_stream_page_source> pages;
+        std::vector<uint32_t> rows(columns.size(),GGML_KV_STREAM_ZERO_ROW);
+        std::vector<size_t> ring_pages;
+        std::vector<bool> ring_seen(shared.slots);
+        for (size_t column=0;column<columns.size();++column) {
+            const auto row=columns[column];
+            if (row.source==UINT32_MAX) continue;
+            auto & owner=sources[row.source];
+            const size_t page=row.token/256,first=page*256;
+            auto & index=indices[row.source][page];
+            if (index==GGML_KV_STREAM_ZERO_ROW) {
+                if (pages.size()>=UINT32_MAX/256) return true;
+                const auto & resident=owner.placement.layers[layer];
+                size_t k_offset=0,v_offset=0;
+                if (owner.config.content && first<resident.planes.tokens) {
+                    k_offset=resident.offset+first*tile.k_token_bytes;
+                    v_offset=resident.offset+resident.planes.v_offset+first*tile.v_token_bytes;
+                } else {
+                    size_t physical=0;
+                    // Missing readiness selects native waves before attention or retirement is queued.
+                    if (!load_page(owner,page,physical)) return true;
+                    k_offset=physical*tile.k_bytes;v_offset=shared.ring.v_offset+physical*tile.v_bytes;
+                    if (!ring_seen[physical]) {ring_pages.push_back(physical);ring_seen[physical]=true;}
+                }
+                index=uint32_t(pages.size());
+                pages.push_back({owner.lease.get(),owner.lease.get(),std::min(size_t(256),owner.config.tokens-first),k_offset,v_offset});
+            }
+            rows[column]=(index<<8)|uint32_t(row.token%256);
+        }
+        ggml_kv_stream_page_metadata_layout metadata;
+        if (pages.empty() || !ggml_kv_stream_page_metadata_layout_make(rows.size(),pages.size(),
+                ggml_backend_buffer_get_size(ggml_backend_memory_lease_buffer(staging.get())),metadata)) return true;
+        ggml_kv_stream_page_plan_t raw=nullptr;
+        if (ggml_kv_stream_page_plan_make(sources.front().config.host->config().shape,pages.data(),pages.size(),rows.data(),rows.size(),
+                0,columns.size(),native.queries,ggml_backend_memory_lease_generation(staging.get()),raw).status!=ggml_kv_stream_status::success) return false;
+        resident_page_plan_ptr plan(raw,ggml_kv_stream_page_plan_free);
+        page_plans.push_back(std::move(plan));
+        for (auto & owner:sources) if (!prepare_prefix(owner)) return false;
+        std::sort(ring_pages.begin(),ring_pages.end());
+        for (size_t first=0;first<ring_pages.size();) {
+            size_t end=first+1;
+            while (end<ring_pages.size() && ring_pages[end]==ring_pages[end-1]+1) ++end;
+            if (!acquire(sources.front(),ring_pages[first],end-first)) return false;
+            first=end;
+        }
+        ggml_kv_stream_page_receipt receipt;
+        if (!ops->execute(backend,op,workspace,staging.get(),native,raw,receipt)) return true;
+        handled=true;next=columns.size();
+        // Release fences the compute stream before the copy planner can overwrite these payload pages.
+        if (!ring_pages.empty() && !release(sources.front(),ring_pages,columns.size())) return false;
+        LLAMA_LOG_INFO("kv_page_attention: layer=%u rows=%zu pages=%zu blocks=%u native_blocks=%u metadata_bytes=%zu\n",
+            layer,columns.size(),pages.size(),receipt.launched_blocks,receipt.native_blocks,receipt.metadata_bytes);
+        return true;
+    }
 };
 
 std::unique_ptr<llama_kv_stream_group_reader> llama_kv_stream_group_reader::create(ggml_backend_t backend,
@@ -2872,6 +2938,7 @@ bool llama_kv_stream_group_reader::finish() noexcept {
         if (s.aggregate) {if (s.shared.ring_started) s.copies->drain(s.shared.queue.get());}
         else for (auto & source:s.sources) if (source.ring_started) s.copies->drain(source.queue.get());
         ggml_backend_synchronize(s.backend);
+        s.page_plans.clear();
         const auto close=[&](auto & source) {
             if (source.ring_started) {
                 const auto copied=s.copies->stats(source.queue.get());s.stats.copy_bytes+=copied.bytes;s.stats.copy_calls+=copied.calls;
@@ -3099,9 +3166,13 @@ bool llama_kv_stream_group_reader::attention_impl(uint32_t layer,const std::vect
         if (!begun) {finish();return false;}
         s.wide_prefill=!decode && queries>=128;
         if (!s.prime(0)) {finish();return false;}
+        bool page_handled=false;
+        if (queued && decode && !s.attention_pages(ggml_kv_stream_page_ops_query(s.backend),op,workspace,plan,page_handled)) {
+            finish();return false;
+        }
         ggml_kv_stream_span deferred_prefix;
         bool prefix_pending=false;
-        for (size_t first=0;first<tokens;) {
+        for (size_t first=0;!page_handled && first<tokens;) {
             if (!s.current(layer)) {finish();return false;}
             spans.clear();held.clear();
             if (prefix_pending) {spans.push_back(deferred_prefix);prefix_pending=false;}

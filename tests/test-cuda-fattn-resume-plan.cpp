@@ -1,11 +1,68 @@
 #include "fattn-tile-resume.h"
+#include "kv-stream-pages.h"
 
 #undef NDEBUG
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+#include <vector>
+
+static void test_page_plan() {
+    ggml_cuda_kv_page_layout layout;
+    assert(ggml_cuda_kv_page_layout_make(262144, 1024, SIZE_MAX, layout));
+    assert(layout.rows_offset == 0 && layout.pages_offset == 1048576 && layout.bytes == 1114112);
+    const auto saved = layout;
+    assert(!ggml_cuda_kv_page_layout_make(262144, 1024, layout.bytes-1, layout));
+    assert(std::memcmp(&saved, &layout, sizeof(layout)) == 0);
+    assert(!ggml_cuda_kv_page_layout_make(SIZE_MAX, 1, SIZE_MAX, layout));
+    assert(!ggml_cuda_kv_page_layout_make(1, SIZE_MAX, SIZE_MAX, layout));
+    assert(std::memcmp(&saved, &layout, sizeof(layout)) == 0);
+    assert(ggml_cuda_kv_page_layout_make(0, 0, 0, layout) && layout.bytes == 0);
+    assert(!ggml_cuda_kv_page_layout_make(0, 1, SIZE_MAX, layout));
+
+    std::vector<ggml_cuda_kv_page> pages(513);
+    for (size_t i = 0; i < pages.size(); ++i) {
+        pages[i] = {reinterpret_cast<const char *>(0x10000000 + i*1048576),
+                    reinterpret_cast<const char *>(0x50000000 + i*1048576),
+                    1088, 576, 272, 144, 256, GGML_CUDA_KV_PAGE_READABLE, 42};
+    }
+    std::vector<uint32_t> rows{0, 256*512+255, GGML_CUDA_KV_ZERO_ROW, 256*17+127, 0};
+    const auto valid = [&] {
+        return ggml_cuda_kv_page_map_validate(pages.data(), pages.size(), rows.data(), rows.size(), 4, 272, 144, 42);
+    };
+    assert(valid());
+    // Duplicate and nonmonotonic references retain native row coordinates and shared-prefix visibility.
+    uint32_t reference = 123;
+    assert(ggml_cuda_kv_page_reference(512, 255, reference) && reference == rows[1]);
+    assert(!ggml_cuda_kv_page_reference(SIZE_MAX, 0, reference) && reference == rows[1]);
+    assert(!ggml_cuda_kv_page_reference(0, 256, reference) && reference == rows[1]);
+    for (int kind = 0; kind < 10; ++kind) {
+        const auto original = pages[512];
+        if (kind == 0) pages[512].generation--;
+        if (kind == 1) pages[512].flags = 0;
+        if (kind == 2) pages[512].tokens = 255;
+        if (kind == 3) pages[512].tokens = 257;
+        if (kind == 4) pages[512].k_token_stride = 1087;
+        if (kind == 5) pages[512].v_head_stride = 143;
+        if (kind == 6) pages[512].k = nullptr;
+        if (kind == 7) pages[512].v = reinterpret_cast<const char *>(UINTPTR_MAX-15);
+        if (kind == 8) pages[512].k_token_stride = INT64_MAX-15;
+        if (kind == 9) pages[512].flags = 3;
+        assert(!valid());
+        pages[512] = original;
+    }
+    rows[1] = 256*513;
+    assert(!valid());
+    rows[1] = GGML_CUDA_KV_ZERO_ROW;
+    assert(valid());
+    assert(!ggml_cuda_kv_page_map_validate(pages.data(), pages.size(), nullptr, 1, 4, 272, 144, 42));
+    assert(!ggml_cuda_kv_page_map_validate(pages.data(), pages.size(), rows.data(), rows.size(), 0, 272, 144, 42));
+    assert(!ggml_cuda_kv_page_map_validate(pages.data(), pages.size(), rows.data(), rows.size(), 4, 272, 144, 0));
+    assert(ggml_cuda_kv_page_map_validate(nullptr, 0, nullptr, 0, 0, 0, 0, 0));
+}
 
 int main() {
+    test_page_plan();
     const ggml_cuda_fattn_tile_resume_geometry geometry{256,4,4,2,2,1,128,64,3,8};
     ggml_cuda_fattn_tile_resume_layout plan;
     assert(ggml_cuda_fattn_tile_resume_layout_make(geometry,529,plan));

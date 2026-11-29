@@ -389,6 +389,13 @@ add_executable(test-cuda-fattn-resume-plan test-cuda-fattn-resume-plan.cpp)
 target_include_directories(test-cuda-fattn-resume-plan PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src/ggml-cuda)
 llama_test(test-cuda-fattn-resume-plan)
 
+if (TARGET ggml-cpu AND NOT GGML_BACKEND_DL)
+    add_executable(test-kv-stream-pages test-kv-stream-pages.cpp)
+    target_include_directories(test-kv-stream-pages PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src)
+    target_link_libraries(test-kv-stream-pages PRIVATE ggml-base ggml-cpu)
+    llama_test(test-kv-stream-pages)
+endif()
+
 add_executable(test-cuda-fattn-native test-cuda-fattn-native.cpp)
 target_link_libraries(test-cuda-fattn-native PRIVATE ggml)
 llama_test(test-cuda-fattn-native ARGS --backend CPU)

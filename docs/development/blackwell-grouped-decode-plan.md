@@ -1,6 +1,6 @@
 # Blackwell grouped decode kernel plan
 
-Status: design only. Implementation starts from `00d8afcbacc3520cc36f963d8a446e6947bbfc4e`, with the query-aware masked-tile experiment parked in stash `71b75f49cc6d105e5d7254dcbbb5e192de9fa936`. The stash contains its 11 tracked implementation/test files and its development note. Benchmark evidence remains outside the stash. Unrelated untracked files are retained.
+Status: research implementation in progress on V3 commit `08be8d03b90f9102b0368b00322b94f97aa8e160`. See [measured bottlenecks, prototype gates and remaining qualification](blackwell-grouped-decode-progress.md). Production remains on `00d8afcbacc3520cc36f963d8a446e6947bbfc4e`. The query-aware masked-tile experiment remains parked in stash `71b75f49cc6d105e5d7254dcbbb5e192de9fa936`; its 11 implementation/test files and development note are not the basis of this implementation. Benchmark evidence and unrelated untracked files are retained.
 
 The first deployment target is the RTX 5070 Ti, CUDA compute capability 12.0 (SM120). This plan does not equate GeForce Blackwell with data-center SM100, and it does not require a new quantization format, a new draft model, or a larger VRAM allocation.
 
@@ -391,7 +391,7 @@ The recommended first implementation is P0/P1 followed by a page-addressed full-
 
 ## 13. Future implementation handoff
 
-This is a parked implementation plan. No kernel implementation is included in this document. Its source anchor is `00d8afcba`; when work resumes after a rebase or runtime change, refresh P0 against the then-current native implementation rather than resetting or overwriting intervening work.
+This handoff was written before implementation. Research now runs from V3 commit `08be8d03b`; the [progress record](blackwell-grouped-decode-progress.md) distinguishes completed narrow fixtures from the remaining product matrix. The parked masked-tile experiment stays separate. After a rebase or runtime change, refresh P0 against the then-current native implementation rather than resetting or overwriting intervening work.
 
 ### Starting state
 

@@ -1,4 +1,5 @@
 #include "ggml-kv-stream-device.h"
+#include "ggml-kv-stream-page-device.h"
 
 bool ggml_kv_stream_resume_layout_make(
         uint32_t heads, uint32_t queries, uint32_t splits, uint32_t values,
@@ -59,6 +60,9 @@ bool ggml_kv_stream_resume_plan_query(const ggml_kv_stream_partial_ops * ops, gg
 bool ggml_kv_stream_workspace_query(const ggml_kv_stream_partial_ops * ops, ggml_backend_t backend,
         const ggml_kv_stream_attention_request & request, ggml_kv_stream_workspace_kind kind, size_t & output) {
     if (!ops || !request_valid(request)) return false;
+    if (kind == ggml_kv_stream_workspace_kind::decode) {
+        if (const auto * pages = ggml_kv_stream_page_ops_query(backend)) pages->prepare(backend, request);
+    }
     size_t bytes=0;
     bool valid=false;
     switch (kind) {

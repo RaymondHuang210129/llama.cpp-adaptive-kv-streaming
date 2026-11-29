@@ -7,6 +7,8 @@
 // Optional synchronous partial export/merge adapter; not an ordinary attention dispatcher.
 const ggml_kv_stream_partial_ops * ggml_cuda_kv_stream_partial_ops();
 const ggml_kv_stream_copy_ops * ggml_cuda_kv_stream_copy_ops();
+struct ggml_kv_stream_page_ops;
+const ggml_kv_stream_page_ops * ggml_cuda_kv_stream_page_ops();
 // Private metadata query; no payload or physical KV allocation is needed to describe a launch.
 ggml_cuda_kv_stream_plan_status ggml_cuda_kv_stream_attention_plan_query(
         ggml_backend_t backend, const ggml_tensor * op, const ggml_kv_stream_span_plan_view * view,
