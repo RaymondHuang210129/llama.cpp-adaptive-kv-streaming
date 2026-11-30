@@ -9,6 +9,14 @@ using ggml_cuda_kv_page = ggml_kv_stream_device_page;
 
 using ggml_cuda_kv_page_layout = ggml_kv_stream_page_metadata_layout;
 
+static constexpr bool ggml_cuda_kv_page_arch_supported(int device, int compiled) {
+    return device < 0x100000 && compiled >= 750 && compiled <= device;
+}
+
+static constexpr bool ggml_cuda_kv_page_columns_supported(int compiled, uint32_t columns) {
+    return (compiled >= 750 && columns == 4) || (compiled >= 800 && columns == 8);
+}
+
 static inline bool ggml_cuda_kv_page_reference(size_t page, size_t row, uint32_t & output) {
     if (page >= UINT32_MAX/256 || row >= 256) return false;
     output = uint32_t(page*256 + row);

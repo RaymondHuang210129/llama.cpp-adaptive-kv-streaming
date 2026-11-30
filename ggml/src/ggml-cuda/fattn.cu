@@ -1003,9 +1003,20 @@ static bool ggml_cuda_flash_attn_ext_mma_f16_spans_case(
     if constexpr (paged) {
         static_assert(DKQ == 256 && DV == 256 && ncols2 == 8 && (ncols1 == 4 || ncols1 == 8));
         if (!pages || !pages->view || !pages->metadata || !pages->launched) return false;
+        const auto & device=ggml_cuda_info().devices[ctx.device];
+        const int threads=ggml_cuda_fattn_mma_get_nthreads(DKQ,DV,ncols1*ncols2,device.cc);
+        if (!ggml_cuda_kv_page_columns_supported(ggml_cuda_highest_compiled_arch(device.cc),ncols1)) return false;
         page_kernel=ggml_cuda_kv_stream_page_kernel(ncols1,plan.dense_strided);
-        if (!page_kernel || cudaFuncSetAttribute(page_kernel,cudaFuncAttributeMaxDynamicSharedMemorySize,
+        cudaFuncAttributes attributes{};
+        if (!page_kernel || cudaFuncGetAttributes(&attributes,page_kernel) != cudaSuccess ||
+                threads > attributes.maxThreadsPerBlock || attributes.sharedSizeBytes > device.smpbo ||
+                plan.span_shared_offset > device.smpbo-attributes.sharedSizeBytes || plan.span_shared_offset > INT_MAX ||
+                cudaFuncSetAttribute(page_kernel,cudaFuncAttributeMaxDynamicSharedMemorySize,
                 int(plan.span_shared_offset)) != cudaSuccess) {
+            (void) cudaGetLastError(); return false;
+        }
+        int occupancy=0;
+        if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&occupancy,page_kernel,threads,plan.span_shared_offset) != cudaSuccess || !occupancy) {
             (void) cudaGetLastError(); return false;
         }
     } else if constexpr (DKQ == 512) {

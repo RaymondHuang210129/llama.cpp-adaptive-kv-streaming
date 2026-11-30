@@ -1,0 +1,155 @@
+{
+  "base_commit": "15a29b1f3c2402b7ba9ec7c4f0d4d1887783217c",
+  "dispatch": "automatic for compatible native resumable CUDA MMA on Turing and later; native fallback for unsupported geometry/format/hardware",
+  "loading": "synchronous below compiled SM80; cp.async from compiled SM80 onward",
+  "scope": "Q8_0 K, Q4_0 V, 256-element heads, GQA6/GQA8, native C4/G8 on Turing and native C4/C8/G8 on Ampere and later",
+  "modern_targets": [
+    "100",
+    "103",
+    "110",
+    "120",
+    "120a",
+    "121",
+    "121a",
+    "75",
+    "80",
+    "86",
+    "87",
+    "88",
+    "89",
+    "90"
+  ],
+  "legacy_fallback_targets": [
+    "50",
+    "52",
+    "60",
+    "61",
+    "70",
+    "72"
+  ],
+  "compile_units_passed": 40,
+  "ptx_jit_exact_attention_cases": {
+    "75": 32,
+    "80": 64
+  },
+  "ptx_hardware_limit": "SM75/SM80 PTX executes on RTX 5070 Ti (SM120). It is not qualification of physical older GPUs.",
+  "runtime_assertions": 5899,
+  "cuda_sanitizers": {
+    "native-loads-memcheck.log": "passed",
+    "lifecycle-memcheck.log": "passed",
+    "native-loads-racecheck.log": "passed",
+    "lifecycle-racecheck.log": "passed",
+    "native-loads-synccheck.log": "passed",
+    "lifecycle-synccheck.log": "passed",
+    "sm75-sync-loads-memcheck.log": "passed",
+    "sm75-sync-loads-racecheck.log": "passed",
+    "sm75-sync-loads-synccheck.log": "passed"
+  },
+  "sanitizer_scope": "Load tests and lifecycle memcheck instrument the complete test; lifecycle race/synchronization checks focus on native/page attention and gather, excluding deliberate cuBLAS delay GEMMs. Full-sized numerical producer ordering remains checked. An unfiltered race run exceeded its time budget.",
+  "model_configuration": {
+    "model": "Qwen3.8-27B IQ4_XS",
+    "draft": "DFlash7",
+    "kv": "Q8V4",
+    "rollback": "compact",
+    "vision_projector_loaded": true,
+    "configured_slots": 3,
+    "combined_context_limit": 262144,
+    "arena_mib": 2314,
+    "outputs_per_request": 512
+  },
+  "model_rows": [
+    {
+      "case": "fresh-slot2",
+      "requests": 1,
+      "before_tps": 109.78866958442426,
+      "after_tps": 109.90335896413025,
+      "change_percent": 0.1044637667439785,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "tokens_compared": 512
+    },
+    {
+      "case": "cached-slot2",
+      "requests": 1,
+      "before_tps": 115.19176134939416,
+      "after_tps": 115.45019878732626,
+      "change_percent": 0.22435409868264422,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "tokens_compared": 512
+    },
+    {
+      "case": "three32k",
+      "requests": 3,
+      "before_tps": 154.9431946108407,
+      "after_tps": 154.8103439192419,
+      "change_percent": -0.08574154672135181,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "tokens_compared": 1536
+    },
+    {
+      "case": "post-parallel-cached",
+      "requests": 1,
+      "before_tps": 94.28620612732234,
+      "after_tps": 94.20243272633816,
+      "change_percent": -0.08885011331462023,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "tokens_compared": 512
+    },
+    {
+      "case": "sampled-slot1",
+      "requests": 1,
+      "before_tps": 81.89748609222262,
+      "after_tps": 82.08022822342812,
+      "change_percent": 0.22313521443102502,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "tokens_compared": 512
+    }
+  ],
+  "exact_output_tokens": 3584,
+  "sampled_peak_mib": {
+    "page-before": 16287.6875,
+    "page-after": 16287.6875
+  },
+  "peak_change_mib": 0.0,
+  "remaining_hardware_qualification": "Physical GPU correctness/performance outside SM120 and Windows runtime remain unqualified. Existing compact-recurrent architecture/compiler gate is unchanged.",
+  "evidence_directory": "/home/raymond/LLM/cuda-page-port-20261129",
+  "flash_attention_disabled_compile": [
+    {
+      "arch": "75",
+      "flash_attention": false,
+      "exit": 0
+    },
+    {
+      "arch": "120a",
+      "flash_attention": false,
+      "exit": 0
+    }
+  ],
+  "cp_async_instruction_counts": {
+    "75": 0,
+    "80": 216
+  },
+  "approved_readme_chart": {
+    "revision": "15a29b1f3",
+    "points": 273,
+    "snapshot": "2026-11-29 13:49-18:46 America/Chicago",
+    "timing": "post-binding; pre-binding activation/initial placement excluded"
+  },
+  "dispatch_control": "No runtime switch; compatible execution is selected automatically.",
+  "native_reference_control": "Test-only registry injection or direct native callback; no production override.",
+  "always_on_followup": {
+    "runtime_switch_removed": true,
+    "checks": 9,
+    "assertions": 5196,
+    "legacy_values_ignored": [
+      "0",
+      "invalid"
+    ],
+    "native_reference_control": "fixture-local optional-extension suppression; independent of environment",
+    "evidence": "/home/raymond/LLM/cuda-page-always-on-20261129"
+  }
+}

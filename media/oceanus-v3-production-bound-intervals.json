@@ -1,42 +1,105 @@
 {
-  "capture_start": "2026-11-26T16:54:02.093449207-06:00",
-  "capture_end": "2026-11-27T05:09:03.598210+00:00",
-  "timezone": "America/Chicago",
-  "source_revision": "b7188898c78a7d8ecd9b24b32fee45497b73812b",
-  "hardware": "RTX 5070 Ti 16 GB",
-  "model": "Qwen3.8-27B IQ4_XS",
-  "KV": "Q8_0 K / Q4_0 V",
-  "draft": "DFlash2 with 7 proposals",
-  "K4V": false,
-  "rollback": "compact VRAM",
-  "vision_projector_loaded": true,
-  "arena_mib": 2314,
-  "context_limit": 262144,
-  "configured_slots": 3,
-  "segments": 217,
-  "counts_by_parallelism": {
-    "1": 151,
-    "2": 41,
-    "3": 25
+  "capture": {
+    "container_id": "8a0f9952116c61cdbbea2741ea0aab524ed32d642f2853b6b3ab9891ea453f0e",
+    "image": "localhost/llama.cpp:server-page-attention-15a29b1f3",
+    "revision": "15a29b1f3c2402b7ba9ec7c4f0d4d1887783217c",
+    "started_at": "2026-11-29T13:49:27.875390732-06:00",
+    "snapshot_until_utc": "2026-11-30T00:46:10.043165+00:00",
+    "restart_count": 0,
+    "running": true,
+    "config": {
+      "--ctx-size": "262144",
+      "--parallel": "3",
+      "--shared-device-memory-mib": "2314",
+      "--cache-type-k": "q8_0",
+      "--cache-type-v": "q4_0",
+      "--spec-type": "draft-dflash",
+      "--spec-draft-n-max": "7",
+      "--recurrent-rollback": "compact"
+    },
+    "log_bytes": 21792247,
+    "log_lines": 187277
   },
-  "cancellation_estimates": 4,
-  "total_decode_outputs": 231911.0,
-  "source_log_sha256": "54d9ea7e250e875bc961ff8bf523a0d17ccbcbfc75bf62720a5f3153649fb6f8",
-  "checks": {
-    "one_point_per_logged_decode_binding": true,
-    "output_token_conservation": true,
-    "selected_slot_membership_verified": true,
-    "batched_finishes_folded_into_their_actual_binding": true
-  },
-  "definition": "One point per completed logged decode binding revision and selected slot/task set. Context is combined history at entry. Throughput divides combined emitted tokens by the interval after the binding is active until its completion boundary. Activation/rebinding and prefill time are excluded. Scheduling, sampling and pipeline gaps inside the active interval remain included. Internal resident/ring repartitions are not separately logged.",
+  "plotted_points": 273,
+  "groups": [
+    {
+      "parallelism": 1,
+      "intervals": 179,
+      "minimum_context_tokens": 12230.0,
+      "maximum_entry_context_tokens": 182748.0,
+      "post_binding_time_weighted_tps": 60.967499217324594,
+      "median_post_binding_tps": 68.89999205301447
+    },
+    {
+      "parallelism": 2,
+      "intervals": 57,
+      "minimum_context_tokens": 15521.0,
+      "maximum_entry_context_tokens": 205129.0,
+      "post_binding_time_weighted_tps": 89.14254702753591,
+      "median_post_binding_tps": 98.53932441099532
+    },
+    {
+      "parallelism": 3,
+      "intervals": 37,
+      "minimum_context_tokens": 40179.0,
+      "maximum_entry_context_tokens": 221987.0,
+      "post_binding_time_weighted_tps": 75.40385093102698,
+      "median_post_binding_tps": 86.7349332381486
+    }
+  ],
+  "excluded_cancelled_estimates": [
+    127
+  ],
+  "excluded_open_bindings": [
+    275
+  ],
+  "metric": "Aggregate decode outputs / (final member release before next binding - stream group bind timestamp). Prefill first token and time before binding excluded.",
   "smoothing": {
-    "method": "Gaussian weighted arithmetic mean",
+    "method": "Gaussian kernel arithmetic mean",
     "bandwidth_tokens": 12288,
-    "base_weight": "equal per segment",
-    "range": "each parallelism observed context-entry range; no extrapolation"
+    "weighting": "equal base weight per plotted interval",
+    "grid_samples_per_color": 400,
+    "extrapolation": false
   },
-  "uncertainty": "Cancellation-adjacent estimates are hollow diamonds. Completion boundaries have up to one verification block of attribution uncertainty.",
-  "scope": "All completed decode bindings in the production launch, including smoke probes and other traffic; not restricted to one Hermes task. Captured before temporary GPU-test pauses; later code is not represented by this source revision.",
-  "throughput_metric": "bind_only_tokens_per_second",
-  "duration_metric": "stable_bind_seconds"
+  "limitations": [
+    "Normal decode KV transfers and in-decode internal arena adjustments remain included. Logs do not separately time fine-grained resident/ring repartitions.",
+    "The final verification block may cross adjacent binding attribution boundaries: up to eight tokens per continuing peer; short intervals are more sensitive.",
+    "The distribution is descriptive production traffic, not a controlled slot-count comparison."
+  ],
+  "artifacts": {
+    "png": "/home/raymond/LLM/production-decode-bind-only-20261129-184610/decode-throughput-bound-intervals.png",
+    "svg": "/home/raymond/LLM/production-decode-bind-only-20261129-184610/decode-throughput-bound-intervals.svg",
+    "csv": "/home/raymond/LLM/production-decode-bind-only-20261129-184610/decode-throughput-bound-intervals.csv"
+  },
+  "production_mutations": false,
+  "analysis_validation": {
+    "previous_snapshot": "/home/raymond/LLM/production-decode-bind-only-20261129-180041",
+    "matching_closed_intervals": 234,
+    "matching_fields": [
+      "combined_context_tokens",
+      "combined_context_end_tokens",
+      "combined_decode_tokens",
+      "stable_bind_seconds",
+      "bind_only_tokens_per_second"
+    ],
+    "passed": true
+  },
+  "closed_parts_of_ongoing_cohort": [
+    {
+      "tasks": [
+        77229,
+        77483,
+        78525
+      ],
+      "closed_bindings": [
+        273,
+        274
+      ],
+      "unfinished_tasks": [
+        78525
+      ],
+      "observed_prefix_outputs": 687,
+      "continuing_task_prefix_kv_growth": 297
+    }
+  ]
 }

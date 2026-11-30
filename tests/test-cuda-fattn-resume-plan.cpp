@@ -8,6 +8,20 @@
 #include <vector>
 
 static void test_page_plan() {
+    for (int device : {500,520,600,610,700,720,750,800,860,870,880,890,900,1000,1030,1100,1200,1210,1300}) {
+        for (int compiled : {-1,500,520,600,610,700,720,750,800,860,870,880,890,900,1000,1030,1100,1200,1210,1300}) {
+            const bool supported=compiled>=750 && compiled<=device;
+            assert(ggml_cuda_kv_page_arch_supported(device,compiled)==supported);
+        }
+    }
+    assert(!ggml_cuda_kv_page_arch_supported(0x100000,1200));
+    assert(!ggml_cuda_kv_page_arch_supported(0x1000000,1200));
+    for (int compiled : {500,520,600,610,700,720,750,800,860,870,880,890,900,1000,1030,1100,1200,1210,1300}) {
+        for (uint32_t columns : {0u,1u,2u,3u,4u,8u,16u}) {
+            const bool supported=(columns==4 && compiled>=750) || (columns==8 && compiled>=800);
+            assert(ggml_cuda_kv_page_columns_supported(compiled,columns)==supported);
+        }
+    }
     ggml_cuda_kv_page_layout layout;
     assert(ggml_cuda_kv_page_layout_make(262144, 1024, SIZE_MAX, layout));
     assert(layout.rows_offset == 0 && layout.pages_offset == 1048576 && layout.bytes == 1114112);

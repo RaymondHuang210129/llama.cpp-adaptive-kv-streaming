@@ -1,16 +1,16 @@
-# Adaptive KV Cache Streaming V3 ("Oceanus")
+# Adaptive KV Cache Streaming V3.2 ("Oceanus")
 
 **Oceanus keeps long histories flowing through limited VRAM.**
 
 Named after the Greek Titan of the world-encircling river.
 
-Oceanus, a fork of lamma.cpp, streams KV data through a reusable ring buffer. Full histories live in system RAM, while VRAM holds the portions needed for attention. One shared adaptive memory infrastructure supports target inference, speculative drafting, and multiple independent requests.
+Oceanus, a fork of llama.cpp, streams KV data through a reusable ring buffer. Full histories live in system RAM, while VRAM holds the portions needed for attention. One shared adaptive memory infrastructure supports target inference, speculative drafting, and multiple independent requests.
 
 ![Oceanus banner](media/oceanus-banner.png)
 
 **Contents**
 
-1. [What's new in V3](#whats-new-in-v3)
+1. [What's new in V3](#whats-new-in-v3), including [V3.2](#v32-direct-page-decode)
 2. [Development history](#development-history)
 3. [Supported Features](#supported-features)
 4. [Quick Starts](#quick-starts)
@@ -19,6 +19,27 @@ Oceanus, a fork of lamma.cpp, streams KV data through a reusable ring buffer. Fu
 ## What's new in V3
 
 V3 serves multiple independent requests on one GPU through **batched prefill and parallel decode**. For decode, the memory policy manages the selected slots' combined per-layer KV working set using shared resident storage and a prefetch ring. Each request retains independent attention and state, and the scheduler keeps active selections within the context and memory budgets.
+
+### V3.2: direct page decode
+
+V3.2 lets compatible decode attention read encoded KV directly from resident and ring pages. Larger ready work sets replace intermediate KV-gather copies and many small attention launches. Cached single-slot continuations also use this path when earlier parallel execution has left their attention layout fragmented, preserving native KV coordinates and attention arithmetic.
+
+Selection is automatic for compatible **Q8V4, 256-element-head attention on Turing and newer**. Turing uses synchronous loads; Ampere and newer use asynchronous global-to-shared copies (`cp.async`) when supported by the compiled native loader. Page metadata reuses existing arena space, and other configurations retain the native path.
+
+<details>
+<summary>V3.2 matched performance examples and qualification</summary>
+
+The following aggregate decode rates were recorded during V3.2 development on an RTX 5070 Ti (16 GB), with Qwen3.8-27B IQ4_XS, DFlash2 with seven proposals, Q8V4, compact rollback, a 2314 MiB arena, and 512 output tokens per request. Each row is a matched before/after pair with identical output tokens and draft counts.
+
+| Selected prompt histories | Previous attention path (tokens/s) | Direct page attention (tokens/s) | Change |
+| --- | ---: | ---: | ---: |
+| 64K + 64K | 30.48 | 74.27 | +144% |
+| 32K + 32K + 32K | 62.05 | 136.00 | +119% |
+| 32K + 32K + 64K | 78.53 | 141.51 | +80% |
+
+A separate cached single-slot continuation after parallel prefill improved from 43.39 to 94.08 tokens/s. The later architecture extension stayed within 0.23% of the deployed SM120 speeds across five matched workloads, with identical sampled peak VRAM. These are workload-specific measurements, not universal speedups or measurements of other GPUs. Native-bit comparisons, CUDA sanitizer checks, architecture compilation, and exact model-output comparisons are recorded in the [qualification results](docs/development/blackwell-grouped-decode-progress.md).
+
+</details>
 
 Both charts below were measured on one **RTX 5070 Ti (16 GB)** with **Qwen3.8-27B UD-IQ4_XS and Q8V4 KV**. Their horizontal axes show combined context across active slots; their vertical axes show aggregate decode throughput.
 
@@ -46,7 +67,7 @@ Each point represents a completed decode binding with an unchanged selected slot
 <details>
 <summary>Production measurement notes</summary>
 
-The chart covers the November 26, 2026 production launch from 16:54 to 23:09 CST, on revision `b7188898c`, including startup probes and other traffic. It contains 217 completed decode bindings: 151 single-slot, 41 two-slot, and 25 three-slot. Four cancellation-adjacent estimates are marked with hollow diamonds. The capture ends before the temporary GPU-test pauses; it is an observation of this production revision rather than a benchmark of the subsequent checkpoint and frame-reuse changes.
+The chart covers the November 29, 2026 production launch from 13:49 to 18:46 CST, on revision `15a29b1f3`, with the page-attention and fragmented-single-slot fixes. It contains 273 completed intervals: 179 single-slot, 57 two-slot, and 37 three-slot. One active interval and one cancellation estimate are excluded. Closed portions of the ongoing final request group use cumulative provider counters at the observed completion boundaries. This capture predates the architecture-port test shutdown and is an observation of SM120 production traffic, not a hardware benchmark of other CUDA architectures.
 
 Context is the combined logical history at period entry, excluding unused arena headroom. These rates exclude decode activation/rebinding and prefill. They include scheduling, sampling, and pipeline gaps while the binding is active; they are not GPU-kernel-only timings. The SWE chart uses a different middle-output window. Curves use a Gaussian weighted mean with a 12K-token bandwidth, restricted to each color's observed context range. Different requests, output lengths, and draft acceptance rates make this a workload distribution rather than a controlled comparison of slot counts. Internal adaptive resident/ring repartitions are not separately logged. [Measurements](media/oceanus-v3-production-bound-intervals.csv) / [capture and methodology](media/oceanus-v3-production-bound-intervals.json).
 
@@ -60,6 +81,7 @@ Context is the combined logical history at period entry, excluding unused arena 
 | [V2](https://www.reddit.com/r/LocalLLM/comments/1wt03zh/adaptive_kvcache_streaming_v2_full_context_mtp/) | 2026-09-29 | Integrated speculative drafting into the existing streaming infrastructure, sharing KV storage and reusing the same VRAM arena across prefill, drafting, and verification. |
 | V3 ("Oceanus") | 2026-11-21 | Enabled parallel slots by packing their independent per-layer KV histories into a consecutive aggregate working set, mapped onto the shared resident KV pool and ring buffer. |
 | V3.1 | 2026-11-27 | Reduced recurrent-state VRAM with shared histories and compact FP32 checkpoint/log storage; select RAM, full VRAM, or compact VRAM using `--recurrent-rollback`. Bound CUDA workspaces to the arena, preserved KV layout across checkpoints, and reused admitted prefill frames to reduce transition overhead. |
+| [V3.2](#v32-direct-page-decode) | 2026-11-29 | Added automatic direct resident/ring page attention to reduce KV gathers and fragmented decode launches, including cached single-slot continuations. Uses synchronous loads on Turing and `cp.async` on Ampere and newer, with native fallback, preserved attention arithmetic, and the existing arena allocation. |
 
 ## Supported Features
 
@@ -73,10 +95,13 @@ Oceanus runs on one CUDA GPU. Model weights and KV-cache quantization are separa
 | Drafting | Target-only; MTP with 1-3 proposals on both models; DFlash2 with 1-7 proposals on Qwen; Qwen DFlash2 + CPU K4V with independently selected neural/copy lengths of 1-7. |
 | Qwen recurrent rollback | Explicitly select `--recurrent-rollback ram`, `vram` (full state), or `compact` (qualified FP32 checkpoint/log storage in VRAM). No default; refit the arena after selecting a mode. |
 | Parallel requests | Configurable logical slots, one shared GPU arena, independent histories, and jointly executed selections that fit the context and memory budgets. |
+| Direct page attention | Automatic for compatible Q8V4, 256-element-head CUDA attention on Turing and newer. Reads resident/ring KV directly, including fragmented single-slot continuations. Other layouts keep the native path. |
 
 Q8V8 and Q8V4 have full-model reference profiles. Q4V4 is available through the common KV reader, with narrower full-model qualification; availability is not evidence that every model/drafter/image combination has been qualified. GPU execution evidence covers selected one- to four-slot profiles. Larger configured counts and other GPUs need their own qualification; see the [qualification ledger](MULTI_SLOT_PHASE_ARENA_ROADMAP.md).
 
 [CI build profiles and architecture-specific binary releases](.github/CI.md).
+
+Direct page attention uses synchronous loads on Turing and asynchronous global-to-shared loads on Ampere and newer. It shares the existing arena allocation and is selected automatically when the native geometry and resources support it. Hardware measurements currently cover the RTX 5070 Ti; other CUDA generations have separate compile and device-code checks, not measured hardware speedup claims. See the [attention qualification results](docs/development/blackwell-grouped-decode-progress.md).
 
 ## Quick Starts
 
@@ -778,6 +803,12 @@ The controller uses the sum of page-padded live extents, rather than reserving a
 Compatible prefill chunks from different slots are packed into the same native batch. The GPU processes their token rows through batched operations, with sequence-specific positions and masks. With a 256-token microbatch budget, two eligible slots can contribute 128 tokens each. Their total prompt lengths can differ; completed chunks are preserved as later chunks are scheduled.
 
 During decode, the target processes query rows from the selected slots together. The shared transport prepares their combined per-layer KV working set, while attention views keep each request's readable ranges separate. Proposal lengths can differ by slot, so aggregate throughput depends on both useful batching and the amount of KV that must move. It is not the single-slot rate multiplied by the slot count.
+
+#### Direct page attention in V3.2
+
+When a compatible layer's required pages are ready and protected from reuse, a row map connects its original attention coordinates to the encoded KV already in resident storage and the ring. Attention loads and dequantizes those pages directly, retaining the native computation while avoiding a separate gather into contiguous scratch and repeated smaller launches. Each query still reads only its own request's history.
+
+The same mapping handles a cached single-slot continuation whose native layout retains holes or interleaving from an earlier slot group. Contiguous single-slot histories keep their normal decode path. Metadata borrows the existing staging grant, and ring pages become reusable only after their readers finish. If the complete ready set or required kernel resources cannot be admitted, bounded native execution remains available.
 
 #### Context budgets and reselection
 

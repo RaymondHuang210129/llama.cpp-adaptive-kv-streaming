@@ -1,18 +1,24 @@
+[[noreturn]] int ggml_cuda_get_device();
+
 #include "ggml-cuda/common.cuh"
 #include "ggml-cuda/fattn-mma-f16.cuh"
+#include "ggml-cuda/kv-stream-pages.h"
 
 // Unused launch helpers can survive an unoptimized compile. Metadata tests must never enter them.
-int ggml_cuda_get_device() { std::abort(); }
+[[noreturn]] int ggml_cuda_get_device() { std::abort(); }
 [[noreturn]] void ggml_cuda_error(const char *, const char *, const char *, int, const char *) { std::abort(); }
 
 // Compile these checks for every device target, without launching a kernel.
 #if defined(__CUDA_ARCH__)
+static_assert(ggml_cuda_kv_page_arch_supported(__CUDA_ARCH__,__CUDA_ARCH__) == (__CUDA_ARCH__ >= 750),"page attention uses native resumable MMA capability");
+static_assert(ggml_cuda_kv_page_columns_supported(__CUDA_ARCH__,4) == (__CUDA_ARCH__ >= 750),"Turing and later support native C4 page attention");
+static_assert(ggml_cuda_kv_page_columns_supported(__CUDA_ARCH__,8) == (__CUDA_ARCH__ >= 800),"native C8 page attention starts at Ampere");
 #if __CUDA_ARCH__ == 610
 #if !defined(FP16_AVAILABLE) || defined(FAST_FP16_AVAILABLE) || defined(VOLTA_MMA_AVAILABLE) || defined(TURING_MMA_AVAILABLE) || defined(AMPERE_MMA_AVAILABLE) || defined(BLACKWELL_MMA_AVAILABLE) || defined(CP_ASYNC_AVAILABLE)
 #error "SM61 must use the stock slow-FP16, non-MMA, non-cp.async feature set"
 #endif
 #endif
-#if __CUDA_ARCH__ == 750 || __CUDA_ARCH__ == 860 || __CUDA_ARCH__ == 890 || __CUDA_ARCH__ == 1200
+#if __CUDA_ARCH__ >= 750
 static_assert(ggml_cuda_fattn_mma_get_nstages(256,256,4,2,false) == (__CUDA_ARCH__ == 750 ? 0 : 2),"keep stock generation-specific staging");
 static_assert(ggml_cuda_fattn_mma_get_nstages(256,256,2,8,false) == (__CUDA_ARCH__ == 750 ? 0 : 2),"keep TG2 stock staging");
 static_assert(ggml_cuda_fattn_mma_get_nstages(256,256,4,8,false) == (__CUDA_ARCH__ == 750 ? 0 : 2),"keep TG3/TG4 stock staging");
@@ -75,7 +81,7 @@ int main() {
     printf("Flash attention: selected or default KV quant pairs compiled\n");
 #endif
 
-    const int devices[] = {500, 600, 610, 620, 700, 750, 800, 860, 890, 900, 1000, 1200, 1210, 1300};
+    const int devices[] = {500, 520, 600, 610, 620, 700, 720, 750, 800, 860, 870, 880, 890, 900, 1000, 1030, 1100, 1200, 1210, 1300};
     for (const int device : devices) {
         int expected = -1;
         for (const int arch : architectures) {
@@ -84,6 +90,9 @@ int main() {
             }
         }
         const bool fp16 = expected >= 600;
+        if (ggml_cuda_kv_page_arch_supported(device,expected) != (expected >= 750) ||
+                ggml_cuda_kv_page_columns_supported(expected,4) != (expected >= 750) ||
+                ggml_cuda_kv_page_columns_supported(expected,8) != (expected >= 800)) return 1;
         if (ggml_cuda_highest_compiled_arch(device) != expected ||
             fp16_available(device) != fp16 ||
             fast_fp16_available(device) != (fp16 && expected != 610) ||

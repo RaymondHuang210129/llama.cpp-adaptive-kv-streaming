@@ -235,12 +235,14 @@ static bool page_prepare(ggml_backend_t backend, const ggml_kv_stream_attention_
             !page_shape(request.shape,request.query_heads) || !request.query_tokens || !request.tokens) return false;
     auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
     const auto cc=ggml_cuda_info().devices[ctx.device].cc;
-    if (cc != GGML_CUDA_CC_BLACKWELL || ggml_cuda_highest_compiled_arch(cc) != GGML_CUDA_CC_BLACKWELL) return false;
+    const int compiled=ggml_cuda_highest_compiled_arch(cc);
+    if (!ggml_cuda_kv_page_arch_supported(cc,compiled) || !turing_mma_available(cc)) return false;
     if (page_kernels_ready[ctx.device].load(std::memory_order_acquire)) return true;
     std::lock_guard<std::mutex> lock(page_kernels_mutex);
     if (page_kernels_ready[ctx.device].load(std::memory_order_relaxed)) return true;
     ggml_cuda_set_device(ctx.device);
     for (uint32_t columns : {4u,8u}) for (bool dense : {false,true}) {
+        if (!ggml_cuda_kv_page_columns_supported(compiled,columns)) continue;
         const auto kernel=ggml_cuda_kv_stream_page_kernel(columns,dense);
         cudaFuncAttributes attributes{};
         if (!kernel || cudaFuncGetAttributes(&attributes,kernel) != cudaSuccess ||
@@ -1587,8 +1589,7 @@ const ggml_kv_stream_page_ops * ggml_cuda_kv_stream_page_ops() {
     GGML_UNUSED(ops);
     return nullptr;
 #else
-    const char * enabled=std::getenv("GGML_CUDA_KV_PAGE_DECODE");
-    return enabled && std::strcmp(enabled,"1") == 0 ? &ops : nullptr;
+    return &ops;
 #endif
 }
 #endif

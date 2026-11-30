@@ -1,6 +1,6 @@
-# Blackwell grouped decode research: initial results
+# CUDA grouped page attention: qualification and results
 
-Status: experimental. The corrected native/candidate Release applications pass independent arithmetic, reader, lifetime and CUDA sanitizer gates. A separate short real-model check confirms compact rollback, three selected requests and actual page dispatch with matching outputs and draft counts. Matched 512-output pairs show +80.20% to +143.66% in the tested long multi-slot workloads, +7.35% in the short pair and approximately neutral single-selected-slot performance, with the original and repeated streamed-single measurements retained. The implementation remains off by default. The user approved a controlled production deployment of the tested Qwen IQ4_XS + vision, DFlash7, Q8V4, compact rollback, three-slot configuration with the opt-in enabled.
+Status: automatic capability-gated CUDA dispatch, with native fallback. The original SM120 implementation has independent arithmetic, reader, lifetime, CUDA sanitizer and matched-model gates. The architecture extension preserves that arithmetic and uses the native compiled architecture and resource limits. Hardware measurements cover the RTX 5070 Ti; compile checks and PTX execution for other generations are distinct from hardware qualification. The tested Qwen IQ4_XS + vision, DFlash7, Q8V4, compact rollback, three-slot configuration is deployed separately from any uncommitted architecture extension.
 
 ## Reproducible baseline
 
@@ -106,21 +106,53 @@ The same final regression executable fails against the independently frozen pre-
 
 One full-model attempt is excluded: binary-section inspection rewrote a mapped test library during prefill, causing SIGBUS before any decode tokens. Frozen file checksums still matched afterward. Only that failed measurement was rerun, without concurrent binary inspection; no successful timing was retried or warmed up. The original production container/image is restored after each isolated block. Live workload validation after deployment remains separate from the matched reproduction.
 
+## CUDA architecture extension
+
+The SM120-only admission gate is replaced by native resumable-MMA capability and effective compiled-architecture checks. Turing prepares only its native C4 variant; Ampere and later prepare C4/C8. The synchronous copy helper no longer enters the `cp.async`-only shared-address converter. Both requested synchronous copies and async requests compiled below SM80 use ordinary copies. Older targets compile a non-admitted page-kernel stub and keep native attention. The original CUDA partial-operation ABI and all ownership/generation checks remain unchanged.
+
+The retained tests first reject the extracted SM120-only policy. A frozen pre-fix SM75 PTX loader also reproduces the synchronous-copy failure, while corrected SM75 and SM80 loaders match native conversion bits. An injected row-map error fails the intended oracle. The final policy tests cover compatible/incompatible device and compiled-target combinations and native C4/C8 limits. Native-reference reader tests suppress the optional page extension inside their test registry, independently of production dispatch. The compiled-feature executable checks native staging and page admission without initializing a GPU.
+
+| Target group | Page attention | Copy policy | Qualification here |
+| --- | --- | --- | --- |
+| SM50/52, SM60/61, SM70/72 | Existing native fallback | Existing native policy | CUDA 12.9 module and feature-assertion compilation |
+| SM75 | Native C4/G8 | Synchronous | Compilation, CPU feature checks, SM75 PTX execution on SM120 |
+| SM80/86/87/88/89/90/100/103/110/120/121, plus SM120a/121a | Native C4/C8/G8 when selected by stock | `cp.async` where supported by the compiled native loader | All 14 CUDA 13 compiler targets compile and pass CPU feature selection; SM80 PTX execution and SM120 hardware checks |
+
+The SM75 and SM80 attention oracles compare native partial, checkpoint and final bits in 32 and 64 cases respectively, covering generic/dense-strided policy, conversion modes, one to four owners, holes, tails and continuation waves. These PTX binaries execute on the available RTX 5070 Ti. They validate the corresponding compiled code paths and do not qualify physical Turing/Ampere hardware or its speed. Emitted PTX contains no `cp.async` on SM75 and contains it on SM80. Builds with Flash Attention disabled also compile on SM75 and SM120a.
+
+Runtime gates pass 5899 assertions across independent frozen-native backend references, multi-source and sparse-single readers, delayed producers, append, rewind, ownership revocation, disabled extension and head-512 fallback. The lifecycle fixture explicitly declares its asynchronously produced tail unstable; a native control checks the same protocol. Full-sized numerical and memory checks remain active. Load tests pass all three CUDA sanitizers, including the SM75 synchronous branch. Lifecycle race/synchronization instrumentation covers page attention, native attention and gather; deliberately large cuBLAS delay kernels run uninstrumented. The initial unfiltered race run exceeded its time budget, so it is not counted as a pass.
+
+The matched model comparison uses the deployed `15a29b1f3` application with explicit page opt-in as baseline and the generalized application with the enabling variable unset. All settings match the preceding continuation reproduction: IQ4_XS, loaded vision projector, DFlash7, Q8V4, compact rollback, three configured slots, 262144 context, 2314 MiB arena and 512 outputs per request. Each application runs the same five workloads once, without added warmups or reverse order.
+
+| Workload | Before port tok/s | Automatic dispatch tok/s | Change |
+| --- | ---: | ---: | ---: |
+| Fresh single request | 109.79 | 109.90 | +0.10% |
+| Simple cached continuation | 115.19 | 115.45 | +0.22% |
+| 3 x 32K aggregate common interval | 154.94 | 154.81 | -0.09% |
+| Cached single continuation after parallel prefill | 94.29 | 94.20 | -0.09% |
+| Single request, temperature 1 | 81.90 | 82.08 | +0.22% |
+
+All 3584 output tokens and per-request draft proposal/acceptance counts match exactly. Sampled whole-device peak memory is 16287.69 MiB for both applications; the arena remains 2314 MiB. These single matched pairs show no observed SM120 throughput regression, not a statistical guarantee or a speed measurement for another GPU. The broader model/mode/KV/platform matrix keeps its separate qualification limits. [Architecture-port results](../../benchmarks/blackwell-grouped-decode/cuda-page-port-20261129.json) record the compile matrix, sanitizer scope and model controls. Evidence is retained in `/home/raymond/LLM/cuda-page-port-20261129`. Production stays stopped at the user's explicit request after qualification.
+
 ## Integration and remaining gates
 
 The optional page interface is separate from the existing version-15 partial-operation ABI. Its metadata borrows the idle existing gather staging lease; native continuation/fixup scratch and fallback storage remain quoted. Executable variants must be prepared before arena sizing. There is no new persistent VRAM bank or raw-KV pointer cache.
 
-The prototype is gated by `GGML_CUDA_KV_PAGE_DECODE=1` and initially admits only SM120, head-256 Q8V4 MMA with native C4/C8, G8 geometry. Other formats, head dimensions, devices and unsupported operations retain native execution. This is an internal research gate, not a new supported launch configuration.
+Page attention is selected automatically for compatible head-256 Q8V4 native resumable MMA operations. Turing uses its native C4/G8 geometry and synchronous loads; Ampere and newer use native C4/C8/G8 geometry and `cp.async` where the compiled native loader supports it. Selection follows the effective compiled architecture rather than the GPU name, including older PTX compiled for a newer device. Native block and reduction IDs remain unchanged. Function thread/shared-memory limits and nonzero occupancy are checked before asynchronous output writes. Pascal and Volta retain the existing native fallback because the current resumable MMA adapter starts at Turing. Other formats, head dimensions and unsupported operations also retain native execution.
+
+There is no page-decode environment switch. Compatible execution is automatic; capability, geometry, ownership and resource checks retain native fallback for other cases. Executable preparation remains before arena sizing, and a failed optional page preparation leaves native execution available. Native-reference comparisons use test-only registry injection. Existing compact recurrent-rollback architecture/compiler qualification is unchanged.
+
+The switch-removal follow-up first reproduces the previous zero-valued environment override and environment-dependent native-control failures. The updated backend ignores stale zero/invalid settings, while test-only native controls and unsupported-head fallback still pass. Nine targeted checks pass, including 5196 runtime assertions. The ordinary unset-environment execution path and GPU arithmetic are unchanged, so the matched model and architecture qualification above remain applicable.
 
 A controlled deployment of the measured production configuration was explicitly approved on 2026-11-29. The deployment must retain the existing model/options and validate three-slot execution and vision in the packaged image before replacing inference. This approval does not close the broader product matrix.
 
 Committed measurement summaries: [matched pairs](../../benchmarks/blackwell-grouped-decode/results-20261129.csv) and [the targeted serial diagnostic](../../benchmarks/blackwell-grouped-decode/serial-diagnostic-20261129.json).
 
-Still required before default dispatch or general production qualification:
+Remaining qualification scope:
 
-- Extend the existing resident/ring readiness and retirement tests to delayed producers, append, cancellation and phase transitions.
+- Extend full-server cross-model lifecycle qualification where the existing ledger is incomplete. The default-dispatch reader now has explicit delayed-producer, append, rewind and revoked-ownership coverage, with a native control.
 - Complete allocation tracing, maximum-arena fitting and full-model qualification across the supported model/mode/KV/vision matrix. The measured fixed-arena text workloads and native operator fallbacks do not close this wider gate.
-- Qualify Windows and additional platforms separately. SM75 compile-only success is not runtime acceleration qualification. Other configurations remain outside this deployment qualification; broad default enablement waits for the wider gates.
+- Qualify Windows and additional GPUs separately. Architecture compilation and PTX execution on SM120 do not establish numerical or speed qualification on the corresponding older physical GPU.
 - Profile the integrated result before deciding whether TMA, multiple groups per CTA or dense-stage fusion is the next useful change.
 
 Local evidence is retained in `/home/raymond/LLM/blackwell-fused-20261128`, including application/source manifests, raw control responses, bounded Nsight captures, analysis CSV/JSON, RED/GREEN sources and sanitizer logs. `CONTINUE.json` tracks the latest gate. An earlier full prefill/decode capture exhausted host storage; it was stopped, its failed scratch was removed and production was restored. The replacement decode-only capture completed successfully. Further large captures are deferred while the user audits storage.
@@ -129,6 +161,6 @@ Local evidence is retained in `/home/raymond/LLM/blackwell-fused-20261128`, incl
 
 Per-layer `kv_page_attention` diagnostics are disabled by default. To collect them, set `GGML_CUDA_KV_PAGE_TRACE=1` and use debug verbosity (`-lv 5` for the server). The reader caches this trace flag at creation, so normal decoding skips message formatting and log callbacks. Production decode-speed messages remain at their existing verbosity.
 
-Use a Release CUDA 13.0.88 build with `CMAKE_CUDA_ARCHITECTURES=120a-real`, `CMAKE_CUDA_FLAGS_RELEASE="-O3 -DNDEBUG"` and `GGML_CUDA_FA_ALL_QUANTS=ON`. Run `test-kv-stream-pages` and `test-cuda-fattn-resume-plan` on CPU. With an idle GPU, set `GGML_CUDA_KV_PAGE_DECODE=1` and run `test-kv-stream-vector-spans --cuda-pages`, `--cuda-page-reader`, `--cuda-page-reader-single` and `--cuda-page-reader-proof`; run `--cuda-page-reader-fallback` with the flag set to `0`. The head-512 native sentinel is `--cuda-d512-pipeline`.
+The recorded hardware build uses CUDA 13.0.88, `CMAKE_CUDA_ARCHITECTURES=120a-real`, `CMAKE_CUDA_FLAGS_RELEASE="-O3 -DNDEBUG"` and `GGML_CUDA_FA_ALL_QUANTS=ON`. Use the matching architecture/toolchain for other devices. Run `test-kv-stream-pages`, `test-cuda-fattn-resume-plan` and `test-cuda-compiled-features` on CPU. With an idle GPU, run `test-cuda-fattn-decode-chunk --pages-only` and `test-kv-stream-vector-spans --cuda-pages`, `--cuda-page-reader`, `--cuda-page-reader-single`, `--cuda-page-reader-lifecycle` and `--cuda-page-reader-proof`. Native controls are `--cuda-page-reader-fallback`, `--cuda-page-reader-lifecycle --expect-native` and `--cuda-pages-native`. The head-512 native sentinel is `--cuda-d512-pipeline`.
 
 For independent backend references, `--cuda-pages-native <directory>` exports native fragments/checkpoints/output, and `--cuda-pages <directory>` checks the page path against those files. The qualification above compiled this export fixture against a separately frozen native application. CUDA `memcheck`, `racecheck` and `synccheck` wrap the backend and reader test commands.

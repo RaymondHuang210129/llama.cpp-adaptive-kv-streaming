@@ -1139,7 +1139,7 @@ struct group_pipeline_probe {
         if (fail_kind!=kind || ++fail_seen!=(kind ? 1u : 3u)) return false;
         fail_fired=true;return true;
     }
-    explicit group_pipeline_probe(ggml_backend_t backend) : reg(ggml_backend_dev_backend_reg(ggml_backend_get_device(backend))),
+    explicit group_pipeline_probe(ggml_backend_t backend,bool native_only=false) : reg(ggml_backend_dev_backend_reg(ggml_backend_get_device(backend))),
         original(reg->iface.get_proc_address) {
         GGML_ASSERT(!active);active=this;
         copy=reinterpret_cast<ggml_kv_stream_copy_ops_get>(original(reg,"ggml_backend_kv_stream_copy_ops"))();
@@ -1147,7 +1147,7 @@ struct group_pipeline_probe {
         partial=reinterpret_cast<ggml_kv_stream_partial_ops_get>(original(reg,"ggml_backend_kv_stream_partial_ops"))();
         copy_probe=*copy;registered_probe=*registered;partial_probe=*partial;
         const auto get_pages=reinterpret_cast<ggml_kv_stream_page_ops_get>(original(reg,"ggml_backend_kv_stream_page_ops"));
-        pages=get_pages ? get_pages() : nullptr;
+        pages=!native_only && get_pages ? get_pages() : nullptr;
         if (pages) {
             page_probe=*pages;
             page_probe.execute=[](ggml_backend_t backend,const ggml_tensor * op,ggml_backend_memory_lease_t workspace,
@@ -1502,13 +1502,14 @@ static bool page_reader_qualification=false;
 static bool page_reader_native_fallback=false;
 static bool page_reader_proof_failure=false;
 static bool page_reader_single=false;
+static bool page_reader_lifecycle=false;
 
 static void check_slot_joint_attention(testing & t,bool small,bool wide_only=false,bool managed=false,bool reader_errors=false,bool reader_grid=false,bool attention_adapter=false,size_t resident_pool_pages=0,bool pending_append=false,bool pipeline_probe=false,uint32_t prefill_queries=0,uint32_t pipeline_dimension=0,bool resident_direct=false,bool require_resident_wave=true,bool resident_rewind=false,bool stream_direct=false,bool large_stream_wave=false,bool device_publication=false,bool require_batched_gather=false,bool enqueue=false,bool double_buffer=false,uint32_t owning_layers=2,bool delayed_producer=false,bool aggregate=false,size_t history0=2049,size_t history1=0,uint32_t selected_maximum=2,bool workspace_gather=false) {
     ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device!=nullptr)) return;
     ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
     std::unique_ptr<group_pipeline_probe> pipeline;
-    if (pipeline_probe || resident_direct) pipeline=std::make_unique<group_pipeline_probe>(backend.get());
+    if (pipeline_probe || resident_direct) pipeline=std::make_unique<group_pipeline_probe>(backend.get(),page_reader_native_fallback);
     auto * reg=ggml_backend_dev_backend_reg(device);
     const auto partial_get=reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(reg,"ggml_backend_kv_stream_partial_ops"));
     const auto copy_get=reinterpret_cast<ggml_kv_stream_copy_ops_get>(ggml_backend_reg_get_proc_address(reg,"ggml_backend_kv_stream_copy_ops"));
@@ -1550,7 +1551,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 3u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
             for (bool compact : {false,true}) {
                 if (owning_layers>2 && layout!=1) continue;
-                if (workspace_gather && gather_smoke && layout<4 && !page_reader_single && !(page_reader_qualification && layout==0)) continue;
+                if (workspace_gather && gather_smoke && layout<4 && !page_reader_single && !((page_reader_qualification || page_reader_lifecycle) && layout==0)) continue;
                 if (compact && layout!=0 && !(page_reader_single && layout==1)) continue;
                 if (wide_only && layout!=4) continue;
                 if (((double_buffer && (reader_errors || pending_append)) || (!double_buffer && (reader_errors || reader_grid || pipeline_probe))) && layout!=4) continue;
@@ -1633,7 +1634,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                     if (double_buffer || aggregate) for (size_t slot=0;slot<selected;++slot) {
                         grants[slot].buffering=aggregate ? joint : llama_kv_stream_group_buffering::create({sources[slot]->content});
                         if (!t.assert_true(bool(grants[slot].buffering))) return;
-                        if (owning_layers>2) grants[slot].stable_tokens=lengths[slot]-own_queries[slot];
+                        if (owning_layers>2 || delayed_producer) grants[slot].stable_tokens=lengths[slot]-own_queries[slot];
                         buffer_states.push_back(grants[slot].buffering);
                     }
                     reader=llama_kv_stream_group_reader::create(backend.get(),grants,staging.get(),
@@ -1646,7 +1647,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                     if (!t.assert_true("native group reader constructed with content and prepared feedback events",reader!=nullptr)) return;
                     if (aggregate) {
                         std::vector<llama_kv_stream_group_frontier> frontiers;
-                        for (size_t slot=0;slot<selected;++slot) frontiers.push_back({lengths[slot],owning_layers>2 ? lengths[slot]-own_queries[slot] : lengths[slot]});
+                        for (size_t slot=0;slot<selected;++slot) frontiers.push_back({lengths[slot],owning_layers>2 || delayed_producer ? lengths[slot]-own_queries[slot] : lengths[slot]});
                         if (!t.assert_true(reader->prepare_frame(frontiers,{queries,!prefill_queries,false}))) return;
                         t.assert_equal(owning_layers,buffer_states.front()->snapshot().budget.layers);
                         t.assert_true(!buffer_states.front()->snapshot().budget.double_buffer);
@@ -1892,7 +1893,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                             if (enqueue) {t.assert_true("native backend synchronization tracing is required",false);return;}
 #endif
                             if (!t.assert_true(read)) return;
-                            if (page_reader_native_fallback && !t.assert_true("disabled extension retains native wave execution",
+                            if (page_reader_native_fallback && !t.assert_true("unavailable extension retains native wave execution",
                                     pipeline && pipeline->page_receipts.empty())) return;
                             if (page_reader_single && (layout==0 || !plan.span_resume || plan.kernel_config[0]!=2)) {
                                 if (!t.assert_true("contiguous or unsupported single-source decode retains its native path",pipeline && pipeline->page_receipts.empty())) return;
@@ -2149,7 +2150,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
-    t.assert_equal(size_t(page_reader_single ? 15 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192),profiles);
+    t.assert_equal(size_t(page_reader_lifecycle ? 4 : page_reader_single ? 15 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192),profiles);
 }
 
 static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t first = 0) {
@@ -2172,8 +2173,8 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     auto get=reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(
         ggml_backend_dev_backend_reg(device),"ggml_backend_kv_stream_partial_ops"));
     const auto * native=get ? get() : nullptr;
-    const auto * paged=ggml_kv_stream_page_ops_query(backend.get());
-    if (!t.assert_true("page extension is available when explicitly enabled",native_only || paged)) return;
+    const auto * paged=native_only ? nullptr : ggml_kv_stream_page_ops_query(backend.get());
+    if (!t.assert_true("page extension is available automatically",native_only || paged)) return;
     if (!t.assert_true(native && native->resume_spans)) return;
     const std::pair<size_t,uint32_t> cases[]{{529,3},{529,4},{8192,16},{8192,32},{16641,24}};
     for (const auto & test : cases) for (bool stock_conversion : {false,true}) {
@@ -2292,7 +2293,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
-    if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-single") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-single") || !std::strcmp(argv[1],"--cuda-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
             !std::strcmp(argv[1],"--cuda-page-reader-proof"))) {
         testing t;
         gather_smoke=true;
@@ -2300,6 +2301,18 @@ int main(int argc, char ** argv) {
         page_reader_native_fallback=!page_reader_qualification;
         page_reader_proof_failure=!std::strcmp(argv[1],"--cuda-page-reader-proof");
         page_reader_single=!std::strcmp(argv[1],"--cuda-page-reader-single");
+        page_reader_lifecycle=!std::strcmp(argv[1],"--cuda-page-reader-lifecycle");
+        if (page_reader_lifecycle) {
+            if (argc>2 && !std::strcmp(argv[2],"--expect-native")) {
+                page_reader_qualification=false;page_reader_native_fallback=true;
+            }
+            for (int kind : {0,1,2}) t.test(kind==0 ? "page_reader_waits_for_host_producers" :
+                    kind==1 ? "page_reader_publishes_appended_rows" : "page_reader_rewinds_without_stale_pages",[&](testing & t) {
+                check_slot_joint_attention(t,true,false,true,false,false,true,43,kind==1,false,0,256,true,false,
+                    kind==2,false,false,false,false,false,false,2,kind==0,true,8193,4097,2,true);
+            });
+            return t.summary();
+        }
         t.test("whole_layer_page_reader_preserves_native_bits_and_copy_retirement",[&](testing & t) {
             check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,256,true,false,
                 false,false,false,false,false,false,false,2,false,true,8193,4097,4,true);

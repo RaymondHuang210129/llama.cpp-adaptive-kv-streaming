@@ -23,7 +23,13 @@ static __device__ __forceinline__ void ggml_cuda_kv_pages_prefetch(
     constexpr int warp = ggml_cuda_get_physical_warp_size();
     const int chunks = bytes/16;
     const int4 zero = {};
-    const auto shared = ggml_cuda_cvta_generic_to_shared(staging);
+#ifdef CP_ASYNC_AVAILABLE
+    constexpr bool use_async = asynchronous;
+#else
+    constexpr bool use_async = false;
+#endif
+    unsigned int shared = 0;
+    if constexpr (use_async) shared = ggml_cuda_cvta_generic_to_shared(staging);
     auto load = [&] __device__ (const int n) {
         const int step = warp >> n;
         const int begin = step == warp ? 0 : chunks-chunks%(2*step), end = chunks-chunks%step;
@@ -37,7 +43,7 @@ static __device__ __forceinline__ void ggml_cuda_kv_pages_prefetch(
 #pragma unroll
             for (int k0 = begin; k0 < end; k0 += step) {
                 const int k = k0 + (step == warp ? threadIdx.x : threadIdx.x%step);
-                if constexpr (asynchronous) {
+                if constexpr (use_async) {
                     if (source) cp_async_cg_16<64>(shared + row*bytes + k*16, source+k*16);
                     else ggml_cuda_memcpy_1<16>(staging + row*bytes + k*16, &zero);
                 } else ggml_cuda_memcpy_1<16>(staging + row*bytes + k*16,
@@ -149,10 +155,14 @@ static __global__ void ggml_cuda_fattn_mma_pages(
         const ggml_cuda_kv_page * pages, const uint32_t * map, uint32_t flags,
         ggml_cuda_fattn_mma_resume_control control) {
     static_assert(dimension == 256, "unqualified page MMA head dimension");
+#if defined(TURING_MMA_AVAILABLE)
     ggml_cuda_pdl_sync();
     flash_attn_ext_f16_impl<dimension, dimension, columns, groups, false, false, false>(
         q, k, v, mask, sinks, maximum, destination, metadata, scale, bias, m0, m1, log2, softcap,
         ne00, ne01, ne02, ne03, nb01, nb02, nb03, ne10, ne11, ne12, ne13, nb11, nb12, nb13, nb21, nb22, nb23,
         ne31, ne32, ne33, nb31, nb32, nb33,
         ggml_cuda_fattn_mma_page_kv<key, value, resume, dense_strided>{pages, map, flags, control});
+#else
+    NO_DEVICE_CODE;
+#endif
 }
