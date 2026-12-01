@@ -6902,6 +6902,14 @@ static ggml_backend_operator_workspace_status ggml_backend_cuda_operator_workspa
     ggml_backend_operator_phase_workspace next;
     const auto result=ggml_cuda_operator_graph_plan(ctx,graph,next,false);
     if (result==status::success) {
+        for (int i = 0; i < graph->n_nodes; ++i) {
+            const auto * node = graph->nodes[i];
+            if (!(node->flags & GGML_TENSOR_FLAG_COMPUTE) || node->op != GGML_OP_MUL_MAT ||
+                    !node->src[0] || !ggml_is_quantized(node->src[0]->type) ||
+                    !ggml_cuda_should_use_mmq(node->src[0]->type, ctx.operator_caps.cc, 256, 0)) continue;
+            if (!ggml_cuda_mmq_prepare_kernels(*static_cast<ggml_backend_cuda_context *>(backend->context),
+                    node->src[0], node)) return status::failed;
+        }
         for (size_t i=0;i<next.count;++i) ctx.operator_library_required[i]=ctx.operator_library_required[i] || next.streams[i].library_bytes;
         *output=next;
     }

@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 
 #include "common.cuh"
 
@@ -1544,40 +1545,89 @@ void mul_mat_q_case(ggml_backend_cuda_context & ctx, const mmq_args & args, cuda
     }
 }
 
-#define DECL_MMQ_CASE(type)                                                        \
-    template void mul_mat_q_case<type, GGML_PREC_Q8>(ggml_backend_cuda_context & ctx, const mmq_args & args, cudaStream_t stream) \
+template<ggml_type type, ggml_prec precision, int J = 8>
+static bool prepare_mul_mat_q_width(ggml_backend_cuda_context & ctx) {
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    const auto & device = ggml_cuda_info().devices[ctx.device];
+    size_t bytes = 0;
+    for (bool fallback : {false, true}) {
+        const auto config = ggml_cuda_mmq_get_config(type, J, fallback, device.cc, precision);
+        if (config.type != GGML_TYPE_COUNT) {
+            const auto required = mmq_get_nbytes_shared(config, device.cc);
+            if (required <= device.smpbo) bytes = std::max(bytes, required);
+        }
+    }
+    if (bytes) {
+        cudaFuncAttributes attributes;
+        const auto initialize = [&](const void * kernel, bool shared) {
+            const auto status = shared ? cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, int(bytes)) :
+                cudaFuncGetAttributes(&attributes, kernel);
+            if (status == cudaSuccess) return true;
+            GGML_LOG_ERROR("CUDA MMQ kernel preflight failed: type=%s precision=%d columns=%d: %s\n",
+                ggml_type_name(type), int(precision), J, cudaGetErrorString(status));
+            (void) cudaGetLastError();
+            return false;
+        };
+        if (!initialize((const void *) mul_mat_q<type, J, false, precision>, true) ||
+                !initialize((const void *) mul_mat_q<type, J, true, precision>, true) ||
+                !initialize((const void *) mul_mat_q_stream_k_fixup<type, J, false, precision>, false) ||
+                !initialize((const void *) mul_mat_q_stream_k_fixup<type, J, true, precision>, false)) return false;
+    }
+    if constexpr (J < 128) return prepare_mul_mat_q_width<type, precision, J + 8>(ctx);
+#else
+    GGML_UNUSED(ctx);
+#endif
+    return true;
+}
+
+template<ggml_type type, ggml_prec precision>
+bool prepare_mul_mat_q(ggml_backend_cuda_context & ctx) {
+    static std::array<std::atomic<bool>, GGML_CUDA_MAX_DEVICES> ready{};
+    if (ready[ctx.device].load(std::memory_order_acquire)) return true;
+    ggml_cuda_set_device(ctx.device);
+    if (!prepare_mul_mat_q_width<type, precision>(ctx)) return false;
+    ready[ctx.device].store(true, std::memory_order_release);
+    return true;
+}
+
+#define DECL_MMQ_CASE_IMPL(type, precision, qualifier) \
+    qualifier template void mul_mat_q_case<type, precision>(ggml_backend_cuda_context &, const mmq_args &, cudaStream_t); \
+    qualifier template bool prepare_mul_mat_q<type, precision>(ggml_backend_cuda_context &)
+
+#define DECL_MMQ_CASE(type) DECL_MMQ_CASE_IMPL(type, GGML_PREC_Q8, )
+#define DECL_MMQ_CASE_EXTERN(type) DECL_MMQ_CASE_IMPL(type, GGML_PREC_Q8, extern)
 
 // FP4 variant: uses native FP4 MMA instead of keeping src1 at Q8_1.
-#define DECL_MMQ_CASE_W4A4(type)                                                   \
-    template void mul_mat_q_case<type, GGML_PREC_Q4>(ggml_backend_cuda_context & ctx, const mmq_args & args, cudaStream_t stream) \
+#define DECL_MMQ_CASE_W4A4(type) DECL_MMQ_CASE_IMPL(type, GGML_PREC_Q4, )
+#define DECL_MMQ_CASE_W4A4_EXTERN(type) DECL_MMQ_CASE_IMPL(type, GGML_PREC_Q4, extern)
 
-extern DECL_MMQ_CASE(GGML_TYPE_Q1_0);
-extern DECL_MMQ_CASE(GGML_TYPE_Q2_0);
-extern DECL_MMQ_CASE(GGML_TYPE_Q4_0);
-extern DECL_MMQ_CASE(GGML_TYPE_Q4_1);
-extern DECL_MMQ_CASE(GGML_TYPE_Q5_0);
-extern DECL_MMQ_CASE(GGML_TYPE_Q5_1);
-extern DECL_MMQ_CASE(GGML_TYPE_Q8_0);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q1_0);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q2_0);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q4_0);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q4_1);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q5_0);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q5_1);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q8_0);
 // -----------------------------------------
-extern DECL_MMQ_CASE(GGML_TYPE_Q2_K);
-extern DECL_MMQ_CASE(GGML_TYPE_Q3_K);
-extern DECL_MMQ_CASE(GGML_TYPE_Q4_K);
-extern DECL_MMQ_CASE(GGML_TYPE_Q5_K);
-extern DECL_MMQ_CASE(GGML_TYPE_Q6_K);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q2_K);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q3_K);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q4_K);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q5_K);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_Q6_K);
 // -----------------------------------------
-extern DECL_MMQ_CASE(GGML_TYPE_IQ1_S);
-extern DECL_MMQ_CASE(GGML_TYPE_IQ2_XXS);
-extern DECL_MMQ_CASE(GGML_TYPE_IQ2_XS);
-extern DECL_MMQ_CASE(GGML_TYPE_IQ2_S);
-extern DECL_MMQ_CASE(GGML_TYPE_IQ3_XXS);
-extern DECL_MMQ_CASE(GGML_TYPE_IQ3_S);
-extern DECL_MMQ_CASE(GGML_TYPE_IQ4_NL);
-extern DECL_MMQ_CASE(GGML_TYPE_IQ4_XS);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_IQ1_S);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_IQ2_XXS);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_IQ2_XS);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_IQ2_S);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_IQ3_XXS);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_IQ3_S);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_IQ4_NL);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_IQ4_XS);
 // -----------------------------------------
-extern DECL_MMQ_CASE(GGML_TYPE_MXFP4);
-extern DECL_MMQ_CASE(GGML_TYPE_NVFP4);
-extern DECL_MMQ_CASE_W4A4(GGML_TYPE_MXFP4);
-extern DECL_MMQ_CASE_W4A4(GGML_TYPE_NVFP4);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_MXFP4);
+DECL_MMQ_CASE_EXTERN(GGML_TYPE_NVFP4);
+DECL_MMQ_CASE_W4A4_EXTERN(GGML_TYPE_MXFP4);
+DECL_MMQ_CASE_W4A4_EXTERN(GGML_TYPE_NVFP4);
 
 // -------------------------------------------------------------------------------------------------------------------------
 
