@@ -54,6 +54,8 @@ Different SWE histories run concurrently, with 512 output tokens per request. Th
 
 Throughput is measured over a common middle output window, after every request reaches 32 output tokens and until the first reaches 480. Runs use greedy sampling, one trial per point, and each execution path's fitted maximum arena minus 16 MiB. One- and two-slot curves come from the MS14 sweep; three- and four-slot curves come from MS16. These are historical measurements across revisions, rather than a controlled comparison that changes only the slot count.
 
+[Reproduce this sweep with your own GPU, model, draft mode, KV quantization, or context budget](benchmarks/SWE-CONTEXT-SWEEP.md).
+
 </details>
 
 ### Real workload: production traffic
