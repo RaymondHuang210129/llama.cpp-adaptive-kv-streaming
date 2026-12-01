@@ -1,8 +1,8 @@
 # Reproduce the SWE context/slot benchmark
 
-`run-swe-context-sweep.py` downloads the two pinned Open-SWE-Traces shards, selects the same four historical assistant prefixes, renders/tokenizes them with your model, fits each execution path's arena, and produces aggregate decode-throughput charts. It runs on the caller's machine using a local Oceanus `llama-server`; it does not need systemd, Podman, or the original experiment directory.
+`run-swe-context-sweep.py` downloads the two pinned Open-SWE-Traces shards, selects four fixed SWE histories, renders/tokenizes them with your model, fits each execution path's arena, and produces aggregate decode-throughput charts. It runs on the caller's machine using a local Oceanus `llama-server`; it does not need systemd, Podman, or the original experiment directory.
 
-Install the optional benchmark dependencies from the repository root:
+Use Python 3.10 or newer. Install the optional benchmark dependencies from the repository root:
 
 ```bash
 python -m pip install -r benchmarks/requirements-swe-sweep.txt
@@ -10,7 +10,36 @@ python -m pip install -r benchmarks/requirements-swe-sweep.txt
 
 Supply your model GGUFs and a server built for your CUDA GPU. The experiment uses full GPU weight offload. Choose weights that fit the card and free the GPU before fitting; the script manages its own server processes and leaves other services alone. On Windows, configure the server executable's NVIDIA profile to **Prefer No Sysmem Fallback** before fitting. Disabling CUDA unified memory alone does not disable that driver fallback.
 
-## Run the published protocol
+## Run the persistent-prefix protocol
+
+This mode keeps one server process per model/mode/slot-count configuration and grows each history in ascending 8K steps. Each step appends more SWE tokens, restores the cached prompt before the preceding generated output, and samples a fresh 512 output tokens. Only the appended chunk and a small checkpoint tail need prefill. Every case records the actual cached and evaluated token counts; unexpectedly losing the reusable prefix stops the sweep.
+
+From a fresh clone, install the dependencies above, build the server, and supply your own model paths:
+
+```bash
+python benchmarks/run-swe-context-sweep.py \
+  --server ./build/bin/llama-server \
+  --model /models/Qwen3.8-27B-UD-IQ4_XS.gguf \
+  --model-draft /models/Qwen3.8-27B-DFlash2-Q2_K_S-MIX.gguf \
+  --modes target mtp dflash dflash-k4v \
+  --recurrent-rollback compact --reuse-prefill \
+  --context-size 262144 --context-step 8192 --slots 1 2 3 4 \
+  --output ./swe-prefix
+```
+
+Windows uses the same arguments, with `--server .\build\bin\llama-server.exe` and Windows model paths; the example can be entered on one line in PowerShell.
+
+The GPU context budget stays at 256K for fitting and all measured points. The arena is fitted once per mode/slot-count configuration, with zero extra reserve. A single-slot server measures A's entire ascending grid, erases its cached state, then measures B's grid; each plotted single-slot rate averages A and B. Parallel servers keep A/B, A/B/C, or A/B/C/D pinned to their own slots. Each prompt contains a growing native-token prefix plus the model's native turn-ending and assistant-generation boundary. No model-specific token IDs are assumed. Charts plot the actual combined input history, including that boundary and excluding generated outputs.
+
+Fitting needs no prior experiment. To reuse completed fits on the same hardware, binary, model, context budget, KV types, and execution settings, optionally append `--arena-fits-from ./previous-sweep`. Incompatible fits are rejected; missing configurations are fitted once. This directory is optional, so a fresh checkout can reproduce the experiment independently.
+
+Before trusting a ceiling for prefix reuse, the script also qualifies native SWE prefixes in a fresh persistent session, with the requested decode length (up to 512 outputs). Normal profiles cover 8K and 16K; mixed K4V covers 8K, 16K, 24K, and 32K because its changing proposal lengths can instantiate additional CUDA graphs later. Smaller requested context ranges shorten these profiles. Matching completed prefix measurements can supply this proof without additional requests. If a candidate reports physical OOM, sizing searches for a lower measured ceiling and records the adjacent rejected size; it does not subtract a fixed VRAM margin. These resource probes are separate from the measured sweep and are retained under each fit's `prefix-probes` directory.
+
+Restarting the same command reuses completed samples. Each restarted server prefills its first missing point once, then resumes incremental reuse. It does not replay completed decode requests to rebuild a cache. Session logs, case log slices, raw streams, fit provenance, and native prompt-boundary hashes are retained in the output directory.
+
+## Run the earlier cold-suffix protocol
+
+Omit `--reuse-prefill` to reproduce the earlier method: each context point uses the last N tokens of its SWE history and starts a fresh server. Its workload slices and server lifetime differ from the persistent-prefix protocol, so the two protocols have distinct run identities and should be labeled separately.
 
 For Qwen with its DFlash model, on Linux:
 
@@ -46,7 +75,7 @@ The defaults use the published workload and token window with zero VRAM margin. 
 | CPU threads | 4 |
 | Sampling protocol | One trial per case; startup warmup disabled; no extra warmup, reverse sweep, or automatic retry |
 
-There are 98 executions (158 requests) and 66 chart points per mode. Largest points run first and remain included measurements. The aggregate X spacing is 8K, 16K, 24K, and 32K for the four curves. X uses the actual input history, so boundary points are slightly below the nominal context limit. Rates count delivered output tokens; proposed or rejected drafts do not count as output. This is a text benchmark without a vision projector.
+There are 98 executions (158 requests) and 66 chart points per mode. Prefix reuse runs each cohort in ascending context order; the cold-suffix protocol runs the largest points first. The aggregate X spacing is 8K, 16K, 24K, and 32K for the four curves. X uses the actual input history, so boundary points are slightly below the nominal context limit. Rates count delivered output tokens; proposed or rejected drafts do not count as output. This is a text benchmark without a vision projector.
 
 The original Linux measurement also pinned the four threads to CPUs `0,2,4,6`. Add `--cpu-affinity 0,2,4,6` to reproduce that setting when those CPUs exist. Omit it on Windows or choose the appropriate Linux CPU list for your machine.
 
@@ -71,6 +100,8 @@ Use these options to adjust the experiment:
 | `--threads N` | Adjust CPU threads for the caller's hardware. |
 | `--arena-mib N` | Use an explicit fixed arena instead of fitting every path. |
 | `--arena-reserve-mib N` | Optional historical-comparison reserve; default: 0, earlier published setting: 16. |
+| `--reuse-prefill` | Keep one server per configuration and grow native SWE prefixes in ascending order with verified cache reuse. |
+| `--arena-fits-from DIR` | Optionally reuse compatible, completed fits from another sweep output; missing paths are fitted. |
 | `--decode-tokens N`, `--window-start N`, `--window-end N` | Change output length and the common token window. Default end is output length minus 32. |
 | `--dataset-cache DIR` | Share the verified download cache across configurations. |
 | `--label TEXT` | Set the model label printed on exported charts. |
@@ -102,7 +133,7 @@ For the published Qwen IQ4_XS model, the generated token banks must also match t
 | C | `kubernetes__kops-16605` | OpenHands `train-00001-of-00006` | 628 / 397 |
 | D | `elastic__synthetics-488` | OpenHands `train-00001-of-00006` | 876 / 340 |
 
-Only messages before the selected assistant reply are included. Historical tool calls and results are retained as data; the script never executes them. Each case takes the last requested number of native tokens, preserving the same assistant generation boundary at every context point.
+Only messages before the selected assistant reply are included. Historical tool calls and results are retained as data; the script never executes them. Prefix reuse takes a growing prefix of those native tokens and appends the model's native generation boundary. The cold-suffix protocol takes the last requested number of tokens, retaining the original continuation point.
 
 Append `--plan-only` to inspect the case grid without downloads or model loading. Append `--prepare-only` to download, verify, render, and tokenize the four histories without arena fitting or measured inference requests. Rendering uses a temporary CPU server and the target model's native `/apply-template` and `/tokenize` endpoints.
 
@@ -121,3 +152,13 @@ python benchmarks/run-swe-context-sweep.py --output ./swe-dflash7-k4v --follow-l
 This follows rendering, fitting, and measured-server logs, switching automatically to each new file. Ctrl+C stops only the follower. `--log-lines` changes the initial tail length.
 
 Different slot counts use different history lengths and cohorts, and draft acceptance can change with context. These curves describe the selected workloads; they do not isolate hardware parallelism alone.
+
+## Check the portable workflow
+
+The regression tests export only tracked benchmark and GGUF files to a temporary checkout, run the four-mode prefix plan from an unrelated directory, import the arena finder, and generate all four PNG/SVG charts using fixture scores. They require neither model files nor a GPU:
+
+```bash
+python -m unittest discover -s benchmarks/tests -p 'test_swe*.py'
+```
+
+Actual measurements use the public script above. Dataset downloads, arena fitting, server lifecycle, cache checks, resumption, and plotting all run inside that script; local monitoring and README publication helpers are not required.

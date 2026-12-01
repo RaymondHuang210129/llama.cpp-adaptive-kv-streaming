@@ -4,7 +4,11 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
+import textwrap
 import unittest
 from unittest.mock import patch
 from typing import Any
@@ -34,6 +38,52 @@ class SweepTests(unittest.TestCase):
         endpoints = {n: max(case['history_tokens'] for case in cases.values() if case['slots'] == n) for n in range(1, 5)}
         self.assertEqual(endpoints, {1: 261616, 2: 130544, 3: 81920, 4: 65008})
         self.assertEqual([case['labels'] for case in plan['cases'][:3]], [['A'], ['B'], ['A', 'B']])
+
+    @unittest.skipUnless(importlib.util.find_spec('matplotlib'), 'install benchmarks/requirements-swe-sweep.txt')
+    def test_tracked_checkout_runs_without_local_experiment_helpers(self):
+        source = Path(__file__).resolve().parents[2]
+        tracked = subprocess.run(['git', 'ls-files', '-z', '--', 'benchmarks', 'gguf-py/gguf'],
+                                 cwd=source, check=True, capture_output=True).stdout.decode().split('\0')
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            checkout = root / 'checkout'
+            for name in filter(None, tracked):
+                target = checkout / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source / name, target)
+            entry = checkout / 'benchmarks/run-swe-context-sweep.py'
+            command = [sys.executable, '-I', str(entry), '--server', 'server', '--model', 'target.gguf',
+                       '--model-draft', 'draft.gguf', '--modes', *SWEEP.MODES,
+                       '--recurrent-rollback', 'compact', '--reuse-prefill', '--output', str(root / 'results')]
+            result = subprocess.run([*command, '--plan-only'], cwd=root, check=True, capture_output=True, text=True)
+            plan = json.loads(result.stdout)
+            self.assertEqual(len(plan['cases']), 392)
+            self.assertEqual(len(plan['points']), 264)
+            probe = textwrap.dedent('''\
+                import importlib.util
+                from pathlib import Path
+                import sys
+                spec = importlib.util.spec_from_file_location('swe_checkout', sys.argv[1])
+                sweep = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(sweep)
+                args = sweep.arguments(sys.argv[2:])
+                args.output.mkdir()
+                assert sweep.finder().ROOT == Path(sys.argv[1]).resolve().parents[1]
+                assert (sweep.finder().ROOT / 'benchmarks/data/online-articles-262144-words.txt').is_file()
+                plan = sweep.make_plan(args)
+                records = [{'score': {'case': case, 'decode_tps': 10 * case['slots'],
+                                      'draft_generated': 0, 'draft_accepted': 0}} for case in plan['cases']]
+                arenas = {mode: {str(n): 1000 for n in args.slots} for mode in args.modes}
+                points = sweep.plot_results(args, plan, records, arenas)
+                assert len(points) == 264
+                for mode in args.modes:
+                    for extension in ('png', 'svg'):
+                        assert (args.output / (mode + '-slots.' + extension)).stat().st_size > 1000
+                assert (args.output / 'plot-data.csv').is_file()
+            ''')
+            result = subprocess.run([sys.executable, '-I', '-c', probe, str(entry), *command[3:]],
+                                    cwd=root, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_context_modes_and_slot_capacity_are_configurable(self):
         args = self.args('--modes', 'target', 'mtp', 'dflash', '--context-size', '65536')

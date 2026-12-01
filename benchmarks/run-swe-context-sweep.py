@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Reproduce Oceanus SWE slot/context curves with a caller-selected model and GPU."""
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import hashlib
 import importlib
@@ -79,6 +80,13 @@ def canonical(value):
     return (json.dumps(value, ensure_ascii=False, separators=(',', ':')) + '\n').encode('utf-8')
 
 
+def identity_arguments(args):
+    excluded = {'prepare_only', 'plan_only', 'dataset_cache', 'startup_timeout', 'request_timeout',
+                'follow_logs', 'log_lines', 'arena_fits_from'}
+    return {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
+            if key not in excluded and not key.startswith('_') and not (key == 'reuse_prefill' and not value)}
+
+
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -127,6 +135,8 @@ def arguments(argv=None):
     parser.add_argument('--arena-mib', type=int, help='fixed arena override; omit to fit every mode/slot count')
     parser.add_argument('--initial-arena-mib', type=int, default=2240)
     parser.add_argument('--arena-reserve-mib', type=int, default=0, help='optional historical-comparison reserve; default: use the fitted maximum')
+    parser.add_argument('--arena-fits-from', type=Path, help='reuse compatible fits from an earlier sweep directory')
+    parser.add_argument('--reuse-prefill', action='store_true', help='grow SWE prefixes with one persistent server per mode/slot count')
     parser.add_argument('--dataset-cache', type=Path, default=Path('swe-dataset-cache'))
     parser.add_argument('--output', type=Path, default=Path('swe-context-sweep'))
     parser.add_argument('--prepare-only', action='store_true', help='download/select/render histories, without fitting or measured requests')
@@ -155,6 +165,8 @@ def arguments(argv=None):
         parser.error('invalid batch, microbatch, or thread count')
     if args.initial_arena_mib < 1 or args.arena_reserve_mib < 0 or args.arena_mib is not None and args.arena_mib < 1:
         parser.error('invalid arena configuration')
+    if args.arena_mib is not None and args.arena_fits_from:
+        parser.error('choose a fixed arena or reused fits, not both')
     if args.ngram_n < 1 or args.ngram_min_hits < 1:
         parser.error('ngram lengths and minimum hits must be positive')
     if not all(math.isfinite(value) and value > 0 for value in (args.startup_timeout, args.request_timeout)):
@@ -205,6 +217,8 @@ def make_plan(args):
                 order.append(cases[key])
     if not order:
         raise ValueError('context grid contains no cases')
+    if args.reuse_prefill:
+        order.sort(key=lambda case: (args.modes.index(case['mode']), case['slots'], tuple(case['labels']), case['history_tokens']))
     return {'cases': order, 'points': points, 'context_size': args.context_size,
             'context_step_per_slot': args.context_step, 'outputs': args.decode_tokens, 'reserve_per_slot': reserve}
 
@@ -214,6 +228,56 @@ def validate_banks(plan, banks):
         for label in case['labels']:
             if len(banks.get(label, [])) < case['history_tokens']:
                 raise ValueError(f"insufficient natural history for {label} in {case['id']}; reduce --max-history or context")
+
+
+def case_groups(plan):
+    groups = []
+    for case in plan['cases']:
+        if not groups or (groups[-1][0]['mode'], groups[-1][0]['slots']) != (case['mode'], case['slots']):
+            groups.append([])
+        groups[-1].append(case)
+    return groups
+
+
+def generation_boundary(tokens, without_generation):
+    length = len(without_generation)
+    if tokens[:length] != without_generation or not 1 <= len(tokens) - length <= 128:
+        raise ValueError('native generation boundary is not a short appended token prefix')
+    return tokens[length:]
+
+
+def case_prompts(args, case, banks, boundaries=None):
+    prompts = []
+    for label in case['labels']:
+        history = case['history_tokens']
+        if args.reuse_prefill:
+            boundary = (boundaries or {}).get(label, [])
+            if not boundary or history <= len(boundary):
+                raise ValueError('history is shorter than the native generation boundary')
+            prompt = banks[label][:history - len(boundary)] + boundary
+        else:
+            prompt = banks[label][-history:]
+        if len(prompt) != history:
+            raise ValueError('insufficient natural prompt history')
+        prompts.append(prompt)
+    return prompts
+
+
+def stream_pinned_cohort(url, prompts, payload, timeout):
+    def complete(slot):
+        body = dict(payload, prompt=prompts[slot], id_slot=slot, cache_prompt=True)
+        rows = stream_completions(url, body, 1, timeout)
+        if len(rows) != 1 or rows[0]['id_slot'] != slot:
+            raise ValueError('server did not honor the pinned cohort slot')
+        rows[0]['prompt_tokens_sha256'] = hashlib.sha256(canonical(body['prompt'])).hexdigest()
+        rows[0]['requested_slot'] = slot
+        return rows[0]
+    with ThreadPoolExecutor(max_workers=len(prompts)) as pool:
+        rows = list(pool.map(complete, range(len(prompts))))
+    window = decode_window(rows)
+    for row in rows:
+        row['common_decode_window'] = window
+    return rows
 
 
 def make_prefix(row, assistant_index):
@@ -352,6 +416,8 @@ def server_command(args, mode, slots, arena, port):
                '--threads', str(args.threads), '--threads-batch', str(args.threads), '-lv', '3']
     if slots > 1:
         command.append('--kv-unified')
+    if args.reuse_prefill:
+        command += ['--slots', '--slot-save-path', str(args.output / 'slot-actions')]
     if args.recurrent_rollback:
         command += ['--recurrent-rollback', args.recurrent_rollback]
     if mode != 'target':
@@ -440,6 +506,44 @@ def hardware_identity():
     return info
 
 
+def prepare_boundaries(args, directory, banks, manifest):
+    if not args.reuse_prefill:
+        return manifest
+    if 'generation_boundaries' not in manifest:
+        command = json.loads((directory / 'renderer/command.json').read_text(encoding='utf-8'))
+        command[0] = str(args.server)
+        command[command.index('--model') + 1] = str(args.model)
+        command[command.index('--port') + 1] = str(free_port())
+        env = finder().environment(args.server)
+        env['CUDA_VISIBLE_DEVICES'] = ''
+        boundaries = {}
+        marker = 'OCEANUS_RENDER_BOUNDARY_21b88d8c'
+        with server_process(args, command, directory / 'boundary-renderer', env) as url:
+            for label in banks:
+                request = json.loads((directory / f'request-{label}.json').read_text(encoding='utf-8'))
+                request['messages'] = [{'role': 'user', 'content': marker}]
+                rendered = request_json(url + '/apply-template', request, timeout=args.request_timeout)['prompt']
+                if not isinstance(rendered, str) or rendered.count(marker) != 1:
+                    raise ValueError('native template did not preserve the boundary marker')
+                prefix = rendered[:rendered.index(marker) + len(marker)]
+                ids = []
+                for text in (rendered, prefix):
+                    ids.append(request_json(url + '/tokenize', {'content': text, 'add_special': False, 'parse_special': True},
+                                            timeout=args.request_timeout)['tokens'])
+                boundary = generation_boundary(*ids)
+                boundaries[label] = {'tokens': boundary, 'sha256': hashlib.sha256(canonical(boundary)).hexdigest()}
+        manifest['generation_boundaries'] = boundaries
+        write_json(directory / 'manifest.json', manifest)
+    for label in banks:
+        record = manifest['generation_boundaries'][label]
+        boundary = record['tokens']
+        if not 1 <= len(boundary) <= 128 or any(type(token) is not int or token < 0 for token in boundary):
+            raise ValueError('invalid native generation boundary')
+        if hashlib.sha256(canonical(boundary)).hexdigest() != record['sha256']:
+            raise ValueError('native generation boundary checksum differs')
+    return manifest
+
+
 def prepare_inputs(args, identity):
     directory = args.output / 'inputs'
     directory.mkdir(exist_ok=True)
@@ -459,7 +563,7 @@ def prepare_inputs(args, identity):
             if key['model_sha256'] == PUBLISHED_MODEL_SHA256 and record['sha256'] != PUBLISHED_TOKEN_SHA256[label]:
                 raise ValueError('native rendering differs from the published Qwen inputs: ' + label)
             banks[label] = json.loads(path.read_text(encoding='utf-8'))
-        return banks, manifest
+        return banks, prepare_boundaries(args, directory, banks, manifest)
     requests = select_histories(args.dataset_cache)
     for label, request in requests.items():
         (directory / f'request-{label}.json').write_bytes(canonical(request))
@@ -493,7 +597,165 @@ def prepare_inputs(args, identity):
             log(f'Rendered {label}: {len(ids)} native tokens')
     manifest = {'identity': key, 'license': 'CC-BY-4.0', 'tokens': tokens}
     write_json(manifest_path, manifest)
-    return banks, manifest
+    return banks, prepare_boundaries(args, directory, banks, manifest)
+
+
+def reused_fit(args, mode, slots):
+    if not args.arena_fits_from:
+        return None
+    source = args.arena_fits_from
+    path = source / 'fits' / f'{mode}-n{slots}' / 'result.json'
+    if not path.exists():
+        return None
+    previous = json.loads((source / 'identity.json').read_text(encoding='utf-8'))
+    current = args._run_identity
+    for key in ('runtime', 'hardware', 'backend_environment'):
+        if previous[key] != current[key]:
+            raise ValueError('reused arena runtime/hardware configuration differs: ' + key)
+    models = ['target'] + (['dflash'] if mode.startswith('dflash') else ['mtp'] if 'mtp' in current['models'] and mode == 'mtp' else [])
+    for model in models:
+        if previous['models'].get(model) != current['models'].get(model):
+            raise ValueError('reused arena model configuration differs: ' + model)
+    keys = ['context_size', 'batch_size', 'ubatch_size', 'cache_type_k', 'cache_type_v', 'recurrent_rollback',
+            'threads', 'cpu_affinity', 'gpu']
+    if mode == 'mtp':
+        keys.append('mtp_length')
+    if mode.startswith('dflash'):
+        keys.append('dflash_length')
+    if mode == 'dflash-k4v':
+        keys.extend(['ngram_n', 'ngram_m', 'ngram_min_hits'])
+    for key in keys:
+        if previous['arguments'].get(key) != current['arguments'].get(key):
+            raise ValueError('reused arena configuration differs: ' + key)
+    return path
+
+
+def prefix_probe_histories(args, mode, slots):
+    count = 4 if mode == 'dflash-k4v' else 2
+    limit = min(args.max_history, args.context_size // slots - min(512, args.decode_tokens) - 16)
+    span = min(8192, max(1, limit // count))
+    return [span * n for n in range(1, count + 1)]
+
+
+def prefix_fit_fingerprint(args, mode, slots):
+    keys = ('context_size', 'batch_size', 'ubatch_size', 'cache_type_k', 'cache_type_v', 'recurrent_rollback',
+            'threads', 'cpu_affinity', 'gpu', 'mtp_length', 'dflash_length', 'ngram_n', 'ngram_m', 'ngram_min_hits')
+    value = {'profile': 'native-swe-prefix-v2', 'mode': mode, 'slots': slots,
+             'histories': prefix_probe_histories(args, mode, slots), 'outputs': min(512, args.decode_tokens),
+             'settings': {key: getattr(args, key) for key in keys},
+             'runtime': args._run_identity['runtime'], 'models': args._run_identity['models'],
+             'hardware': args._run_identity['hardware'], 'environment': args._run_identity['backend_environment'],
+             'inputs': args._fit_inputs}
+    return hashlib.sha256(canonical(value)).hexdigest()
+
+
+def prefix_benchmark_proof(args, mode, slots, arena):
+    histories = prefix_probe_histories(args, mode, slots)
+    cohorts = [('A',), ('B',)] if slots == 1 else [tuple('ABCD'[:slots])]
+    found = {labels: [] for labels in cohorts}
+    for path in (args.output / 'cases').glob('*/complete.json'):
+        record = json.loads(path.read_text(encoding='utf-8'))
+        case = record['score']['case']
+        labels = tuple(case['labels'])
+        if (case['mode'] != mode or case['slots'] != slots or labels not in found or record['arena_mib'] != arena
+                or record['identity']['run'] != args._run_identity or case['history_tokens'] < histories[0]):
+            continue
+        if completed_case(path.parent, record['identity']):
+            found[labels].append(record)
+    evidence = []
+    for records in found.values():
+        records.sort(key=lambda item: item['score']['case']['history_tokens'])
+        windows = (records[n:n + len(histories)] for n in range(len(records) - len(histories) + 1))
+        proof = next((window for window in windows
+                      if window[-1]['score']['case']['history_tokens'] >= histories[-1]
+                      and all(record.get('server_session') == window[0].get('server_session')
+                              and record.get('cache_min', 0) > 0 for record in window[1:])), None)
+        if not proof:
+            return None
+        evidence.extend({'case': record['score']['case']['id'], 'streams_sha256': record['streams_sha256']} for record in proof)
+    return evidence
+
+
+def prefix_arena_probe(args, mode, slots, candidate, fingerprint):
+    directory = args.output / 'fits' / f'{mode}-n{slots}' / 'prefix-probes' / f'arena-{candidate}'
+    result_path = directory / 'result.json'
+    if result_path.exists():
+        saved = json.loads(result_path.read_text(encoding='utf-8'))
+        if saved['fingerprint'] == fingerprint:
+            return saved
+    if directory.exists():
+        directory.rename(directory.with_name(directory.name + '-superseded-' + str(time.time_ns())))
+    probe = copy.copy(args)
+    probe.output = directory
+    probe.output.mkdir(parents=True, exist_ok=True)
+    probe.decode_tokens = min(512, args.decode_tokens)
+    probe.window_start, probe.window_end = 1, probe.decode_tokens - 1
+    histories = prefix_probe_histories(args, mode, slots)
+    boundaries = {label: record['tokens'] for label, record in args._fit_inputs['generation_boundaries'].items()}
+    cohorts = [['A'], ['B']] if slots == 1 else [list('ABCD'[:slots])]
+    observations, failure = [], None
+    log(f'Qualify prefix arena: {mode}, {slots} slots, {candidate} MiB, {histories} history')
+    try:
+        with persistent_server(probe, mode, slots, candidate, boundaries) as session:
+            for labels in cohorts:
+                for history in histories:
+                    case = {'id': f'{mode}-h{history}-' + ''.join(labels), 'mode': mode, 'slots': slots,
+                            'point_tokens': history, 'labels': labels, 'history_tokens': history}
+                    identity = {'prefix_probe': fingerprint, 'candidate_mib': candidate, 'case': case}
+                    observations.append(run_case(probe, case, args._fit_banks, candidate, identity, session))
+    except (RuntimeError, ValueError, TimeoutError) as error:
+        failure = error
+    text = '\n'.join(path.read_text(encoding='utf-8', errors='replace')
+                     for path in directory.glob('sessions/*/attempt-*/server.log'))
+    if failure:
+        sizing = finder().SWEEP
+        if re.search(r'illegal memory access|misaligned address|device-side assert|unspecified launch failure', text, re.I):
+            raise RuntimeError('device fault during prefix qualification: ' + str(directory)) from failure
+        minimum = sizing.arena_minimum_mib(text)
+        if minimum is not None:
+            raise sizing.ArenaTooSmallError(minimum) from failure
+        if not sizing.is_arena_capacity_failure(text):
+            raise RuntimeError(f'unclassified prefix qualification failure: {failure}; see {directory}') from failure
+    result = {'fingerprint': fingerprint, 'arena_mib': candidate, 'fits': failure is None,
+              'error': repr(failure) if failure else None, 'observations': observations, 'directory': str(directory)}
+    write_json(result_path, result)
+    return result
+
+
+def qualify_prefix_arena(args, mode, slots, report, directory):
+    fingerprint = prefix_fit_fingerprint(args, mode, slots)
+    proof = report.get('prefix_qualification', {})
+    if proof.get('fingerprint') == fingerprint and proof.get('arena_mib') == report['arena_mib']:
+        return report
+    evidence = prefix_benchmark_proof(args, mode, slots, report['arena_mib'])
+    if evidence:
+        report['prefix_qualification'] = {'fingerprint': fingerprint, 'arena_mib': report['arena_mib'],
+                                          'source': 'completed-benchmark-prefixes', 'evidence': evidence}
+        write_json(directory / 'result.json', report)
+        return report
+    write_json(args.output / 'status.json', {'stage': 'fitting', 'mode': mode, 'slots': slots,
+                                             'profile': 'native-swe-prefix-v2'})
+    outcomes = {}
+
+    def checked(candidate):
+        if candidate not in outcomes:
+            outcomes[candidate] = prefix_arena_probe(args, mode, slots, candidate, fingerprint)
+        return outcomes[candidate]['fits']
+
+    original = report['arena_mib']
+    maximum = original if checked(original) else finder().SWEEP.find_max_arena_mib(original, checked)
+    if maximum != original:
+        if checked(maximum + 1):
+            raise RuntimeError('prefix arena search did not establish the adjacent rejected size')
+        write_json(directory / 'base-fit.json', report)
+        report = dict(report, arena_mib=maximum, next_mib_rejected=maximum + 1,
+                      base_arena_mib=original, base_selected_validation=report.get('selected_validation'),
+                      selected_validation=outcomes[maximum],
+                      scope='Combined base runtime probes and native growing-prefix requests at the configured context budget.')
+    report['prefix_qualification'] = {'fingerprint': fingerprint, 'arena_mib': maximum,
+                                      'source': 'native-swe-prefix-probe', 'validation': outcomes[maximum]}
+    write_json(directory / 'result.json', report)
+    return report
 
 
 def fit_arena(args, mode, slots):
@@ -501,6 +763,12 @@ def fit_arena(args, mode, slots):
         return args.arena_mib
     directory = args.output / 'fits' / f'{mode}-n{slots}'
     result = directory / 'result.json'
+    source = reused_fit(args, mode, slots)
+    if source and not result.exists():
+        write_json(result, json.loads(source.read_text(encoding='utf-8')))
+        write_json(directory / 'reused-from.json', {'source': str(source), 'sha256': digest(source),
+                                                    'identity_sha256': digest(args.arena_fits_from / 'identity.json')})
+        log(f'Reuse 256K-compatible arena fit: {mode}, {slots} slots')
     if not result.exists():
         if directory.exists():
             saved = directory.with_name(directory.name + '-interrupted-' + str(time.time_ns()))
@@ -532,21 +800,27 @@ def fit_arena(args, mode, slots):
         raise ValueError('incompatible or incomplete arena-fit report: ' + str(result))
     if slots > 1 and report['max_observed_text_decode_selection'] != slots:
         raise ValueError(f'{mode}: this hardware/runtime did not qualify {slots} simultaneous slots; select fewer --slots')
+    if args.reuse_prefill:
+        report = qualify_prefix_arena(args, mode, slots, report, directory)
     arena = report['arena_mib'] - args.arena_reserve_mib
     if arena <= 0:
         raise ValueError('arena reserve exceeds the fitted ceiling')
     return arena
 
 
-def score_case(args, case, rows, text):
+def score_case(args, case, rows, text, cache_min=0):
     n = case['slots']
     if len(rows) != n or {row['id_slot'] for row in rows} != set(range(n)):
         raise ValueError('completion streams did not use distinct requested slots')
     for row in rows:
         timing = row['timings']
+        cached = timing.get('cache_n', 0)
+        history = timing.get('prompt_n', -1) + (cached if args.reuse_prefill else 0)
         if (len(row['tokens']) != args.decode_tokens or timing['predicted_n'] != args.decode_tokens
-                or timing['prompt_n'] != case['history_tokens'] or timing['cache_n'] != 0):
+                or history != case['history_tokens'] or not args.reuse_prefill and cached != 0):
             raise ValueError('incomplete, cached, or context-truncated completion')
+        if args.reuse_prefill and (type(cached) is not int or cached < cache_min or cached >= case['history_tokens']):
+            raise ValueError('cached prefix reuse fell below the required checkpoint frontier')
         generated, accepted = timing.get('draft_n', 0), timing.get('draft_n_accepted', 0)
         if accepted < 0 or accepted > generated or (case['mode'] == 'target' and generated) or (case['mode'] != 'target' and generated <= 0):
             raise ValueError('speculative token counters do not match the selected mode')
@@ -574,7 +848,45 @@ def score_case(args, case, rows, text):
             'draft_acceptance': accepted / generated if generated else None}
 
 
-def run_case(args, case, banks, arena, identity):
+@contextmanager
+def persistent_server(args, mode, slots, arena, boundaries):
+    (args.output / 'slot-actions').mkdir(parents=True, exist_ok=True)
+    directory = args.output / 'sessions' / f'{mode}-n{slots}'
+    attempt = 1
+    while (directory / f'attempt-{attempt}').exists():
+        attempt += 1
+    folder = directory / f'attempt-{attempt}'
+    command = server_command(args, mode, slots, arena, free_port())
+    active = args.output / 'active-server.json'
+    write_json(active, {'log': str(folder / 'server.log'), 'command': command})
+    try:
+        with server_process(args, command, folder) as url:
+            props = request_json(url + '/props', timeout=args.request_timeout)
+            yield {'url': url, 'command': command, 'folder': folder, 'props': props,
+                   'boundaries': boundaries, 'labels': None, 'previous': {}}
+    finally:
+        active.unlink(missing_ok=True)
+
+
+def session_log(session, offset):
+    with (session['folder'] / 'server.log').open('rb') as stream:
+        stream.seek(offset)
+        return stream.read()
+
+
+def wait_releases(session, offset, slots):
+    deadline = time.monotonic() + 30
+    while time.monotonic() < deadline:
+        text = session_log(session, offset).decode('utf-8', errors='replace')
+        if len(re.findall(r'stop processing:', text)) >= slots:
+            return
+        if re.search(r'CUDA error|CUBLAS_STATUS_ALLOC_FAILED|failed to process speculative batch', text):
+            raise RuntimeError('runtime failure while awaiting slot release')
+        time.sleep(.05)
+    raise TimeoutError('server did not log all completed slot releases')
+
+
+def run_case(args, case, banks, arena, identity, session=None):
     directory = args.output / 'cases' / case['id']
     previous = completed_case(directory, identity)
     if previous:
@@ -586,8 +898,14 @@ def run_case(args, case, banks, arena, identity):
             raise ValueError('retained raw sample identity or checksum differs')
         folder = Path(saved['artifact_directory'])
         rows = json.loads((directory / 'streams.json').read_text(encoding='utf-8'))
-        score = score_case(args, case, rows, (folder / 'server.log').read_text(encoding='utf-8', errors='replace'))
+        score = score_case(args, case, rows, (folder / 'server.log').read_text(encoding='utf-8', errors='replace'),
+                           cache_min=saved.get('cache_min', 0))
         record = dict(saved, score=score, arena_mib=arena)
+        if args.reuse_prefill:
+            shared = json.loads((folder / 'session.json').read_text(encoding='utf-8'))
+            record.update(server_session=shared['directory'], cached_tokens=[row['timings']['cache_n'] for row in rows],
+                          evaluated_tokens=[row['timings']['prompt_n'] for row in rows],
+                          prompt_tokens_sha256=[row['prompt_tokens_sha256'] for row in rows])
         write_json(directory / 'complete.json', record)
         log('Recovered completed raw sample without another request: ' + case['id'])
         return record
@@ -598,30 +916,92 @@ def run_case(args, case, banks, arena, identity):
         attempt += 1
         folder = directory / f'attempt-{attempt}'
     folder.mkdir(parents=True)
-    port = free_port()
-    command = server_command(args, case['mode'], case['slots'], arena, port)
-    prompts = [banks[label][-case['history_tokens']:] for label in case['labels']]
+    command = session['command'] if session else server_command(args, case['mode'], case['slots'], arena, free_port())
+    prompts = case_prompts(args, case, banks, session['boundaries'] if session else None)
     payload = {'prompt': prompts[0] if case['slots'] == 1 else prompts, 'n_predict': args.decode_tokens,
-               'temperature': 0, 'top_k': 1, 'seed': 1234, 'ignore_eos': True, 'cache_prompt': False}
+               'temperature': 0, 'top_k': 1, 'seed': 1234, 'ignore_eos': True, 'cache_prompt': args.reuse_prefill}
     log(f"Measure {case['id']}: {case['slots']} slots, {case['history_tokens']} history tokens each, arena {arena} MiB")
-    with server_process(args, command, folder) as url:
-        props = request_json(url + '/props', timeout=args.request_timeout)
+    cache_min = 0
+    context = ExitStack()
+    with context:
+        if session:
+            url, props = session['url'], session['props']
+            if session['labels'] != case['labels']:
+                if session['previous']:
+                    for slot in range(case['slots']):
+                        request_json(url + f'/slots/{slot}?action=erase', {}, timeout=args.request_timeout)
+                session['previous'].clear()
+                session['labels'] = case['labels']
+            if session['previous']:
+                cache_min = max(0, min(history - len(session['boundaries'][label]) - args.ubatch_size - 4
+                                       for label, history in session['previous'].items()))
+            offset = (session['folder'] / 'server.log').stat().st_size
+            write_json(folder / 'command.json', command)
+            write_json(folder / 'session.json', {'directory': str(session['folder']), 'log_start': offset, 'cache_min': cache_min})
+        else:
+            url = context.enter_context(server_process(args, command, folder))
+            props = request_json(url + '/props', timeout=args.request_timeout)
         if props['total_slots'] != case['slots']:
             raise ValueError('server reports an incompatible slot capacity')
         if case['slots'] > 1 and props.get('stream_context_limits', {}).get('selected_group') != args.context_size:
             raise ValueError('server reports an incompatible combined context budget')
         write_json(folder / 'props.json', props)
-        rows = stream_completions(url + '/completion', payload, case['slots'], args.request_timeout)
+        try:
+            if session:
+                rows = stream_pinned_cohort(url + '/completion', prompts, payload, args.request_timeout)
+                wait_releases(session, offset, case['slots'])
+            else:
+                rows = stream_completions(url + '/completion', payload, case['slots'], args.request_timeout)
+        finally:
+            if session:
+                (folder / 'server.log').write_bytes(session_log(session, offset))
         # Absolute monotonic timestamps are local evidence; rate uses only differences.
         write_json(directory / 'streams.json', rows)
         write_json(directory / 'streams-receipt.json', {'identity': identity,
-                                                        'streams_sha256': digest(directory / 'streams.json'), 'artifact_directory': str(folder)})
+                                                        'streams_sha256': digest(directory / 'streams.json'), 'artifact_directory': str(folder),
+                                                        **({'cache_min': cache_min} if session else {})})
     text = (folder / 'server.log').read_text(encoding='utf-8', errors='replace')
-    score = score_case(args, case, rows, text)
+    score = score_case(args, case, rows, text, cache_min=cache_min)
     record = {'identity': identity, 'score': score, 'streams_sha256': digest(directory / 'streams.json'),
               'artifact_directory': str(folder), 'arena_mib': arena}
+    if session:
+        record.update(cache_min=cache_min, server_session=str(session['folder']),
+                      cached_tokens=[row['timings']['cache_n'] for row in rows],
+                      evaluated_tokens=[row['timings']['prompt_n'] for row in rows],
+                      prompt_tokens_sha256=[row['prompt_tokens_sha256'] for row in rows])
+        session['previous'] = {label: case['history_tokens'] for label in case['labels']}
     write_json(directory / 'complete.json', record)
     return record
+
+
+def measure_records(args, plan, banks, inputs, identity, arenas):
+    groups = case_groups(plan) if args.reuse_prefill else [plan['cases']]
+    for group in groups:
+        mode, slots = group[0]['mode'], group[0]['slots']
+        if args.reuse_prefill and str(slots) not in arenas[mode]:
+            arenas[mode][str(slots)] = fit_arena(args, mode, slots)
+            write_json(args.output / 'arenas.json', arenas)
+        with ExitStack() as stack:
+            session = None
+            for case in group:
+                arena = arenas[case['mode']][str(case['slots'])]
+                case_identity = {'run': identity, 'case': case, 'arena_mib': arena, 'inputs': inputs['tokens']}
+                if args.reuse_prefill:
+                    case_identity['generation_boundaries'] = inputs['generation_boundaries']
+                    directory = args.output / 'cases' / case['id']
+                    completed = completed_case(directory, case_identity)
+                    if completed:
+                        yield completed
+                        continue
+                    if session is None and not (directory / 'streams-receipt.json').exists():
+                        boundaries = {label: record['tokens'] for label, record in inputs['generation_boundaries'].items()}
+                        session = stack.enter_context(persistent_server(args, mode, slots, arena, boundaries))
+                status = {'stage': 'running', 'case': case,
+                          'completed': len(list((args.output / 'cases').glob('*/complete.json'))), 'total': len(plan['cases'])}
+                if session:
+                    status['server_log'] = str(session['folder'] / 'server.log')
+                write_json(args.output / 'status.json', status)
+                yield run_case(args, case, banks, arena, case_identity, session)
 
 
 def plot_results(args, plan, records, arenas):
@@ -684,8 +1064,10 @@ def plot_results(args, plan, records, arenas):
         note = 'No speculative rollback' if mode == 'target' else 'Rollback: ' + args.recurrent_rollback
         footer = [f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | {note} | text only",
                   f'{args.decode_tokens} outputs/request; common window after all reach {args.window_start} until any reaches {args.window_end}.',
-                  'Arena MiB: ' + ', '.join(f'{n} slots={arenas[mode][str(n)]}' for n in sorted(args.slots)),
+                  'Arena MiB: ' + ', '.join(f'{n} slots={arenas[mode][str(n)]}' for n in sorted(args.slots) if str(n) in arenas[mode]),
                   'X = actual combined input history. Endpoint histories shortened for output headroom.']
+        if args.reuse_prefill:
+            footer[-1] = 'Growing SWE prefixes; cached prefill. X = actual combined input history, excluding output headroom.'
         for index, text in enumerate(footer):
             fig.text(.09, .145 - index * .03, text, fontsize=9, color='#526171')
         for extension in ('png', 'svg'):
@@ -703,7 +1085,7 @@ def main(argv=None):
     if args.plan_only:
         log(json.dumps(plan, indent=2))
         return 0
-    for name in ('server', 'model', 'model_draft', 'mtp_model_draft'):
+    for name in ('server', 'model', 'model_draft', 'mtp_model_draft', 'arena_fits_from'):
         value = getattr(args, name)
         if value is not None:
             setattr(args, name, value.resolve(strict=True))
@@ -730,17 +1112,17 @@ def main(argv=None):
             paths['dflash'] = args.model_draft
         if 'mtp' in args.modes and args.mtp_model_draft:
             paths['mtp'] = args.mtp_model_draft
-        identity = {'arguments': {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
-                                  if key not in ('prepare_only', 'plan_only', 'dataset_cache', 'startup_timeout', 'request_timeout', 'follow_logs', 'log_lines')},
+        identity = {'arguments': identity_arguments(args),
                     'runtime': runtime_identity(args.server), 'models': {name: {'sha256': digest(path), 'bytes': path.stat().st_size}
                                                                          for name, path in paths.items()}, 'dataset': DATASET, 'revision': DATASET_REVISION,
-                    'hardware': hardware_identity(), 'protocol': 'oceanus-swe-slots-v1',
+                    'hardware': hardware_identity(), 'protocol': 'oceanus-swe-prefix-v2' if args.reuse_prefill else 'oceanus-swe-slots-v1',
                     'backend_environment': {key: value for key, value in os.environ.items() if key.startswith(('GGML_', 'CUDA_'))},
                     'measurement_sha256': digest(ROOT / 'recurrent_measurement.py')}
         previous = args.output / 'identity.json'
         if previous.exists() and json.loads(previous.read_text(encoding='utf-8')) != identity:
             raise ValueError('output directory belongs to a different configuration or runtime; choose another --output')
         write_json(previous, identity)
+        args._run_identity = identity
         write_json(args.output / 'implementation.json', {'script_sha256': digest(Path(__file__)),
                                                          'arena_finder_sha256': digest(ROOT / 'find-max-arena.py')})
         devices = identity['hardware']['nvidia_devices']
@@ -748,6 +1130,7 @@ def main(argv=None):
         write_json(args.output / 'plan.json', plan)
         banks, inputs = prepare_inputs(args, identity)
         validate_banks(plan, banks)
+        args._fit_banks, args._fit_inputs = banks, inputs
         if args.prepare_only:
             write_json(args.output / 'status.json', {'stage': 'prepared', 'native_tokens': {key: len(value) for key, value in banks.items()}})
             log('Inputs prepared and verified; no arena fits or measured inference requests were run.')
@@ -755,23 +1138,19 @@ def main(argv=None):
         if os.name == 'nt' and args.arena_mib is None:
             log('Windows: configure this server executable to Prefer No Sysmem Fallback before arena fitting.')
         log('The caller must provide an idle GPU. This script does not stop production services.')
-        arenas = {mode: {str(n): fit_arena(args, mode, n) for n in sorted(args.slots)} for mode in args.modes}
+        arenas = ({mode: {} for mode in args.modes} if args.reuse_prefill else
+                  {mode: {str(n): fit_arena(args, mode, n) for n in sorted(args.slots)} for mode in args.modes})
         write_json(args.output / 'arenas.json', arenas)
         records = []
         if (args.output / 'failure.json').exists():
             saved = args.output / ('failure-' + str(time.time_ns()) + '.json')
             (args.output / 'failure.json').replace(saved)
         try:
-            for case in plan['cases']:
-                case_identity = {'run': identity, 'case': case, 'arena_mib': arenas[case['mode']][str(case['slots'])],
-                                 'inputs': inputs['tokens']}
-                write_json(args.output / 'status.json', {'stage': 'running', 'case': case,
-                                                         'completed': len(records), 'total': len(plan['cases'])})
-                record = run_case(args, case, banks, arenas[case['mode']][str(case['slots'])], case_identity)
+            for record in measure_records(args, plan, banks, inputs, identity, arenas):
                 records.append(record)
                 plot_results(args, plan, records, arenas)
                 score = record['score']
-                log(f"Complete {case['id']}: {score['decode_tps']:.3f} aggregate tokens/s ({len(records)}/{len(plan['cases'])})")
+                log(f"Complete {score['case']['id']}: {score['decode_tps']:.3f} aggregate tokens/s ({len(records)}/{len(plan['cases'])})")
             write_json(args.output / 'status.json', {'stage': 'complete', 'executions': len(records),
                                                      'chart_points': len(plan['points']), 'requests': sum(case['slots'] for case in plan['cases'])})
         except BaseException as error:
@@ -790,9 +1169,17 @@ def follow_logs(directory, lines):
                 sys.stdout.buffer.write(stream.read())
                 sys.stdout.buffer.flush()
             candidates = list(directory.glob('cases/*/attempt-*/server.log'))
+            candidates += list(directory.glob('sessions/*/attempt-*/server.log'))
             candidates += list(directory.glob('fits/*/arena-*.log'))
+            candidates += list(directory.glob('fits/*/prefix-probes/*/sessions/*/attempt-*/server.log'))
             candidates += list(directory.glob('inputs/renderer/server.log'))
-            latest = max(candidates, key=lambda path: path.stat().st_mtime_ns, default=None)
+            active = directory / 'active-server.json'
+            try:
+                current_server = json.loads(active.read_text(encoding='utf-8'))
+            except (FileNotFoundError, json.JSONDecodeError):
+                current_server = None
+            live = Path(current_server['log']) if current_server else None
+            latest = live if live and live.exists() else max(candidates, key=lambda path: path.stat().st_mtime_ns, default=None)
             if latest is not None and latest != current:
                 if stream is not None:
                     sys.stdout.buffer.write(stream.read())

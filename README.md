@@ -45,14 +45,16 @@ Both charts below were measured on one **RTX 5070 Ti (16 GB)** with **Qwen3.8-27
 
 ### SWE benchmark: one to four slots
 
-![SWE benchmark: aggregate decode tokens per second versus combined input context for one to four slots, using Qwen DFlash2 with seven proposals and K4V.](media/oceanus-v3-swe-dflash2-k4v-slots.png)
+![V3.2 SWE benchmark: aggregate decode tokens per second versus combined input context for one to four slots, using Qwen DFlash2 with seven proposals and K4V.](media/oceanus-v3-swe-dflash2-k4v-slots.png)
 
-Different SWE histories run concurrently, with 512 output tokens per request. The single-slot curve averages separate runs of histories A and B; the parallel curves measure the combined output of two, three, or four requests. The chart above uses DFlash2 with seven proposals plus K4V. Other modes: [target-only](media/oceanus-v3-swe-target-only-slots.png), [MTP with three proposals](media/oceanus-v3-swe-mtp3-slots.png), and [DFlash2 with seven proposals](media/oceanus-v3-swe-dflash2-slots.png).
+Different SWE histories run concurrently, with 512 output tokens per request. The single-slot curve averages separate runs of histories A and B; the parallel curves measure the combined output of two, three, or four requests. Each history grows in 8K steps using cached prefill on a persistent server. The chart above uses DFlash2 with seven proposals plus K4V. Other modes: [target-only](media/oceanus-v3-swe-target-only-slots.png), [MTP with three proposals](media/oceanus-v3-swe-mtp3-slots.png), and [DFlash2 with seven proposals](media/oceanus-v3-swe-dflash2-slots.png).
 
 <details>
 <summary>SWE measurement notes</summary>
 
-Throughput is measured over a common middle output window, after every request reaches 32 output tokens and until the first reaches 480. Runs use greedy sampling, one trial per point, and each execution path's fitted maximum arena minus 16 MiB. One- and two-slot curves come from the MS14 sweep; three- and four-slot curves come from MS16. These are historical measurements across revisions, rather than a controlled comparison that changes only the slot count.
+The V3.2 prefix sweeps use compact recurrent rollback and text-only inference. Each mode contributes 66 points from 98 executions using the fixed SWE histories A/B, A+B, A+B+C, and A+B+C+D. One server per mode/slot-count configuration measures ascending prefixes; generated output is removed through prompt checkpoints before the next extension. Context increases in 8K-token steps per slot within a fixed 256K combined budget, so aggregate context spacing is 8K, 16K, 24K, and 32K respectively. Native assistant-generation boundaries are included in the recorded input length. Endpoint prompts leave room for outputs. K4V uses a 12-token lookup, up to seven proposals, and a minimum of one hit.
+
+Throughput is measured over a common middle output window, after every request reaches 32 output tokens and until the first reaches 480. Runs use greedy sampling, one trial per case, no warmup requests, and each execution path's fitted maximum arena with zero extra reserve. Compatible completed arena fits are reused; missing configurations are fitted once at the 256K context budget. Cached and evaluated prompt-token counts are retained for every request. Different histories and draft acceptance rates make these workload comparisons rather than a test that changes only the slot count. These growing-prefix measurements use a different workload protocol from the earlier fixed-ending suffix sweeps.
 
 [Reproduce this sweep with your own GPU, model, draft mode, KV quantization, or context budget](benchmarks/SWE-CONTEXT-SWEEP.md).
 
