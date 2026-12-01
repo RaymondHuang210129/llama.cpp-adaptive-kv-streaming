@@ -126,7 +126,7 @@ def arguments(argv=None):
     parser.add_argument('--gpu', help='CUDA_VISIBLE_DEVICES selector; omit to retain the caller selection')
     parser.add_argument('--arena-mib', type=int, help='fixed arena override; omit to fit every mode/slot count')
     parser.add_argument('--initial-arena-mib', type=int, default=2240)
-    parser.add_argument('--arena-reserve-mib', type=int, default=16, help='subtract from each fitted ceiling; published experiment: 16')
+    parser.add_argument('--arena-reserve-mib', type=int, default=0, help='optional historical-comparison reserve; default: use the fitted maximum')
     parser.add_argument('--dataset-cache', type=Path, default=Path('swe-dataset-cache'))
     parser.add_argument('--output', type=Path, default=Path('swe-context-sweep'))
     parser.add_argument('--prepare-only', action='store_true', help='download/select/render histories, without fitting or measured requests')

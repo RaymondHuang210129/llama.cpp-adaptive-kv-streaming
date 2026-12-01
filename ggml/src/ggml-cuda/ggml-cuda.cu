@@ -6423,8 +6423,13 @@ static ggml_backend_event_t ggml_backend_cuda_device_event_new(ggml_backend_dev_
 
     ggml_cuda_set_device(dev_ctx->device);
 
-    cudaEvent_t event;
-    CUDA_CHECK(cudaEventCreateWithFlags(&event, cudaEventDisableTiming));
+    cudaEvent_t event = nullptr;
+    const auto status = cudaEventCreateWithFlags(&event, cudaEventDisableTiming);
+    if (status != cudaSuccess) {
+        GGML_LOG_ERROR("CUDA event initialization failed: %s\n", cudaGetErrorString(status));
+        (void) cudaGetLastError();
+        return nullptr;
+    }
 
     return new ggml_backend_event {
         /* .device  = */ dev,
@@ -6543,6 +6548,23 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t 
 }
 
 #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+static bool ggml_backend_cuda_stream_prepare(ggml_backend_t backend) {
+    if (!backend || !ggml_backend_is_cuda(backend)) return false;
+    auto * ctx = static_cast<ggml_backend_cuda_context *>(backend->context);
+    auto & stream = ctx->streams[ctx->device][ctx->curr_stream_no];
+    if (stream) return true;
+    ggml_cuda_set_device(ctx->device);
+    cudaStream_t candidate = nullptr;
+    const auto status = cudaStreamCreateWithFlags(&candidate, cudaStreamNonBlocking);
+    if (status != cudaSuccess) {
+        GGML_LOG_ERROR("CUDA stream preflight failed: %s\n", cudaGetErrorString(status));
+        (void) cudaGetLastError();
+        return false;
+    }
+    stream = candidate;
+    return true;
+}
+
 // Available even when GGML's automatic graph cache is disabled.
 static bool ggml_backend_cuda_graph_is_capturing(ggml_backend_t backend) {
     GGML_ASSERT(backend && ggml_backend_is_cuda(backend));
@@ -7016,6 +7038,7 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
 
     GGML_UNUSED(reg);
 #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    if (strcmp(name, "ggml_backend_cuda_stream_prepare") == 0) return (void *)ggml_backend_cuda_stream_prepare;
     if (strcmp(name,"ggml_backend_cuda_graph_is_capturing") == 0) return (void *)ggml_backend_cuda_graph_is_capturing;
     if (strcmp(name, "ggml_backend_kv_stream_partial_ops") == 0) return (void *)ggml_cuda_kv_stream_partial_ops;
     if (strcmp(name, "ggml_backend_kv_stream_page_ops") == 0) return (void *)ggml_cuda_kv_stream_page_ops;

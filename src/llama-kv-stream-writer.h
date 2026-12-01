@@ -21,6 +21,8 @@ public:
     bool matches_shape(const ggml_kv_stream_shape & shape) const noexcept;
     bool matches_backend(ggml_backend_t backend) const noexcept;
     size_t maximum_rows() const noexcept;
+    // Reserve routed-download handles before admitting a group, not during its first write.
+    bool prepare_routed();
     bool generate_async(const ggml_tensor * source, bool value, void * host,
             const std::function<bool(const ggml_tensor *, size_t, size_t)> & publish,
             llama_kv_stream_writer_completion & completion);

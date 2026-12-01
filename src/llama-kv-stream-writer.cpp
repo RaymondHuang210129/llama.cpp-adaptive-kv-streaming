@@ -52,14 +52,20 @@ struct llama_kv_stream_writer::implementation {
         auto * device=ggml_backend_get_device(backend);
         std::shared_ptr<ggml_backend> next(ggml_backend_dev_init(device,nullptr),ggml_backend_free);
         if (!next) return false;
+        using prepare_stream = bool (*)(ggml_backend_t);
+        const auto prepare = reinterpret_cast<prepare_stream>(ggml_backend_reg_get_proc_address(
+            ggml_backend_dev_backend_reg(device), "ggml_backend_cuda_stream_prepare"));
+        if (!prepare || !prepare(next.get())) return false;
         for (size_t side=0;side<2;++side) {
-            host_ready[side]=ggml_backend_event_new(device);host_consumed[side]=ggml_backend_event_new(device);
-            if (!host_ready[side] || !host_consumed[side]) {
-                for (auto & event : host_ready) if (event) {ggml_backend_event_free(event);event=nullptr;}
-                for (auto & event : host_consumed) if (event) {ggml_backend_event_free(event);event=nullptr;}
-                return false;
+            for (auto * event : {&host_ready[side], &host_consumed[side]}) {
+                *event = ggml_backend_event_new(device);
+                if (!*event) {
+                    for (auto & owned : host_ready) if (owned) {ggml_backend_event_free(owned);owned=nullptr;}
+                    for (auto & owned : host_consumed) if (owned) {ggml_backend_event_free(owned);owned=nullptr;}
+                    return false;
+                }
+                ggml_backend_event_record(*event,next.get());
             }
-            ggml_backend_event_record(host_ready[side],next.get());ggml_backend_event_record(host_consumed[side],next.get());
         }
         ggml_backend_synchronize(next.get());host_backend=std::move(next);return true;
     }
@@ -127,6 +133,10 @@ struct llama_kv_stream_writer::implementation {
 llama_kv_stream_writer::~llama_kv_stream_writer() {
     // Downloads follow the encoding graph's own completion marker.
     if (impl && !impl->destinations.empty()) ggml_backend_synchronize(impl->backend);
+}
+
+bool llama_kv_stream_writer::prepare_routed() {
+    return impl->cpu || !impl->routed_capacity || impl->prepare_host_backend();
 }
 
 bool llama_kv_stream_writer::requirements(ggml_backend_buffer_type_t type, const ggml_kv_stream_shape & shape,
@@ -345,7 +355,7 @@ bool llama_kv_stream_writer::generate_async_impl(const ggml_tensor * source, boo
                 if (found == s.destinations.end()) s.destinations.emplace_back(ggml_backend_buffer_retain(range.buffer.get()));
             }
         }
-        const bool asynchronous=routed && publish && !s.cpu && rows<=s.routed_capacity && s.prepare_host_backend();
+        const bool asynchronous=routed && publish && !s.cpu && rows<=s.routed_capacity && s.host_backend;
         if (s.host_backend) for (size_t side=0;side<2;++side)
             if (s.host_busy[side] && (!asynchronous || side==size_t(value))) ggml_backend_event_wait(s.backend,s.host_consumed[side]);
         // Another execution phase may have overwritten the shared scratch.

@@ -24,7 +24,7 @@ On Windows, use the Windows executable and paths; the remaining arguments are th
 python benchmarks/run-swe-context-sweep.py --server .\build\bin\llama-server.exe --model 'D:\models\Qwen3.8-27B-UD-IQ4_XS.gguf' --model-draft 'D:\models\Qwen3.8-27B-DFlash2-Q2_K_S-MIX.gguf' --modes dflash-k4v --recurrent-rollback compact --output .\swe-dflash7-k4v
 ```
 
-The defaults reproduce these measurement settings:
+The defaults use the published workload and token window with zero VRAM margin. The earlier published chart used a 16 MiB reserve; append `--arena-reserve-mib 16` only to reproduce that historical arena policy.
 
 | Setting | Default |
 | --- | --- |
@@ -41,7 +41,7 @@ The defaults reproduce these measurement settings:
 | KV cache | `q8_0` K / `q4_0` V |
 | DFlash | Maximum seven proposals |
 | K4V | Lookup length 12, maximum seven proposals, minimum one hit |
-| Arena | Each mode/slot path's fitted maximum minus 16 MiB |
+| Arena | Each mode/slot path's fitted maximum, with no additional reserve |
 | Batch / microbatch | 256 / 256 |
 | CPU threads | 4 |
 | Sampling protocol | One trial per case; startup warmup disabled; no extra warmup, reverse sweep, or automatic retry |
@@ -70,7 +70,7 @@ Use these options to adjust the experiment:
 | `--gpu SELECTOR` | Set `CUDA_VISIBLE_DEVICES` for launched servers. |
 | `--threads N` | Adjust CPU threads for the caller's hardware. |
 | `--arena-mib N` | Use an explicit fixed arena instead of fitting every path. |
-| `--arena-reserve-mib N` | Change the margin below each fitted ceiling; published setting: 16. |
+| `--arena-reserve-mib N` | Optional historical-comparison reserve; default: 0, earlier published setting: 16. |
 | `--decode-tokens N`, `--window-start N`, `--window-end N` | Change output length and the common token window. Default end is output length minus 32. |
 | `--dataset-cache DIR` | Share the verified download cache across configurations. |
 | `--label TEXT` | Set the model label printed on exported charts. |

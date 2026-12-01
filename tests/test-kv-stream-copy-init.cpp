@@ -1,6 +1,8 @@
 #include "kv-stream-block-test.h"
 #include "../ggml/src/ggml-kv-stream-copy.h"
 #include "../src/llama-kv-stream-model.h"
+#include "../src/llama-kv-stream-logical-cache.h"
+#include "../src/llama-kv-stream-writer.h"
 #include <cuda_runtime_api.h>
 #include <dlfcn.h>
 #include <set>
@@ -116,6 +118,65 @@ int main(int argc, char ** argv) {
     ggml_backend_buffer_ptr host(ggml_backend_buft_alloc_buffer(llama_kv_stream_host_buffer_type(dev), layout.bytes));
     GGML_ASSERT(device && host);
     testing t;
+    t.test("group_writer_preflights_download_resources_before_admission", [&](testing & t) {
+        llama_kv_stream_context_limits limits;
+        GGML_ASSERT(llama_kv_stream_context_limits_make(1024, 1024, 2, limits));
+        std::shared_ptr<llama_kv_stream_slot_table> table(llama_kv_stream_slot_table::create(limits));
+        auto writer = std::shared_ptr<llama_kv_stream_writer>(llama_kv_stream_writer::create(
+            backend.get(), device.get(), layout.bytes, shape, 256));
+        GGML_ASSERT(table && writer);
+        ggml_context_ptr metadata(ggml_init({16384, nullptr, true}));
+        auto * source = ggml_new_tensor_2d(metadata.get(), GGML_TYPE_F32, 1024, 2);
+        ggml_backend_buffer_ptr input(ggml_backend_alloc_ctx_tensors(metadata.get(), backend.get()));
+        GGML_ASSERT(input);
+        std::vector<float> values(2048, 1.25f);
+        ggml_backend_tensor_set_async(backend.get(), source, values.data(), 0, values.size()*sizeof(float));
+        ggml_backend_synchronize(backend.get());
+        std::vector<llama_kv_stream_host_range> routes(1);
+        routes[0].buffer.reset(ggml_backend_buffer_retain(host.get()));
+        routes[0].bytes = 2*layout.k_token_bytes;
+        failure_probe probe(SIZE_MAX, false);
+        auto producer = llama_kv_stream_group_producer::create(table, writer, 256, 4, 2);
+        t.assert_true(bool(producer));
+        t.assert_equal(size_t(1), probe.streams.size());
+        t.assert_equal(size_t(4), probe.events.size());
+        const auto calls = probe.calls;
+        auto replacement = llama_kv_stream_group_producer::create(table, writer, 256, 4, 2);
+        t.assert_true(bool(replacement));
+        t.assert_equal(calls, probe.calls);
+        llama_kv_stream_writer_completion completion;
+        t.assert_true(writer->generate_async_routed(source, false, routes,
+            [](const ggml_tensor *, size_t, size_t) { return true; }, completion));
+        GGML_ASSERT(completion.device && completion.host);
+        t.assert_true(completion.device->synchronize() && completion.host->synchronize());
+        // Only the two returned completion markers are created by the first write.
+        t.assert_equal(calls + 2, probe.calls);
+        t.assert_equal(size_t(1), probe.streams.size());
+        completion = {};
+        writer->release_completed();
+        replacement.reset(); producer.reset(); writer.reset();
+        t.assert_true(probe.streams.empty() && probe.events.empty());
+    });
+    t.test("group_writer_download_preflight_failure_is_retryable", [&](testing & t) {
+        llama_kv_stream_context_limits limits;
+        GGML_ASSERT(llama_kv_stream_context_limits_make(1024, 1024, 2, limits));
+        std::shared_ptr<llama_kv_stream_slot_table> table(llama_kv_stream_slot_table::create(limits));
+        for (size_t failure = 1; failure <= 5; ++failure) {
+            auto writer = std::shared_ptr<llama_kv_stream_writer>(llama_kv_stream_writer::create(
+                backend.get(), device.get(), layout.bytes, shape, 256));
+            GGML_ASSERT(writer);
+            {
+                failure_probe probe(failure, true);
+                auto producer = llama_kv_stream_group_producer::create(table, writer, 256, 4, 2);
+                t.assert_true(!producer);
+                t.assert_equal(failure, probe.calls);
+                t.assert_equal(size_t(0), probe.invalid);
+                t.assert_true(probe.streams.empty() && probe.events.empty());
+                t.assert_true(probe.log.find("out of memory") != std::string::npos);
+            }
+            t.assert_true(bool(llama_kv_stream_group_producer::create(table, writer, 256, 4, 2)));
+        }
+    });
 #ifdef KV_COPY_INIT_MODEL_TEST
     t.test("model_preflight_propagates_resource_oom_before_inference", [&](testing & t) {
         for (uint32_t dim : {256u,512u}) {

@@ -209,6 +209,7 @@ static void check_routed_publication(testing & t,ggml_backend_t backend,bool cac
         auto * scratch=ggml_backend_memory_arena_get_buffer(arena.get(),1);
         auto writer=llama_kv_stream_writer::create(backend,scratch,scratch_bytes,f.host->config().shape,256);
         if (!t.assert_true(writer!=nullptr)) return;
+        if (!t.assert_true(writer->prepare_routed())) return;
         ggml_context_ptr source_metadata;
         std::vector<ggml_tensor *> inputs(2*patterns);
         if (cache_sources) {

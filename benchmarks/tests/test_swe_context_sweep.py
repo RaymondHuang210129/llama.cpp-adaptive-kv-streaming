@@ -21,6 +21,7 @@ class SweepTests(unittest.TestCase):
                                 '--model-draft', 'draft.gguf', '--recurrent-rollback', 'compact', *extra])
 
     def test_default_grid_reproduces_the_published_experiment(self):
+        self.assertEqual(self.args().arena_reserve_mib, 0)
         plan = SWEEP.make_plan(self.args())
         self.assertEqual(len(plan['cases']), 98)
         self.assertEqual(len(plan['points']), 66)
