@@ -36,7 +36,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install -y gcc-13 g++-13 libssl-dev
+        sudo apt-get install -y gcc-13 g++-13 binutils libssl-dev
     - id: profile
       shell: bash
       run: python .github/scripts/fork_ci.py profile --profile "$PROFILE"
