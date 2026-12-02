@@ -1,6 +1,7 @@
 #pragma once
 
 #include "kv-stream-span.h"
+#include "../../include/ggml.h"
 #include "../ggml-kv-stream-page-descriptor.h"
 
 static constexpr uint32_t GGML_CUDA_KV_ZERO_ROW = GGML_KV_STREAM_ZERO_ROW;
@@ -8,6 +9,11 @@ static constexpr uint32_t GGML_CUDA_KV_PAGE_READABLE = GGML_KV_STREAM_PAGE_VALID
 using ggml_cuda_kv_page = ggml_kv_stream_device_page;
 
 using ggml_cuda_kv_page_layout = ggml_kv_stream_page_metadata_layout;
+
+static constexpr bool ggml_cuda_kv_page_format_supported(int32_t key, int32_t value) {
+    return (key == GGML_TYPE_Q8_0 && (value == GGML_TYPE_Q4_0 || value == GGML_TYPE_Q8_0)) ||
+        (key == GGML_TYPE_Q4_0 && value == GGML_TYPE_Q4_0);
+}
 
 static constexpr bool ggml_cuda_kv_page_arch_supported(int device, int compiled) {
     return device < 0x100000 && compiled >= 750 && compiled <= device;

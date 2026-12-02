@@ -2,6 +2,8 @@
 #include "top-k.cuh"
 #include "scratch-plan.h"
 
+#include <atomic>
+
 // Adjusted implementation thresholds from #28547, can be overridden at build time
 #ifndef GGML_CUDA_TOP_K_NCOLS_THRESHOLD_BITONIC
 #    if defined(GGML_USE_HIP) || defined(GGML_USE_MUSA)
@@ -277,6 +279,32 @@ static void top_k_argsort_cuda(
         src += (size_t) ncols * iter_nrows;
         dst += (size_t) k     * iter_nrows;
     }
+}
+
+bool ggml_cuda_top_k_prepare_kernels(ggml_backend_cuda_context & ctx) {
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    static std::atomic<bool> ready[GGML_CUDA_MAX_DEVICES]{};
+    if (ready[ctx.device].load(std::memory_order_acquire)) return true;
+    ggml_cuda_set_device(ctx.device);
+    const void * kernels[]{
+        (const void *) top_k_radix_init, (const void *) top_k_radix_histogram<256,8>,
+        (const void *) top_k_radix_select<256,8>, (const void *) top_k_radix_reset_counters,
+        (const void *) top_k_radix_gather<256>,
+    };
+    for (const auto * kernel : kernels) {
+        cudaFuncAttributes attributes{};
+        const auto status = cudaFuncGetAttributes(&attributes, kernel);
+        if (status != cudaSuccess) {
+            GGML_LOG_ERROR("CUDA TOP_K radix preflight failed: %s\n", cudaGetErrorString(status));
+            (void) cudaGetLastError();
+            return false;
+        }
+    }
+    ready[ctx.device].store(true,std::memory_order_release);
+#else
+    GGML_UNUSED(ctx);
+#endif
+    return true;
 }
 
 bool ggml_cuda_top_k_workspace_plan(ggml_backend_cuda_context & ctx,const ggml_tensor * op,

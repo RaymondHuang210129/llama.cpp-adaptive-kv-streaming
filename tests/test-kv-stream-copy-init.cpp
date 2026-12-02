@@ -1,5 +1,6 @@
 #include "kv-stream-block-test.h"
 #include "../ggml/src/ggml-kv-stream-copy.h"
+#include "../ggml/src/ggml-kv-stream-page-device.h"
 #include "../src/llama-kv-stream-model.h"
 #include "../src/llama-kv-stream-logical-cache.h"
 #include "../src/llama-kv-stream-writer.h"
@@ -12,10 +13,12 @@ namespace {
 struct failure_probe {
     static failure_probe * active;
     size_t fail, calls = 0, invalid = 0, synchronizations = 0;
+    size_t attributes = 0, fail_attribute = 0;
     bool poison;
     cudaError_t status;
     bool capture_llama;
     std::set<void *> streams, events;
+    std::set<const void *> attribute_functions;
     std::string log;
     ggml_log_callback previous;
     void * user;
@@ -71,6 +74,13 @@ extern "C" cudaError_t CUDARTAPI cudaEventCreate(cudaEvent_t * output) {
     if (p && result == cudaSuccess) p->events.insert(*output);
     return result;
 }
+extern "C" cudaError_t CUDARTAPI cudaFuncGetAttributes(cudaFuncAttributes * attributes, const void * function) {
+    auto * p = failure_probe::active;
+    if (p && ++p->attributes == p->fail_attribute) return cudaErrorMemoryAllocation;
+    const auto result = original<decltype(&cudaFuncGetAttributes)>("cudaFuncGetAttributes")(attributes, function);
+    if (p && result == cudaSuccess) p->attribute_functions.insert(function);
+    return result;
+}
 extern "C" cudaError_t CUDARTAPI cudaStreamSynchronize(cudaStream_t stream) {
     if (failure_probe::active) ++failure_probe::active->synchronizations;
     if (invalid(stream)) return cudaErrorInvalidResourceHandle;
@@ -118,6 +128,72 @@ int main(int argc, char ** argv) {
     ggml_backend_buffer_ptr host(ggml_backend_buft_alloc_buffer(llama_kv_stream_host_buffer_type(dev), layout.bytes));
     GGML_ASSERT(device && host);
     testing t;
+#ifdef KV_COPY_INIT_MODEL_TEST
+    t.test("page_kernel_formats_are_prepared_independently_and_retry_after_failure", [&](testing & t) {
+        const auto * pages = ggml_kv_stream_page_ops_query(backend.get());
+        if (!t.assert_true(pages != nullptr)) return;
+        const auto get_native = reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(
+            ggml_backend_dev_backend_reg(dev), "ggml_backend_kv_stream_partial_ops"));
+        const auto * native = get_native ? get_native() : nullptr;
+        ggml_kv_stream_resume_plan plan;
+        if (!native || !native->resume_plan || !native->resume_plan(backend.get(), GGML_TYPE_Q8_0,
+                GGML_TYPE_Q4_0, 24, 4, 8, 8192, plan) || plan.kernel_config[0] != 2) {
+            t.skip("Native resumable MMA is unavailable on this compiled device path");
+            return;
+        }
+        failure_probe probe(SIZE_MAX, false);
+        for (auto pair : {std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q4_0},
+                          std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q8_0},
+                          std::pair{GGML_TYPE_Q4_0, GGML_TYPE_Q4_0}}) {
+            const ggml_kv_stream_attention_request request{{pair.first, pair.second, 256, 256, 4, 256, 128}, 24, 8, 8192};
+            const size_t before = probe.attributes;
+            probe.fail_attribute = before + 2;
+            if (!t.assert_true(!pages->prepare(backend.get(), request))) return;
+            if (!t.assert_equal(before + 2, probe.attributes)) return;
+            probe.fail_attribute = 0;
+            if (!t.assert_true(pages->prepare(backend.get(), request) && probe.attributes > before + 2)) return;
+            const size_t prepared = probe.attributes;
+            if (!t.assert_true(pages->prepare(backend.get(), request) && probe.attributes == prepared)) return;
+            const ggml_kv_stream_attention_request first{{GGML_TYPE_Q8_0, GGML_TYPE_Q4_0, 256, 256, 4, 256, 128}, 24, 8, 8192};
+            if (!t.assert_true(pages->prepare(backend.get(), first) && probe.attributes == prepared)) return;
+        }
+        const auto prepared = probe.attributes;
+        for (int32_t type : {-1, int32_t(GGML_TYPE_COUNT), int32_t(GGML_TYPE_Q5_0)}) for (bool key : {false, true}) {
+            ggml_kv_stream_attention_request request{{GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, 256, 256, 4, 256, 128}, 24, 8, 8192};
+            (key ? request.shape.type_k : request.shape.type_v) = type;
+            t.assert_true(!pages->prepare(backend.get(), request) && probe.attributes == prepared);
+        }
+    });
+    t.test("decode_quote_prepares_vector_fallbacks_before_group_reduction", [&](testing & t) {
+        const auto get_native = reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(
+            ggml_backend_dev_backend_reg(dev), "ggml_backend_kv_stream_partial_ops"));
+        const auto * native = get_native ? get_native() : nullptr;
+        if (!t.assert_true(native && native->decode_workspace)) return;
+        if (!native->capabilities || !native->capabilities(backend.get(), GGML_TYPE_Q8_0, GGML_TYPE_Q8_0).direct_pair ||
+                !native->capabilities(backend.get(), GGML_TYPE_Q4_0, GGML_TYPE_Q4_0).direct_pair) {
+            t.skip("Native Q8V8/Q4V4 attention is not compiled for this device");
+            return;
+        }
+        using get_name = cudaError_t (*)(const char **, const void *);
+        const auto name = reinterpret_cast<get_name>(dlsym(RTLD_NEXT, "cudaFuncGetName"));
+        if (!name) { t.skip("CUDA runtime has no kernel-name introspection"); return; }
+        failure_probe probe(SIZE_MAX, false);
+        size_t bytes = 0;
+        if (!t.assert_true(native->decode_workspace(backend.get(), GGML_TYPE_Q8_0, GGML_TYPE_Q8_0, 24, 4, 8, 8192, bytes))) return;
+        size_t vector_variants = 0;
+        for (const auto * function : probe.attribute_functions) {
+            const char * text = nullptr;
+            if (name(&text, function) == cudaSuccess && text && std::strstr(text, "flash_attn_ext_vec_resume")) ++vector_variants;
+        }
+        if (!t.assert_equal(size_t(8), vector_variants)) return;
+        probe.fail_attribute = probe.attributes + 2;
+        bytes = 777;
+        t.assert_true(!native->decode_workspace(backend.get(), GGML_TYPE_Q4_0, GGML_TYPE_Q4_0, 24, 4, 8, 8192, bytes));
+        t.assert_equal(size_t(777), bytes);
+        probe.fail_attribute = 0;
+        t.assert_true(native->decode_workspace(backend.get(), GGML_TYPE_Q4_0, GGML_TYPE_Q4_0, 24, 4, 8, 8192, bytes) && bytes > 0);
+    });
+#endif
     t.test("group_writer_preflights_download_resources_before_admission", [&](testing & t) {
         llama_kv_stream_context_limits limits;
         GGML_ASSERT(llama_kv_stream_context_limits_make(1024, 1024, 2, limits));

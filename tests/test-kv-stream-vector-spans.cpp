@@ -1518,13 +1518,17 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
     if (!t.assert_true(backend && partial && partial->resume && partial->resume_spans && copy && copy->version>=12 && copy->gather && retire)) return;
     const ggml_type types[]={GGML_TYPE_F32,GGML_TYPE_F16,GGML_TYPE_BF16,GGML_TYPE_Q8_0,GGML_TYPE_Q5_0,GGML_TYPE_Q5_1,GGML_TYPE_Q4_0,GGML_TYPE_Q4_1};
     size_t profiles=0;
+    const bool page_formats=page_reader_qualification || page_reader_native_fallback;
     for (uint32_t width : {256u,512u}) for (auto key : types) for (auto value : types) {
         const bool extended=(key==GGML_TYPE_Q8_0 && (value==GGML_TYPE_Q4_0 || value==GGML_TYPE_Q8_0)) ||
-            (key==GGML_TYPE_Q5_1 && value==GGML_TYPE_Q5_1);
+            (key==GGML_TYPE_Q5_1 && value==GGML_TYPE_Q5_1) ||
+            (page_formats && ggml_cuda_kv_page_format_supported(key,value));
+        const bool selected_format=page_formats ? ggml_cuda_kv_page_format_supported(key,value) :
+            key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0;
         if (small && !extended && !(selected_maximum>2 && key==GGML_TYPE_F16 && value==GGML_TYPE_F16)) continue;
-        if (selected_maximum>2 && resident_direct && ((workspace_gather ? width!=(pipeline_dimension ? pipeline_dimension : 256) : width!=256) || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
+        if (selected_maximum>2 && resident_direct && ((workspace_gather ? width!=(pipeline_dimension ? pipeline_dimension : 256) : width!=256) || !selected_format)) continue;
         if (!double_buffer && (reader_errors || pipeline_probe || resident_direct) && (width!=(pipeline_dimension ? pipeline_dimension : 256) ||
-                key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
+                !selected_format)) continue;
         if (owning_layers>2 && (width!=256 || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
         if (double_buffer && (reader_errors || pending_append) && (width!=256 || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
         if (double_buffer && !((key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0) ||
@@ -2150,7 +2154,8 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
-    t.assert_equal(size_t(page_reader_lifecycle ? 4 : page_reader_single ? 15 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192),profiles);
+    const size_t expected=size_t(page_reader_lifecycle ? 4 : page_reader_single ? 15 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
+    t.assert_equal(expected*(page_formats ? 3 : 1),profiles);
 }
 
 static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t first = 0) {
@@ -2165,7 +2170,7 @@ static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t
     return result;
 }
 
-static void check_page_backend(testing & t, bool native_only, const char * evidence) {
+static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24) {
     ggml_backend_load_all();
     auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device != nullptr)) return;
@@ -2177,10 +2182,12 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     if (!t.assert_true("page extension is available automatically",native_only || paged)) return;
     if (!t.assert_true(native && native->resume_spans)) return;
     const std::pair<size_t,uint32_t> cases[]{{529,3},{529,4},{8192,16},{8192,32},{16641,24}};
+    for (auto pair : {std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q4_0}, std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q8_0},
+                      std::pair{GGML_TYPE_Q4_0, GGML_TYPE_Q4_0}})
     for (const auto & test : cases) for (bool stock_conversion : {false,true}) {
         const size_t active=test.first,padded=(active+255)/256*256;
         const uint32_t queries=test.second,slots=queries < 8 ? queries : queries/8;
-        fixture f(backend.get(),true,GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,padded,false,2,4);
+        fixture f(backend.get(),true,pair.first,pair.second,padded,false,2,4);
         llama_kv_stream_host_layer host;
         if (!t.assert_true(f.host->layer(0,host))) return;
         const auto & encoded=f.host->layout();
@@ -2188,7 +2195,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
             std::memset(static_cast<uint8_t *>(host.k)+row*encoded.k_token_bytes,0,encoded.k_token_bytes);
             std::memset(static_cast<uint8_t *>(host.v)+row*encoded.v_token_bytes,0,encoded.v_token_bytes);
         }
-        block_inputs input(f,active,queries,false,24);
+        block_inputs input(f,active,queries,false,heads);
         std::vector<ggml_fp16_t> masks(padded*queries);
         for (size_t q=0;q<queries;++q) for (size_t row=0;row<padded;++row)
             masks[q*padded+row]=ggml_fp32_to_fp16(row < active && row%97 != 17 && row%slots == q*slots/queries &&
@@ -2198,15 +2205,15 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
         ggml_kv_stream_span_plan_view source;
         if (!t.assert_true(storage && ggml_kv_stream_span_plan_get_view(storage->plan,source))) return;
         ggml_context_ptr context(ggml_init({65536,nullptr,true}));
-        auto * k=ggml_new_tensor_3d(context.get(),GGML_TYPE_Q8_0,256,int64_t(padded),4);
-        auto * v=ggml_new_tensor_3d(context.get(),GGML_TYPE_Q4_0,256,int64_t(padded),4);
+        auto * k=ggml_new_tensor_3d(context.get(),pair.first,256,int64_t(padded),4);
+        auto * v=ggml_new_tensor_3d(context.get(),pair.second,256,int64_t(padded),4);
         k->nb[1]=encoded.k_token_bytes;k->nb[2]=encoded.k_row_bytes;
         v->nb[1]=encoded.v_token_bytes;v->nb[2]=encoded.v_row_bytes;
         auto * op=ggml_flash_attn_ext(context.get(),input.q,k,v,input.mask,1.0f/16,0,0);
         ggml_prec_set_acc(op,GGML_PREC_F32);
         ggml_backend_execution_set_stock_conversion(op,stock_conversion);
         op->buffer=input.output->buffer;op->data=input.output->data;
-        ggml_kv_stream_attention_request request{f.policy.shape,24,queries,padded,3};
+        ggml_kv_stream_attention_request request{f.policy.shape,heads,queries,padded,3};
         if (paged && !t.assert_true(paged->prepare(backend.get(),request) && paged->supports(backend.get(),op))) return;
         ggml_kv_stream_resume_plan plan;
         if (!t.assert_true(ggml_kv_stream_resume_plan_query(native,backend.get(),request,plan) && plan.kernel_config[0] == 2)) return;
@@ -2250,7 +2257,8 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                 const auto expected_output=input.read();
                 const auto * output_bytes=reinterpret_cast<const uint8_t *>(expected_output.data());
                 expected.insert(expected.end(),output_bytes,output_bytes+expected_output.size()*sizeof(float));
-                const std::string key=std::to_string(active)+"-"+std::to_string(queries)+"-"+std::to_string(stock_conversion)+"-"+
+                const std::string key=std::string(ggml_type_name(pair.first))+"-"+ggml_type_name(pair.second)+"-"+
+                    std::to_string(active)+"-"+std::to_string(queries)+"-"+std::to_string(stock_conversion)+"-"+
                     std::to_string(waves)+"-"+std::to_string(wave)+".bin";
                 if (evidence) {
                     const std::string path=std::string(evidence)+"/"+key;
@@ -2288,7 +2296,8 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                 first=end;
             }
         }
-        t.out << "page backend exact: context=" << active << " queries=" << queries << " stock_conversion=" << stock_conversion << '\n';
+        t.out << "page backend exact: heads=" << heads << " K=" << ggml_type_name(pair.first) << " V=" << ggml_type_name(pair.second)
+              << " context=" << active << " queries=" << queries << " stock_conversion=" << stock_conversion << '\n';
     }
 }
 
@@ -2319,10 +2328,12 @@ int main(int argc, char ** argv) {
         });
         return t.summary();
     }
-    if (argc>1 && (!std::strcmp(argv[1],"--cuda-pages") || !std::strcmp(argv[1],"--cuda-pages-native"))) {
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-pages") || !std::strcmp(argv[1],"--cuda-pages-native") ||
+            !std::strcmp(argv[1],"--cuda-pages-gqa8") || !std::strcmp(argv[1],"--cuda-pages-native-gqa8"))) {
         testing t;
         t.test("page_extension_preserves_native_partials_checkpoints_and_ordered_output",[&](testing & t) {
-            check_page_backend(t,!std::strcmp(argv[1],"--cuda-pages-native"),argc>2 ? argv[2] : nullptr);
+            const bool native=std::strstr(argv[1],"native") != nullptr;
+            check_page_backend(t,native,argc>2 ? argv[2] : nullptr,std::strstr(argv[1],"gqa8") ? 32 : 24);
         });
         return t.summary();
     }

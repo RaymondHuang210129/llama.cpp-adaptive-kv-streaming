@@ -1,6 +1,7 @@
 #include "concat.cuh"
 
 #include <stdint.h>
+#include <atomic>
 
 // contiguous kernels
 template <typename T, int dim>
@@ -192,6 +193,49 @@ static void concat_cuda(const ggml_tensor * src0, const ggml_tensor * src1, ggml
                 break;
         }
     }
+}
+
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+template<typename T>
+static bool prepare_concat_kernels(ggml_backend_cuda_context & ctx) {
+    static std::atomic<bool> ready[GGML_CUDA_MAX_DEVICES]{};
+    if (ready[ctx.device].load(std::memory_order_acquire)) return true;
+    ggml_cuda_set_device(ctx.device);
+    const void * kernels[]{
+        (const void *) concat_cont<T,0>, (const void *) concat_cont<T,1>, (const void *) concat_cont<T,2>,
+        (const void *) concat_non_cont<T,0>, (const void *) concat_non_cont<T,1>,
+        (const void *) concat_non_cont<T,2>, (const void *) concat_non_cont<T,3>,
+    };
+    for (const auto * kernel : kernels) {
+        cudaFuncAttributes attributes{};
+        const auto status = cudaFuncGetAttributes(&attributes, kernel);
+        if (status != cudaSuccess) {
+            GGML_LOG_ERROR("CUDA CONCAT kernel preflight failed: %s\n", cudaGetErrorString(status));
+            (void) cudaGetLastError();
+            return false;
+        }
+    }
+    ready[ctx.device].store(true,std::memory_order_release);
+    return true;
+}
+#endif
+
+bool ggml_cuda_concat_prepare_kernels(ggml_backend_cuda_context & ctx, const ggml_tensor * op) {
+    if (!op || op->op != GGML_OP_CONCAT || !op->src[0] || !op->src[1] ||
+            int(op->type) < 0 || op->type >= GGML_TYPE_COUNT ||
+            op->src[0]->type != op->type || op->src[1]->type != op->type) return false;
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    switch (ggml_is_quantized(op->type) ? 1 : ggml_type_size(op->type)) {
+        case 1: return prepare_concat_kernels<uint8_t>(ctx);
+        case 2: return prepare_concat_kernels<uint16_t>(ctx);
+        case 4: return prepare_concat_kernels<uint32_t>(ctx);
+        case 8: return prepare_concat_kernels<uint64_t>(ctx);
+        default: return false;
+    }
+#else
+    GGML_UNUSED(ctx);
+    return true;
+#endif
 }
 
 void ggml_cuda_op_concat(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {

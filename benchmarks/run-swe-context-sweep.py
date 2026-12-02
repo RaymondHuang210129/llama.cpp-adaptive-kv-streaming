@@ -837,7 +837,8 @@ def score_case(args, case, rows, text, cache_min=0):
             selected.append(int(match[1]))
     if n > 1 and (not selected or set(selected) != {n}):
         raise ValueError(f"{case['id']}: decode used a smaller subset; no {n}-slot rate is published")
-    if re.search(r'CUDA error|CUBLAS_STATUS_ALLOC_FAILED|failed to process speculative batch', text):
+    if re.search(r'CUDA error|CUBLAS_STATUS_ALLOC_FAILED|failed to process speculative batch|'
+                 r'CUDA_ERROR_(?:OUT_OF_MEMORY|ILLEGAL_ADDRESS|MISALIGNED_ADDRESS|LAUNCH_FAILED|ASSERT)', text):
         raise ValueError('runtime error in completed server log')
     window = decode_window(rows, lower=args.window_start, upper=args.window_end)
     generated = sum(row['timings'].get('draft_n', 0) for row in rows)

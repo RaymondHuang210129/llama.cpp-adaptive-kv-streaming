@@ -13,5 +13,5 @@ using ggml_kv_mma_page_kernel_t = void (*)(
     int32_t, int32_t, int64_t, int32_t, int32_t, int32_t, int32_t, int32_t, int64_t,
     const ggml_cuda_kv_page *, const uint32_t *, uint32_t, ggml_cuda_fattn_mma_resume_control);
 
-ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_kernel(uint32_t columns, bool dense_strided);
+ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_kernel(ggml_type key, ggml_type value, uint32_t columns, bool dense_strided);
 #endif

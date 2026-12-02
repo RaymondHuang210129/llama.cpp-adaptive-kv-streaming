@@ -220,11 +220,11 @@ static bool supports_spans(ggml_backend_t backend, const ggml_tensor * op) {
     return supports_common(backend,op,true);
 }
 
-static std::atomic<bool> page_kernels_ready[GGML_CUDA_MAX_DEVICES]{};
+static std::atomic<bool> page_kernels_ready[GGML_CUDA_MAX_DEVICES][GGML_TYPE_COUNT][GGML_TYPE_COUNT]{};
 static std::mutex page_kernels_mutex;
 
 static bool page_shape(const ggml_kv_stream_shape & shape, uint32_t heads) {
-    return shape.type_k == GGML_TYPE_Q8_0 && shape.type_v == GGML_TYPE_Q4_0 &&
+    return ggml_cuda_kv_page_format_supported(shape.type_k,shape.type_v) &&
         shape.head_dim_k == 256 && shape.head_dim_v == 256 && shape.page_tokens == 256 &&
         shape.heads > 0 && heads && heads%shape.heads == 0 &&
         (heads/shape.heads == 6 || heads/shape.heads == 8);
@@ -237,20 +237,21 @@ static bool page_prepare(ggml_backend_t backend, const ggml_kv_stream_attention_
     const auto cc=ggml_cuda_info().devices[ctx.device].cc;
     const int compiled=ggml_cuda_highest_compiled_arch(cc);
     if (!ggml_cuda_kv_page_arch_supported(cc,compiled) || !turing_mma_available(cc)) return false;
-    if (page_kernels_ready[ctx.device].load(std::memory_order_acquire)) return true;
+    auto & ready=page_kernels_ready[ctx.device][request.shape.type_k][request.shape.type_v];
+    if (ready.load(std::memory_order_acquire)) return true;
     std::lock_guard<std::mutex> lock(page_kernels_mutex);
-    if (page_kernels_ready[ctx.device].load(std::memory_order_relaxed)) return true;
+    if (ready.load(std::memory_order_relaxed)) return true;
     ggml_cuda_set_device(ctx.device);
     for (uint32_t columns : {4u,8u}) for (bool dense : {false,true}) {
         if (!ggml_cuda_kv_page_columns_supported(compiled,columns)) continue;
-        const auto kernel=ggml_cuda_kv_stream_page_kernel(columns,dense);
+        const auto kernel=ggml_cuda_kv_stream_page_kernel(ggml_type(request.shape.type_k),ggml_type(request.shape.type_v),columns,dense);
         cudaFuncAttributes attributes{};
         if (!kernel || cudaFuncGetAttributes(&attributes,kernel) != cudaSuccess ||
                 attributes.maxThreadsPerBlock <= 0) {
             (void) cudaGetLastError(); return false;
         }
     }
-    page_kernels_ready[ctx.device].store(true,std::memory_order_release);
+    ready.store(true,std::memory_order_release);
     return true;
 }
 
@@ -259,8 +260,9 @@ static bool page_supports(ggml_backend_t backend, const ggml_tensor * op) {
     auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
     const auto * q=op->src[0], * k=op->src[1], * v=op->src[2];
     const ggml_kv_stream_shape shape{k->type,v->type,k->ne[0],v->ne[0],k->ne[2],256,128};
-    return page_kernels_ready[ctx.device].load(std::memory_order_acquire) &&
-        page_shape(shape,uint32_t(q->ne[2])) && q->ne[1] >= 3 && q->ne[1] <= INT32_MAX &&
+    return page_shape(shape,uint32_t(q->ne[2])) &&
+        page_kernels_ready[ctx.device][shape.type_k][shape.type_v].load(std::memory_order_acquire) &&
+        q->ne[1] >= 3 && q->ne[1] <= INT32_MAX &&
         supports_spans(backend,op) && ggml_cuda_flash_attn_ext_kernel_family(ctx.device,op) == kernel_family::mma;
 }
 
@@ -393,6 +395,37 @@ static bool direct(ggml_backend_t backend, const ggml_tensor * op) {
     CUDA_CHECK(cudaStreamSynchronize(ctx.stream())); return true;
 }
 
+static bool prepare_vector_fallbacks(ggml_backend_t backend, int32_t key, int32_t value) {
+    if (!backend || !ggml_backend_is_cuda(backend) || capture_active(backend) ||
+            key < 0 || key >= GGML_TYPE_COUNT || value < 0 || value >= GGML_TYPE_COUNT) return false;
+    auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
+    static std::atomic<bool> ready[GGML_CUDA_MAX_DEVICES][GGML_TYPE_COUNT][GGML_TYPE_COUNT]{};
+    auto & prepared=ready[ctx.device][key][value];
+    if (prepared.load(std::memory_order_acquire)) return true;
+    ggml_cuda_set_device(ctx.device);
+    const auto initialize=[&](const void * kernel) {
+        if (!kernel) return true;
+        cudaFuncAttributes attributes{};
+        const auto status=cudaFuncGetAttributes(&attributes,kernel);
+        if (status == cudaSuccess) return true;
+        GGML_LOG_ERROR("CUDA vector attention preflight failed: K=%s V=%s: %s\n",
+            ggml_type_name(ggml_type(key)),ggml_type_name(ggml_type(value)),cudaGetErrorString(status));
+        (void) cudaGetLastError();
+        return false;
+    };
+    for (uint32_t queries : {1u,2u}) {
+        if (!initialize((const void *) ggml_cuda_kv_stream_vector_kernel(key == GGML_TYPE_F32 ? GGML_TYPE_F16 : ggml_type(key),
+                value == GGML_TYPE_F32 ? GGML_TYPE_F16 : ggml_type(value),queries))) return false;
+        for (bool compact : {false,true}) {
+            if (!initialize((const void *) ggml_cuda_kv_stream_resume_kernel(ggml_type(key),ggml_type(value),queries,compact)) ||
+                    !initialize((const void *) ggml_cuda_kv_stream_resume_aligned_kernel(ggml_type(key),ggml_type(value),queries,compact))) return false;
+        }
+    }
+    if (!initialize((const void *) flash_attn_combine_results<256>)) return false;
+    prepared.store(true,std::memory_order_release);
+    return true;
+}
+
 // Match native TG1/TG2 vector ownership before any resident or ring span is consumed.
 static bool resume_plan_dimension(
         ggml_backend_t backend, int32_t key, int32_t value,
@@ -408,6 +441,7 @@ static bool resume_plan_dimension(
     const auto & device = ggml_cuda_info().devices[ctx.device];
     const int compiled_arch = ggml_cuda_highest_compiled_arch(device.cc);
     if (compiled_arch < 0) return false;
+    if (width == 256 && !prepare_vector_fallbacks(backend,key,value)) return false;
     // The wrapper admits the baseline; stock still chooses the executable family.
     ggml_tensor q{}, k{}, v{}, mask{}, op{};
     q.type = GGML_TYPE_F32; k.type = ggml_type(key); v.type = ggml_type(value); mask.type = GGML_TYPE_F16;
@@ -1533,6 +1567,7 @@ const ggml_kv_stream_partial_ops * ggml_cuda_kv_stream_partial_ops() {
     static const ggml_kv_stream_partial_ops ops{15,supports,partial,merge,fold,clear,capabilities,supports_conversion,convert,direct,resume_plan,resume,spans,spans_workspace,convert_mma_rows,mma_workspace,
         [](ggml_backend_t backend,int32_t key,int32_t value,uint32_t heads,uint32_t kv_heads,uint32_t max_queries,size_t tokens,size_t & bytes) {
             if (!max_queries || max_queries > 8) return false;
+            if (!prepare_vector_fallbacks(backend,key,value)) return false;
             size_t required=0;
             for (uint32_t queries=1;queries<=max_queries;++queries) {
                 ggml_kv_stream_resume_plan plan;

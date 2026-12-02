@@ -73,6 +73,16 @@ class PrefixTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'history|truncated|incomplete'):
             SWEEP.score_case(args, case, rows, text)
 
+    def test_completed_stream_with_driver_error_is_never_scored(self):
+        args = self.args('--modes', 'target', '--slots', '1', '--max-history', '8192')
+        case = SWEEP.make_plan(args)['cases'][0]
+        rows = [{'id_slot': 0, 'tokens': list(range(512)), 'token_times': list(range(512)),
+                 'timings': {'predicted_n': 512, 'prompt_n': 8192, 'cache_n': 0},
+                 'generation_settings': {'speculative.types': 'none'}}]
+        for error in ('CUDA_ERROR_OUT_OF_MEMORY', 'CUDA_ERROR_ILLEGAL_ADDRESS'):
+            with self.assertRaisesRegex(ValueError, 'runtime error'):
+                SWEEP.score_case(args, case, rows, '[CUDA][E] ' + error)
+
     def test_cohort_requests_pin_slots_and_start_concurrently(self):
         barrier = threading.Barrier(2)
         bodies = []

@@ -6904,10 +6904,17 @@ static ggml_backend_operator_workspace_status ggml_backend_cuda_operator_workspa
     if (result==status::success) {
         for (int i = 0; i < graph->n_nodes; ++i) {
             const auto * node = graph->nodes[i];
-            if (!(node->flags & GGML_TENSOR_FLAG_COMPUTE) || node->op != GGML_OP_MUL_MAT ||
-                    !node->src[0] || !ggml_is_quantized(node->src[0]->type) ||
-                    !ggml_cuda_should_use_mmq(node->src[0]->type, ctx.operator_caps.cc, 256, 0)) continue;
-            if (!ggml_cuda_mmq_prepare_kernels(*static_cast<ggml_backend_cuda_context *>(backend->context),
+            if (!(node->flags & GGML_TENSOR_FLAG_COMPUTE)) continue;
+            if (node->op == GGML_OP_CONCAT && !ggml_cuda_concat_prepare_kernels(ctx,node)) return status::failed;
+            if (node->op == GGML_OP_TOP_K && !ggml_cuda_top_k_prepare_kernels(ctx)) return status::failed;
+            if ((node->op == GGML_OP_ADD || node->op == GGML_OP_MUL) &&
+                    !ggml_cuda_binbcast_prepare_kernels(ctx,node)) return status::failed;
+            if (node->op != GGML_OP_MUL_MAT ||
+                    !node->src[0] || !ggml_is_quantized(node->src[0]->type)) continue;
+            if (ggml_cuda_should_use_mmvq(node->src[0]->type,ctx.operator_caps.cc,1) &&
+                    !ggml_cuda_mmvq_prepare_kernels(ctx,node->src[0])) return status::failed;
+            if (ggml_cuda_should_use_mmq(node->src[0]->type,ctx.operator_caps.cc,256,0) &&
+                    !ggml_cuda_mmq_prepare_kernels(*static_cast<ggml_backend_cuda_context *>(backend->context),
                     node->src[0], node)) return status::failed;
         }
         for (size_t i=0;i<next.count;++i) ctx.operator_library_required[i]=ctx.operator_library_required[i] || next.streams[i].library_bytes;

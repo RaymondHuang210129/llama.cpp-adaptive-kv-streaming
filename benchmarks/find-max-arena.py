@@ -176,6 +176,7 @@ def environment(server=None):
         if name.startswith("LLAMA_ARG_") or name in REMOVED_ENV:
             env.pop(name)
     env["LLAMA_MEDIA_MARKER"] = MARKER
+    env["CUDA_LOG_FILE"] = "stderr"
     if server is not None:
         runtime = Path(server).resolve().parent
         variable = "PATH" if os.name == "nt" else "LD_LIBRARY_PATH"

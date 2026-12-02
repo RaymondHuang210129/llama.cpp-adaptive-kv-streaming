@@ -8,6 +8,13 @@
 #include <vector>
 
 static void test_page_plan() {
+    assert(ggml_cuda_kv_page_format_supported(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0));
+    assert(ggml_cuda_kv_page_format_supported(GGML_TYPE_Q8_0,GGML_TYPE_Q8_0));
+    assert(ggml_cuda_kv_page_format_supported(GGML_TYPE_Q4_0,GGML_TYPE_Q4_0));
+    assert(!ggml_cuda_kv_page_format_supported(GGML_TYPE_Q4_0,GGML_TYPE_Q8_0));
+    assert(!ggml_cuda_kv_page_format_supported(GGML_TYPE_Q5_0,GGML_TYPE_Q5_0));
+    assert(!ggml_cuda_kv_page_format_supported(-1,GGML_TYPE_Q8_0));
+    assert(!ggml_cuda_kv_page_format_supported(GGML_TYPE_Q8_0,GGML_TYPE_COUNT));
     for (int device : {500,520,600,610,700,720,750,800,860,870,880,890,900,1000,1030,1100,1200,1210,1300}) {
         for (int compiled : {-1,500,520,600,610,700,720,750,800,860,870,880,890,900,1000,1030,1100,1200,1210,1300}) {
             const bool supported=compiled>=750 && compiled<=device;

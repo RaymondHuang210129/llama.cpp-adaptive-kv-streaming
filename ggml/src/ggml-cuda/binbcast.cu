@@ -1,6 +1,7 @@
 #include "binbcast.cuh"
 #include "convert.cuh"
 #include <cstdint>
+#include <atomic>
 #include <utility>
 
 template<typename T, size_t>
@@ -441,6 +442,65 @@ void ggml_cuda_op_repeat(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
 
 void ggml_cuda_op_add(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
     ggml_cuda_op_bin_bcast<bin_bcast_cuda<op_add>>(dst->src[0], dst->src[1], dst, dst->src[0]->data, dst->src[1]->data, dst->data, ctx.stream());
+}
+
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+template<float (*op)(float,float), typename A, typename B, typename D, size_t... I>
+static bool prepare_binbcast_pack(std::index_sequence<I...>) {
+    const void * kernels[]{
+        (const void *) k_bin_bcast<op,A,B,D,type_for_index<const B *,I>...>,
+        (const void *) k_bin_bcast_unravel<op,A,B,D,type_for_index<const B *,I>...>,
+    };
+    for (const auto * kernel : kernels) {
+        cudaFuncAttributes attributes{};
+        const auto status = cudaFuncGetAttributes(&attributes, kernel);
+        if (status != cudaSuccess) {
+            GGML_LOG_ERROR("CUDA binary broadcast preflight failed: %s\n", cudaGetErrorString(status));
+            (void) cudaGetLastError();
+            return false;
+        }
+    }
+    return true;
+}
+
+template<float (*op)(float,float), typename A, typename B, typename D, size_t... I>
+static bool prepare_binbcast_variants(ggml_backend_cuda_context & ctx, std::index_sequence<I...>) {
+    static std::atomic<bool> ready[GGML_CUDA_MAX_DEVICES]{};
+    if (ready[ctx.device].load(std::memory_order_acquire)) return true;
+    ggml_cuda_set_device(ctx.device);
+    if (!(prepare_binbcast_pack<op,A,B,D>(std::make_index_sequence<I+1>{}) && ...)) return false;
+    ready[ctx.device].store(true,std::memory_order_release);
+    return true;
+}
+
+template<float (*op)(float,float)>
+static bool prepare_binbcast_types(ggml_backend_cuda_context & ctx, const ggml_tensor * dst) {
+    const auto a = dst->src[0]->type, b = dst->src[1]->type, d = dst->type;
+    const auto counts = std::make_index_sequence<8>{};
+    if (a == GGML_TYPE_F32 && b != GGML_TYPE_BF16 && d == GGML_TYPE_F32)
+        return prepare_binbcast_variants<op,float,float,float>(ctx,counts);
+    if (a == GGML_TYPE_BF16 && b == GGML_TYPE_BF16 && d == GGML_TYPE_BF16)
+        return prepare_binbcast_variants<op,nv_bfloat16,nv_bfloat16,nv_bfloat16>(ctx,counts);
+    if (a == GGML_TYPE_BF16 && b == GGML_TYPE_F32 && d == GGML_TYPE_BF16)
+        return prepare_binbcast_variants<op,nv_bfloat16,float,nv_bfloat16>(ctx,counts);
+    if (a == GGML_TYPE_F16 && b == GGML_TYPE_F16 && d == GGML_TYPE_F16)
+        return prepare_binbcast_variants<op,half,half,half>(ctx,counts);
+    if (a == GGML_TYPE_F16 && b == GGML_TYPE_F32 && d == GGML_TYPE_F16)
+        return prepare_binbcast_variants<op,half,float,half>(ctx,counts);
+    if (a == GGML_TYPE_F16 && d == GGML_TYPE_F32)
+        return prepare_binbcast_variants<op,half,float,float>(ctx,counts);
+    return false;
+}
+#endif
+
+bool ggml_cuda_binbcast_prepare_kernels(ggml_backend_cuda_context & ctx, const ggml_tensor * op) {
+    if (!op || !op->src[0] || !op->src[1] || (op->op != GGML_OP_ADD && op->op != GGML_OP_MUL)) return false;
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    return op->op == GGML_OP_ADD ? prepare_binbcast_types<op_add>(ctx,op) : prepare_binbcast_types<op_mul>(ctx,op);
+#else
+    GGML_UNUSED(ctx);
+    return true;
+#endif
 }
 
 void ggml_cuda_op_sub(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {

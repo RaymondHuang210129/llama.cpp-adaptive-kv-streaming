@@ -22,22 +22,30 @@ V3 serves multiple independent requests on one GPU through **batched prefill and
 
 ### V3.2: direct page decode
 
-V3.2 lets compatible decode attention read encoded KV directly from resident and ring pages. Larger ready work sets replace intermediate KV-gather copies and many small attention launches. Cached single-slot continuations also use this path when earlier parallel execution has left their attention layout fragmented, preserving native KV coordinates and attention arithmetic.
+V3.2's direct page attention processes the selected slots' queries together and reads KV in place from resident storage and the ring. When the required pages can be held ready, one larger attention compute launch handles the layer's batched queries, followed by the usual result-combination step. This avoids copying fragmented KV into temporary storage and issuing many small partial-attention launches. Each query still attends only to its own request's history.
 
-Selection is automatic for compatible **Q8V4, 256-element-head attention on Turing and newer**. Turing uses synchronous loads; Ampere and newer use asynchronous global-to-shared copies (`cp.async`) when supported by the compiled native loader. Page metadata reuses existing arena space, and other configurations retain the native path.
+Selection is automatic for compatible **Q8V8, Q8V4, and Q4V4, 256-element-head attention on Turing and newer**. This also helps cached single-slot continuations with fragmented KV layouts after parallel execution. The path reuses existing arena space and preserves attention arithmetic. Turing uses synchronous loads; Ampere and newer use asynchronous global-to-shared copies (`cp.async`) when supported by the compiled native loader. Other configurations retain the native path.
 
 <details>
 <summary>V3.2 matched performance examples and qualification</summary>
 
-The following aggregate decode rates were recorded during V3.2 development on an RTX 5070 Ti (16 GB), with Qwen3.8-27B IQ4_XS, DFlash2 with seven proposals, Q8V4, compact rollback, a 2314 MiB arena, and 512 output tokens per request. Each row is a matched before/after pair with identical output tokens and draft counts.
+The following aggregate decode rates were recorded on an RTX 5070 Ti (16 GB), with Qwen3.8-27B IQ4_XS, DFlash2 with seven proposals, compact rollback, and 512 output tokens per request. Each row compares the previous gather/partial-attention path against direct page attention at the same KV precision, with identical output tokens and draft counts.
 
-| Selected prompt histories | Previous attention path (tokens/s) | Direct page attention (tokens/s) | Change |
-| --- | ---: | ---: | ---: |
-| 64K + 64K | 30.48 | 74.27 | +144% |
-| 32K + 32K + 32K | 62.05 | 136.00 | +119% |
-| 32K + 32K + 64K | 78.53 | 141.51 | +80% |
+| KV format | Selected prompt histories | Previous path (tokens/s) | Direct page attention (tokens/s) | Change |
+| --- | --- | ---: | ---: | ---: |
+| Q8V4 | 64K + 64K | 30.48 | 74.27 | +144% |
+| Q8V4 | 3 x 32K | 62.05 | 136.00 | +119% |
+| Q8V4 | 32K + 32K + 64K | 78.53 | 141.51 | +80% |
+| Q8V8 | 3 x 32K | 92.16 | 163.61 | +77.5% |
+| Q8V8 | 3 x 64K | 39.93 | 77.54 | +94.2% |
+| Q8V8 | 32K + 32K + 64K | 80.06 | 131.99 | +64.9% |
+| Q4V4 | 3 x 32K | 105.79 | 207.81 | +96.4% |
+| Q4V4 | 3 x 64K | 42.67 | 122.93 | +188.1% |
+| Q4V4 | 32K + 32K + 64K | 86.55 | 190.87 | +120.5% |
 
-A separate cached single-slot continuation after parallel prefill improved from 43.39 to 94.08 tokens/s. The later architecture extension stayed within 0.23% of the deployed SM120 speeds across five matched workloads, with identical sampled peak VRAM. These are workload-specific measurements, not universal speedups or measurements of other GPUs. Native-bit comparisons, CUDA sanitizer checks, architecture compilation, and exact model-output comparisons are recorded in the [qualification results](docs/development/blackwell-grouped-decode-progress.md).
+The earlier Q8V4 pairs use a 2314 MiB arena with the vision projector loaded. The Q8V8/Q4V4 extension's initial four-workload sequences use text-only runs and common before/after arenas of 2326/2328 MiB respectively. The additional asymmetric pairs start with fresh servers after the kernel-initialization fixes, with refitted common arenas of 2328/2328 MiB respectively. All fits use zero extra reserve. These are separate workload profiles; compare before and after within each row rather than treating the table as a precision-only comparison. All 15360 output tokens and per-request draft counts match their references. The initial extension's already-enabled Q8V4 control stays within 0.4% across four workloads. [KV-format results and settings](benchmarks/blackwell-grouped-decode/kv-formats-20261201.json).
+
+A separate Q8V4 cached single-slot continuation after parallel prefill improved from 43.39 to 94.08 tokens/s. These are individual matched measurements, not universal speedups or measurements of other GPUs. Native-bit comparisons, CUDA sanitizer checks, architecture compilation, and model-output comparisons are recorded in the [qualification results](docs/development/blackwell-grouped-decode-progress.md).
 
 </details>
 
@@ -85,7 +93,7 @@ Context is the combined logical history at period entry, excluding unused arena 
 | [V2](https://www.reddit.com/r/LocalLLM/comments/1wt03zh/adaptive_kvcache_streaming_v2_full_context_mtp/) | 2026-09-29 | Integrated speculative drafting into the existing streaming infrastructure, sharing KV storage and reusing the same VRAM arena across prefill, drafting, and verification. |
 | V3 ("Oceanus") | 2026-11-21 | Enabled parallel slots by packing their independent per-layer KV histories into a consecutive aggregate working set, mapped onto the shared resident KV pool and ring buffer. |
 | V3.1 | 2026-11-27 | Reduced recurrent-state VRAM with shared histories and compact FP32 checkpoint/log storage; select RAM, full VRAM, or compact VRAM using `--recurrent-rollback`. Bound CUDA workspaces to the arena, preserved KV layout across checkpoints, and reused admitted prefill frames to reduce transition overhead. |
-| [V3.2](#v32-direct-page-decode) | 2026-11-29 | Added automatic direct resident/ring page attention to reduce KV gathers and fragmented decode launches, including cached single-slot continuations. Uses synchronous loads on Turing and `cp.async` on Ampere and newer, with native fallback, preserved attention arithmetic, and the existing arena allocation. |
+| V3.2 | 2026-11-29 | Added automatic direct resident/ring page attention for Q8V8, Q8V4, and Q4V4 to reduce KV gathers and fragmented attention launches, including cached single-slot continuations. Uses synchronous loads on Turing and `cp.async` on Ampere and newer, with native fallback, preserved attention arithmetic, and the existing arena allocation. |
 
 ## Supported Features
 
@@ -99,9 +107,9 @@ Oceanus runs on one CUDA GPU. Model weights and KV-cache quantization are separa
 | Drafting | Target-only; MTP with 1-3 proposals on both models; DFlash2 with 1-7 proposals on Qwen; Qwen DFlash2 + CPU K4V with independently selected neural/copy lengths of 1-7. |
 | Qwen recurrent rollback | Explicitly select `--recurrent-rollback ram`, `vram` (full state), or `compact` (qualified FP32 checkpoint/log storage in VRAM). No default; refit the arena after selecting a mode. |
 | Parallel requests | Configurable logical slots, one shared GPU arena, independent histories, and jointly executed selections that fit the context and memory budgets. |
-| Direct page attention | Automatic for compatible Q8V4, 256-element-head CUDA attention on Turing and newer. Reads resident/ring KV directly, including fragmented single-slot continuations. Other layouts keep the native path. |
+| Direct page attention | Automatic for compatible Q8V8, Q8V4, and Q4V4, 256-element-head CUDA attention on Turing and newer. Reads resident/ring KV directly, including fragmented single-slot continuations. Other layouts keep the native path. |
 
-Q8V8 and Q8V4 have full-model reference profiles. Q4V4 is available through the common KV reader, with narrower full-model qualification; availability is not evidence that every model/drafter/image combination has been qualified. GPU execution evidence covers selected one- to four-slot profiles. Larger configured counts and other GPUs need their own qualification; see the [qualification ledger](MULTI_SLOT_PHASE_ARENA_ROADMAP.md).
+All three KV formats have full-model reference checks for the measured Qwen DFlash2 configurations. Q4V4's broader model/drafter/image qualification remains narrower; availability is not evidence that every combination has been qualified. GPU execution evidence covers selected one- to four-slot profiles. Larger configured counts and other GPUs need their own qualification; see the [qualification ledger](MULTI_SLOT_PHASE_ARENA_ROADMAP.md).
 
 [CI build profiles and architecture-specific binary releases](.github/CI.md).
 
@@ -810,9 +818,28 @@ During decode, the target processes query rows from the selected slots together.
 
 #### Direct page attention in V3.2
 
-When a compatible layer's required pages are ready and protected from reuse, a row map connects its original attention coordinates to the encoded KV already in resident storage and the ring. Attention loads and dequantizes those pages directly, retaining the native computation while avoiding a separate gather into contiguous scratch and repeated smaller launches. Each query still reads only its own request's history.
+During batched decode, an attention layer processes query tokens from the selected slots together. Direct page attention builds a small lookup map from the original history positions to their resident or ring pages. Once the required uploads have completed and those pages are protected from reuse, the attention kernel follows this map and loads/dequantizes KV directly where it lives. One larger attention compute launch covers the operation's selected query rows and history, followed by the native result-combination step. Avoiding gather copies and repeated small launches gives the GPU more work at once.
 
-The same mapping handles a cached single-slot continuation whose native layout retains holes or interleaving from an earlier slot group. Contiguous single-slot histories keep their normal decode path. Metadata borrows the existing staging grant, and ring pages become reusable only after their readers finish. If the complete ready set or required kernel resources cannot be admitted, bounded native execution remains available.
+```text
+Direct page attention, inside one layer:
+  Make required resident/ring pages ready and hold them
+    -> map history positions to those pages
+    -> one attention compute launch for the selected slots
+    -> combine results, then release ring pages for reuse
+```
+
+The native streaming fallback works through smaller ready KV chunks. Fragments that do not match the kernel's contiguous input layout are gathered into temporary storage, and partial attention resumes across successive chunks. Its launch count depends on the KV layout and available chunks.
+
+```text
+Native streaming fallback, for the same attention operation:
+  Ready KV chunk -> gather fragments if needed -> partial attention
+  Next KV chunk  -> gather fragments if needed -> resume attention
+  ...            -> combine results
+```
+
+The original positions, per-request masks, attention arithmetic and reduction order stay intact. A query from slot A still reads only A's history. Historical KV still streams from RAM when needed; this optimization removes intermediate GPU copies and launch fragmentation.
+
+The path supports Q8V8, Q8V4, and Q4V4 with compatible 256-element-head CUDA attention. Each format's kernels are prepared before arena sizing, and the lookup map reuses existing arena staging space. If the required pages cannot all be held ready or the kernel is incompatible, the reader uses bounded native execution. A cached single-slot continuation can also benefit when earlier parallel work left its attention layout fragmented; a contiguous single-slot history keeps its normal path.
 
 #### Context budgets and reselection
 
