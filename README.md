@@ -55,7 +55,7 @@ Both charts below were measured on one **RTX 5070 Ti (16 GB)** with **Qwen3.8-27
 
 ![V3.2 SWE benchmark: aggregate decode tokens per second versus combined input context for one to four slots, using Qwen DFlash2 with seven proposals and K4V.](media/oceanus-v3-swe-dflash2-k4v-slots.png)
 
-Different SWE histories run concurrently, with 512 output tokens per request. The single-slot curve averages separate runs of histories A and B; the parallel curves measure the combined output of two, three, or four requests. Each history grows in 8K steps using cached prefill on a persistent server. The chart above uses DFlash2 with seven proposals plus K4V. Other modes: [target-only](media/oceanus-v3-swe-target-only-slots.png), [MTP with three proposals](media/oceanus-v3-swe-mtp3-slots.png), and [DFlash2 with seven proposals](media/oceanus-v3-swe-dflash2-slots.png).
+Different SWE histories run concurrently, using greedy decoding (`temperature=0`) with 512 output tokens per request. The single-slot curve averages separate runs of histories A and B; the parallel curves measure the combined output of two, three, or four requests. Each history grows in 8K steps using cached prefill on a persistent server. The chart above uses DFlash2 with seven proposals plus K4V. Other modes: [target-only](media/oceanus-v3-swe-target-only-slots.png), [MTP with three proposals](media/oceanus-v3-swe-mtp3-slots.png), and [DFlash2 with seven proposals](media/oceanus-v3-swe-dflash2-slots.png).
 
 <details>
 <summary>SWE measurement notes</summary>
@@ -70,7 +70,7 @@ Throughput is measured over a common middle output window, after every request r
 
 ### Real workload: production traffic
 
-The refreshed `llm-llmster` capture uses DFlash2 with seven proposals, compact recurrent rollback in VRAM, vision support, and up to three active slots. K4V is disabled in this run.
+The refreshed `llm-llmster` capture uses sampling at `temperature=1`, DFlash2 with seven proposals, compact recurrent rollback in VRAM, vision support, and up to three active slots. K4V is disabled in this run.
 
 ![Production active-binding decode throughput: aggregate tokens per second versus combined context, with separate colors and smoothed mean curves for one, two, and three active slots.](media/oceanus-v3-production-bound-intervals.png)
 
