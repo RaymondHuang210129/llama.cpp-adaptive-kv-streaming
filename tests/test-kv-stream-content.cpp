@@ -30,6 +30,33 @@ static bool is_dirty(testing & t, const llama_kv_stream_content & content, uint3
 
 int main(int argc, char ** argv) {
     testing t;
+    t.test("clean_mirror_runs_preserve_dirty_rows_and_pending_writes", [](testing & t) {
+        auto host=storage(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,ggml_backend_cpu_buffer_type(),257);
+        llama_kv_stream_content content(host);
+        t.assert_true(content.flush(all(*host),[](const auto &) {return true;}));
+        t.assert_true(content.invalidate_mirror_rows({{0,operand::k,63,3},{0,operand::k,255,2}}));
+        uint8_t value=7;llama_kv_stream_write pending;
+        t.assert_true(content.prepare({{0,operand::v,0,&value,1}},pending));
+        const auto generation=content.generation(),epoch=content.mirror_epoch();
+        std::vector<llama_kv_stream_rows> runs;
+        t.assert_true(content.clean_ranges({{0,operand::k,1,256},{1,operand::v,64,1}},runs));
+        t.assert_equal(size_t(3),runs.size());
+        if (runs.size()==3) {
+            t.assert_equal(size_t(1),runs[0].first);t.assert_equal(size_t(62),runs[0].count);
+            t.assert_equal(size_t(66),runs[1].first);t.assert_equal(size_t(189),runs[1].count);
+            t.assert_equal(1u,runs[2].layer);t.assert_equal(size_t(64),runs[2].first);
+        }
+        t.assert_equal(generation,content.generation());t.assert_equal(epoch,content.mirror_epoch());
+        t.assert_true(pending.pending() && is_dirty(t,content,0,operand::k,63));
+        const auto count=runs.size();
+        t.assert_true(!content.clean_ranges({{0,operand::k,SIZE_MAX,2}},runs));
+        t.assert_equal(count,runs.size());
+        t.assert_true(!content.flush({{0,operand::k,63,3}},[&](const auto &) {
+            t.assert_true(!content.clean_ranges({{0,operand::v,0,1}},runs));return false;
+        }));
+        t.assert_true(content.commit(pending));
+        t.assert_true(is_dirty(t,content,0,operand::v,0));
+    });
     t.test("pending_host_publication_can_dirty_only_its_device_mirror_rows", [](testing & t) {
         auto host=storage(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,ggml_backend_cpu_buffer_type(),257);
         llama_kv_stream_content content(host);

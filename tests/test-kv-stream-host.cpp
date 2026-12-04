@@ -73,6 +73,38 @@ struct registration_probe {
 
 int main(int argc, char ** argv) {
     testing t;
+    t.test("committed_prefix_checks_do_not_materialize_or_register_rows", [](testing & t) {
+        registration_probe probe;
+        auto c=config();c.context_tokens=65536;
+        std::shared_ptr<llama_kv_stream_host_reservation> reservation=llama_kv_stream_host_reservation::create(c,&probe.type,
+            [&](ggml_backend_buffer_t b) {return probe.pin(b);},65536);
+        auto host=llama_kv_stream_host::from_reservation(reservation);
+        if (!t.assert_true(host && reservation)) return;
+        t.assert_true(host->contains_rows(0) && reservation->contains_rows(0));
+        for (size_t rows:{size_t(1),size_t(257),SIZE_MAX})
+            t.assert_true(!host->contains_rows(rows) && !reservation->contains_rows(rows));
+        t.assert_equal(size_t(0),probe.attempts);
+        t.assert_equal(size_t(0),host->committed_bytes());
+        if (!t.assert_true(host->prepare(257))) return;
+        const auto calls=probe.attempts,bytes=host->committed_bytes();
+        for (size_t rows:{size_t(0),size_t(1),size_t(128),size_t(257)})
+            t.assert_true(host->contains_rows(rows) && reservation->contains_rows(rows));
+        t.assert_true(!host->contains_rows(258));
+        t.assert_equal(calls,probe.attempts);t.assert_equal(bytes,host->committed_bytes());
+        t.assert_true(reservation->truncate(128));
+        t.assert_true("truncation keeps backing without retaining logical history",host->contains_rows(257));
+        probe.fail_at=probe.attempts+2;
+        t.assert_true(!host->prepare(513));
+        t.assert_true("failed growth preserves the old covered prefix",host->contains_rows(257));
+        t.assert_true(!host->contains_rows(513));
+        probe.fail_at=SIZE_MAX;
+        t.assert_true(host->prepare(513) && host->contains_rows(513));
+        auto eager=llama_kv_stream_host::create(c,ggml_backend_cpu_buffer_type());
+        if (!t.assert_true(eager!=nullptr)) return;
+        t.assert_true(eager->contains_rows(eager->layout().tokens));
+        t.assert_true(!eager->contains_rows(eager->layout().tokens+1));
+        t.assert_true(!eager->contains_rows(SIZE_MAX));
+    });
     t.test("reserved_history_uses_checked_io_without_a_whole_host_buffer", [](testing & t) {
         registration_probe probe;
         auto c = config(); c.context_tokens = 8192;

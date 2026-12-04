@@ -2,6 +2,7 @@
 
 #include "llama.h"
 #include "common.h"
+#include <algorithm>
 
 struct common_speculative;
 class llama_context_group;
@@ -41,6 +42,12 @@ common_params common_base_params_to_speculative(const common_params & params);
 // Partition complete native draft blocks; zero rows exclude a sequence. Failure preserves output.
 bool common_speculative_partition_draft_blocks(const std::vector<uint32_t> & rows,uint32_t microbatch,
         std::vector<std::vector<llama_seq_id>> & output);
+
+// A noncausal draft keeps its serial block when only one request is active.
+inline int32_t common_speculative_dflash_draft_limit(int32_t maximum,int32_t requested,uint32_t active) noexcept {
+    if (!active || maximum<=0) return 0;
+    return active>1 && requested>=0 ? std::min(maximum,requested) : maximum;
+}
 
 struct common_speculative_output_limits {
     int32_t total;

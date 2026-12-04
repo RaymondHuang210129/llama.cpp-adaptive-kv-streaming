@@ -733,6 +733,14 @@ int main(int argc, char ** argv) {
         }
         t.assert_equal(size_t(0),common_speculative_get_stats(spec.get())[0].n_predict);
     });
+    t.test("one_active_dflash_keeps_the_serial_block_with_spare_slots",[&](testing & t) {
+        for (int32_t limit:{-1,0,1,2,3,4,5,6,7})
+            t.assert_equal(int32_t(7),common_speculative_dflash_draft_limit(7,limit,1));
+        for (uint32_t active:{2u,3u,4u}) for (int32_t limit:{-1,0,1,2,3,4,5,6,7})
+            t.assert_equal(limit<0 ? int32_t(7) : limit,common_speculative_dflash_draft_limit(7,limit,active));
+        t.assert_equal(int32_t(0),common_speculative_dflash_draft_limit(7,5,0));
+        t.assert_equal(int32_t(0),common_speculative_dflash_draft_limit(0,5,1));
+    });
     t.test("draft_blocks_keep_equal_widths_and_never_split_a_sequence",[&](testing & t) {
         std::vector<std::vector<llama_seq_id>> groups;
         t.assert_true(common_speculative_partition_draft_blocks({8,8},16,groups));

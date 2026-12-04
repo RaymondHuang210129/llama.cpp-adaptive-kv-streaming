@@ -89,6 +89,9 @@ static int registered_multi_contract(ggml_backend_t backend) {
         const size_t bytes=side ? page.v_bytes : page.k_bytes;const auto pattern=uint8_t(0x50+order[slot*2]+16*side);
         t.assert_true(std::all_of(observed.begin()+first,observed.begin()+first+bytes,[&](uint8_t value) {return value==pattern;}));
     }
+#if defined(KV_COPY_CUDA_TEST) && CUDART_VERSION >= 13000
+    t.assert_equal("each authorized source needs one native submission per operand",size_t(4),copies->stats(queue.get()).calls);
+#endif
     t.assert_true(copies->release_span(queue.get(),0,2));copies->drain(queue.get());return t.summary();
 }
 
@@ -149,12 +152,21 @@ static int registered_copy_contract(ggml_backend_t backend) {
     if (!t.assert_true(sparse->ranges(0,ggml_kv_stream_operand::k,0,129*page.k_token_bytes,keys) &&
             sparse->ranges(0,ggml_kv_stream_operand::v,0,129*page.v_token_bytes,values))) return t.summary();
     std::vector<ggml_kv_stream_registered_copy_fragment> kp,vp;
+    std::vector<uint8_t> expected[2];
+    for (size_t side=0;side<2;++side) {
+        expected[side].resize(129*(side ? page.v_token_bytes : page.k_token_bytes));
+        for (size_t i=0;i<expected[side].size();++i) expected[side][i]=uint8_t(i*13+i/65536+side*17);
+    }
+    size_t copied=0;
     for (const auto & part : keys) {
-        std::memset(static_cast<char *>(ggml_backend_buffer_get_base(part.buffer.get()))+part.offset,0x51,part.bytes);
+        std::memcpy(static_cast<char *>(ggml_backend_buffer_get_base(part.buffer.get()))+part.offset,expected[0].data()+copied,part.bytes);
+        copied+=part.bytes;
         kp.push_back({part.buffer.get(),part.offset,part.bytes});
     }
+    copied=0;
     for (const auto & part : values) {
-        std::memset(static_cast<char *>(ggml_backend_buffer_get_base(part.buffer.get()))+part.offset,0x61,part.bytes);
+        std::memcpy(static_cast<char *>(ggml_backend_buffer_get_base(part.buffer.get()))+part.offset,expected[1].data()+copied,part.bytes);
+        copied+=part.bytes;
         vp.push_back({part.buffer.get(),part.offset,part.bytes});
     }
     t.assert_true(kp.size() > 1 && vp.size() > 1);
@@ -186,7 +198,11 @@ static int registered_copy_contract(ggml_backend_t backend) {
     ggml_backend_tensor_get(tensor,observed.data(),0,observed.size());
     t.assert_true(std::all_of(observed.begin(),observed.end(),[](uint8_t b) { return b == 0xa5; }));
     if (!t.assert_true(registered->enqueue(queue.get(),0,kp.data(),kp.size(),vp.data(),vp.size(),129,256,true))) return t.summary();
+#if defined(KV_COPY_CUDA_TEST) && CUDART_VERSION >= 13000
+    const size_t expected_calls=2;
+#else
     const size_t expected_calls=kp.size()+vp.size();
+#endif
     keys.clear(); values.clear(); sparse.reset();
     if (!t.assert_true(old->acquire_span(queue.get(),0,1))) return t.summary();
     ggml_backend_synchronize(backend);
@@ -195,14 +211,13 @@ static int registered_copy_contract(ggml_backend_t backend) {
         const size_t first=value ? ring.v_offset : 0;
         const size_t stride=value ? page.v_token_bytes : page.k_token_bytes;
         const size_t capacity=value ? page.v_bytes : page.k_bytes;
-        t.assert_true(std::all_of(observed.begin()+first,observed.begin()+first+129*stride,
-            [value](uint8_t b) { return b == (value ? 0x61 : 0x51); }));
+        t.assert_true(std::equal(expected[value].begin(),expected[value].end(),observed.begin()+first));
         t.assert_true(std::all_of(observed.begin()+first+129*stride,observed.begin()+first+capacity,
             [](uint8_t b) { return b == 0; }));
         t.assert_true(std::all_of(observed.begin()+first+capacity,observed.begin()+first+2*capacity,
             [](uint8_t b) { return b == 0xa5; }));
     }
-    t.assert_equal(expected_calls,old->stats(queue.get()).calls);
+    t.assert_equal("registration boundaries do not require separate native submissions",expected_calls,old->stats(queue.get()).calls);
     t.assert_equal(129*(page.k_token_bytes+page.v_token_bytes),old->stats(queue.get()).bytes);
     t.assert_true(old->release_completed(queue.get(),0));
     t.assert_true(registered->enqueue(queue.get(),1,kp.data(),kp.size(),vp.data(),vp.size(),129,256,true));
@@ -216,8 +231,8 @@ static int registered_copy_contract(ggml_backend_t backend) {
         ggml_backend_tensor_memset(tensor,0xa5,first+capacity+129*stride,127*stride);
     }
     ggml_backend_synchronize(backend);
-    const ggml_kv_stream_registered_copy_fragment one_k{kp.front().owner,kp.front().offset,page.k_token_bytes};
-    const ggml_kv_stream_registered_copy_fragment one_v{vp.front().owner,vp.front().offset,page.v_token_bytes};
+    const ggml_kv_stream_registered_copy_fragment one_k{kp.front().owner,kp.front().offset+page.k_token_bytes,page.k_token_bytes};
+    const ggml_kv_stream_registered_copy_fragment one_v{vp.front().owner,vp.front().offset+page.v_token_bytes,page.v_token_bytes};
     t.assert_true(registered->enqueue(queue.get(),0,&one_k,1,&one_v,1,1,256,true));
     t.assert_true(old->acquire_span(queue.get(),0,1));
     ggml_backend_synchronize(backend);
@@ -226,10 +241,9 @@ static int registered_copy_contract(ggml_backend_t backend) {
         const size_t first=value ? ring.v_offset : 0;
         const size_t stride=value ? page.v_token_bytes : page.k_token_bytes;
         const size_t capacity=value ? page.v_bytes : page.k_bytes;
-        const uint8_t pattern=value ? 0x61 : 0x51;
-        t.assert_true(std::all_of(observed.begin()+first,observed.begin()+first+stride,[pattern](uint8_t b) { return b == pattern; }));
+        t.assert_true(std::equal(expected[value].begin()+stride,expected[value].begin()+2*stride,observed.begin()+first));
         t.assert_true(std::all_of(observed.begin()+first+stride,observed.begin()+first+capacity,[](uint8_t b) { return b == 0; }));
-        t.assert_true(std::all_of(observed.begin()+first+capacity,observed.begin()+first+capacity+129*stride,[pattern](uint8_t b) { return b == pattern; }));
+        t.assert_true(std::equal(expected[value].begin(),expected[value].end(),observed.begin()+first+capacity));
         t.assert_true(std::all_of(observed.begin()+first+capacity+129*stride,observed.begin()+first+2*capacity,[](uint8_t b) { return b == 0xa5; }));
     }
     t.assert_equal(2*expected_calls+2,old->stats(queue.get()).calls);

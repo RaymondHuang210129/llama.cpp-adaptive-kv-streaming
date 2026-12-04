@@ -291,6 +291,27 @@ bool llama_kv_stream_content::invalidate_mirror_rows(const std::vector<llama_kv_
     return true;
 }
 
+bool llama_kv_stream_content::clean_ranges(const std::vector<llama_kv_stream_rows> & ranges,
+        std::vector<llama_kv_stream_rows> & output) const {
+    if (state->busy || !state->host->valid()) return false;
+    for (const auto & range : ranges) if (!rows_valid(*state, range)) return false;
+    try {
+        std::vector<llama_kv_stream_rows> next;
+        for (const auto & range : ranges) {
+            const size_t end = range.first + range.count;
+            size_t first = find_bit(*state, range, range.first, false);
+            while (first < end) {
+                const size_t last = find_bit(*state, range, first, true);
+                next.push_back({range.layer, range.operand, first, last-first});
+                first = find_bit(*state, range, last, false);
+            }
+        }
+        output = std::move(next);
+        return true;
+    } catch (const std::bad_alloc &) {return false;}
+      catch (const std::length_error &) {return false;}
+}
+
 // This correctness baseline never acknowledges data while a copy can still reference it.
 bool llama_kv_stream_content::flush(const std::vector<llama_kv_stream_rows> & ranges,
         const std::function<bool(const llama_kv_stream_copy_span &)> & copy) {

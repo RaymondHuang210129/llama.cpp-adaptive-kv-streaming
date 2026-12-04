@@ -1,0 +1,209 @@
+{
+  "configuration": "Qwen3.8-27B IQ4_XS, DFlash7, Q8V4, compact rollback, vision projector loaded",
+  "hardware": "RTX 5070 Ti 16 GiB",
+  "scope": "One active request: configured parallel 1 physical slot 0 versus configured parallel 3 physical slot 2",
+  "protocol": {
+    "context": 262144,
+    "points": [
+      8192,
+      16384,
+      24576,
+      32768,
+      40960,
+      49152,
+      57344,
+      65536,
+      73728,
+      81920,
+      90112,
+      98304,
+      106496,
+      114688,
+      122880,
+      131072,
+      139264,
+      147456,
+      155648,
+      163840,
+      172032,
+      180224,
+      188416,
+      196608,
+      204800,
+      212992,
+      221184,
+      229376,
+      237568,
+      245760,
+      253952,
+      262144
+    ],
+    "outputs": 512,
+    "temperature": 1,
+    "seed": 1234,
+    "window": [
+      32,
+      480
+    ],
+    "rollback": "compact",
+    "projector_loaded": true,
+    "sampler": "production topk20 topp0.95; no topk1",
+    "banks": {
+      "A": "aac111ba53383ac4e588a12cdcde05b8fc4727db4f6629d1fe08673476a915fa",
+      "B": "f78cb2506a57f0e1854d4b2ab43085a2c49892c495e57036261e765187b4ba74"
+    }
+  },
+  "passed": true,
+  "pairs": 64,
+  "token_ids_compared": 32768,
+  "tokens_exact": true,
+  "draft_counts_exact": true,
+  "worst_pair": {
+    "label": "B",
+    "point": 114688,
+    "history": 114688,
+    "parallel1_tps": 112.61686116474024,
+    "parallel3_tps": 109.97873514093699,
+    "ratio": 0.9765743246924268,
+    "tokens_exact": true,
+    "draft_counts_exact": true,
+    "within_3pct": true,
+    "parallel1_draft_proposed": 733,
+    "parallel1_draft_accepted": 406,
+    "parallel1_tokens_sha256": "8ac305bbe9dfb29318e30e92418393372f5cbc5e19526802510eb230559b034d",
+    "parallel3_draft_proposed": 733,
+    "parallel3_draft_accepted": 406,
+    "parallel3_tokens_sha256": "8ac305bbe9dfb29318e30e92418393372f5cbc5e19526802510eb230559b034d"
+  },
+  "failures": [],
+  "qualification": {
+    "geometry_cpu_assertions": 2399,
+    "native_headroom_assertions": 1980,
+    "cuda_memcheck_errors": 0,
+    "single_source_assertions": 6582,
+    "multi_source_assertions": 2280,
+    "lifecycle_assertions": 3003,
+    "shared_ring_assertions": 992,
+    "stale_placement_assertions": 562,
+    "resident_relocation_assertions": 3911,
+    "preferred_role_assertions": 373,
+    "managed_model_assertions": 1653,
+    "native_prefill_assertions": 2013
+  },
+  "datasets": {
+    "A": {
+      "pairs": 32,
+      "worst_pair": {
+        "label": "A",
+        "point": 114688,
+        "history": 114688,
+        "parallel1_tps": 72.28753166517681,
+        "parallel3_tps": 70.75127930179549,
+        "ratio": 0.9787480312580463,
+        "tokens_exact": true,
+        "draft_counts_exact": true,
+        "within_3pct": true,
+        "parallel1_draft_proposed": 1051,
+        "parallel1_draft_accepted": 359,
+        "parallel1_tokens_sha256": "2be8fb4b4021bfc28c04d553d8b2154e51e5af370bf71d95a90feaf3c879377b",
+        "parallel3_draft_proposed": 1051,
+        "parallel3_draft_accepted": 359,
+        "parallel3_tokens_sha256": "2be8fb4b4021bfc28c04d553d8b2154e51e5af370bf71d95a90feaf3c879377b"
+      }
+    },
+    "B": {
+      "pairs": 32,
+      "worst_pair": {
+        "label": "B",
+        "point": 114688,
+        "history": 114688,
+        "parallel1_tps": 112.61686116474024,
+        "parallel3_tps": 109.97873514093699,
+        "ratio": 0.9765743246924268,
+        "tokens_exact": true,
+        "draft_counts_exact": true,
+        "within_3pct": true,
+        "parallel1_draft_proposed": 733,
+        "parallel1_draft_accepted": 406,
+        "parallel1_tokens_sha256": "8ac305bbe9dfb29318e30e92418393372f5cbc5e19526802510eb230559b034d",
+        "parallel3_draft_proposed": 733,
+        "parallel3_draft_accepted": 406,
+        "parallel3_tokens_sha256": "8ac305bbe9dfb29318e30e92418393372f5cbc5e19526802510eb230559b034d"
+      }
+    }
+  },
+  "provenance": {
+    "parallel1_A": {
+      "application": {
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+        "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/libllama.so.0.6.0": "1312fd1230045e96bedd952c91889da3437f515b1f7817d8a34dae591b47d850",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+        "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+      },
+      "arena_mib": 2300,
+      "parallel": 1,
+      "slot": 0
+    },
+    "parallel3_A": {
+      "application": {
+        "/dev/shm/oceanus-single-slot-parity-20261202/parity-headroom-budget-v1/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+        "/dev/shm/oceanus-single-slot-parity-20261202/parity-batch-v1/app/libggml-cuda.so.0.26.0": "ef6bdbab0c66fa00f1efe7e2a2babe81fa1f06bcf00dd6c267d6bab4a2f674f4",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+        "/dev/shm/oceanus-single-slot-parity-20261202/parity-budget-v1/app/libllama-common.so.0.6.0": "5e6df3f1708f4cf91c23eb5e6e0dbf83f5f5b1ea1a179f925940930213f42a72",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+        "/dev/shm/oceanus-single-slot-parity-20261202/parity-headroom-v1/app/libllama.so.0.6.0": "2136ffa586d6b44b7a36c7b3e629612852e160a391554ae898bae30b952726db",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b"
+      },
+      "arena_mib": 2308,
+      "parallel": 3,
+      "slot": 2
+    },
+    "parallel1_B": {
+      "application": {
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+        "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/libllama.so.0.6.0": "1312fd1230045e96bedd952c91889da3437f515b1f7817d8a34dae591b47d850",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+        "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+      },
+      "arena_mib": 2300,
+      "parallel": 1,
+      "slot": 0
+    },
+    "parallel3_B": {
+      "application": {
+        "/dev/shm/oceanus-single-slot-parity-20261202/parity-headroom-budget-v1/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+        "/dev/shm/oceanus-single-slot-parity-20261202/parity-batch-v1/app/libggml-cuda.so.0.26.0": "ef6bdbab0c66fa00f1efe7e2a2babe81fa1f06bcf00dd6c267d6bab4a2f674f4",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+        "/dev/shm/oceanus-single-slot-parity-20261202/parity-budget-v1/app/libllama-common.so.0.6.0": "5e6df3f1708f4cf91c23eb5e6e0dbf83f5f5b1ea1a179f925940930213f42a72",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+        "/dev/shm/oceanus-single-slot-parity-20261202/parity-headroom-v1/app/libllama.so.0.6.0": "2136ffa586d6b44b7a36c7b3e629612852e160a391554ae898bae30b952726db",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b"
+      },
+      "arena_mib": 2308,
+      "parallel": 3,
+      "slot": 2
+    }
+  },
+  "measurement_notes": [
+    "Every dataset/context pair must reach at least 97% of the frozen serial throughput; gains elsewhere cannot compensate for a miss.",
+    "Each execution path uses its own fitted physical maximum at context 262144, with cold A8K, B8K and C32K 512-token profiles and no reserve.",
+    "Growing-prefix trajectories use temperature 1, seed 1234, production top-k 20/top-p 0.95, and 512 outputs. Throughput uses common output positions 32..480.",
+    "The nominal 256K prompt is shortened to 261616 tokens for 512 outputs plus speculative headroom.",
+    "No added warmups, timing retries or reference slowdowns. All failed and intermediate candidate results remain in the local audit directory."
+  ],
+  "qualification_limit": "An earlier unmanaged group-owned-neural-only restore profile failed identically on the pre- and post-continuation control builds. Its original assertion was retained and that profile remains unqualified; the final managed production controls pass. This report qualifies the stated configuration and measured trajectories, not every model or batch geometry."
+}

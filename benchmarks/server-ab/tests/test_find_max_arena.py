@@ -48,7 +48,110 @@ class ArenaFinderTests(unittest.TestCase):
                 if body and len(body)<4096:self.assertIn(body.decode(),text)
 
     def args(self, *extra):
-        return FINDER.arguments(["--model", "model.gguf", "--context-size", "8192", *extra])
+        return FINDER.arguments(["--model", "model.gguf", "--context-size", "8192", "--arena-reserve-mib", "0", *extra])
+
+    def test_default_reserve_is_applied_after_search_and_selected_size_is_probed(self):
+        args = FINDER.arguments(["--model", "model.gguf"])
+        self.assertEqual(args.arena_reserve_mib, 16)
+        observed = []
+
+        def probe(config, candidate):
+            observed.append(candidate)
+            return {"arena_mib": candidate, "fits": candidate <= 2308, "timings": {"predicted_n": 256}}
+
+        def search(initial, checked):
+            self.assertTrue(checked(2308))
+            self.assertFalse(checked(2309))
+            return 2308
+
+        with tempfile.TemporaryDirectory() as directory:
+            args.output = Path(directory)
+            with patch.object(FINDER, "probe", side_effect=probe), \
+                    patch.object(FINDER.SWEEP, "find_max_arena_mib", side_effect=search):
+                report = FINDER.fit(args)
+            self.assertEqual(observed, [2308, 2309, 2292])
+            self.assertEqual(report["maximum_arena_mib"], 2308)
+            self.assertEqual(report["next_mib_rejected"], 2309)
+            self.assertEqual(report["arena_mib"], 2292)
+            self.assertEqual(report["reserve_mib"], 16)
+            self.assertTrue(report["runtime_probe_validated"])
+            self.assertEqual(report["command"][report["command"].index("--shared-device-memory-mib") + 1], "2292")
+            self.assertEqual(shlex.split((args.output / "command.txt").read_text()), report["command"])
+            self.assertIn("'2292'", (args.output / "command.ps1").read_text(encoding="utf-8-sig"))
+            self.assertEqual(json.loads((args.output / "result.json").read_text())["maximum_arena_mib"], 2308)
+
+    def test_reserve_must_leave_a_positive_qualified_arena(self):
+        with self.assertRaises(SystemExit):
+            self.args("--arena-reserve-mib", "-1")
+        for maximum in (16, 32):
+            with self.subTest(maximum=maximum), tempfile.TemporaryDirectory() as directory:
+                args = self.args("--arena-reserve-mib", "16")
+                args.output = Path(directory)
+
+                def search(initial, checked):
+                    self.assertTrue(checked(maximum))
+                    return maximum
+
+                def probe(config, candidate):
+                    return {"arena_mib": candidate, "fits": candidate == maximum}
+
+                with patch.object(FINDER, "probe", side_effect=probe), \
+                        patch.object(FINDER.SWEEP, "find_max_arena_mib", side_effect=search), \
+                        self.assertRaisesRegex(ValueError if maximum == 16 else RuntimeError, "reserve"):
+                    FINDER.fit(args)
+                self.assertFalse((args.output / "result.json").exists())
+
+    def test_full_refit_applies_the_reserve_once_to_the_new_maximum(self):
+        args = self.args("--arena-reserve-mib", "16", "--probe-mode", "preflight", "--validate-selected")
+        observed = []
+
+        def probe(config, candidate):
+            observed.append((config.probe_mode, candidate))
+            fits = candidate <= (1024 if config.probe_mode == "preflight" else 1000)
+            return {"arena_mib": candidate, "fits": fits, "limiting_factor": "runtime_capacity",
+                    "timings": {"predicted_n": 256}}
+
+        def search(initial, checked, **kwargs):
+            maximum = 1000 if kwargs else 1024
+            if kwargs:
+                self.assertEqual(kwargs["upper_limit"], 1007)
+            self.assertTrue(checked(maximum))
+            self.assertFalse(checked(maximum + 1))
+            return maximum
+
+        with tempfile.TemporaryDirectory() as directory:
+            args.output = Path(directory)
+            with patch.object(FINDER, "probe", side_effect=probe), \
+                    patch.object(FINDER.SWEEP, "find_max_arena_mib", side_effect=search):
+                report = FINDER.fit(args)
+            self.assertEqual(report["maximum_arena_mib"], 1000)
+            self.assertEqual(report["arena_mib"], 984)
+            self.assertEqual(report["reserve_mib"], 16)
+            self.assertEqual(report["next_mib_rejected"], 1001)
+            self.assertIn(("full", 1008), observed)
+            self.assertIn(("full", 984), observed)
+            self.assertTrue(report["full_workload_validated"])
+
+    def test_vision_capacity_uses_the_reserved_arena_plan(self):
+        args = self.args("--arena-reserve-mib", "16", "--mmproj", "vision.gguf", "--probe-mode", "preflight")
+
+        def probe(config, candidate):
+            return {"arena_mib": candidate, "fits": True, "vision_plan": {"min_image_tokens": 64, "arena": candidate}}
+
+        def search(initial, checked):
+            self.assertTrue(checked(2308))
+            return 2308
+
+        with tempfile.TemporaryDirectory() as directory:
+            args.output = Path(directory)
+            with patch.object(FINDER, "probe_with_vision", side_effect=probe), \
+                    patch.object(FINDER.SWEEP, "find_max_arena_mib", side_effect=search), \
+                    patch.object(FINDER, "vision_capacity", return_value={"all_ratios_validated": True,
+                                 "common_image_max_tokens": 256}) as capacity:
+                report = FINDER.fit(args, report_vision=True)
+            self.assertEqual(capacity.call_args.args[1], 2292)
+            self.assertEqual(capacity.call_args.args[2]["arena"], 2292)
+            self.assertEqual(report["arena_mib"], 2292)
 
     def test_rollback_location_is_preserved_by_search_validation_and_launch_report(self):
         for ram in (False, True):

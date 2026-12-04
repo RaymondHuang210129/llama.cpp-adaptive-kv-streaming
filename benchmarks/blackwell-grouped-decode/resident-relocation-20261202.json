@@ -1,0 +1,1854 @@
+{
+  "title": "Preserve resident KV during adaptive arena repartition",
+  "date": "2026-12-02",
+  "base_commit": "7aa89172f",
+  "source_status": "Uncommitted implementation after the recorded base commit.",
+  "source_sha256": {
+    "src/llama-context.cpp": "9f1a175f5c02d1847b40082785aad60bfa8b590bcda28fab1db73eadabe8037f",
+    "src/llama-kv-stream-content.cpp": "91067c955012eaaa12533f263c0a0629aacb8b76bc607a2166134e4ac463f337",
+    "src/llama-kv-stream-content.h": "2f757d23f7ac55c376fdb6bb0109f68d7f9d3a9071e2fe834158d178cd9d6c1d",
+    "src/llama-kv-stream-aggregate.cpp": "adb8ae242fa14d4e7f86067c811b3227de9145dbe6dca94c138c7bf8d9fd1a20",
+    "src/llama-kv-stream-aggregate.h": "7a177bbfe43ff599424970e78695294a7c0bb9b00192dc8d8509dce4a78fd412",
+    "src/llama-kv-stream-resident.cpp": "002cd3c0d12848d74ad775c1073ba21e7823a746c65b5d859c16a64090a1372b",
+    "src/llama-kv-stream-resident.h": "19785daf94c8207e71cc93907c3ef024b5188e029f53a3027e4690d99c876099",
+    "tests/test-kv-stream-content.cpp": "9289dd0467c8ee5a0016638a0aa4d65adffb7040ac2ab2409a35fdf58f0c9088",
+    "tests/test-kv-stream-aggregate.cpp": "6f7aa0bd8545dfc05890a9e94db7963bdbf05f83d70d110ec2b10532c721fc82",
+    "tests/test-kv-stream-vector-spans.cpp": "783743757398c0a388e86a24441ccf7e1a5cc9c6fcc11b201df533d5570279a9"
+  },
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "device_memory_mib": 16303,
+    "compute_capability": "12.0",
+    "sm_count": 70,
+    "driver": "610.57.04",
+    "platform": "Linux-6.14.0-29-generic-x86_64-with-glibc2.39"
+  },
+  "models": {
+    "target": {
+      "sha256": "40fac4050e940397dbf13087afd50f4734a11805bf9d65ef8ddd7483470e6199",
+      "bytes": 14252845984
+    },
+    "dflash": {
+      "sha256": "0c1a01efa952a752b8bf139e8beb934d07278422eefc2e0ba968a75ee8bed528",
+      "bytes": 561241824
+    }
+  },
+  "build": {
+    "baseline_app": "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app",
+    "changed_cpu_objects": {
+      "src/CMakeFiles/llama.dir/llama-context.cpp.o": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/llama-context.cpp.o",
+      "src/CMakeFiles/llama.dir/llama-kv-stream-content.cpp.o": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/llama-kv-stream-content.cpp.o",
+      "src/CMakeFiles/llama.dir/llama-kv-stream-aggregate.cpp.o": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/llama-kv-stream-aggregate.cpp.o",
+      "src/CMakeFiles/llama.dir/llama-kv-stream-resident.cpp.o": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/llama-kv-stream-resident.cpp.o",
+      "src/CMakeFiles/llama.dir/llama-kv-stream-writer.cpp.o": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/llama-kv-stream-writer.cpp.o",
+      "src/CMakeFiles/llama.dir/llama-kv-stream-logical-cache.cpp.o": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/llama-kv-stream-logical-cache.cpp.o"
+    },
+    "source_sha256": {
+      "llama-context.cpp": "9f1a175f5c02d1847b40082785aad60bfa8b590bcda28fab1db73eadabe8037f",
+      "llama-kv-stream-content.cpp": "91067c955012eaaa12533f263c0a0629aacb8b76bc607a2166134e4ac463f337",
+      "llama-kv-stream-aggregate.cpp": "adb8ae242fa14d4e7f86067c811b3227de9145dbe6dca94c138c7bf8d9fd1a20",
+      "llama-kv-stream-resident.cpp": "002cd3c0d12848d74ad775c1073ba21e7823a746c65b5d859c16a64090a1372b",
+      "llama-kv-stream-writer.cpp": "f0bb193e2aa3ed1d543911ed3aab5e31ac481d72056e76300df06c49096068dc",
+      "llama-kv-stream-logical-cache.cpp": "0b94200da3e0d1e3d6235ef577bbdbb804f6a8ad645fcb1445677ee8764c8387"
+    },
+    "library_sha256": "1312fd1230045e96bedd952c91889da3437f515b1f7817d8a34dae591b47d850"
+  },
+  "primary_protocol": {
+    "server_revision": "7aa89172f baseline; uncommitted V6 resident relocation candidate",
+    "arena_mib": 2314,
+    "configured_slots": 3,
+    "combined_context": 262144,
+    "temperature": 1,
+    "outputs": 512,
+    "cache_k": "q8_0",
+    "cache_v": "q4_0",
+    "draft": "DFlash7",
+    "rollback": "compact",
+    "vision_projector_loaded": true,
+    "setup": "Three simultaneous 32K SWE A/B/C requests, 16 greedy outputs each; unscored structural setup. Then retain C in slot2 and extend to128K and160K, replacing the previous assistant boundary and outputs through longest-prefix reuse."
+  },
+  "control_protocol": {
+    "arena_mib": 2314,
+    "context": 262144,
+    "kv": "Q8V4",
+    "draft": "DFlash7",
+    "rollback": "compact",
+    "projector_loaded": true,
+    "sampler_seed": 1234,
+    "sampler": "Greedy controls; temperature1 for cached128K/160K. No top-k1 override.",
+    "protocol": "One persistent3-slot server per application: singleC8K, AB8K, ABC32K, cachedC128K512outputs, cachedC160K2048outputs. Then a separate true--parallel1 C32K control. No added warmups or reverse order.",
+    "true_single_arena_mib": 2302,
+    "true_single_fitting_scope": "Physical preflight fit at262144 context with loaded projector and32outputs; scored C32K/512output text run fully validates this control. No image execution claimed."
+  },
+  "runtime_identities": {
+    "baseline": {
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama.so.0.6.0": "6a06de692884cad6080d69c07cc4df73e99bda5acc5a6a8f21a94954801b65bf",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+    },
+    "candidate": {
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+      "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/libllama.so.0.6.0": "1312fd1230045e96bedd952c91889da3437f515b1f7817d8a34dae591b47d850",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+      "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+    }
+  },
+  "results": [
+    {
+      "suite": "original-reproduction",
+      "workload": "cached-131072",
+      "configured_slots": 3,
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 131072,
+      "outputs_per_slot": 512,
+      "temperature": 1,
+      "arena_mib": 2314,
+      "before_tokens_per_second": 102.385708615743,
+      "after_tokens_per_second": 101.98183670556496,
+      "change_percent": -0.39446121498634135,
+      "exact_output_tokens": 512
+    },
+    {
+      "suite": "original-reproduction",
+      "workload": "cached-163840",
+      "configured_slots": 3,
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 163840,
+      "outputs_per_slot": 512,
+      "temperature": 1,
+      "arena_mib": 2314,
+      "before_tokens_per_second": 40.9471463662261,
+      "after_tokens_per_second": 45.04400395523872,
+      "change_percent": 10.005233459667352,
+      "exact_output_tokens": 512
+    },
+    {
+      "suite": "controls",
+      "workload": "single8k",
+      "configured_slots": 3,
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 8192,
+      "outputs_per_slot": 512,
+      "temperature": 0,
+      "arena_mib": 2314,
+      "before_tokens_per_second": 129.43009845174603,
+      "after_tokens_per_second": 130.42393228508305,
+      "change_percent": 0.7678537258530627,
+      "exact_output_tokens": 512
+    },
+    {
+      "suite": "controls",
+      "workload": "two8k",
+      "configured_slots": 3,
+      "selected_slots": 2,
+      "aggregate_prompt_tokens": 16384,
+      "outputs_per_slot": 512,
+      "temperature": 0,
+      "arena_mib": 2314,
+      "before_tokens_per_second": 263.3222259884578,
+      "after_tokens_per_second": 264.9104744709443,
+      "change_percent": 0.6031577761901996,
+      "exact_output_tokens": 1024
+    },
+    {
+      "suite": "controls",
+      "workload": "three32k",
+      "configured_slots": 3,
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 98304,
+      "outputs_per_slot": 512,
+      "temperature": 0,
+      "arena_mib": 2314,
+      "before_tokens_per_second": 205.1595951395376,
+      "after_tokens_per_second": 205.11631832727244,
+      "change_percent": -0.021094218009021226,
+      "exact_output_tokens": 1536
+    },
+    {
+      "suite": "controls",
+      "workload": "cached128k",
+      "configured_slots": 3,
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 131072,
+      "outputs_per_slot": 512,
+      "temperature": 1,
+      "arena_mib": 2314,
+      "before_tokens_per_second": 91.74684851028947,
+      "after_tokens_per_second": 92.24181360270896,
+      "change_percent": 0.5394900211356912,
+      "exact_output_tokens": 512
+    },
+    {
+      "suite": "controls",
+      "workload": "cached160k-long",
+      "configured_slots": 3,
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 163840,
+      "outputs_per_slot": 2048,
+      "temperature": 1,
+      "arena_mib": 2314,
+      "before_tokens_per_second": 69.89508327657626,
+      "after_tokens_per_second": 70.47399713858505,
+      "change_percent": 0.8282612093300168,
+      "exact_output_tokens": 2048
+    },
+    {
+      "suite": "controls",
+      "workload": "true-single32k",
+      "configured_slots": 1,
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 32768,
+      "outputs_per_slot": 512,
+      "temperature": 0,
+      "arena_mib": 2302,
+      "before_tokens_per_second": 139.47412896876833,
+      "after_tokens_per_second": 139.1820145976829,
+      "change_percent": -0.2094398246077933,
+      "exact_output_tokens": 512
+    }
+  ],
+  "exact_candidate_tokens": 7216,
+  "exact_tokens_scope": "1024 measured original-reproduction tokens plus48 structural setup tokens;6144 measured control tokens. All per-request draft proposal and acceptance counts match.",
+  "primary_raw_state": {
+    "runtime": {
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama.so.0.6.0": "6a06de692884cad6080d69c07cc4df73e99bda5acc5a6a8f21a94954801b65bf",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+      "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+    },
+    "settings": {
+      "server_revision": "7aa89172f baseline; uncommitted V6 resident relocation candidate",
+      "arena_mib": 2314,
+      "configured_slots": 3,
+      "combined_context": 262144,
+      "temperature": 1,
+      "outputs": 512,
+      "cache_k": "q8_0",
+      "cache_v": "q4_0",
+      "draft": "DFlash7",
+      "rollback": "compact",
+      "vision_projector_loaded": true,
+      "setup": "Three simultaneous 32K SWE A/B/C requests, 16 greedy outputs each; unscored structural setup. Then retain C in slot2 and extend to128K and160K, replacing the previous assistant boundary and outputs through longest-prefix reuse."
+    },
+    "results": [
+      {
+        "application": "baseline",
+        "history": 131072,
+        "window": {
+          "start": 946380.81429875,
+          "end": 946385.189909429,
+          "seconds": 4.3756106790388,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 102.385708615743
+        },
+        "decode_tps": 102.385708615743,
+        "timings": {
+          "cache_n": 32682,
+          "prompt_n": 98390,
+          "prompt_ms": 229754.66,
+          "prompt_per_token_ms": 2.335142392519565,
+          "prompt_per_second": 428.23940981218834,
+          "predicted_n": 512,
+          "predicted_ms": 5686.337,
+          "predicted_per_token_ms": 11.127861056751469,
+          "predicted_per_second": 89.8645296611861,
+          "draft_n": 606,
+          "draft_n_accepted": 424
+        },
+        "exact_tokens": null,
+        "last_provider_counters": null
+      },
+      {
+        "application": "baseline",
+        "history": 163840,
+        "window": {
+          "start": 946490.430375306,
+          "end": 946501.371308674,
+          "seconds": 10.94093336793594,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 40.9471463662261
+        },
+        "decode_tps": 40.9471463662261,
+        "timings": {
+          "cache_n": 130816,
+          "prompt_n": 33024,
+          "prompt_ms": 102810.128,
+          "prompt_per_token_ms": 3.113194282945736,
+          "prompt_per_second": 321.2134897838081,
+          "predicted_n": 512,
+          "predicted_ms": 13398.915,
+          "predicted_per_token_ms": 26.220968688845403,
+          "predicted_per_second": 38.13741635050301,
+          "draft_n": 973,
+          "draft_n_accepted": 372
+        },
+        "exact_tokens": null,
+        "last_provider_counters": null
+      },
+      {
+        "application": "candidate",
+        "history": 131072,
+        "window": {
+          "start": 946889.051779841,
+          "end": 946893.444718961,
+          "seconds": 4.392939120065421,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 101.98183670556496
+        },
+        "decode_tps": 101.98183670556496,
+        "timings": {
+          "cache_n": 32682,
+          "prompt_n": 98390,
+          "prompt_ms": 229839.933,
+          "prompt_per_token_ms": 2.3360090761256225,
+          "prompt_per_second": 428.0805285476654,
+          "predicted_n": 512,
+          "predicted_ms": 5621.175,
+          "predicted_per_token_ms": 11.000342465753425,
+          "predicted_per_second": 90.9062607017216,
+          "draft_n": 606,
+          "draft_n_accepted": 424
+        },
+        "exact_tokens": 512,
+        "last_provider_counters": null
+      },
+      {
+        "application": "candidate",
+        "history": 163840,
+        "window": {
+          "start": 946998.615264315,
+          "end": 947008.561094185,
+          "seconds": 9.945829869946465,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 45.04400395523872
+        },
+        "decode_tps": 45.04400395523872,
+        "timings": {
+          "cache_n": 130816,
+          "prompt_n": 33024,
+          "prompt_ms": 102864.992,
+          "prompt_per_token_ms": 3.114855620155039,
+          "prompt_per_second": 321.04216758214494,
+          "predicted_n": 512,
+          "predicted_ms": 12250.682,
+          "predicted_per_token_ms": 23.973937377690802,
+          "predicted_per_second": 41.71196346456466,
+          "draft_n": 973,
+          "draft_n_accepted": 372
+        },
+        "exact_tokens": 512,
+        "last_provider_counters": null
+      }
+    ],
+    "passed": true,
+    "runtimes": {
+      "baseline": {
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama.so.0.6.0": "6a06de692884cad6080d69c07cc4df73e99bda5acc5a6a8f21a94954801b65bf",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+      },
+      "candidate": {
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+        "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/libllama.so.0.6.0": "1312fd1230045e96bedd952c91889da3437f515b1f7817d8a34dae591b47d850",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+        "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+      }
+    }
+  },
+  "control_raw_state": {
+    "settings": {
+      "arena_mib": 2314,
+      "context": 262144,
+      "kv": "Q8V4",
+      "draft": "DFlash7",
+      "rollback": "compact",
+      "projector_loaded": true,
+      "sampler_seed": 1234,
+      "sampler": "Greedy controls; temperature1 for cached128K/160K. No top-k1 override.",
+      "protocol": "One persistent3-slot server per application: singleC8K, AB8K, ABC32K, cachedC128K512outputs, cachedC160K2048outputs. Then a separate true--parallel1 C32K control. No added warmups or reverse order.",
+      "true_single_arena_mib": 2302,
+      "true_single_fitting_scope": "Physical preflight fit at262144 context with loaded projector and32outputs; scored C32K/512output text run fully validates this control. No image execution claimed."
+    },
+    "runtimes": {
+      "baseline": {
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama.so.0.6.0": "6a06de692884cad6080d69c07cc4df73e99bda5acc5a6a8f21a94954801b65bf",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+      },
+      "candidate": {
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-base.so.0.26.0": "dca814c5808ac7b64bbac9acac2f496a0d63f00a2de9252d351f4f4edf62bae8",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cpu.so.0.26.0": "866f0d18651fde42d1ef2c04adde87d0a81b7334900b908228d1ad6c583ce3d1",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml-cuda.so.0.26.0": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libggml.so.0.26.0": "397a4f68697f7cad0bbced9efcef92c33b1a61faadff1b18b286d3a471c3dfa7",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-common.so.0.6.0": "3926e95987a615b9fb9754f9cacfae62f8e731c4bc7c53669130f3f7083bdeba",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libllama-server-impl.so": "6de4ef71d0a7a5ecf76d56e56605af3921c5fa6f7a6470a577e2e1ad328b03f5",
+        "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/libllama.so.0.6.0": "1312fd1230045e96bedd952c91889da3437f515b1f7817d8a34dae591b47d850",
+        "/home/raymond/LLM/cuda-page-quants-20261201/candidate-v7/app/libmtmd.so.0.6.0": "4d92a9a375963a714cd34b8a0afbffd6ed151b9c6b953ce8890ea07b0115884b",
+        "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/app/llama-server": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8"
+      }
+    },
+    "results": [
+      {
+        "application": "baseline",
+        "label": "single8k",
+        "configured_slots": 3,
+        "selected_slots": 1,
+        "histories": [
+          8192
+        ],
+        "outputs": 512,
+        "temperature": 0,
+        "decode_tps": 129.43009845174603,
+        "window": {
+          "start": 943871.225021141,
+          "end": 943874.686348957,
+          "seconds": 3.461327816010453,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 129.43009845174603
+        },
+        "timings": [
+          {
+            "cache_n": 0,
+            "prompt_n": 8192,
+            "prompt_ms": 5994.925,
+            "prompt_per_token_ms": 0.7318023681640625,
+            "prompt_per_second": 1366.4891554106182,
+            "predicted_n": 512,
+            "predicted_ms": 4348.893,
+            "predicted_per_token_ms": 8.510553816046967,
+            "predicted_per_second": 117.50116638877985,
+            "draft_n": 669,
+            "draft_n_accepted": 415
+          }
+        ],
+        "exact_tokens": null
+      },
+      {
+        "application": "baseline",
+        "label": "two8k",
+        "configured_slots": 3,
+        "selected_slots": 2,
+        "histories": [
+          8192,
+          8192
+        ],
+        "outputs": 512,
+        "temperature": 0,
+        "decode_tps": 263.3222259884578,
+        "window": {
+          "start": 943893.651121841,
+          "end": 943896.928475269,
+          "seconds": 3.2773534279549494,
+          "tokens": [
+            431,
+            432
+          ],
+          "slots": 2,
+          "tokens_per_second": 263.3222259884578
+        },
+        "timings": [
+          {
+            "cache_n": 0,
+            "prompt_n": 8192,
+            "prompt_ms": 15964.87,
+            "prompt_per_token_ms": 1.948836669921875,
+            "prompt_per_second": 513.1266336650408,
+            "predicted_n": 512,
+            "predicted_ms": 6010.252,
+            "predicted_per_token_ms": 11.761745596868886,
+            "predicted_per_second": 85.02139344573239,
+            "draft_n": 572,
+            "draft_n_accepted": 429
+          },
+          {
+            "cache_n": 0,
+            "prompt_n": 8192,
+            "prompt_ms": 15965.352,
+            "prompt_per_token_ms": 1.9488955078125,
+            "prompt_per_second": 513.1111421783872,
+            "predicted_n": 512,
+            "predicted_ms": 5617.31,
+            "predicted_per_token_ms": 10.992778864970646,
+            "predicted_per_second": 90.96880891387514,
+            "draft_n": 553,
+            "draft_n_accepted": 431
+          }
+        ],
+        "exact_tokens": null
+      },
+      {
+        "application": "baseline",
+        "label": "three32k",
+        "configured_slots": 3,
+        "selected_slots": 3,
+        "histories": [
+          32768,
+          32768,
+          32768
+        ],
+        "outputs": 512,
+        "temperature": 0,
+        "decode_tps": 205.1595951395376,
+        "window": {
+          "start": 944033.025519125,
+          "end": 944038.738144943,
+          "seconds": 5.712625817977823,
+          "tokens": [
+            400,
+            401,
+            371
+          ],
+          "slots": 3,
+          "tokens_per_second": 205.1595951395376
+        },
+        "timings": [
+          {
+            "cache_n": 8064,
+            "prompt_n": 24704,
+            "prompt_ms": 131236.325,
+            "prompt_per_token_ms": 5.312351238665803,
+            "prompt_per_second": 188.24056525508465,
+            "predicted_n": 512,
+            "predicted_ms": 11915.089,
+            "predicted_per_token_ms": 23.31719960861057,
+            "predicted_per_second": 42.88679673311714,
+            "draft_n": 652,
+            "draft_n_accepted": 417
+          },
+          {
+            "cache_n": 8064,
+            "prompt_n": 24704,
+            "prompt_ms": 131233.059,
+            "prompt_per_token_ms": 5.312219033354922,
+            "prompt_per_second": 188.2452500021355,
+            "predicted_n": 512,
+            "predicted_ms": 9712.108,
+            "predicted_per_token_ms": 19.006082191780823,
+            "predicted_per_second": 52.61473616232439,
+            "draft_n": 618,
+            "draft_n_accepted": 422
+          },
+          {
+            "cache_n": 7936,
+            "prompt_n": 24832,
+            "prompt_ms": 132554.935,
+            "prompt_per_token_ms": 5.338069225193299,
+            "prompt_per_second": 187.33365151587907,
+            "predicted_n": 512,
+            "predicted_ms": 11419.931,
+            "predicted_per_token_ms": 22.34820156555773,
+            "predicted_per_second": 44.74632990339433,
+            "draft_n": 727,
+            "draft_n_accepted": 407
+          }
+        ],
+        "exact_tokens": null
+      },
+      {
+        "application": "baseline",
+        "label": "cached128k",
+        "configured_slots": 3,
+        "selected_slots": 1,
+        "histories": [
+          131072
+        ],
+        "outputs": 512,
+        "temperature": 1,
+        "decode_tps": 91.74684851028947,
+        "window": {
+          "start": 944262.971609311,
+          "end": 944267.854610823,
+          "seconds": 4.8830015120329335,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 91.74684851028947
+        },
+        "timings": [
+          {
+            "cache_n": 7936,
+            "prompt_n": 123136,
+            "prompt_ms": 219537.122,
+            "prompt_per_token_ms": 1.7828833322505198,
+            "prompt_per_second": 560.8891966799127,
+            "predicted_n": 512,
+            "predicted_ms": 6226.646,
+            "predicted_per_token_ms": 12.185217221135028,
+            "predicted_per_second": 82.06665354028478,
+            "draft_n": 627,
+            "draft_n_accepted": 421
+          }
+        ],
+        "exact_tokens": null
+      },
+      {
+        "application": "baseline",
+        "label": "cached160k-long",
+        "configured_slots": 3,
+        "selected_slots": 1,
+        "histories": [
+          163840
+        ],
+        "outputs": 2048,
+        "temperature": 1,
+        "decode_tps": 69.89508327657626,
+        "window": {
+          "start": 944373.688803651,
+          "end": 944402.074205127,
+          "seconds": 28.385401475941762,
+          "tokens": [
+            1984
+          ],
+          "slots": 1,
+          "tokens_per_second": 69.89508327657626
+        },
+        "timings": [
+          {
+            "cache_n": 130816,
+            "prompt_n": 33024,
+            "prompt_ms": 103541.662,
+            "prompt_per_token_ms": 3.1353458696705427,
+            "prompt_per_second": 318.94407876126235,
+            "predicted_n": 2048,
+            "predicted_ms": 30530.274,
+            "predicted_per_token_ms": 14.914642892037127,
+            "predicted_per_second": 67.0482027118394,
+            "draft_n": 2513,
+            "draft_n_accepted": 1688
+          }
+        ],
+        "exact_tokens": null,
+        "first512_window": {
+          "start": 944373.688803651,
+          "end": 944383.584524517,
+          "seconds": 9.895720865926705,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 45.27209347047868
+        }
+      },
+      {
+        "application": "candidate",
+        "label": "single8k",
+        "configured_slots": 3,
+        "selected_slots": 1,
+        "histories": [
+          8192
+        ],
+        "outputs": 512,
+        "temperature": 0,
+        "decode_tps": 130.42393228508305,
+        "window": {
+          "start": 944490.049420329,
+          "end": 944493.484372735,
+          "seconds": 3.434952405979857,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 130.42393228508305
+        },
+        "timings": [
+          {
+            "cache_n": 0,
+            "prompt_n": 8192,
+            "prompt_ms": 5955.152,
+            "prompt_per_token_ms": 0.726947265625,
+            "prompt_per_second": 1375.6156014153794,
+            "predicted_n": 512,
+            "predicted_ms": 4318.761,
+            "predicted_per_token_ms": 8.451587084148729,
+            "predicted_per_second": 118.32097214918815,
+            "draft_n": 669,
+            "draft_n_accepted": 415
+          }
+        ],
+        "exact_tokens": 512
+      },
+      {
+        "application": "candidate",
+        "label": "two8k",
+        "configured_slots": 3,
+        "selected_slots": 2,
+        "histories": [
+          8192,
+          8192
+        ],
+        "outputs": 512,
+        "temperature": 0,
+        "decode_tps": 264.9104744709443,
+        "window": {
+          "start": 944512.341145599,
+          "end": 944515.59884993,
+          "seconds": 3.2577043309574947,
+          "tokens": [
+            431,
+            432
+          ],
+          "slots": 2,
+          "tokens_per_second": 264.9104744709443
+        },
+        "timings": [
+          {
+            "cache_n": 0,
+            "prompt_n": 8192,
+            "prompt_ms": 15823.335,
+            "prompt_per_token_ms": 1.9315594482421874,
+            "prompt_per_second": 517.71639796541,
+            "predicted_n": 512,
+            "predicted_ms": 6018.735,
+            "predicted_per_token_ms": 11.778346379647749,
+            "predicted_per_second": 84.90156154075565,
+            "draft_n": 572,
+            "draft_n_accepted": 429
+          },
+          {
+            "cache_n": 0,
+            "prompt_n": 8192,
+            "prompt_ms": 15823.83,
+            "prompt_per_token_ms": 1.931619873046875,
+            "prompt_per_second": 517.7002027954042,
+            "predicted_n": 512,
+            "predicted_ms": 5631.558,
+            "predicted_per_token_ms": 11.0206614481409,
+            "predicted_per_second": 90.73865527088596,
+            "draft_n": 553,
+            "draft_n_accepted": 431
+          }
+        ],
+        "exact_tokens": 1024
+      },
+      {
+        "application": "candidate",
+        "label": "three32k",
+        "configured_slots": 3,
+        "selected_slots": 3,
+        "histories": [
+          32768,
+          32768,
+          32768
+        ],
+        "outputs": 512,
+        "temperature": 0,
+        "decode_tps": 205.11631832727244,
+        "window": {
+          "start": 944651.704939343,
+          "end": 944657.418770449,
+          "seconds": 5.713831105967984,
+          "tokens": [
+            400,
+            401,
+            371
+          ],
+          "slots": 3,
+          "tokens_per_second": 205.11631832727244
+        },
+        "timings": [
+          {
+            "cache_n": 8064,
+            "prompt_n": 24704,
+            "prompt_ms": 131263.788,
+            "prompt_per_token_ms": 5.313462920984456,
+            "prompt_per_second": 188.20118157796878,
+            "predicted_n": 512,
+            "predicted_ms": 11957.431,
+            "predicted_per_token_ms": 23.400060665362037,
+            "predicted_per_second": 42.734931943157356,
+            "draft_n": 652,
+            "draft_n_accepted": 417
+          },
+          {
+            "cache_n": 8064,
+            "prompt_n": 24704,
+            "prompt_ms": 131260.626,
+            "prompt_per_token_ms": 5.313334925518134,
+            "prompt_per_second": 188.20571524624606,
+            "predicted_n": 512,
+            "predicted_ms": 9709.208,
+            "predicted_per_token_ms": 19.000407045009787,
+            "predicted_per_second": 52.63045142302029,
+            "draft_n": 618,
+            "draft_n_accepted": 422
+          },
+          {
+            "cache_n": 7936,
+            "prompt_n": 24832,
+            "prompt_ms": 132587.59,
+            "prompt_per_token_ms": 5.339384262242268,
+            "prompt_per_second": 187.28751310737303,
+            "predicted_n": 512,
+            "predicted_ms": 11461.117,
+            "predicted_per_token_ms": 22.428800391389434,
+            "predicted_per_second": 44.58553210825786,
+            "draft_n": 727,
+            "draft_n_accepted": 407
+          }
+        ],
+        "exact_tokens": 1536
+      },
+      {
+        "application": "candidate",
+        "label": "cached128k",
+        "configured_slots": 3,
+        "selected_slots": 1,
+        "histories": [
+          131072
+        ],
+        "outputs": 512,
+        "temperature": 1,
+        "decode_tps": 92.24181360270896,
+        "window": {
+          "start": 944881.577188454,
+          "end": 944886.433988017,
+          "seconds": 4.856799563043751,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 92.24181360270896
+        },
+        "timings": [
+          {
+            "cache_n": 7936,
+            "prompt_n": 123136,
+            "prompt_ms": 219427.924,
+            "prompt_per_token_ms": 1.7819965241683993,
+            "prompt_per_second": 561.1683224054929,
+            "predicted_n": 512,
+            "predicted_ms": 6186.345,
+            "predicted_per_token_ms": 12.106350293542075,
+            "predicted_per_second": 82.60127749099024,
+            "draft_n": 627,
+            "draft_n_accepted": 421
+          }
+        ],
+        "exact_tokens": 512
+      },
+      {
+        "application": "candidate",
+        "label": "cached160k-long",
+        "configured_slots": 3,
+        "selected_slots": 1,
+        "histories": [
+          163840
+        ],
+        "outputs": 2048,
+        "temperature": 1,
+        "decode_tps": 70.47399713858505,
+        "window": {
+          "start": 944992.110308571,
+          "end": 945020.262536067,
+          "seconds": 28.15222749602981,
+          "tokens": [
+            1984
+          ],
+          "slots": 1,
+          "tokens_per_second": 70.47399713858505
+        },
+        "timings": [
+          {
+            "cache_n": 130816,
+            "prompt_n": 33024,
+            "prompt_ms": 103424.902,
+            "prompt_per_token_ms": 3.131810259205426,
+            "prompt_per_second": 319.3041459202929,
+            "predicted_n": 2048,
+            "predicted_ms": 30261.486,
+            "predicted_per_token_ms": 14.78333463605276,
+            "predicted_per_second": 67.64373699295533,
+            "draft_n": 2513,
+            "draft_n_accepted": 1688
+          }
+        ],
+        "exact_tokens": 2048,
+        "first512_window": {
+          "start": 944992.110308571,
+          "end": 945001.97364049,
+          "seconds": 9.863331918953918,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 45.42075676669653
+        }
+      },
+      {
+        "application": "baseline",
+        "label": "true-single32k",
+        "configured_slots": 1,
+        "selected_slots": 1,
+        "histories": [
+          32768
+        ],
+        "outputs": 512,
+        "temperature": 0,
+        "decode_tps": 139.47412896876833,
+        "window": {
+          "start": 945132.001977724,
+          "end": 945135.214042953,
+          "seconds": 3.2120652289595455,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 139.47412896876833
+        },
+        "timings": [
+          {
+            "cache_n": 0,
+            "prompt_n": 32768,
+            "prompt_ms": 22567.506,
+            "prompt_per_token_ms": 0.6887056274414063,
+            "prompt_per_second": 1451.999170843247,
+            "predicted_n": 512,
+            "predicted_ms": 3944.973,
+            "predicted_per_token_ms": 7.720103718199608,
+            "predicted_per_second": 129.53193849488957,
+            "draft_n": 666,
+            "draft_n_accepted": 415
+          }
+        ],
+        "exact_tokens": null
+      },
+      {
+        "application": "candidate",
+        "label": "true-single32k",
+        "configured_slots": 1,
+        "selected_slots": 1,
+        "histories": [
+          32768
+        ],
+        "outputs": 512,
+        "temperature": 0,
+        "decode_tps": 139.1820145976829,
+        "window": {
+          "start": 945162.989933828,
+          "end": 945166.20874052,
+          "seconds": 3.2188066920498386,
+          "tokens": [
+            448
+          ],
+          "slots": 1,
+          "tokens_per_second": 139.1820145976829
+        },
+        "timings": [
+          {
+            "cache_n": 0,
+            "prompt_n": 32768,
+            "prompt_ms": 22646.416,
+            "prompt_per_token_ms": 0.69111376953125,
+            "prompt_per_second": 1446.9397718385108,
+            "predicted_n": 512,
+            "predicted_ms": 3952.881,
+            "predicted_per_token_ms": 7.735579256360078,
+            "predicted_per_second": 129.27280128088856,
+            "draft_n": 666,
+            "draft_n_accepted": 415
+          }
+        ],
+        "exact_tokens": 512
+      }
+    ],
+    "passed": true,
+    "initialization_limit": {
+      "configured_slots": 1,
+      "arena_mib": 2314,
+      "stage": "vision projector loading",
+      "failure": "CUDA_ERROR_OUT_OF_MEMORY while initializing cuBLAS handle",
+      "evidence": "baseline/true-single/server.log",
+      "resolution": "Separate path-specific physical fit pending; completed grouped samples retained."
+    },
+    "true_single_fit_reports": {
+      "baseline": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-benchmark-v6/baseline/true-single-fit/report.json",
+      "candidate": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-benchmark-v6/candidate/true-single-fit/report.json"
+    }
+  },
+  "validation": {
+    "final_cuda_controls": {
+      "passed": true,
+      "results": [
+        {
+          "mode": "--cuda-aggregate-safety",
+          "exit": 0,
+          "log": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/final-cuda-aggregate-safety.log",
+          "counts": {
+            "tests": 2,
+            "assertions": 550,
+            "failures": 0,
+            "exceptions": 0,
+            "skipped": 0
+          }
+        },
+        {
+          "mode": "--cuda-aggregate-resident-role",
+          "exit": 0,
+          "log": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/final-cuda-aggregate-resident-role.log",
+          "counts": {
+            "tests": 1,
+            "assertions": 365,
+            "failures": 0,
+            "exceptions": 0,
+            "skipped": 0
+          }
+        },
+        {
+          "mode": "--cuda-owned-double-buffer",
+          "exit": 0,
+          "log": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/final-cuda-owned-double-buffer.log",
+          "counts": {
+            "tests": 1,
+            "assertions": 523,
+            "failures": 0,
+            "exceptions": 0,
+            "skipped": 0
+          }
+        },
+        {
+          "mode": "--cuda-page-reader",
+          "exit": 0,
+          "log": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/final-cuda-page-reader.log",
+          "counts": {
+            "tests": 1,
+            "assertions": 2088,
+            "failures": 0,
+            "exceptions": 0,
+            "skipped": 0
+          }
+        },
+        {
+          "mode": "--cuda-page-reader-single",
+          "exit": 0,
+          "log": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/final-cuda-page-reader-single.log",
+          "counts": {
+            "tests": 1,
+            "assertions": 2667,
+            "failures": 0,
+            "exceptions": 0,
+            "skipped": 0
+          }
+        },
+        {
+          "mode": "--cuda-page-reader-lifecycle",
+          "exit": 0,
+          "log": "/home/raymond/LLM/production-single-slot-audit-20261202/relocation-v6/final-cuda-page-reader-lifecycle.log",
+          "counts": {
+            "tests": 3,
+            "assertions": 3003,
+            "failures": 0,
+            "exceptions": 0,
+            "skipped": 0
+          }
+        }
+      ]
+    },
+    "red": "Frozen pre-optimization runtime fails the zero-resident-refresh contract after530 assertions; native attention comparisons pass before the cost failure.",
+    "new_cuda_fixture": "2tests,3872assertions,no failures/exceptions/skips; Q8V8,Q8V4,Q4V4 and revoked storage ownership.",
+    "memcheck": "2tests,3887assertions,ERROR SUMMARY:0errors.",
+    "cpu_sanitizers": "ASAN+UBSAN: aggregate10tests967assertions; content19tests195683assertions; no errors with leak detection."
+  },
+  "original_reproduction_burst_latency": {
+    "scope": "Client token-arrival burst intervals in positions32..480; not CUDA kernel timings. Burst count matches512 minus accepted draft tokens on both applications.",
+    "results": [
+      {
+        "application": "baseline",
+        "cycles": 116,
+        "mean_ms": 93.53993288622688,
+        "median_ms": 85.39975702296942,
+        "p95_ms": 122.88343103136867,
+        "over_110ms": 29
+      },
+      {
+        "application": "candidate",
+        "cycles": 116,
+        "mean_ms": 84.96250197038472,
+        "median_ms": 85.19508404424414,
+        "p95_ms": 90.75101395137608,
+        "over_110ms": 0
+      }
+    ]
+  },
+  "resident_migration_observer": {
+    "scope": "Unscored CPU-only observer on alternate6144-token control sequence. It logs only existing callback results and moves/host-copy metadata. Timing trains policy and is not a scored throughput sample. It establishes that certified resident prefix migration is executed; original512-output reproduction remains separate.",
+    "results": [
+      {
+        "policy": {
+          "t": "945835.479033797",
+          "active": "164096",
+          "queries": "8",
+          "layers": "16",
+          "ring": "10->426",
+          "resident": "290->264",
+          "target": "264",
+          "starved": "0",
+          "busy": "0.000000",
+          "samples": "0",
+          "misses": "0",
+          "layer_samples": "0",
+          "layer_misses": "0",
+          "hard_feedback": "0"
+        },
+        "moves": [
+          {
+            "t": "945835.479127934",
+            "moves": "0",
+            "ms": "0.001549",
+            "result": "1"
+          }
+        ],
+        "resident_large_upload_bytes_after_change": 1798930432,
+        "resident_large_upload_calls": 32
+      },
+      {
+        "policy": {
+          "t": "945842.929225589",
+          "active": "164352",
+          "queries": "8",
+          "layers": "16",
+          "ring": "426->426",
+          "resident": "264->264",
+          "target": "264",
+          "starved": "0",
+          "busy": "0.807540",
+          "samples": "9701",
+          "misses": "0",
+          "layer_samples": "1246",
+          "layer_misses": "8",
+          "hard_feedback": "1"
+        },
+        "moves": [
+          {
+            "t": "945842.933520146",
+            "moves": "28",
+            "ms": "4.186240",
+            "result": "1"
+          }
+        ],
+        "resident_large_upload_bytes_after_change": 0,
+        "resident_large_upload_calls": 0
+      },
+      {
+        "policy": {
+          "t": "945847.050204588",
+          "active": "164608",
+          "queries": "8",
+          "layers": "16",
+          "ring": "426->426",
+          "resident": "264->264",
+          "target": "264",
+          "starved": "0",
+          "busy": "0.791488",
+          "samples": "5341",
+          "misses": "0",
+          "layer_samples": "686",
+          "layer_misses": "6",
+          "hard_feedback": "1"
+        },
+        "moves": [
+          {
+            "t": "945847.054209839",
+            "moves": "26",
+            "ms": "3.905735",
+            "result": "1"
+          }
+        ],
+        "resident_large_upload_bytes_after_change": 0,
+        "resident_large_upload_calls": 0
+      },
+      {
+        "policy": {
+          "t": "945850.743438313",
+          "active": "164864",
+          "queries": "8",
+          "layers": "16",
+          "ring": "426->426",
+          "resident": "264->264",
+          "target": "264",
+          "starved": "1",
+          "busy": "0.819950",
+          "samples": "4664",
+          "misses": "0",
+          "layer_samples": "616",
+          "layer_misses": "4",
+          "hard_feedback": "1"
+        },
+        "moves": [
+          {
+            "t": "945850.747156653",
+            "moves": "24",
+            "ms": "3.627465",
+            "result": "1"
+          }
+        ],
+        "resident_large_upload_bytes_after_change": 0,
+        "resident_large_upload_calls": 0
+      },
+      {
+        "policy": {
+          "t": "945854.288784016",
+          "active": "165120",
+          "queries": "8",
+          "layers": "16",
+          "ring": "426->426",
+          "resident": "264->264",
+          "target": "264",
+          "starved": "0",
+          "busy": "0.810104",
+          "samples": "4196",
+          "misses": "0",
+          "layer_samples": "588",
+          "layer_misses": "5",
+          "hard_feedback": "1"
+        },
+        "moves": [
+          {
+            "t": "945854.292241282",
+            "moves": "22",
+            "ms": "3.356315",
+            "result": "1"
+          }
+        ],
+        "resident_large_upload_bytes_after_change": 0,
+        "resident_large_upload_calls": 0
+      },
+      {
+        "policy": {
+          "t": "945857.171266522",
+          "active": "165376",
+          "queries": "8",
+          "layers": "16",
+          "ring": "426->426",
+          "resident": "264->264",
+          "target": "264",
+          "starved": "0",
+          "busy": "0.808794",
+          "samples": "3719",
+          "misses": "0",
+          "layer_samples": "476",
+          "layer_misses": "14",
+          "hard_feedback": "1"
+        },
+        "moves": [
+          {
+            "t": "945857.174429002",
+            "moves": "20",
+            "ms": "3.073994",
+            "result": "1"
+          }
+        ],
+        "resident_large_upload_bytes_after_change": 0,
+        "resident_large_upload_calls": 0
+      },
+      {
+        "policy": {
+          "t": "945859.971496969",
+          "active": "165632",
+          "queries": "8",
+          "layers": "16",
+          "ring": "426->426",
+          "resident": "264->264",
+          "target": "264",
+          "starved": "0",
+          "busy": "0.799705",
+          "samples": "3630",
+          "misses": "0",
+          "layer_samples": "462",
+          "layer_misses": "12",
+          "hard_feedback": "1"
+        },
+        "moves": [
+          {
+            "t": "945859.974387712",
+            "moves": "18",
+            "ms": "2.800304",
+            "result": "1"
+          }
+        ],
+        "resident_large_upload_bytes_after_change": 0,
+        "resident_large_upload_calls": 0
+      },
+      {
+        "policy": {
+          "t": "945862.931496710",
+          "active": "165888",
+          "queries": "8",
+          "layers": "16",
+          "ring": "426->426",
+          "resident": "264->264",
+          "target": "264",
+          "starved": "1",
+          "busy": "0.839000",
+          "samples": "3837",
+          "misses": "0",
+          "layer_samples": "490",
+          "layer_misses": "8",
+          "hard_feedback": "1"
+        },
+        "moves": [
+          {
+            "t": "945862.934094413",
+            "moves": "16",
+            "ms": "2.513719",
+            "result": "1"
+          }
+        ],
+        "resident_large_upload_bytes_after_change": 0,
+        "resident_large_upload_calls": 0
+      }
+    ],
+    "all_policy_changes": [
+      {
+        "t": "945495.514153966",
+        "active": "99072",
+        "queries": "24",
+        "layers": "16",
+        "ring": "18->258",
+        "resident": "179->164",
+        "target": "164",
+        "starved": "0",
+        "busy": "0.000000",
+        "samples": "0",
+        "misses": "0",
+        "layer_samples": "0",
+        "layer_misses": "0",
+        "hard_feedback": "0"
+      },
+      {
+        "t": "945495.857878114",
+        "active": "99072",
+        "queries": "24",
+        "layers": "16",
+        "ring": "258->274",
+        "resident": "164->163",
+        "target": "164",
+        "starved": "2",
+        "busy": "0.849623",
+        "samples": "256",
+        "misses": "0",
+        "layer_samples": "52",
+        "layer_misses": "8",
+        "hard_feedback": "1"
+      },
+      {
+        "t": "945504.435055507",
+        "active": "66560",
+        "queries": "16",
+        "layers": "16",
+        "ring": "21->37",
+        "resident": "234->233",
+        "target": "233",
+        "starved": "0",
+        "busy": "0.000000",
+        "samples": "0",
+        "misses": "0",
+        "layer_samples": "0",
+        "layer_misses": "0",
+        "hard_feedback": "0"
+      },
+      {
+        "t": "945725.638022010",
+        "active": "131328",
+        "queries": "8",
+        "layers": "16",
+        "ring": "10->266",
+        "resident": "290->274",
+        "target": "274",
+        "starved": "0",
+        "busy": "0.000000",
+        "samples": "0",
+        "misses": "0",
+        "layer_samples": "0",
+        "layer_misses": "0",
+        "hard_feedback": "0"
+      },
+      {
+        "t": "945728.825372063",
+        "active": "131584",
+        "queries": "8",
+        "layers": "16",
+        "ring": "266->266",
+        "resident": "274->274",
+        "target": "274",
+        "starved": "0",
+        "busy": "0.691743",
+        "samples": "4018",
+        "misses": "0",
+        "layer_samples": "686",
+        "layer_misses": "1",
+        "hard_feedback": "1"
+      },
+      {
+        "t": "945835.479033797",
+        "active": "164096",
+        "queries": "8",
+        "layers": "16",
+        "ring": "10->426",
+        "resident": "290->264",
+        "target": "264",
+        "starved": "0",
+        "busy": "0.000000",
+        "samples": "0",
+        "misses": "0",
+        "layer_samples": "0",
+        "layer_misses": "0",
+        "hard_feedback": "0"
+      },
+      {
+        "t": "945842.929225589",
+        "active": "164352",
+        "queries": "8",
+        "layers": "16",
+        "ring": "426->426",
+        "resident": "264->264",
+        "target": "264",
+        "starved": "0",
+        "busy": "0.807540",
+        "samples": "9701",
+        "misses": "0",
+        "layer_samples": "1246",
+        "layer_misses": "8",
+        "hard_feedback": "1"
+      },
+      {
+        "t": "945847.050204588",
+        "active": "164608",
+        "queries": "8",
+        "layers": "16",
+        "ring": "426->426",
+        "resident": "264->264",
+        "target": "264",
+        "starved": "0",
+        "busy": "0.791488",
+        "samples": "5341",
+        "misses": "0",
+        "layer_samples": "686",
+        "layer_misses": "6",
+        "hard_feedback": "1"
+      },
+      {
+        "t": "945850.743438313",
+        "active": "164864",
+        "queries": "8",
+        "layers": "16",
+        "ring": "426->426",
+        "resident": "264->264",
+        "target": "264",
+        "starved": "1",
+        "busy": "0.819950",
+        "samples": "4664",
+        "misses": "0",
+        "layer_samples": "616",
+        "layer_misses": "4",
+        "hard_feedback": "1"
+      },
+      {
+        "t": "945854.288784016",
+        "active": "165120",
+        "queries": "8",
+        "layers": "16",
+        "ring": "426->426",
+        "resident": "264->264",
+        "target": "264",
+        "starved": "0",
+        "busy": "0.810104",
+        "samples": "4196",
+        "misses": "0",
+        "layer_samples": "588",
+        "layer_misses": "5",
+        "hard_feedback": "1"
+      },
+      {
+        "t": "945857.171266522",
+        "active": "165376",
+        "queries": "8",
+        "layers": "16",
+        "ring": "426->426",
+        "resident": "264->264",
+        "target": "264",
+        "starved": "0",
+        "busy": "0.808794",
+        "samples": "3719",
+        "misses": "0",
+        "layer_samples": "476",
+        "layer_misses": "14",
+        "hard_feedback": "1"
+      },
+      {
+        "t": "945859.971496969",
+        "active": "165632",
+        "queries": "8",
+        "layers": "16",
+        "ring": "426->426",
+        "resident": "264->264",
+        "target": "264",
+        "starved": "0",
+        "busy": "0.799705",
+        "samples": "3630",
+        "misses": "0",
+        "layer_samples": "462",
+        "layer_misses": "12",
+        "hard_feedback": "1"
+      },
+      {
+        "t": "945862.931496710",
+        "active": "165888",
+        "queries": "8",
+        "layers": "16",
+        "ring": "426->426",
+        "resident": "264->264",
+        "target": "264",
+        "starved": "1",
+        "busy": "0.839000",
+        "samples": "3837",
+        "misses": "0",
+        "layer_samples": "490",
+        "layer_misses": "8",
+        "hard_feedback": "1"
+      }
+    ]
+  },
+  "limits": [
+    "Individual matched pairs on one physical SM120 GPU; no statistical speed bound.",
+    "The original reproduction uses the exact16-token structural setup and512-token decode. The alternative control sequence uses512-token setup and2048-token stress decoding; its different draft behavior is not substituted for the original reproduction.",
+    "Full-model scope is Qwen IQ4_XS,DFlash7,Q8V4,compact rollback with a loaded projector and text inputs. Gemma,MTP,target-only,other KV formats,actual images,Windows and other physical GPUs keep their separate qualification gates.",
+    "The unchanged2314MiB production arena is used for the3-configured-slot paths. True--parallel1 independently fits2302MiB on both apps,with2303MiB rejected and no extra reserve. The initial2314MiB serial startup OOM is unscored and retained.",
+    "The observer is unscored and may change adaptive feedback cadence. Its migration/copy facts are separate from uninstrumented rates."
+  ],
+  "evidence_directory": "/home/raymond/LLM/production-single-slot-audit-20261202",
+  "evidence": [
+    {
+      "path": "relocation-original-repro-v6/baseline/measurement/command.json",
+      "sha256": "da1c0904d5059de83116f324ce1af519c07f13572eb645956a5421d5c56960a3"
+    },
+    {
+      "path": "relocation-original-repro-v6/baseline/measurement/h131072-streams.json",
+      "sha256": "2a85ab028f09efb029acdec7b241f9274ea1793e47e40ec040859d20c47587be"
+    },
+    {
+      "path": "relocation-original-repro-v6/baseline/measurement/h163840-streams.json",
+      "sha256": "be1cd3cd0a4e6f5acb259f9891c5fc37540de5b02e268ce7435cf3bc6756d7ea"
+    },
+    {
+      "path": "relocation-original-repro-v6/baseline/measurement/server.log",
+      "sha256": "aada942f9fc3df6fb4dc8263c4ff97ccffb53ab11ae4729391a3cabce547113e"
+    },
+    {
+      "path": "relocation-original-repro-v6/baseline/measurement/setup-streams.json",
+      "sha256": "6f52f54f59861d97cd39723070268373df6655c6bdb0453d4e91bcde19e0878a"
+    },
+    {
+      "path": "relocation-original-repro-v6/candidate/measurement/command.json",
+      "sha256": "dd5e9d2f2451e30c650fcbb358719580503695a3830fda1049bf87513cef8653"
+    },
+    {
+      "path": "relocation-original-repro-v6/candidate/measurement/h131072-streams.json",
+      "sha256": "07e81463c8e731ce1fe0bfa26fadaad7e5b6983ac447e3daf0efbdf0ea11b1b6"
+    },
+    {
+      "path": "relocation-original-repro-v6/candidate/measurement/h163840-streams.json",
+      "sha256": "9c0841784b9c7284a404e8efd96635f55bd60562846a3bc477bc408247dc0731"
+    },
+    {
+      "path": "relocation-original-repro-v6/candidate/measurement/server.log",
+      "sha256": "b23d9d6b2e5d8f21e6fb88394753a1ea7b586350a2a2f1c13dbf3d4df252cd88"
+    },
+    {
+      "path": "relocation-original-repro-v6/candidate/measurement/setup-streams.json",
+      "sha256": "690622d62313fc8845a926207eebd0adda7768472bb184e8154db6393d8a075d"
+    },
+    {
+      "path": "relocation-original-repro-v6/controlled-state.json",
+      "sha256": "fe4cf0723cd84f853ba445573a4c560c1ddfd7adf19aed526905a26c1a50eeff"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/grouped/cached128k-streams.json",
+      "sha256": "7221538fad481a45172c20ff1921efaba94aed74edba1bc89ab48828e91443d4"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/grouped/cached160k-long-streams.json",
+      "sha256": "e2a85588e5ddbbcf0e093fb08b172cd322ec1d5cfb54619d7bce366c33d9d24d"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/grouped/command.json",
+      "sha256": "b182c547badf43c572db8ada4b8364da8ccab1badba62ab37dfd65468df32d96"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/grouped/server.log",
+      "sha256": "ed46101135c668ebb733a97413114f2bb8d553a2020f8c0b4dae91f87e150b3c"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/grouped/single8k-streams.json",
+      "sha256": "a02d906b1f4ca26243b7c7145d921fcf620ab91bc80fda0dc139e393f46dd224"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/grouped/three32k-streams.json",
+      "sha256": "6d60f4441ecff98588a2df6759b18c297cb2006d1fcf8a48e30d46b906fe47ef"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/grouped/two8k-streams.json",
+      "sha256": "c041cc1c60f810f306c883013193f6480c540812b16fc4d8da6784e18831625a"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single/command.json",
+      "sha256": "30a36d0966ebb5fd2cd99ab8430a05f9292ba5ab015143c91a6fd2ebdb6608c7"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single/server.log",
+      "sha256": "dc29e8e1796a2e61f42e78669721e7777e61648c5ffd4234168e4ce892fa0ba6"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/arena-2298-response.json",
+      "sha256": "2f7f17e025a5fcf077d3411a9568a3644549728317ebc610a712fdcdf731463b"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/arena-2298.log",
+      "sha256": "3357c146fd94fa5d0f3a19efec5c2ea8e0cb3384339dfd3d0eb866e3f08a8938"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/arena-2302-response.json",
+      "sha256": "c24d1f95f35b2212321fd22a619d9f90ba0b63fbb6bc82a04c85359124870b3f"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/arena-2302.log",
+      "sha256": "2ea1e5f127783516f2d5bd5f3e50ce9910dc8a9bf3cab747545ce59f89d938ed"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/arena-2303.log",
+      "sha256": "ceb4223c15e50c76ca1f038d67a567f879b889cebfa5e3be332cd180ae437db2"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/arena-2304.log",
+      "sha256": "8593aaf7b9ecb445957b0a1b6afdde509e7aac3d870732eaac33eff298c289d2"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/arena-2306.log",
+      "sha256": "f77fbaedcba5c7df1430a124ba2d8c1011fb4d7ad5b098b44d051e532870903e"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/arena-2314.log",
+      "sha256": "8ce3818f619ae56e2ab39aad096ec551642b3a6384df95b81620e01010a84ed8"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/report.json",
+      "sha256": "69e58ba805481ff9794c10b926d0e680ec925af23fef718dd9b680a2a250ee6f"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fit/result.json",
+      "sha256": "69e58ba805481ff9794c10b926d0e680ec925af23fef718dd9b680a2a250ee6f"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fitted/command.json",
+      "sha256": "61b587350ad1730e20fe5f0c1d5cfdaee4ede81066e7cb1af64bb40a9869b1ad"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fitted/server.log",
+      "sha256": "70aa421db6bc3814176636dfa335c3b500722b7872cccbc23da6f82bb54cc773"
+    },
+    {
+      "path": "relocation-benchmark-v6/baseline/true-single-fitted/true-single32k-streams.json",
+      "sha256": "f1d684f36bf5125019d09599ff4bfaa43c1be7188980a005f3b76484126dd33a"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/grouped/cached128k-streams.json",
+      "sha256": "5459dab4027e4bfb06de86f5c2ef3b5fc72bf40a0942fdef4dcb8c33f36092fa"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/grouped/cached160k-long-streams.json",
+      "sha256": "89f059dc5e19264f28963a56b06c5a448223054f0cdb063b95505d6f096c6876"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/grouped/command.json",
+      "sha256": "91e472c511f1c5101f8477e6bc48f4ef91edf163d449d1d5352c4f4bc7494c2f"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/grouped/server.log",
+      "sha256": "c46c9b795df0c963fd392da391a3a9c6c0407f8714a8988373c181b08b30148d"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/grouped/single8k-streams.json",
+      "sha256": "489b070b020e2314dfb0412c990ced7a311cc32958ab54d5917b7988316b74f2"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/grouped/three32k-streams.json",
+      "sha256": "b4e0c91067c976e390dc236c3233a83a491e8e9e8318fadf8e2019b1ccba1dd7"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/grouped/two8k-streams.json",
+      "sha256": "4d2cf5046c91ccc2c87ed6329dc9d5dbf4481787b050124fad643dd26a3c0361"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/arena-2298-response.json",
+      "sha256": "3406d772615784ae410bae56652c3c12bfdb72f8f02e64bdedd8b6670fed9214"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/arena-2298.log",
+      "sha256": "d912e839a42e360b8dd4b82d7ca05185d3909878f422aaa11c5b72cb279fd246"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/arena-2302-response.json",
+      "sha256": "c57b8d80cbae0b89fa5980455749fd17222431f6abe41c4ad6d293617da28a0c"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/arena-2302.log",
+      "sha256": "dc5381dd4c7abc5801b484a96a27f25c915b6d8f510dd88b35918e971b3f63c7"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/arena-2303.log",
+      "sha256": "9b307cd0b5be291c0cf910e01e15e2494fe9c00a35830919a3b0150dc9370d3b"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/arena-2304.log",
+      "sha256": "f731f172fd3593f1afab12d121e885bf4ac143f77dc3618a5a380bca134d7c11"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/arena-2306.log",
+      "sha256": "a9e3572900bd63b24e50b04282b6cb7e9bc6802b4d822b7d64a444aff4e87866"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/arena-2314.log",
+      "sha256": "6ff92e5f3cf10a2ab5d4ee38c248e5e04199f3a0d1de59194a0d91bdfb584d5f"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/report.json",
+      "sha256": "1ee92af8b3e7fe4c3628934aea4490e558a2305d7f8b0fc5020d5ca5793c8225"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fit/result.json",
+      "sha256": "1ee92af8b3e7fe4c3628934aea4490e558a2305d7f8b0fc5020d5ca5793c8225"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fitted/command.json",
+      "sha256": "4b37d25a9b322ea2122053dfaae256771222df017d7519981fd3ecd1315c6019"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fitted/server.log",
+      "sha256": "46091690b05b57c222493f054b338cf3990ede7b7e21d5539472b2916fad4b32"
+    },
+    {
+      "path": "relocation-benchmark-v6/candidate/true-single-fitted/true-single32k-streams.json",
+      "sha256": "26d2f6ec2f16d200a0c04a31e82dda595daba754e12609b7ac73f39fb4d4a189"
+    },
+    {
+      "path": "relocation-benchmark-v6/state.json",
+      "sha256": "b3adbece25e2fce9ba87869fe4fef9e562ce8e2cba5d9247ce0bc173979e9caf"
+    },
+    {
+      "path": "relocation-v6/aggregate-sanitize-build.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "relocation-v6/aggregate-sanitize.log",
+      "sha256": "93916275004238dae0a58ef518721d4690deba169b829bdea188443ffce8b4bf"
+    },
+    {
+      "path": "relocation-v6/content-sanitize-build.log",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "relocation-v6/content-sanitize.log",
+      "sha256": "310ec198f2355ac15c13f7095b1168fe98816f1bd65e88e19df9919e8a384975"
+    },
+    {
+      "path": "relocation-v6/final-cuda-aggregate-resident-role.log",
+      "sha256": "a4b4f4beb9e607e39c8217ece7b0d1379e8e720981e9469dbf3d02907fe8c303"
+    },
+    {
+      "path": "relocation-v6/final-cuda-aggregate-safety.log",
+      "sha256": "1643ec0ab749fe7e466df6e0cf40703879281152b8604e4cd29118012834b89a"
+    },
+    {
+      "path": "relocation-v6/final-cuda-owned-double-buffer.log",
+      "sha256": "7fdae89789d2b298e283cbfe746c3c8a4b53960776ad8a2a173cd635b0b51278"
+    },
+    {
+      "path": "relocation-v6/final-cuda-page-reader-lifecycle.log",
+      "sha256": "5ea54883c22ef45d433ca1114a86e42cfc1e224862ab6d7b79ac653e7b6eca88"
+    },
+    {
+      "path": "relocation-v6/final-cuda-page-reader-single.log",
+      "sha256": "21f078b599bf42c8c689e629e228c48fb488004b3a3635fa7b936fdadde464c6"
+    },
+    {
+      "path": "relocation-v6/final-cuda-page-reader.log",
+      "sha256": "abf787248f67ba6748646eeb12a35cb7ff0e9be370018ca90f46ad00433e01cb"
+    },
+    {
+      "path": "relocation-v6/manifest.json",
+      "sha256": "dd98dfca4510a65e740f1a3fa1d7340ab3414bde406f59f06b3df74155b4ba6b"
+    },
+    {
+      "path": "relocation-v6/qualification.json",
+      "sha256": "1dda3807382d87a5457aae69291396ce69981049c586eea7c314d00f4f90d363"
+    },
+    {
+      "path": "relocate-red.log",
+      "sha256": "0ed4cf0d79b34b4a42694bc678e33c8e505f0ac9a4350ebb123d87e697be0561"
+    },
+    {
+      "path": "relocation-v6-green.log",
+      "sha256": "a3ca0efb9c3973de9fb821e17ec79dbf0988b4a572e576037bea4ca00bf58161"
+    },
+    {
+      "path": "relocation-v6-memcheck.log",
+      "sha256": "e7c384b5c5b428ea987be42fead6220a7b069beb63fd7eacb3314a3437e7606a"
+    },
+    {
+      "path": "relocation-diagnostic-v6-analysis.json",
+      "sha256": "1d8060c58af1764513dd894a20cd0d3a9a71b2c8eb45194dd30744571c0ae373"
+    },
+    {
+      "path": "relocation-original-repro-v6-latency.json",
+      "sha256": "59a626dfab32366624761e027cf3e8fc34ad35791af01affcfb2bf1ee055c5a7"
+    }
+  ]
+}

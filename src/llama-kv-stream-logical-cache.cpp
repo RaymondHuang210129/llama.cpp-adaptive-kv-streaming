@@ -565,6 +565,7 @@ std::unique_ptr<llama_kv_stream_group_producer> llama_kv_stream_group_producer::
             !maximum_verify_rows || maximum_verify_rows>8 || !maximum_selected || maximum_selected>table->limits().slots ||
             maximum_verify_rows>maximum_rows) return {};
     try {
+        if (!writer->prepare_routed()) return {};
         auto result=std::unique_ptr<llama_kv_stream_group_producer>(new llama_kv_stream_group_producer);
         result->impl=std::make_unique<implementation>();
         result->impl->table=std::move(table);result->impl->writer=std::move(writer);

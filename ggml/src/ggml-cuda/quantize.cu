@@ -554,6 +554,19 @@ static __global__ void quantize_mmq_q8_1(
     GGML_UNUSED(n_expert_used);
 }
 
+bool prepare_quantize_row_q8_1_cuda() {
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    cudaFuncAttributes attributes{};
+    const auto status = cudaFuncGetAttributes(&attributes, (const void *) quantize_q8_1);
+    if (status != cudaSuccess) {
+        GGML_LOG_ERROR("CUDA MMVQ activation preflight failed: %s\n", cudaGetErrorString(status));
+        (void) cudaGetLastError();
+        return false;
+    }
+#endif
+    return true;
+}
+
 void quantize_row_q8_1_cuda(
         const float * x, const int32_t * ids, void * vy, const ggml_type type_src0,
         const int64_t ne00, const int64_t s01, const int64_t s02, const int64_t s03,

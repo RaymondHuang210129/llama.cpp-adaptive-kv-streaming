@@ -453,13 +453,15 @@ class FinderCapacity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory)
             for name in ("server","model","projector","corpus"):(root/name).write_text("fixture")
-            report={"shell":"posix","shell_command":"server"}
+            report={"shell":"posix","shell_command":"server","maximum_arena_mib":1024,"reserve_mib":16,"arena_mib":1008}
             options=["--server",str(root/"server"),"--model",str(root/"model"),"--mmproj",str(root/"projector"),
                      "--prefill-text",str(root/"corpus"),"--output",str(root/"result")]
-            with patch.object(module,"fit",return_value=report) as fit,contextlib.redirect_stdout(io.StringIO()):
+            with patch.object(module,"fit",return_value=report) as fit,contextlib.redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(module.main(options),0)
             self.assertTrue(fit.call_args.kwargs["report_vision"])
             self.assertEqual(fit.call_args.args[0].image,[])
+            self.assertEqual(fit.call_args.args[0].arena_reserve_mib,16)
+            self.assertIn("Measured maximum: 1024 MiB; CUDA graph reserve: 16 MiB; selected arena: 1008 MiB.",output.getvalue())
 
     def test_fixed_image_budget_rejects_missing_or_conflicting_configuration(self):
         module=self.finder()
@@ -630,9 +632,13 @@ class FinderCapacity(unittest.TestCase):
             self.assertTrue(check(1024));self.assertFalse(check(1025));return 1024
         def bootstrap(config,arena):
             config=argparse.Namespace(**vars(config));config.image_min_tokens=64;config.image_max_tokens=64
-            return {"fits":arena==1024,"arena_mib":arena,"timings":{"predicted_n":256},"vision_plan":plan,"command":module.server_command(config,arena)}
+            current=dict(plan,arena_bytes=arena*1048576)
+            module.validate_vision_plan(current,arena)
+            return {"fits":arena<=1024,"arena_mib":arena,"timings":{"predicted_n":256},"vision_plan":current,"command":module.server_command(config,arena)}
         def runtime(config,arena):
             self.assertEqual(config.probe_mode,"full")
+            self.assertEqual(arena,1008)
+            self.assertEqual(config.image_max_tokens,128)
             self.assertEqual(len(config._vision_bootstrap),7)
             self.assertEqual(module.probe_text_tokens(config),module.requested_text_tokens(config))
             return {"fits":succeeds,"arena_mib":arena,"probe_mode":config.probe_mode,"timings":{"predicted_n":256},"command":module.server_command(config,arena)}
@@ -645,6 +651,8 @@ class FinderCapacity(unittest.TestCase):
             with patch.object(module.SWEEP,"find_max_arena_mib",side_effect=search),patch.object(module,"probe_with_vision",side_effect=bootstrap),patch.object(module,"vision_capacity",return_value=capacity),patch.object(module,"_runtime_probe",side_effect=runtime):
                 result=module.fit(args,report_vision=True)
             self.assertTrue(result["full_workload_validated"])
+            self.assertEqual((result["maximum_arena_mib"],result["reserve_mib"],result["arena_mib"]),(1024,16,1008))
+            self.assertEqual(result["next_mib_rejected"],1025)
             self.assertEqual(result["selected_validation"]["command"],result["command"])
 
     def test_full_search_also_checks_the_final_common_image_setting(self):
@@ -654,6 +662,7 @@ class FinderCapacity(unittest.TestCase):
             args.output=Path(directory)
             with patch.object(module.SWEEP,"find_max_arena_mib",side_effect=search),patch.object(module,"probe_with_vision",side_effect=bootstrap),patch.object(module,"vision_capacity",return_value=capacity),patch.object(module,"_runtime_probe",side_effect=runtime):
                 result=module.fit(args,report_vision=True)
+            self.assertEqual((result["maximum_arena_mib"],result["reserve_mib"],result["arena_mib"]),(1024,16,1008))
             self.assertEqual(result["selected_validation"]["command"],result["command"])
 
     def test_failed_published_full_vision_keeps_receipt_without_command(self):
@@ -663,7 +672,9 @@ class FinderCapacity(unittest.TestCase):
             with patch.object(module.SWEEP,"find_max_arena_mib",side_effect=search),patch.object(module,"probe_with_vision",side_effect=bootstrap),patch.object(module,"vision_capacity",return_value=capacity),patch.object(module,"_runtime_probe",side_effect=runtime):
                 with self.assertRaisesRegex(RuntimeError,"full workload validation"):module.fit(args,report_vision=True)
             self.assertFalse((args.output/"command.txt").exists())
-            self.assertFalse(module.json.loads((args.output/"selected-validation/record.json").read_text())["fits"])
+            receipt=module.json.loads((args.output/"selected-validation/record.json").read_text())
+            self.assertFalse(receipt["fits"])
+            self.assertEqual(receipt["arena_mib"],1008)
 
     def test_full_common_sequence_preserves_requested_history_and_budget(self):
         module,plan=self.plan();args=module.arguments(["--model","model","--mmproj","projector","--context-size","8192"])
@@ -683,8 +694,11 @@ class FinderCapacity(unittest.TestCase):
             for name in ("server","model","projector","photo.png","corpus"):(root/name).write_bytes(b"fixture")
             options=["--server",str(root/"server"),"--model",str(root/"model"),"--mmproj",str(root/"projector"),
                      "--image",str(root/"photo.png"),"--prefill-text",str(root/"corpus"),"--output",str(root/"out")]
-            with patch.object(module,"fit",return_value={"shell":"posix","shell_command":"server"}) as fit,contextlib.redirect_stdout(io.StringIO()):module.main(options)
+            report={"shell":"posix","shell_command":"server","maximum_arena_mib":1024,"reserve_mib":16,"arena_mib":1008}
+            with patch.object(module,"fit",return_value=report) as fit,contextlib.redirect_stdout(io.StringIO()) as output:module.main(options)
             self.assertFalse(fit.call_args.kwargs["report_vision"])
+            self.assertEqual(fit.call_args.args[0].arena_reserve_mib,16)
+            self.assertIn("selected arena: 1008 MiB",output.getvalue())
 
     def test_common_budget_also_executes_all_ratios_serially_in_one_server(self):
         module,plan=self.plan();args=module.arguments(["--model","model","--mmproj","projector"])

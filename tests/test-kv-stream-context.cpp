@@ -6913,7 +6913,7 @@ static void test_group_dflash_image_features(testing & t,llama_model * model,con
 }
 
 static void test_group_dflash_metadata(testing & t,llama_model * model,const char * path,bool features=false,bool quotation=false,bool gpu=false,
-        bool binding=false,const char * native_export=nullptr) {
+        bool binding=false,const char * native_export=nullptr,bool shared_workspace=false,bool prefill_layout=false) {
     if (!t.assert_true(model && model->arch==LLM_ARCH_QWEN35 && path)) return;
     const llama_model_tensor_buft_override weights[]={{".*",ggml_backend_cpu_buffer_type()},{nullptr,nullptr}};
     auto mp=llama_model_default_params();mp.n_gpu_layers=999;if (!gpu) mp.tensor_buft_overrides=weights;
@@ -6932,10 +6932,11 @@ static void test_group_dflash_metadata(testing & t,llama_model * model,const cha
                 placed(*model)>size_t(1024)*1024*1024 && placed(*draft)>size_t(32)*1024*1024)) return;
     }
     auto cp=llama_context_default_params();
-    cp.n_ctx=512;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=2;cp.kv_unified=true;cp.swa_full=false;
+    cp.n_ctx=prefill_layout ? 8192 : 512;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=2;cp.kv_unified=true;cp.swa_full=false;
     cp.n_outputs_max=16;cp.n_outputs_max_per_seq=8;cp.n_rs_seq=7;
+    cp.recurrent_rollback_compact=shared_workspace;
     cp.type_k=GGML_TYPE_Q8_0;cp.type_v=GGML_TYPE_Q4_0;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
-    cp.shared_device_memory_bytes=size_t(1024)*1024*1024;
+    cp.shared_device_memory_bytes=size_t(prefill_layout ? 1536 : 1024)*1024*1024;
     auto group=llama_context_group::create(*model,cp);
     if (!t.assert_true(group!=nullptr)) return;
     auto batch=llama_batch_init(12,0,1);
@@ -7044,6 +7045,7 @@ static void test_group_dflash_metadata(testing & t,llama_model * model,const cha
         std::shared_ptr<llama_kv_stream_logical_cache> cache;
         t.assert_true(group->source_table()->get(handle,0,cache) && !cache->host()->committed_bytes() && !cache->tokens());
     }
+    llama_context_group_plan prefill_layout_quote;
     if (quotation) {
         auto * target=group->metadata_context();
         std::vector<llama_memory_phase_cache_identity> sources;
@@ -7062,6 +7064,7 @@ static void test_group_dflash_metadata(testing & t,llama_model * model,const cha
             91,cp.shared_device_memory_bytes,quoted,metadata);
         if (!t.assert_true("one quote covers the target and the independent bounded DFlash workloads",
                 result.status==llama_context_memory_create_status::success)) return;
+        if (prefill_layout) prefill_layout_quote=quoted;
         t.assert_equal(size_t(3),quoted.caches.size());
         t.assert_true(quoted.bounded.allocation.bytes>0 && quoted.bounded.cache.identity.id==bounded.id);
         bool inject=false,predict=false,joint=false;
@@ -7099,10 +7102,60 @@ static void test_group_dflash_metadata(testing & t,llama_model * model,const cha
                 group->activate(selection,group->source_handles(),batch,llama_memory_work_phase::target_prefill,1,1))) return;
         auto * target=group->context();auto * auxiliary=group->auxiliary_context();
         if (!t.assert_true(target && auxiliary && target->group_parent() && auxiliary->group_parent()==target->group_parent())) return;
+        if (prefill_layout) {
+            auto * cache=auxiliary->get_kv_resources().bounded;
+            if (!t.assert_true(cache!=nullptr)) return;
+            for (auto layer:cache->get_layer_ids()) for (bool value:{false,true}) {
+                auto * tensor=value ? cache->get_v_storage(layer) : cache->get_k_storage(layer);
+                std::vector<uint8_t> zero(ggml_nbytes(tensor));
+                ggml_backend_tensor_set(tensor,zero.data(),0,zero.size());
+            }
+            const uint32_t capacity=cache->get_cells(0).size();
+            if (!t.assert_true(capacity>draft->hparams.n_swa+16)) return;
+            llama_batch_allocr allocator(draft->hparams.n_pos_per_embd());
+            const auto rows_at=[&](uint32_t first,uint32_t count) {
+                auto rows=allocator.ubatch_reserve(count,1);
+                rows.data->seq_id_data.resize(count,0);
+                for (uint32_t i=0;i<count;++i) {
+                    rows.pos[i]=llama_pos(first+i);rows.n_seq_id[i]=1;
+                    rows.seq_id[i]=&rows.data->seq_id_data[i];
+                }
+                return rows;
+            };
+            for (uint32_t first=0;first<capacity-4;) {
+                const auto count=std::min(256u,capacity-4-first);
+                auto rows=rows_at(first,count);auto slots=cache->prepare({rows});
+                if (!t.assert_equal(size_t(1),slots.size())) return;
+                cache->apply_ubatch(slots[0],rows);first+=count;
+            }
+            auto tail=rows_at(capacity-4,4);
+            const auto before=cache->find_slot(tail,true);
+            if (!t.assert_true(!before.empty() && before.idxs[0].front()==capacity-4)) return;
+            const auto positions=cache->get_cells(0).seq_pos_get(0);
+            if (!t.assert_true("the smaller prefill fits its existing frame",target->group_prefill_workload_fits(prefill_layout_quote)) ||
+                    !t.assert_true("prepare compatible prefill without moving live state",target->prepare_group_prefill_reuse(prefill_layout_quote))) return;
+            const auto after=cache->find_slot(tail,true);
+            t.assert_true("prefill preparation preserves the native SWA rows",cache->get_cells(0).seq_pos_get(0)==positions);
+            t.assert_true("a short tail keeps the native write positions",!after.empty() && after.idxs==before.idxs);
+            return;
+        }
         t.assert_equal(cp.shared_device_memory_bytes,ggml_backend_buffer_get_size(target->group_parent()));
         t.assert_true(!auxiliary->get_kv_resources().bounded->bounded_storage_pending());
         auto * workspace=llama_context_compute_memory(auxiliary);
         t.assert_true(workspace && workspace->external_workspace() && workspace->external_workspace()->ready());
+        if (shared_workspace) {
+            auto * primary=llama_context_compute_memory(target);
+            if (!t.assert_true("both serial roles retain their admitted workspace bindings",
+                    primary && workspace && primary->serial_ready() && workspace->serial_ready() &&
+                    !primary->workspace_leases().empty() && primary->workspace_leases().size()==workspace->workspace_leases().size())) return;
+            for (size_t i=0;i<primary->workspace_leases().size();++i)
+                if (!t.assert_true("serial roles share one unchanged workspace grant",
+                        ggml_backend_memory_lease_buffer(primary->workspace_leases()[i])==
+                        ggml_backend_memory_lease_buffer(workspace->workspace_leases()[i]))) return;
+            auto * graph=target->get_gf_res_reserve()->get_gf();
+            if (!t.assert_true("retained workspace bindings do not admit either idle role",
+                    graph && primary->compute_async(graph)==GGML_STATUS_FAILED && workspace->compute_async(graph)==GGML_STATUS_FAILED)) return;
+        }
         t.assert_true(!auxiliary->get_cparams().shared_device_memory_bytes && !auxiliary->get_cparams().n_rs_seq);
         for (auto layer : draft->target_layer_ids) t.assert_true(target->get_cparams().embeddings_layer_inp[uint32_t(layer)]);
         auto * parent=target->group_parent();
@@ -10296,13 +10349,19 @@ int main(int argc,char ** argv) {
                 !std::strcmp(argv[i],"--group-dflash-image-tail"),!std::strcmp(argv[i],"--group-dflash-image-direct"),!std::strcmp(argv[i],"--group-dflash-image-peer"));
         });return t.summary();
     }
+    for (int i=3;i+1<argc;++i) if (!std::strcmp(argv[i],"--group-dflash-prefill-layout")) {
+        t.test("Compatible_prefill_keeps_the_native_draft_SWA_write_order",[&](testing & t) {
+            test_group_dflash_metadata(t,model.get(),argv[i+1],false,true,true,true,nullptr,true,true);
+        });return t.summary();
+    }
     for (int i=3;i+1<argc;++i) if (!std::strcmp(argv[i],"--group-dflash-metadata") || !std::strcmp(argv[i],"--group-dflash-quote") ||
             !std::strcmp(argv[i],"--group-dflash-quote-gpu") || !std::strcmp(argv[i],"--group-dflash-bind-gpu") ||
-            !std::strcmp(argv[i],"--group-dflash-bind")) {
+            !std::strcmp(argv[i],"--group-dflash-bind") || !std::strcmp(argv[i],"--group-dflash-workspace")) {
         t.test("DFlash_group_declares_bounded_draft_state_before_allocating_the_parent",[&](testing & t) {
-            const bool binding=!std::strcmp(argv[i],"--group-dflash-bind-gpu") || !std::strcmp(argv[i],"--group-dflash-bind");
-            const bool gpu=!std::strcmp(argv[i],"--group-dflash-bind-gpu") || !std::strcmp(argv[i],"--group-dflash-quote-gpu");
-            test_group_dflash_metadata(t,model.get(),argv[i+1],false,binding || gpu || !std::strcmp(argv[i],"--group-dflash-quote"),gpu,binding);
+            const bool shared_workspace=!std::strcmp(argv[i],"--group-dflash-workspace");
+            const bool binding=shared_workspace || !std::strcmp(argv[i],"--group-dflash-bind-gpu") || !std::strcmp(argv[i],"--group-dflash-bind");
+            const bool gpu=shared_workspace || !std::strcmp(argv[i],"--group-dflash-bind-gpu") || !std::strcmp(argv[i],"--group-dflash-quote-gpu");
+            test_group_dflash_metadata(t,model.get(),argv[i+1],false,binding || gpu || !std::strcmp(argv[i],"--group-dflash-quote"),gpu,binding,nullptr,shared_workspace);
         });
         return t.summary();
     }
@@ -10483,6 +10542,9 @@ int main(int argc,char ** argv) {
             });
         }
         t.test("Variable_prefill_preserves_sparse_source_ordinals",[&](testing & t) {test_group_prefill_reuse(t,model.get(),4,{1,3});});
+        t.test("Variable_prefill_retains_one_active_physical_slot_in_three_configured_slots",[&](testing & t) {
+            test_group_prefill_reuse(t,model.get(),3,{2});
+        });
         return t.summary();
     }
     if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-active-checkpoint-only") || !std::strcmp(arg,"--group-active-checkpoint-f16");})) {

@@ -4,6 +4,7 @@
 #include "vecdotq.cuh"
 
 #include <cstdint>
+#include <atomic>
 #include <type_traits>
 
 // only enabled on DGX Spark, where it is a gain on every type below. On the higher-bandwidth parts the kernel
@@ -1083,6 +1084,62 @@ static void mul_mat_vec_q_moe_launch(
             stride_channel_x, stride_channel_y, stride_channel_dst,
             ncols_dst, ids_stride);
     }
+}
+
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+template<ggml_type type>
+static bool prepare_mmvq_kernels(ggml_backend_cuda_context & ctx) {
+    static std::atomic<bool> ready[GGML_CUDA_MAX_DEVICES]{};
+    if (ready[ctx.device].load(std::memory_order_acquire)) return true;
+    ggml_cuda_set_device(ctx.device);
+    if (!prepare_quantize_row_q8_1_cuda()) return false;
+    const auto initialize = [](const void * kernel) {
+        cudaFuncAttributes attributes{};
+        const auto status = cudaFuncGetAttributes(&attributes, kernel);
+        if (status == cudaSuccess) return true;
+        GGML_LOG_ERROR("CUDA MMVQ kernel preflight failed: type=%s: %s\n", ggml_type_name(type), cudaGetErrorString(status));
+        (void) cudaGetLastError();
+        return false;
+    };
+    const void * kernels[]{
+        (const void *) mul_mat_vec_q<type,1,false>, (const void *) mul_mat_vec_q<type,1,true>,
+        (const void *) mul_mat_vec_q<type,1,false,true>, (const void *) mul_mat_vec_q<type,1,true,true>,
+        (const void *) mul_mat_vec_q<type,2,false>, (const void *) mul_mat_vec_q<type,3,false>,
+        (const void *) mul_mat_vec_q<type,4,false>, (const void *) mul_mat_vec_q<type,5,false>,
+        (const void *) mul_mat_vec_q<type,6,false>, (const void *) mul_mat_vec_q<type,7,false>,
+        (const void *) mul_mat_vec_q<type,8,false>,
+    };
+    for (const auto * kernel : kernels) if (!initialize(kernel)) return false;
+    constexpr bool promoted = calc_nwarps(type,1,MMVQ_PARAMETERS_GB10,false,true) !=
+        calc_nwarps(type,1,MMVQ_PARAMETERS_GB10,false,false);
+    if constexpr (promoted) {
+        if (get_device_table_id(ggml_cuda_info().devices[ctx.device].cc) == MMVQ_PARAMETERS_GB10 &&
+                (!initialize((const void *) mul_mat_vec_q<type,1,false,false,true>) ||
+                 !initialize((const void *) mul_mat_vec_q<type,1,true,false,true>))) return false;
+    }
+    ready[ctx.device].store(true,std::memory_order_release);
+    return true;
+}
+#endif
+
+bool ggml_cuda_mmvq_prepare_kernels(ggml_backend_cuda_context & ctx, const ggml_tensor * weight) {
+    if (!weight) return false;
+#if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+#define PREPARE_MMVQ(TYPE) case GGML_TYPE_##TYPE: return prepare_mmvq_kernels<GGML_TYPE_##TYPE>(ctx)
+    switch (weight->type) {
+        PREPARE_MMVQ(Q1_0); PREPARE_MMVQ(Q2_0); PREPARE_MMVQ(Q4_0); PREPARE_MMVQ(Q4_1);
+        PREPARE_MMVQ(Q5_0); PREPARE_MMVQ(Q5_1); PREPARE_MMVQ(Q8_0);
+        PREPARE_MMVQ(MXFP4); PREPARE_MMVQ(NVFP4);
+        PREPARE_MMVQ(Q2_K); PREPARE_MMVQ(Q3_K); PREPARE_MMVQ(Q4_K); PREPARE_MMVQ(Q5_K); PREPARE_MMVQ(Q6_K);
+        PREPARE_MMVQ(IQ2_XXS); PREPARE_MMVQ(IQ2_XS); PREPARE_MMVQ(IQ2_S); PREPARE_MMVQ(IQ3_XXS);
+        PREPARE_MMVQ(IQ1_S); PREPARE_MMVQ(IQ1_M); PREPARE_MMVQ(IQ4_NL); PREPARE_MMVQ(IQ4_XS); PREPARE_MMVQ(IQ3_S);
+        default: return false;
+    }
+#undef PREPARE_MMVQ
+#else
+    GGML_UNUSED(ctx);
+    return true;
+#endif
 }
 
 template <ggml_type type>

@@ -34,6 +34,10 @@ bool ggml_cuda_flash_attn_ext_mma_f16_resume(
         ggml_backend_cuda_context & ctx, ggml_tensor * dst,
         const ggml_cuda_kv_span * spans, size_t count, void * workspace, size_t workspace_bytes,
         size_t first, size_t end, size_t active);
+struct ggml_kv_stream_page_plan_view;
+bool ggml_cuda_flash_attn_ext_mma_f16_pages(
+        ggml_backend_cuda_context & ctx, ggml_tensor * dst, void * workspace, size_t workspace_bytes,
+        const ggml_kv_stream_page_plan_view & view, void * metadata, size_t metadata_bytes, uint32_t & launched);
 // Execute the stock F16 MMA topology over an ordered logical K/V span table.
 bool ggml_cuda_flash_attn_ext_mma_f16_spans(
         ggml_backend_cuda_context & ctx, ggml_tensor * dst,

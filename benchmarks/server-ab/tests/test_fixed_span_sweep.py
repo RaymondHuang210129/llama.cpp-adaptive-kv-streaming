@@ -139,7 +139,8 @@ class MtpSweepTests(unittest.TestCase):
     def test_completed_response_does_not_hide_recovered_backend_failure(self):
         for text in ("0.02.517.481 E graph_reserve: failed to allocate compute buffers",
                      "decode: failed to rebuild MTP graph after shared scratch handoff",
-                     "common_context: llama_process() failed: -2", "CUDA error: out of memory"):
+                     "common_context: llama_process() failed: -2", "CUDA error: out of memory",
+                     "[CUDA][E] Returning 700 (CUDA_ERROR_ILLEGAL_ADDRESS)"):
             with self.assertRaises(RuntimeError):
                 SWEEP.validate_execution_log(text)
         SWEEP.validate_execution_log("0.02.517.481 W model has unused tensor\n0.02.518.000 I decode completed")
@@ -508,6 +509,15 @@ class MtpSweepTests(unittest.TestCase):
         copy_failure = "CUDA error: invalid resource handle\n#4 copy_queue::~copy_queue()\n#11 llama_kv_stream_model::acquire_mtp_layer()"
         self.assertTrue(SWEEP.is_arena_capacity_failure(copy_failure))
         self.assertFalse(SWEEP.is_arena_capacity_failure("CUDA error: invalid resource handle"))
+
+    def test_cublas_internal_error_requires_explicit_driver_oom(self):
+        internal = "CUDA error: an internal operation failed\ncublasGemmStridedBatchedEx"
+        oom = "[CUDA][E] Returning 2 (CUDA_ERROR_OUT_OF_MEMORY) from cuKernelGetFunction"
+        self.assertFalse(SWEEP.is_arena_capacity_failure(internal))
+        self.assertTrue(SWEEP.is_arena_capacity_failure(internal + '\n' + oom))
+        for fault in ('CUDA_ERROR_ILLEGAL_ADDRESS', 'CUDA_ERROR_MISALIGNED_ADDRESS',
+                      'CUDA_ERROR_LAUNCH_FAILED', 'CUDA_ERROR_ASSERT', 'illegal memory access'):
+            self.assertFalse(SWEEP.is_arena_capacity_failure(internal + '\n' + oom + '\n' + fault))
 
     def test_default_server_is_the_release_build(self):
         with patch("sys.argv", [str(SCRIPT), "--model", "model.gguf"]):

@@ -2,6 +2,7 @@
 #include "kv-stream-partial.cuh"
 #include "kv-stream-dispatch.cuh"
 #include "kv-stream-attention-dispatch.h"
+#include "kv-stream-pages-dispatch.cuh"
 #include "kv-stream-tile.cuh"
 #include "fattn-plan-cache.h"
 #include "convert.cuh"
@@ -10,11 +11,14 @@
 #include "../ggml-backend-impl.h"
 #include "../ggml-backend-execution.h"
 #include "../ggml-kv-stream.h"
+#include "../ggml-kv-stream-page-device.h"
 
+#include <atomic>
 #include <cmath>
 #include <climits>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <utility>
 #include <vector>
 
@@ -216,6 +220,71 @@ static bool supports_spans(ggml_backend_t backend, const ggml_tensor * op) {
     return supports_common(backend,op,true);
 }
 
+static std::atomic<bool> page_kernels_ready[GGML_CUDA_MAX_DEVICES][GGML_TYPE_COUNT][GGML_TYPE_COUNT]{};
+static std::mutex page_kernels_mutex;
+
+static bool page_shape(const ggml_kv_stream_shape & shape, uint32_t heads) {
+    return ggml_cuda_kv_page_format_supported(shape.type_k,shape.type_v) &&
+        shape.head_dim_k == 256 && shape.head_dim_v == 256 && shape.page_tokens == 256 &&
+        shape.heads > 0 && heads && heads%shape.heads == 0 &&
+        (heads/shape.heads == 6 || heads/shape.heads == 8);
+}
+
+static bool page_prepare(ggml_backend_t backend, const ggml_kv_stream_attention_request & request) {
+    if (!backend || !ggml_backend_is_cuda(backend) || capture_active(backend) ||
+            !page_shape(request.shape,request.query_heads) || !request.query_tokens || !request.tokens) return false;
+    auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
+    const auto cc=ggml_cuda_info().devices[ctx.device].cc;
+    const int compiled=ggml_cuda_highest_compiled_arch(cc);
+    if (!ggml_cuda_kv_page_arch_supported(cc,compiled) || !turing_mma_available(cc)) return false;
+    auto & ready=page_kernels_ready[ctx.device][request.shape.type_k][request.shape.type_v];
+    if (ready.load(std::memory_order_acquire)) return true;
+    std::lock_guard<std::mutex> lock(page_kernels_mutex);
+    if (ready.load(std::memory_order_relaxed)) return true;
+    ggml_cuda_set_device(ctx.device);
+    for (uint32_t columns : {4u,8u}) for (bool dense : {false,true}) {
+        if (!ggml_cuda_kv_page_columns_supported(compiled,columns)) continue;
+        const auto kernel=ggml_cuda_kv_stream_page_kernel(ggml_type(request.shape.type_k),ggml_type(request.shape.type_v),columns,dense);
+        cudaFuncAttributes attributes{};
+        if (!kernel || cudaFuncGetAttributes(&attributes,kernel) != cudaSuccess ||
+                attributes.maxThreadsPerBlock <= 0) {
+            (void) cudaGetLastError(); return false;
+        }
+    }
+    ready.store(true,std::memory_order_release);
+    return true;
+}
+
+static bool page_supports(ggml_backend_t backend, const ggml_tensor * op) {
+    if (!backend || !ggml_backend_is_cuda(backend) || !op || !op->src[0] || !op->src[1] || !op->src[2]) return false;
+    auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
+    const auto * q=op->src[0], * k=op->src[1], * v=op->src[2];
+    const ggml_kv_stream_shape shape{k->type,v->type,k->ne[0],v->ne[0],k->ne[2],256,128};
+    return page_shape(shape,uint32_t(q->ne[2])) &&
+        page_kernels_ready[ctx.device][shape.type_k][shape.type_v].load(std::memory_order_acquire) &&
+        q->ne[1] >= 3 && q->ne[1] <= INT32_MAX &&
+        supports_spans(backend,op) && ggml_cuda_flash_attn_ext_kernel_family(ctx.device,op) == kernel_family::mma;
+}
+
+static bool page_lease_span(ggml_backend_t backend, ggml_backend_memory_lease_t lease, span & output) {
+    ggml_backend_memory_region region{};
+    const auto buffer=ggml_backend_memory_lease_buffer(lease);
+    if (!ggml_backend_memory_lease_get_region(lease,&region) ||
+            (region.flags & ~GGML_BACKEND_MEMORY_REGION_PERSISTENT) || !buffer ||
+            ggml_backend_buffer_is_host(buffer) ||
+            !ggml_backend_supports_buft(backend,ggml_backend_buffer_get_type(buffer))) return false;
+    const auto base=uintptr_t(ggml_backend_buffer_get_base(buffer));
+    const auto bytes=ggml_backend_buffer_get_size(buffer);
+    if (!base || base%128 || !bytes || bytes > UINTPTR_MAX-base) return false;
+    output={base,base+bytes};
+    return true;
+}
+
+static bool page_execute(ggml_backend_t backend, const ggml_tensor * op,
+        ggml_backend_memory_lease_t native_lease, ggml_backend_memory_lease_t metadata_lease,
+        const ggml_kv_stream_resume_plan & plan, ggml_kv_stream_page_plan_t pages,
+        ggml_kv_stream_page_receipt & output);
+
 // Conversion operates on contiguous token-major planes, independently of their logical head/token axes.
 static bool supports_conversion(ggml_backend_t backend, const ggml_tensor * source, const ggml_tensor * destination) {
     if (!source || !destination || destination->type != GGML_TYPE_F16 ||
@@ -326,6 +395,37 @@ static bool direct(ggml_backend_t backend, const ggml_tensor * op) {
     CUDA_CHECK(cudaStreamSynchronize(ctx.stream())); return true;
 }
 
+static bool prepare_vector_fallbacks(ggml_backend_t backend, int32_t key, int32_t value) {
+    if (!backend || !ggml_backend_is_cuda(backend) || capture_active(backend) ||
+            key < 0 || key >= GGML_TYPE_COUNT || value < 0 || value >= GGML_TYPE_COUNT) return false;
+    auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
+    static std::atomic<bool> ready[GGML_CUDA_MAX_DEVICES][GGML_TYPE_COUNT][GGML_TYPE_COUNT]{};
+    auto & prepared=ready[ctx.device][key][value];
+    if (prepared.load(std::memory_order_acquire)) return true;
+    ggml_cuda_set_device(ctx.device);
+    const auto initialize=[&](const void * kernel) {
+        if (!kernel) return true;
+        cudaFuncAttributes attributes{};
+        const auto status=cudaFuncGetAttributes(&attributes,kernel);
+        if (status == cudaSuccess) return true;
+        GGML_LOG_ERROR("CUDA vector attention preflight failed: K=%s V=%s: %s\n",
+            ggml_type_name(ggml_type(key)),ggml_type_name(ggml_type(value)),cudaGetErrorString(status));
+        (void) cudaGetLastError();
+        return false;
+    };
+    for (uint32_t queries : {1u,2u}) {
+        if (!initialize((const void *) ggml_cuda_kv_stream_vector_kernel(key == GGML_TYPE_F32 ? GGML_TYPE_F16 : ggml_type(key),
+                value == GGML_TYPE_F32 ? GGML_TYPE_F16 : ggml_type(value),queries))) return false;
+        for (bool compact : {false,true}) {
+            if (!initialize((const void *) ggml_cuda_kv_stream_resume_kernel(ggml_type(key),ggml_type(value),queries,compact)) ||
+                    !initialize((const void *) ggml_cuda_kv_stream_resume_aligned_kernel(ggml_type(key),ggml_type(value),queries,compact))) return false;
+        }
+    }
+    if (!initialize((const void *) flash_attn_combine_results<256>)) return false;
+    prepared.store(true,std::memory_order_release);
+    return true;
+}
+
 // Match native TG1/TG2 vector ownership before any resident or ring span is consumed.
 static bool resume_plan_dimension(
         ggml_backend_t backend, int32_t key, int32_t value,
@@ -341,6 +441,7 @@ static bool resume_plan_dimension(
     const auto & device = ggml_cuda_info().devices[ctx.device];
     const int compiled_arch = ggml_cuda_highest_compiled_arch(device.cc);
     if (compiled_arch < 0) return false;
+    if (width == 256 && !prepare_vector_fallbacks(backend,key,value)) return false;
     // The wrapper admits the baseline; stock still chooses the executable family.
     ggml_tensor q{}, k{}, v{}, mask{}, op{};
     q.type = GGML_TYPE_F32; k.type = ggml_type(key); v.type = ggml_type(value); mask.type = GGML_TYPE_F16;
@@ -606,6 +707,68 @@ static bool resume_spans(ggml_backend_t backend, const ggml_tensor * op, ggml_ba
         return prepared_resume_spans(backend,op,workspace,plan,view,first,end,prepared);
     return ggml_cuda_flash_attn_ext_mma_f16_resume(ctx,const_cast<ggml_tensor *>(op),descriptors,view.count,
         reinterpret_cast<void *>(base),capacity,first,end,plan.tokens);
+}
+
+static bool page_execute(ggml_backend_t backend, const ggml_tensor * op,
+        ggml_backend_memory_lease_t native_lease, ggml_backend_memory_lease_t metadata_lease,
+        const ggml_kv_stream_resume_plan & plan, ggml_kv_stream_page_plan_t pages,
+        ggml_kv_stream_page_receipt & output) {
+    if (capture_active(backend) || !page_supports(backend,op) || !plan.span_resume || !plan.resume_resident ||
+            plan.kernel_config[0] != 2 || !native_lease || !metadata_lease ||
+            ggml_backend_memory_lease_parent(native_lease) != ggml_backend_memory_lease_parent(metadata_lease) ||
+            ggml_backend_memory_lease_generation(native_lease) != ggml_backend_memory_lease_generation(metadata_lease)) return false;
+    ggml_kv_stream_page_plan_view view;
+    const auto generation=ggml_backend_memory_lease_generation(metadata_lease);
+    const auto * q=op->src[0], * k=op->src[1], * v=op->src[2];
+    if (!ggml_kv_stream_page_plan_get_view(pages,generation,view) ||
+            view.shape.type_k != k->type || view.shape.type_v != v->type ||
+            view.shape.head_dim_k != k->ne[0] || view.shape.head_dim_v != v->ne[0] ||
+            view.shape.heads != k->ne[2] || view.native_tokens != plan.tokens || view.query_tokens != plan.queries ||
+            q->ne[1] != plan.queries || q->ne[2] != plan.heads || size_t(k->ne[1]) != plan.tokens) return false;
+    ggml_kv_stream_resume_plan checked;
+    if (!resume_plan_dimension(backend,k->type,v->type,plan.heads,uint32_t(k->ne[2]),plan.queries,plan.tokens,checked,256) ||
+            checked.head_dim_k != plan.head_dim_k || checked.head_dim_v != plan.head_dim_v ||
+            checked.bytes != plan.bytes || checked.state_bytes != plan.state_bytes || checked.splits != plan.splits ||
+            checked.partial_offset != plan.partial_offset || checked.meta_offset != plan.meta_offset ||
+            checked.values_per_thread != plan.values_per_thread) return false;
+    for (size_t i=0;i<5;++i) if (checked.kernel_config[i] != plan.kernel_config[i]) return false;
+    if (!ggml_cuda_kv_page_map_validate(view.device_pages,view.count,view.rows,view.row_count,
+            size_t(view.shape.heads),ggml_row_size(k->type,k->ne[0]),ggml_row_size(v->type,v->ne[0]),generation)) return false;
+    span native,metadata;
+    ggml_cuda_kv_page_layout metadata_layout;
+    if (!page_lease_span(backend,native_lease,native) || !page_lease_span(backend,metadata_lease,metadata) ||
+            overlap(native,metadata) || native.end-native.begin < plan.bytes ||
+            !ggml_cuda_kv_page_layout_make(view.row_count,view.count,metadata.end-metadata.begin,metadata_layout)) return false;
+    span public_ranges[3];
+    for (int i=0;i<3;++i) if (!tensor_span(backend,i == 0 ? q : i == 1 ?
+            (op->src[5] ? op->src[5] : op->src[3]) : op,public_ranges[i]) ||
+            overlap(native,public_ranges[i]) || overlap(metadata,public_ranges[i])) return false;
+    for (size_t i=0;i<view.count;++i) {
+        const auto & source=view.pages[i];
+        ggml_kv_stream_layout layout;
+        if (ggml_kv_stream_layout_make(view.shape,source.tokens,layout).status != ggml_kv_stream_status::success) return false;
+        const ggml_backend_buffer_t buffers[2]{source.k_buffer,source.v_buffer};
+        const size_t offsets[2]{source.k_offset,source.v_offset}, bytes[2]{layout.k_bytes,layout.v_bytes};
+        for (int side=0;side<2;++side) {
+            const auto buffer=buffers[side];
+            if (!buffer || ggml_backend_buffer_is_host(buffer) ||
+                    !ggml_backend_supports_buft(backend,ggml_backend_buffer_get_type(buffer))) return false;
+            const auto base=uintptr_t(ggml_backend_buffer_get_base(buffer));
+            const auto capacity=ggml_backend_buffer_get_size(buffer);
+            if (!base || offsets[side] > capacity || bytes[side] > capacity-offsets[side] ||
+                    offsets[side] > UINTPTR_MAX-base || bytes[side] > UINTPTR_MAX-base-offsets[side]) return false;
+            const span touched{base+offsets[side],base+offsets[side]+bytes[side]};
+            if (overlap(native,touched) || overlap(metadata,touched)) return false;
+            for (const auto other : public_ranges) if (overlap(touched,other)) return false;
+        }
+    }
+    auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
+    uint32_t launched=0;
+    if (!ggml_cuda_flash_attn_ext_mma_f16_pages(ctx,const_cast<ggml_tensor *>(op),
+            reinterpret_cast<void *>(native.begin),native.end-native.begin,view,
+            reinterpret_cast<void *>(metadata.begin),metadata.end-metadata.begin,launched)) return false;
+    output={view.first,view.first+view.row_count,view.count,metadata_layout.bytes,plan.splits,launched};
+    return true;
 }
 
 // Resident-prefix calls use the same prepared route when their physical planes are token-major.
@@ -1404,6 +1567,7 @@ const ggml_kv_stream_partial_ops * ggml_cuda_kv_stream_partial_ops() {
     static const ggml_kv_stream_partial_ops ops{15,supports,partial,merge,fold,clear,capabilities,supports_conversion,convert,direct,resume_plan,resume,spans,spans_workspace,convert_mma_rows,mma_workspace,
         [](ggml_backend_t backend,int32_t key,int32_t value,uint32_t heads,uint32_t kv_heads,uint32_t max_queries,size_t tokens,size_t & bytes) {
             if (!max_queries || max_queries > 8) return false;
+            if (!prepare_vector_fallbacks(backend,key,value)) return false;
             size_t required=0;
             for (uint32_t queries=1;queries<=max_queries;++queries) {
                 ggml_kv_stream_resume_plan plan;
@@ -1446,6 +1610,16 @@ const ggml_kv_stream_partial_ops * ggml_cuda_kv_stream_partial_ops() {
             ggml_kv_stream_resume_plan plan;
             return resume_plan(backend,key,value,heads,kv_heads,rows,tokens,plan) && plan.kernel_config[0] != 1;
         },&geometry};
+#ifdef GGML_CUDA_NO_FA
+    GGML_UNUSED(ops);
+    return nullptr;
+#else
+    return &ops;
+#endif
+}
+
+const ggml_kv_stream_page_ops * ggml_cuda_kv_stream_page_ops() {
+    static const ggml_kv_stream_page_ops ops{1,page_prepare,page_supports,page_execute};
 #ifdef GGML_CUDA_NO_FA
     GGML_UNUSED(ops);
     return nullptr;

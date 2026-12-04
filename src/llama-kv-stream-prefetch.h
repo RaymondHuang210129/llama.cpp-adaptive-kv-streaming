@@ -204,6 +204,18 @@ public:
     const llama_kv_stream_prefetch_request * front() const { return count ? &records[head] : nullptr; }
     size_t pending() const { return count; }
     size_t used() const { return used_pages; }
+    // Resolve only submitted reservations; page stamps and completion remain the owner's responsibility.
+    bool locate_page(size_t read_layer,size_t first,size_t & output) const {
+        if (!page || first%page) return false;
+        for (size_t i=0;i<count;++i) {
+            const auto & r=*request(i);
+            if (!r.submitted || r.layer!=read_layer || first<r.first || first-r.first>=r.tokens) continue;
+            const size_t offset=(first-r.first)/page;
+            if (offset>=r.pages || r.slot>=records.size() || offset>=records.size()-r.slot) return false;
+            output=r.slot+offset;return true;
+        }
+        return false;
+    }
     // Keep the first transfer whole above the grouping target so demand always makes progress.
     bool ready_wave(size_t preferred_pages, size_t max_spans, llama_kv_stream_prefetch_wave & output) const {
         if (!preferred_pages || !max_spans || max_spans > 3 || !count) return false;

@@ -30,6 +30,17 @@ class DecodeWindowTests(unittest.TestCase):
         self.assertEqual(result["tokens"], [3])
         self.assertEqual(result["tokens_per_second"], 1)
 
+    def test_middle_window_uses_each_members_token_boundaries(self):
+        rows = [self.row(list(range(512))), self.row([x * 2 for x in range(512)])]
+        result = MEASUREMENT.decode_window(rows, lower=32, upper=480)
+        self.assertEqual(result['start'], 62)
+        self.assertEqual(result['end'], 479)
+        self.assertEqual(result['tokens'], [417, 208])
+        self.assertAlmostEqual(result['tokens_per_second'], 625 / 417)
+        for lower, upper in [(0, 480), (32, 32), (32, 513)]:
+            with self.subTest(lower=lower, upper=upper), self.assertRaises(ValueError):
+                MEASUREMENT.decode_window(rows, lower=lower, upper=upper)
+
     def test_incomplete_unsorted_and_nonoverlapping_streams_fail(self):
         cases = [[], [self.row([])], [self.row([1])], [self.row([1, 1])],
                  [self.row([1, float("nan")])], [self.row([2, 1])],

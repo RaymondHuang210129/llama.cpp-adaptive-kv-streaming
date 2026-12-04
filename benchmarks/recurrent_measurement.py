@@ -14,9 +14,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "server-ab"))
 from server_ab import SSEAccumulator, iter_sse_payloads  # noqa: E402
 
 
-def decode_window(rows):
+def decode_window(rows, lower=1, upper=None):
     if not rows:
         raise ValueError("no completed streams")
+    if type(lower) is not int or lower < 1 or upper is not None and (type(upper) is not int or upper <= lower):
+        raise ValueError("invalid token window boundaries")
     streams = []
     for row in rows:
         times = row.get("token_times", [])
@@ -24,9 +26,11 @@ def decode_window(rows):
             raise ValueError("missing or incomplete token timeline")
         if any(b < a for a, b in zip(times, times[1:])):
             raise ValueError("token timeline is not monotonic")
+        if lower > len(times) or upper is not None and upper > len(times):
+            raise ValueError("token window exceeds the completed stream")
         streams.append(times)
-    start = max(times[0] for times in streams)
-    end = min(times[-1] for times in streams)
+    start = max(times[lower - 1] for times in streams)
+    end = min(times[upper - 1 if upper is not None else -1] for times in streams)
     if end <= start:
         raise ValueError("streams have no common decode interval")
     counts = [sum(start < t <= end for t in times) for times in streams]
@@ -54,6 +58,7 @@ def stream_completions(url, payload, count, timeout):
     for accumulator in accumulators:
         row = accumulator.finish(finished)
         row["id_slot"] = accumulator.final.get("id_slot")
+        row["generation_settings"] = accumulator.final.get("generation_settings", {})
         row["token_times"] = accumulator.token_times
         row["request_started_at"] = started
         rows.append(row)

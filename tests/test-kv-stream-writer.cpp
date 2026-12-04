@@ -175,7 +175,7 @@ void kv_stream_writer_capture_cache(bool enabled);
 size_t kv_stream_writer_cache_syncs();
 #endif
 
-static void check_routed_publication(testing & t,ggml_backend_t backend,bool cache_sources=false,size_t patterns=3) {
+static void check_routed_publication(testing & t,ggml_backend_t backend,bool cache_sources=false,size_t patterns=3,bool contiguous=false) {
     auto * device=ggml_backend_get_device(backend);
     auto * reg=ggml_backend_dev_backend_reg(device);
     const auto get=reinterpret_cast<ggml_kv_stream_copy_ops_get>(ggml_backend_reg_get_proc_address(reg,"ggml_backend_kv_stream_copy_ops"));
@@ -183,7 +183,7 @@ static void check_routed_publication(testing & t,ggml_backend_t backend,bool cac
     if (!t.assert_true(copies && copies->gather)) return;
     for (uint32_t dimension : {256u,512u}) for (auto formats : {
             std::pair{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},std::pair{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},
-            std::pair{GGML_TYPE_Q5_1,GGML_TYPE_Q5_1}}) for (size_t rows : {1u,8u,16u}) {
+            std::pair{GGML_TYPE_Q5_1,GGML_TYPE_Q5_1},std::pair{GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}}) for (size_t rows : {1u,8u,16u}) {
         if (cache_sources && (formats.first!=GGML_TYPE_Q8_0 || formats.second!=GGML_TYPE_Q4_0 ||
                 rows!=(patterns>3 ? 1u : 8u) || (patterns>3 && dimension!=256))) continue;
         const size_t repeats=cache_sources ? (patterns>3 ? patterns+2 : 9) : 3;
@@ -209,6 +209,7 @@ static void check_routed_publication(testing & t,ggml_backend_t backend,bool cac
         auto * scratch=ggml_backend_memory_arena_get_buffer(arena.get(),1);
         auto writer=llama_kv_stream_writer::create(backend,scratch,scratch_bytes,f.host->config().shape,256);
         if (!t.assert_true(writer!=nullptr)) return;
+        if (!t.assert_true(writer->prepare_routed())) return;
         ggml_context_ptr source_metadata;
         std::vector<ggml_tensor *> inputs(2*patterns);
         if (cache_sources) {
@@ -225,12 +226,13 @@ static void check_routed_publication(testing & t,ggml_backend_t backend,bool cac
         for (uint32_t slot=0;slot<2;++slot) {
             auto config=f.host->config();config.cache_id=810+slot;
             hosts[slot]=llama_kv_stream_host_reservation::create(config,device,65536);
-            if (!t.assert_true(hosts[slot] && hosts[slot]->prepare(cache_sources ? 600 : 300))) return;
+            if (!t.assert_true(hosts[slot] && hosts[slot]->prepare(cache_sources || contiguous ? 600 : 300))) return;
         }
         std::vector<std::array<std::vector<uint8_t>,2>> expected(repeats);
         std::vector<std::array<std::vector<std::pair<const uint8_t *,size_t>>,2>> addresses(repeats);
         std::vector<std::array<llama_kv_stream_writer_completion,2>> completions(repeats);
         std::vector<std::array<uintptr_t,2>> encoded(repeats);
+        std::vector<std::array<size_t,2>> download_calls(repeats),expected_calls(repeats);
 #ifdef KV_STREAM_WRITER_EVENT_TRACE
         kv_stream_writer_capture_events(true);
 #endif
@@ -255,15 +257,31 @@ static void check_routed_publication(testing & t,ggml_backend_t backend,bool cac
             ggml_backend_tensor_get(control.output,expected[repeat][side].data(),0,expected[repeat][side].size());
             std::vector<llama_kv_stream_host_range> routes;
             size_t cursors[2]={7+repeat*(patterns>3 ? 4 : 64),13+repeat*(patterns>3 ? 4 : 64)};
+            if (contiguous && repeat==2) cursors[0]=3*65536/strides[side]-1;
+            const std::array<size_t,2> first_tokens={cursors[0],cursors[1]};
+            size_t owner_rows[2]={};
             for (size_t row=0;row<rows;++row) {
-                const size_t slot=row%2;
+                const size_t slot=contiguous ? (repeat==1 && row>=std::max(size_t(1),rows/2) ? 1 : 0) : row%2;
+                ++owner_rows[slot];
                 std::vector<llama_kv_stream_host_range> ranges;
                 if (!t.assert_true(hosts[slot]->ranges(0,side ? ggml_kv_stream_operand::v : ggml_kv_stream_operand::k,
                         cursors[slot]++*strides[side],strides[side],ranges))) return;
                 for (auto & range : ranges) {
+                    if (contiguous) for (size_t previous=0;previous<repeat;++previous) for (const auto & saved:addresses[previous][side]) {
+                        const auto begin=uintptr_t(ggml_backend_buffer_get_base(range.buffer.get()))+range.offset;
+                        const auto old=uintptr_t(saved.first);
+                        if (!t.assert_true("deferred reference histories occupy disjoint host bytes",
+                                begin>=old+saved.second || old>=begin+range.bytes)) return;
+                    }
                     addresses[repeat][side].push_back({static_cast<const uint8_t *>(ggml_backend_buffer_get_base(range.buffer.get()))+range.offset,range.bytes});
                     routes.push_back(std::move(range));
                 }
+            }
+            if (contiguous) for (size_t slot=0;slot<2;++slot) if (owner_rows[slot]) {
+                std::vector<llama_kv_stream_host_range> bulk;
+                if (!t.assert_true(hosts[slot]->ranges(0,side ? ggml_kv_stream_operand::v : ggml_kv_stream_operand::k,
+                        first_tokens[slot]*strides[side],owner_rows[slot]*strides[side],bulk))) return;
+                expected_calls[repeat][side]+=bulk.size();
             }
             auto * mirror=ggml_backend_memory_arena_get_buffer(arena.get(),side+2);
             const auto publish=[&](const ggml_tensor * source,size_t first_row,size_t count) {
@@ -277,6 +295,7 @@ static void check_routed_publication(testing & t,ggml_backend_t backend,bool cac
             if (cache_sources && repeat>=patterns) kv_stream_writer_capture_cache(true);
 #endif
             const bool generated=writer->generate_async_routed(active_source,side,routes,publish,completions[repeat][side]);
+            download_calls[repeat][side]=writer->stats().d2h_calls;
 #ifdef KV_STREAM_WRITER_CACHE_TRACE
             if (cache_sources && repeat>=patterns) {
                 kv_stream_writer_capture_cache(false);
@@ -317,6 +336,8 @@ static void check_routed_publication(testing & t,ggml_backend_t backend,bool cac
             if (!t.assert_true(ggml_backend_tensor_alloc(mirror,output,static_cast<char *>(ggml_backend_buffer_get_base(mirror))+repeat*rows*strides[side])==GGML_STATUS_SUCCESS)) return;
             std::vector<uint8_t> actual(rows*strides[side]);ggml_backend_tensor_get(output,actual.data(),0,actual.size());
             if (!t.assert_true("device publication preserves native encoding before scratch reuse",actual==expected[repeat][side])) return;
+            if (contiguous && !t.assert_equal("adjacent canonical rows download once per registration, not once per row",
+                    expected_calls[repeat][side],download_calls[repeat][side])) return;
         }
         bool disjoint=true;
         for (const auto & roots : encoded) disjoint &= roots[0]+rows*strides[0]<=roots[1] || roots[1]+rows*strides[1]<=roots[0];
@@ -337,13 +358,14 @@ int main(int argc, char ** argv) {
     const bool bench = baseline_only || (argc > 1 && std::strcmp(argv[1], "--bench") == 0);
     const bool cache_bound=argc>1 && !std::strcmp(argv[1],"--cuda-routed-source-bound");
     const bool cache_sources=cache_bound || (argc>1 && !std::strcmp(argv[1],"--cuda-routed-source-cache"));
-    const bool routed_publication=cache_sources || (argc>1 && !std::strcmp(argv[1],"--cuda-routed-publication"));
+    const bool contiguous=argc>1 && !std::strcmp(argv[1],"--cuda-routed-contiguous");
+    const bool routed_publication=contiguous || cache_sources || (argc>1 && !std::strcmp(argv[1],"--cuda-routed-publication"));
     const bool cuda = bench || routed_publication || (argc > 1 && std::strcmp(argv[1], "--cuda") == 0);
     ggml_backend_ptr backend;
     if (cuda) { ggml_backend_load_all(); auto * dev = ggml_backend_dev_by_name("CUDA0"); if (!dev) return 1; backend.reset(ggml_backend_dev_init(dev, nullptr)); }
     else backend.reset(ggml_backend_cpu_init());
     if (routed_publication) {
-        testing t;t.test("routed_device_publication_precedes_independent_canonical_download",[&](testing & t) {check_routed_publication(t,backend.get(),cache_sources,cache_bound ? 65 : 3);});
+        testing t;t.test("routed_device_publication_precedes_independent_canonical_download",[&](testing & t) {check_routed_publication(t,backend.get(),cache_sources,cache_bound ? 65 : 3,contiguous);});
         return t.summary();
     }
     if (bench) {

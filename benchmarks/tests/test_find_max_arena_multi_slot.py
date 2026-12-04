@@ -19,6 +19,11 @@ class MultiSlotFinder(unittest.TestCase):
     def args(self, *extra):
         return finder.arguments(['--model', 'model.gguf', '--context-size', '8192', *extra])
 
+    def test_probe_captures_driver_diagnostics_without_changing_the_parent_environment(self):
+        with patch.dict(os.environ, {'CUDA_LOG_FILE': 'separate-driver.log'}):
+            self.assertEqual(finder.environment()['CUDA_LOG_FILE'], 'stderr')
+            self.assertEqual(os.environ['CUDA_LOG_FILE'], 'separate-driver.log')
+
     def test_two_slots_keep_context_per_slot_and_selected_group(self):
         args = self.args('--parallel', '2')
         command = finder.server_command(args, 1024)

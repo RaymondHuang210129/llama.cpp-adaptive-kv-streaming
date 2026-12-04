@@ -144,7 +144,10 @@ def server_environment(uvm: bool) -> dict[str, str]:
 
 
 def is_arena_capacity_failure(log_text: str) -> bool:
-    if re.search(r"out of memory|cudaMalloc failed|cudaErrorMemoryAllocation|CUBLAS_STATUS_ALLOC_FAILED", log_text, re.IGNORECASE):
+    if re.search(r"illegal memory access|misaligned address|device-side assert|unspecified launch failure|"
+                 r"CUDA_ERROR_(?:ILLEGAL_ADDRESS|MISALIGNED_ADDRESS|LAUNCH_FAILED|ASSERT)", log_text, re.IGNORECASE):
+        return False
+    if re.search(r"out of memory|cudaMalloc failed|cudaErrorMemoryAllocation|CUDA_ERROR_OUT_OF_MEMORY|CUBLAS_STATUS_ALLOC_FAILED", log_text, re.IGNORECASE):
         return True
     return "invalid resource handle" in log_text and "copy_queue::~copy_queue" in log_text and "acquire_mtp_layer" in log_text
 
@@ -156,6 +159,7 @@ def validate_execution_log(log_text: str) -> None:
         if "CUDA graph instantiation" in line and "using eager execution" in line:
             continue
         if (is_arena_capacity_failure(line)
+                or re.search(r"CUDA_ERROR_(?:ILLEGAL_ADDRESS|MISALIGNED_ADDRESS|LAUNCH_FAILED|ASSERT)", line)
                 or re.search(r"^\s*\d+(?:\.\d+)+\s+E\s", line)
                 or "llama_process() failed" in line or "CUDA error:" in line
                 or re.search(r"failed to rebuild .*graph after shared scratch handoff", line)):

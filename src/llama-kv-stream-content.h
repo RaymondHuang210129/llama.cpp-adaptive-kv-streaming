@@ -66,6 +66,8 @@ public:
     uint64_t mirror_epoch() const noexcept;
     // Invalid coordinates return false without changing output.
     bool dirty(const llama_kv_stream_rows & rows, bool & output) const noexcept;
+    // Enumerate acknowledged mirror runs without changing validity or pending writes.
+    bool clean_ranges(const std::vector<llama_kv_stream_rows> & rows, std::vector<llama_kv_stream_rows> & output) const;
 
     // Snapshot all sources before mutation; overlapping writes commit in input order.
     // Failure preserves output. Large restores should use bounded batches rather than duplicate the full cache.

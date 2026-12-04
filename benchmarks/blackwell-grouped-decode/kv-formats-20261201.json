@@ -1,0 +1,1568 @@
+{
+  "title": "Direct-page attention KV format extension",
+  "date": "2026-12-01",
+  "base_commit": "42e3596aa26ad02e13d0e089578756b49bed606b",
+  "source_status": "Uncommitted follow-up to the base commit at measurement time",
+  "source_sha256": {
+    "ggml/src/ggml-cuda/fattn.cu": "ce40d7e72c0c488f7ad22d18ae71090d89e8077f836a3c543c66931d9ac144bc",
+    "ggml/src/ggml-cuda/ggml-cuda.cu": "2a225a3c96968bd0624fcf5389532c66f23f3cbb1870d5992c91178b1619684e",
+    "ggml/src/ggml-cuda/kv-stream-pages.h": "a80d40ea648a7ee0ee395aa241dee46a0438e7e6bb862e98eb4d73432d92156f",
+    "ggml/src/ggml-cuda/kv-stream-pages-dispatch.cuh": "e2b411c32d7b3c60391fbefc9a5aaad2ca85638aacdc24500c4535a57f98a50e",
+    "ggml/src/ggml-cuda/kv-stream-pages.cu": "e21202f44a13df738c29ad2b6f066edd1d5485ade362d545ca888d21ab34e192",
+    "ggml/src/ggml-cuda/kv-stream-pages.cuh": "7f9d44bbc8b4f2c2a2bc57d769c83e14150dceb5c4f81cad67a22278b7213e88",
+    "ggml/src/ggml-cuda/kv-stream-partial.cu": "84cb3e51cdf90b116a747f8a032642bb95d9fd367081e960fd6247df05f04a47",
+    "ggml/src/ggml-cuda/mmvq.cu": "0650714b7e58afbf45ec8a011d199f6fc6d4ba48f3bcb3a340f13d10a3522849",
+    "ggml/src/ggml-cuda/mmvq.cuh": "3d0b247458b6e4cabe107ee9cf7a393872a2dc0b226a53b9da20e08b96e41dd4",
+    "ggml/src/ggml-cuda/quantize.cu": "4410f078295c25cc3acbe8f0c3fdf2c0aabab55d1699237dce5d44f1d5f78c02",
+    "ggml/src/ggml-cuda/quantize.cuh": "17dafc1f02d7424a94c690f75db1ac1023494f29c3af81289010ad92e411e7dc"
+  },
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 5070 Ti",
+    "device_memory_mib": 16303,
+    "compute_capability": "12.0",
+    "sm_count": 70,
+    "driver": "610.57.04",
+    "platform": "Linux-6.14.0-29-generic-x86_64-with-glibc2.39"
+  },
+  "build": {
+    "cuda": "13.0.88",
+    "target": "120a-real",
+    "release_flags": "-O3 -DNDEBUG",
+    "flash_attention_all_quants": true
+  },
+  "models": {
+    "target": {
+      "sha256": "40fac4050e940397dbf13087afd50f4734a11805bf9d65ef8ddd7483470e6199",
+      "bytes": 14252845984
+    },
+    "dflash": {
+      "sha256": "0c1a01efa952a752b8bf139e8beb934d07278422eefc2e0ba968a75ee8bed528",
+      "bytes": 561241824
+    }
+  },
+  "settings": {
+    "target": "Qwen3.8-27B IQ4_XS",
+    "draft": "DFlash2, 7 proposals",
+    "recurrent_rollback": "compact",
+    "vision_projector": false,
+    "configured_slots": 3,
+    "combined_context_tokens": 262144,
+    "batch_size": 256,
+    "ubatch_size": 256,
+    "threads": 4,
+    "cpu_affinity": [
+      0,
+      2,
+      4,
+      6
+    ],
+    "temperature": 0,
+    "top_k": 1,
+    "seed": 1234,
+    "ignore_eos": true,
+    "outputs_per_request": 512,
+    "cuda_module_loading": "LAZY",
+    "arena_reserve_mib": 0,
+    "formats": {
+      "q8v8": [
+        "q8_0",
+        "q8_0"
+      ],
+      "q4v4": [
+        "q4_0",
+        "q4_0"
+      ],
+      "q8v4": [
+        "q8_0",
+        "q4_0"
+      ]
+    }
+  },
+  "protocol": {
+    "source_protocol": "oceanus-swe-prefix-v2",
+    "dataset": "nvidia/Open-SWE-Traces",
+    "dataset_revision": "4fa4c2ae9afc6b397bc50391d43450c79993c138",
+    "cohort": [
+      "A",
+      "B",
+      "C"
+    ],
+    "execution": "One persistent measurement server per application and format; fresh single, 3x32K, 3x64K, then cached single continuation, in that order.",
+    "scoring": "Aggregate token arrivals in the intersection of each request's decode token positions 32..480; fixed selection throughout the scored interval.",
+    "comparisons": "One baseline-then-candidate pair per format. No added measurement warmups, reverse-order runs or retries of successful measurements.",
+    "arena": "Each format uses the smaller independently fitted baseline/candidate maximum. Both adjacent next-MiB probes rejected; no reserve subtracted.",
+    "baseline_common_fixes": "Both sides include identical MMVQ activation and tail-kernel preflight plus native vector-attention fallback preflight; these change initialization only.",
+    "reference": "Baseline page translation units rebuilt from the pinned base commit; Q8V4 is page-enabled on both sides. Q8V8/Q4V4 are newly page-enabled only on the candidate.",
+    "failed_attempts": "Earlier failed builds/requests remain in the evidence directory and are unscored. Final measurements start after the initialization fixes.",
+    "asymmetric_followup": {
+      "date": "2026-12-02",
+      "formats": [
+        "q8v8",
+        "q4v4"
+      ],
+      "histories": [
+        32768,
+        32768,
+        65536
+      ],
+      "dataset_assignment": {
+        "A": 32768,
+        "B": 32768,
+        "C": 65536
+      },
+      "execution": "One fresh server per application/format, all three prompts cold-prefilled together; no warmup or earlier workload. 512 outputs per request; same common middle window and settings as the original format measurements. V7 frozen runtimes share CONCAT, TOP_K radix and ADD/MUL broadcast/fusion kernel-preparation fixes; their zero-reserve arenas were fitted again.",
+      "comparisons": "One baseline-then-candidate pair per format; all output token IDs and per-request draft counters match.",
+      "state_file": "models-asymmetric-v7-20261202/model-state.json",
+      "fits": {
+        "q8v8": {
+          "baseline": 2328,
+          "candidate": 2328,
+          "common_arena_mib": 2328
+        },
+        "q4v4": {
+          "baseline": 2328,
+          "candidate": 2328,
+          "common_arena_mib": 2328
+        }
+      },
+      "initialization_fix": "Preload all seven contiguous/noncontiguous CONCAT kernel variants per model-used storage width the five TOP_K radix fallback kernels, and ADD/MUL fusion widths1-8 in normal/unravel broadcast layouts during graph quotation. Both applications include this same change; no arithmetic changed. The original V4 asymmetric attempt failed before a score and is retained separately.",
+      "tdd": "V4 fails the CONCAT fixture; V5 passes 117 assertions over four storage widths, all four axes, both layouts and injected failure/retry. V5 fails the TOP_K fallback fixture; V7 passes 181 assertions. V6 fails the ADD/MUL fusion fixture; V7 passes 307 assertions across F32/F16/BF16, contiguous/strided layouts and fusion counts1-8. V7 also passes the MMVQ and MMQ controls.",
+      "initialization_checks": {
+        "passed": true,
+        "checks": [
+          "binbcast-green.log",
+          "top-k-v7-green.log",
+          "concat-v7-green.log",
+          "mmvq-v7-control.log",
+          "mmq-v7-control.log"
+        ]
+      },
+      "final_native_controls": {
+        "passed": true,
+        "checks": [
+          "v7-native-exact-gqa6.log",
+          "v7-native-exact-gqa8.log",
+          "v7-resource-controls.log"
+        ]
+      },
+      "runtimes": {
+        "baseline": {
+          "page_formats": [
+            "q8v4"
+          ],
+          "cuda_sha256": "059aaf2b234a9f23eecc6f03019e067d522715f709f54541eaff043a0dfc3d9e",
+          "common_fix": "Dense MMVQ+activation preflight and native vector fallback/tail/mask/combiner preflight; no arithmetic changes; all CONCAT layout variants preloaded per storage width; five TOP_K radix fallback kernels prepared before arena admission; ADD/MUL fusion widths1-8 and both broadcast layouts preloaded by graph quotation",
+          "concat_source_sha256": {
+            "ggml-cuda.cu": "e071ed3ef19d919f465df60ce21343bf3426e9096ff10eed5c969bacaab9c59c",
+            "concat.cu": "49d313d7e3dc136a6d3b937e8782f6a763bcf91d61ac27d9b67475dc38c1e56b",
+            "concat.cuh": "34257666b5adefeb7149f9ce00cf070c295715fd7c2e3cb011c78055de9bbe5b"
+          },
+          "top_k_source_sha256": {
+            "ggml-cuda.cu": "ff1ec3e17243440987f699cdfc84799c6b79bdac185a5bf50c2a01ebc54ea063",
+            "top-k.cu": "ecfe0439976f2a1688f16deabcc9f79f9f78b83224447f2298f2e19e75428dad",
+            "top-k.cuh": "e6c92cde4f31b98f2bb2cfac9155d9aa579b59cfafb1cace765b8aa344e1cdfd"
+          },
+          "binbcast_source_sha256": {
+            "ggml-cuda.cu": "6ff45d983fb32793debe70daff60eeb566d073a7c4bedf504d56b0ee994157ad",
+            "binbcast.cu": "18dcfcd613cff3044372aadee7ef601e3550c416fabf61b293de6ccf1b8aa4a4",
+            "binbcast.cuh": "08e089b96a3d837bd135b6c0db322873c0c3983c82d3ff7409e9284b810a4062"
+          }
+        },
+        "candidate": {
+          "page_formats": [
+            "q8v4",
+            "q8v8",
+            "q4v4"
+          ],
+          "cuda_sha256": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+          "common_fix": "Dense MMVQ+activation preflight and native vector fallback/tail/mask/combiner preflight; no arithmetic changes; all CONCAT layout variants preloaded per storage width; five TOP_K radix fallback kernels prepared before arena admission; ADD/MUL fusion widths1-8 and both broadcast layouts preloaded by graph quotation",
+          "concat_source_sha256": {
+            "ggml-cuda.cu": "e071ed3ef19d919f465df60ce21343bf3426e9096ff10eed5c969bacaab9c59c",
+            "concat.cu": "49d313d7e3dc136a6d3b937e8782f6a763bcf91d61ac27d9b67475dc38c1e56b",
+            "concat.cuh": "34257666b5adefeb7149f9ce00cf070c295715fd7c2e3cb011c78055de9bbe5b"
+          },
+          "top_k_source_sha256": {
+            "ggml-cuda.cu": "ff1ec3e17243440987f699cdfc84799c6b79bdac185a5bf50c2a01ebc54ea063",
+            "top-k.cu": "ecfe0439976f2a1688f16deabcc9f79f9f78b83224447f2298f2e19e75428dad",
+            "top-k.cuh": "e6c92cde4f31b98f2bb2cfac9155d9aa579b59cfafb1cace765b8aa344e1cdfd"
+          },
+          "binbcast_source_sha256": {
+            "ggml-cuda.cu": "6ff45d983fb32793debe70daff60eeb566d073a7c4bedf504d56b0ee994157ad",
+            "binbcast.cu": "18dcfcd613cff3044372aadee7ef601e3550c416fabf61b293de6ccf1b8aa4a4",
+            "binbcast.cuh": "08e089b96a3d837bd135b6c0db322873c0c3983c82d3ff7409e9284b810a4062"
+          }
+        }
+      }
+    }
+  },
+  "fits": {
+    "q8v8": {
+      "baseline": 2326,
+      "candidate": 2328,
+      "common_arena_mib": 2326
+    },
+    "q4v4": {
+      "baseline": 2328,
+      "candidate": 2328,
+      "common_arena_mib": 2328
+    },
+    "q8v4": {
+      "baseline": 2328,
+      "candidate": 2328,
+      "common_arena_mib": 2328
+    }
+  },
+  "runtimes": {
+    "baseline": {
+      "page_formats": [
+        "q8v4"
+      ],
+      "cuda_sha256": "c4f92573ba4097928bdc0dc0560039da4b11cb2d60f1e0de3c68457d89a0da8f",
+      "server_sha256": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8",
+      "manifest_sha256": "1584c5ede619e918c551ee3a865f1e84e2a49c3f5c5c33a5331ce3a9a9abee2b"
+    },
+    "candidate": {
+      "page_formats": [
+        "q8v4",
+        "q8v8",
+        "q4v4"
+      ],
+      "cuda_sha256": "96f8cd806c5ae428da5a2f16974fbef43ebdde30838ef5d7c030ea37853569bf",
+      "server_sha256": "93c2fee3630654e9b4d1c07015901cb63d29ca175643585e51450c56ead335f8",
+      "manifest_sha256": "a3d8eae29d17b9158b30f482f2c33803b0fb565e220ec2e511bfc93806b72571"
+    }
+  },
+  "unscored_route_proofs": {
+    "q8v8": {
+      "calls": 128,
+      "scored": false
+    },
+    "q4v4": {
+      "calls": 128,
+      "scored": false
+    },
+    "q8v4": {
+      "calls": 112,
+      "scored": false
+    }
+  },
+  "validation": {
+    "matched_pairs": 14,
+    "measurement_executions": 28,
+    "requests_both_applications": 60,
+    "generated_tokens_both_applications": 30720,
+    "exact_candidate_output_tokens": 15360,
+    "all_per_request_draft_counts_equal": true,
+    "component_checks": {
+      "qualification.json": {
+        "checks": [
+          "native-export.log",
+          "backend-exact.log",
+          "cuda-page-reader.log",
+          "cuda-page-reader-single.log",
+          "cuda-page-reader-lifecycle.log",
+          "cuda-page-reader-fallback.log",
+          "cuda-page-reader-proof.log",
+          "cuda-d512-pipeline.log",
+          "backend-memcheck.log",
+          "lifecycle-memcheck.log",
+          "backend-racecheck.log",
+          "lifecycle-racecheck.log",
+          "backend-synccheck.log",
+          "lifecycle-synccheck.log"
+        ],
+        "passed": true
+      },
+      "gqa8-check.json": {
+        "passed": true,
+        "formats": [
+          "q8v4",
+          "q8v8",
+          "q4v4"
+        ],
+        "query_heads": 32,
+        "kv_heads": 4
+      },
+      "final-init-checks.json": {
+        "passed": true,
+        "checks": [
+          {
+            "log": "mmvq-q2k-green.log",
+            "exit": 0
+          },
+          {
+            "log": "mmvq-iq4xs-green.log",
+            "exit": 0
+          },
+          {
+            "log": "mmvq-iq4nl-green.log",
+            "exit": 0
+          },
+          {
+            "log": "mmq-final-control.log",
+            "exit": 0
+          }
+        ],
+        "arithmetic": "No kernel arithmetic changed; frozen-native page fragments/checkpoints/output still exact."
+      },
+      "final-operator-smoke.json": {
+        "passed": true,
+        "checks": [
+          "final-native-exact-gqa6.log",
+          "final-native-exact-gqa8.log",
+          "final-reader-lifecycle.log"
+        ]
+      }
+    },
+    "additional_checks": {
+      "final_vector_preflight": "12 tests, 340 assertions, no skips; includes injected partial failure/retry and 8 native resumable vector variants prepared by an 8-query quote.",
+      "mmvq": "Q2_K, IQ4_XS, IQ4_NL: 61 assertions each; existing MMQ: 115 assertions.",
+      "exact_backend": "1113 assertions each for GQA6 and GQA8 across all three KV formats; frozen native fragment/checkpoint/final-output byte references.",
+      "final_reader_lifecycle": "3 tests, 3003 assertions, no skips.",
+      "sanitizers": "All-format backend and reader lifecycle pass CUDA memcheck, racecheck and synccheck; GQA8 also passes memcheck. Lifecycle race/sync filters cover attention and gather; deliberate large cuBLAS delay kernels are uninstrumented.",
+      "architecture_compile": [
+        {
+          "arch": "75",
+          "exit": 0
+        },
+        {
+          "arch": "80",
+          "exit": 0
+        },
+        {
+          "arch": "89",
+          "exit": 0
+        }
+      ]
+    }
+  },
+  "limits": [
+    "Rates are individual matched pairs on one physical SM120 GPU; they do not establish a statistical speed bound or older GPU performance.",
+    "Model qualification here is Qwen DFlash7 text-only with compact rollback, three configured slots, the original four workloads and a separate cold asymmetric follow-up. Gemma, MTP, target-only, vision and wider lifecycle matrices remain separate gates.",
+    "Bit equality is within each KV format and the same native attention geometry, not between different quantizations.",
+    "Page attention still requires compatible head-256 native resumable MMA geometry; unsupported cases retain native attention.",
+    "Windows and other physical GPUs were not run for this follow-up."
+  ],
+  "evidence_directory": "/home/raymond/LLM/cuda-page-quants-20261201",
+  "results": [
+    {
+      "kv_format": "q8v8",
+      "workload": "fresh-single",
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 8192,
+      "arena_mib": 2326,
+      "before_tokens_per_second": 155.2603158304846,
+      "after_tokens_per_second": 155.2922593638208,
+      "change_percent": 0.020574177738419408,
+      "exact_output_tokens": 512,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.7597173144876325,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q8v8/measurement/fresh-single-streams.json",
+          "sha256": "4032f91d11a4a220ff1b492bb4f57b73e5d60ce4aac3a3b4e04574016d9e2ab9",
+          "window": {
+            "start": 864477.911073209,
+            "end": 864480.796549756,
+            "seconds": 2.885476546944119,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 155.2603158304846
+          },
+          "prompt_tokens_sha256": [
+            "3f32947838150d36e6ccb7a0585f94f945b624645654104a2303c62430d86df4"
+          ],
+          "prompt_tokens": [
+            8192
+          ],
+          "reused_tokens": [
+            0
+          ],
+          "draft_generated": [
+            566
+          ],
+          "draft_accepted": [
+            430
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q8v8/measurement/fresh-single-streams.json",
+          "sha256": "89312661791e2e107e9df4ed443f5f81983a6392e9aec76f52b1bf083608611a",
+          "window": {
+            "start": 865065.031897232,
+            "end": 865067.916780238,
+            "seconds": 2.8848830059869215,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 155.2922593638208
+          },
+          "prompt_tokens_sha256": [
+            "3f32947838150d36e6ccb7a0585f94f945b624645654104a2303c62430d86df4"
+          ],
+          "prompt_tokens": [
+            8192
+          ],
+          "reused_tokens": [
+            0
+          ],
+          "draft_generated": [
+            566
+          ],
+          "draft_accepted": [
+            430
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q8v8",
+      "workload": "three32k",
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 98304,
+      "arena_mib": 2326,
+      "before_tokens_per_second": 92.1562493894602,
+      "after_tokens_per_second": 163.6088109578897,
+      "change_percent": 77.53414667133951,
+      "exact_output_tokens": 1536,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.6125370187561698,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q8v8/measurement/three32k-streams.json",
+          "sha256": "dea50d3fa60f38ebfda9ed745d4d6ab6dfa2e6a1f3e56c9de1c948e01d1ce1fb",
+          "window": {
+            "start": 864634.099646245,
+            "end": 864646.849731104,
+            "seconds": 12.750084858969785,
+            "tokens": [
+              376,
+              415,
+              384
+            ],
+            "slots": 3,
+            "tokens_per_second": 92.1562493894602
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "1a5ee1152192045f09d42e5c6761a1bb9905b55a320f0460a9df2e5c000014c7"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            32768
+          ],
+          "reused_tokens": [
+            7936,
+            0,
+            0
+          ],
+          "draft_generated": [
+            682,
+            601,
+            743
+          ],
+          "draft_accepted": [
+            412,
+            425,
+            404
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q8v8/measurement/three32k-streams.json",
+          "sha256": "dc0666cffb42af2206254a5a2b8b4b5e61e8299f2d5df58cdfd50060ba6cb28b",
+          "window": {
+            "start": 865220.654572066,
+            "end": 865227.836336869,
+            "seconds": 7.181764803011902,
+            "tokens": [
+              376,
+              415,
+              384
+            ],
+            "slots": 3,
+            "tokens_per_second": 163.6088109578897
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "1a5ee1152192045f09d42e5c6761a1bb9905b55a320f0460a9df2e5c000014c7"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            32768
+          ],
+          "reused_tokens": [
+            7936,
+            0,
+            0
+          ],
+          "draft_generated": [
+            682,
+            601,
+            743
+          ],
+          "draft_accepted": [
+            412,
+            425,
+            404
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q8v8",
+      "workload": "three64k",
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 196608,
+      "arena_mib": 2326,
+      "before_tokens_per_second": 39.93449043139441,
+      "after_tokens_per_second": 77.53739231092736,
+      "change_percent": 94.16146662527967,
+      "exact_output_tokens": 1536,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.5586617781851513,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q8v8/measurement/three64k-streams.json",
+          "sha256": "04e37fc1db4d39d52b29351872abdc9b4793f3a2dc8398443812fab363c51332",
+          "window": {
+            "start": 864983.046688268,
+            "end": 865011.618481414,
+            "seconds": 28.5717931460822,
+            "tokens": [
+              382,
+              314,
+              445
+            ],
+            "slots": 3,
+            "tokens_per_second": 39.93449043139441
+          },
+          "prompt_tokens_sha256": [
+            "288555fd975ae914d07ade061f5b07013b11fe3af3a7a51135ec5c07744d1a96",
+            "779d559b0641dde625dcc2bc6022a3194fad896f6f098aabe2d5620c1b357559",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            65536,
+            65536,
+            65536
+          ],
+          "reused_tokens": [
+            32682,
+            32640,
+            32640
+          ],
+          "draft_generated": [
+            682,
+            875,
+            625
+          ],
+          "draft_accepted": [
+            413,
+            385,
+            421
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q8v8/measurement/three64k-streams.json",
+          "sha256": "3ace711500bf9abedbadd5386f4bbe05f4aabd65d5d36676a7317a1d9d37af12",
+          "window": {
+            "start": 865560.481912728,
+            "end": 865575.197393427,
+            "seconds": 14.715480698971078,
+            "tokens": [
+              382,
+              314,
+              445
+            ],
+            "slots": 3,
+            "tokens_per_second": 77.53739231092736
+          },
+          "prompt_tokens_sha256": [
+            "288555fd975ae914d07ade061f5b07013b11fe3af3a7a51135ec5c07744d1a96",
+            "779d559b0641dde625dcc2bc6022a3194fad896f6f098aabe2d5620c1b357559",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            65536,
+            65536,
+            65536
+          ],
+          "reused_tokens": [
+            32682,
+            32640,
+            32640
+          ],
+          "draft_generated": [
+            682,
+            875,
+            625
+          ],
+          "draft_accepted": [
+            413,
+            385,
+            421
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q8v8",
+      "workload": "post-parallel-single",
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 66048,
+      "arena_mib": 2326,
+      "before_tokens_per_second": 21.761795554936377,
+      "after_tokens_per_second": 97.24307440331401,
+      "change_percent": 346.8522560917806,
+      "exact_output_tokens": 512,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.6265060240963856,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q8v8/measurement/post-parallel-single-streams.json",
+          "sha256": "f97aad21e165ac34a4b227ea0430ad4dfb840188e25b910d571ddaab9bcb1922",
+          "window": {
+            "start": 865033.042795557,
+            "end": 865053.629332126,
+            "seconds": 20.58653656905517,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 21.761795554936377
+          },
+          "prompt_tokens_sha256": [
+            "68f72f23adcef19ff7cce935705b5977d8a705f6abf85e3af3e981c547a37573"
+          ],
+          "prompt_tokens": [
+            66048
+          ],
+          "reused_tokens": [
+            65450
+          ],
+          "draft_generated": [
+            664
+          ],
+          "draft_accepted": [
+            416
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q8v8/measurement/post-parallel-single-streams.json",
+          "sha256": "34141fff03e985b30a0fc84dc2909f5f980255d65f179188dd42a4b9664d66df",
+          "window": {
+            "start": 865586.187342903,
+            "end": 865590.794354793,
+            "seconds": 4.607011890038848,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 97.24307440331401
+          },
+          "prompt_tokens_sha256": [
+            "68f72f23adcef19ff7cce935705b5977d8a705f6abf85e3af3e981c547a37573"
+          ],
+          "prompt_tokens": [
+            66048
+          ],
+          "reused_tokens": [
+            65450
+          ],
+          "draft_generated": [
+            664
+          ],
+          "draft_accepted": [
+            416
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q4v4",
+      "workload": "fresh-single",
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 8192,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 135.23896399989226,
+      "after_tokens_per_second": 134.53346412336623,
+      "change_percent": -0.5216690927376533,
+      "exact_output_tokens": 512,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.6557120500782473,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q4v4/measurement/fresh-single-streams.json",
+          "sha256": "650f091ba69dc7705064797a4e3b136f9475157aebda84e5e631de6995dce2ea",
+          "window": {
+            "start": 865635.522167468,
+            "end": 865638.834822244,
+            "seconds": 3.312654776033014,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 135.23896399989226
+          },
+          "prompt_tokens_sha256": [
+            "3f32947838150d36e6ccb7a0585f94f945b624645654104a2303c62430d86df4"
+          ],
+          "prompt_tokens": [
+            8192
+          ],
+          "reused_tokens": [
+            0
+          ],
+          "draft_generated": [
+            639
+          ],
+          "draft_accepted": [
+            419
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q4v4/measurement/fresh-single-streams.json",
+          "sha256": "7eb3d144e30a3f84546d6c330366d0eff29d6856030428d2108c6373e3398e4b",
+          "window": {
+            "start": 866203.024636732,
+            "end": 866206.354663227,
+            "seconds": 3.3300264950376004,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 134.53346412336623
+          },
+          "prompt_tokens_sha256": [
+            "3f32947838150d36e6ccb7a0585f94f945b624645654104a2303c62430d86df4"
+          ],
+          "prompt_tokens": [
+            8192
+          ],
+          "reused_tokens": [
+            0
+          ],
+          "draft_generated": [
+            639
+          ],
+          "draft_accepted": [
+            419
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q4v4",
+      "workload": "three32k",
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 98304,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 105.79049579905464,
+      "after_tokens_per_second": 207.80940307902551,
+      "change_percent": 96.43485126844686,
+      "exact_output_tokens": 1536,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.6361323155216285,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q4v4/measurement/three32k-streams.json",
+          "sha256": "3195b0a31b1dff798af42998bb5b73dc5b6608f04449bc67e90c62907f0945e0",
+          "window": {
+            "start": 865793.091397076,
+            "end": 865803.451495984,
+            "seconds": 10.360098907956854,
+            "tokens": [
+              348,
+              409,
+              339
+            ],
+            "slots": 3,
+            "tokens_per_second": 105.79049579905464
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "1a5ee1152192045f09d42e5c6761a1bb9905b55a320f0460a9df2e5c000014c7"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            32768
+          ],
+          "reused_tokens": [
+            7936,
+            0,
+            0
+          ],
+          "draft_generated": [
+            700,
+            574,
+            691
+          ],
+          "draft_accepted": [
+            410,
+            428,
+            412
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q4v4/measurement/three32k-streams.json",
+          "sha256": "5bd56c8a06181c6fcb886c2ace82eaa61228480ef24a59da74225037366deec9",
+          "window": {
+            "start": 866359.845338103,
+            "end": 866365.119401662,
+            "seconds": 5.274063559016213,
+            "tokens": [
+              348,
+              409,
+              339
+            ],
+            "slots": 3,
+            "tokens_per_second": 207.80940307902551
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "1a5ee1152192045f09d42e5c6761a1bb9905b55a320f0460a9df2e5c000014c7"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            32768
+          ],
+          "reused_tokens": [
+            7936,
+            0,
+            0
+          ],
+          "draft_generated": [
+            700,
+            574,
+            691
+          ],
+          "draft_accepted": [
+            410,
+            428,
+            412
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q4v4",
+      "workload": "three64k",
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 196608,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 42.666903170654955,
+      "after_tokens_per_second": 122.92504443288604,
+      "change_percent": 188.10397591131078,
+      "exact_output_tokens": 1536,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.5447191011235955,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q4v4/measurement/three64k-streams.json",
+          "sha256": "a416d3126419ac66444ad178bef2532578b1f1ef2ef450861ab376c9b8795206",
+          "window": {
+            "start": 866132.752688996,
+            "end": 866158.885356641,
+            "seconds": 26.132667644997127,
+            "tokens": [
+              355,
+              313,
+              447
+            ],
+            "slots": 3,
+            "tokens_per_second": 42.666903170654955
+          },
+          "prompt_tokens_sha256": [
+            "288555fd975ae914d07ade061f5b07013b11fe3af3a7a51135ec5c07744d1a96",
+            "779d559b0641dde625dcc2bc6022a3194fad896f6f098aabe2d5620c1b357559",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            65536,
+            65536,
+            65536
+          ],
+          "reused_tokens": [
+            32682,
+            32640,
+            32640
+          ],
+          "draft_generated": [
+            714,
+            879,
+            632
+          ],
+          "draft_accepted": [
+            408,
+            384,
+            420
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q4v4/measurement/three64k-streams.json",
+          "sha256": "48eaad92b6bb527d86ed9a9fb8da81b123765a6f1c1c1714dceac2ca13b9d751",
+          "window": {
+            "start": 866691.395128288,
+            "end": 866700.465696496,
+            "seconds": 9.070568208000623,
+            "tokens": [
+              355,
+              313,
+              447
+            ],
+            "slots": 3,
+            "tokens_per_second": 122.92504443288604
+          },
+          "prompt_tokens_sha256": [
+            "288555fd975ae914d07ade061f5b07013b11fe3af3a7a51135ec5c07744d1a96",
+            "779d559b0641dde625dcc2bc6022a3194fad896f6f098aabe2d5620c1b357559",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            65536,
+            65536,
+            65536
+          ],
+          "reused_tokens": [
+            32682,
+            32640,
+            32640
+          ],
+          "draft_generated": [
+            714,
+            879,
+            632
+          ],
+          "draft_accepted": [
+            408,
+            384,
+            420
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q4v4",
+      "workload": "post-parallel-single",
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 66048,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 30.607427456617955,
+      "after_tokens_per_second": 107.99546953669767,
+      "change_percent": 252.84072694370408,
+      "exact_output_tokens": 512,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.671451355661882,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q4v4/measurement/post-parallel-single-streams.json",
+          "sha256": "aff5aba4ffa39e73cbbd0eb41b4d863f69b44e84c5343f8ae3770610a080f180",
+          "window": {
+            "start": 866177.384493765,
+            "end": 866192.021463848,
+            "seconds": 14.636970082996413,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 30.607427456617955
+          },
+          "prompt_tokens_sha256": [
+            "68f72f23adcef19ff7cce935705b5977d8a705f6abf85e3af3e981c547a37573"
+          ],
+          "prompt_tokens": [
+            66048
+          ],
+          "reused_tokens": [
+            65450
+          ],
+          "draft_generated": [
+            627
+          ],
+          "draft_accepted": [
+            421
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q4v4/measurement/post-parallel-single-streams.json",
+          "sha256": "6271ef6587d0280d13a5b33b0381f512dccaf1b5db5847f646cddb8e7844a25e",
+          "window": {
+            "start": 866710.52529534,
+            "end": 866714.673617505,
+            "seconds": 4.14832216501236,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 107.99546953669767
+          },
+          "prompt_tokens_sha256": [
+            "68f72f23adcef19ff7cce935705b5977d8a705f6abf85e3af3e981c547a37573"
+          ],
+          "prompt_tokens": [
+            66048
+          ],
+          "reused_tokens": [
+            65450
+          ],
+          "draft_generated": [
+            627
+          ],
+          "draft_accepted": [
+            421
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q8v4",
+      "workload": "fresh-single",
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 8192,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 147.51335413217163,
+      "after_tokens_per_second": 147.39065076184525,
+      "change_percent": -0.08318119471165675,
+      "exact_output_tokens": 512,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.7286689419795221,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q8v4/measurement/fresh-single-streams.json",
+          "sha256": "bcce28f7fb7c220a878308f6bb64f5ae5746423e7fa198b221f4fa805db2dde7",
+          "window": {
+            "start": 866759.474562267,
+            "end": 866762.511575442,
+            "seconds": 3.037013175082393,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 147.51335413217163
+          },
+          "prompt_tokens_sha256": [
+            "3f32947838150d36e6ccb7a0585f94f945b624645654104a2303c62430d86df4"
+          ],
+          "prompt_tokens": [
+            8192
+          ],
+          "reused_tokens": [
+            0
+          ],
+          "draft_generated": [
+            586
+          ],
+          "draft_accepted": [
+            427
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q8v4/measurement/fresh-single-streams.json",
+          "sha256": "ced8f1be9ecd71b1b6c3124b184c8d0714b7166abd1c60936d1ef5ba5c8389e6",
+          "window": {
+            "start": 867283.36421155,
+            "end": 867286.403753052,
+            "seconds": 3.039541502017528,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 147.39065076184525
+          },
+          "prompt_tokens_sha256": [
+            "3f32947838150d36e6ccb7a0585f94f945b624645654104a2303c62430d86df4"
+          ],
+          "prompt_tokens": [
+            8192
+          ],
+          "reused_tokens": [
+            0
+          ],
+          "draft_generated": [
+            586
+          ],
+          "draft_accepted": [
+            427
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q8v4",
+      "workload": "three32k",
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 98304,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 213.25816780447724,
+      "after_tokens_per_second": 213.7305200008924,
+      "change_percent": 0.22149313260921843,
+      "exact_output_tokens": 1536,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.670026525198939,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q8v4/measurement/three32k-streams.json",
+          "sha256": "25d429887d4ea60faa2f7f436af62cbf567ecc6fffc421e370b99fc16dad7c37",
+          "window": {
+            "start": 866913.541626287,
+            "end": 866919.440579715,
+            "seconds": 5.898953427909873,
+            "tokens": [
+              435,
+              409,
+              414
+            ],
+            "slots": 3,
+            "tokens_per_second": 213.25816780447724
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "1a5ee1152192045f09d42e5c6761a1bb9905b55a320f0460a9df2e5c000014c7"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            32768
+          ],
+          "reused_tokens": [
+            7936,
+            0,
+            0
+          ],
+          "draft_generated": [
+            627,
+            614,
+            644
+          ],
+          "draft_accepted": [
+            421,
+            423,
+            419
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q8v4/measurement/three32k-streams.json",
+          "sha256": "2a0dd2403fe8dbd8c863eeecf3dff59b7b9c23b05827f8b34f5c8becfe1b7ca2",
+          "window": {
+            "start": 867437.311788137,
+            "end": 867443.197704664,
+            "seconds": 5.885916527011432,
+            "tokens": [
+              435,
+              409,
+              414
+            ],
+            "slots": 3,
+            "tokens_per_second": 213.7305200008924
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "1a5ee1152192045f09d42e5c6761a1bb9905b55a320f0460a9df2e5c000014c7"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            32768
+          ],
+          "reused_tokens": [
+            7936,
+            0,
+            0
+          ],
+          "draft_generated": [
+            627,
+            614,
+            644
+          ],
+          "draft_accepted": [
+            421,
+            423,
+            419
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q8v4",
+      "workload": "three64k",
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 196608,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 93.19676311111567,
+      "after_tokens_per_second": 93.54892099508193,
+      "change_percent": 0.37786493029419166,
+      "exact_output_tokens": 1536,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.5531818181818182,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q8v4/measurement/three64k-streams.json",
+          "sha256": "47f9fcfbb91fc12824f1152205650f265206984bd9c4071503ac1299ec0108b8",
+          "window": {
+            "start": 867246.375032573,
+            "end": 867258.542837142,
+            "seconds": 12.167804569005966,
+            "tokens": [
+              390,
+              299,
+              445
+            ],
+            "slots": 3,
+            "tokens_per_second": 93.19676311111567
+          },
+          "prompt_tokens_sha256": [
+            "288555fd975ae914d07ade061f5b07013b11fe3af3a7a51135ec5c07744d1a96",
+            "779d559b0641dde625dcc2bc6022a3194fad896f6f098aabe2d5620c1b357559",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            65536,
+            65536,
+            65536
+          ],
+          "reused_tokens": [
+            32682,
+            32640,
+            32640
+          ],
+          "draft_generated": [
+            688,
+            874,
+            638
+          ],
+          "draft_accepted": [
+            412,
+            386,
+            419
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q8v4/measurement/three64k-streams.json",
+          "sha256": "7fbddd9f5d8673ca3d74d14eb8724f568ede5beb6d7190c706d4202d0bb2f92b",
+          "window": {
+            "start": 867770.142862431,
+            "end": 867782.264862214,
+            "seconds": 12.121999782975763,
+            "tokens": [
+              390,
+              299,
+              445
+            ],
+            "slots": 3,
+            "tokens_per_second": 93.54892099508193
+          },
+          "prompt_tokens_sha256": [
+            "288555fd975ae914d07ade061f5b07013b11fe3af3a7a51135ec5c07744d1a96",
+            "779d559b0641dde625dcc2bc6022a3194fad896f6f098aabe2d5620c1b357559",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            65536,
+            65536,
+            65536
+          ],
+          "reused_tokens": [
+            32682,
+            32640,
+            32640
+          ],
+          "draft_generated": [
+            688,
+            874,
+            638
+          ],
+          "draft_accepted": [
+            412,
+            386,
+            419
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q8v4",
+      "workload": "post-parallel-single",
+      "selected_slots": 1,
+      "aggregate_prompt_tokens": 66048,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 111.53231508423312,
+      "after_tokens_per_second": 111.67141448476364,
+      "change_percent": 0.12471668002720371,
+      "exact_output_tokens": 512,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.7019867549668874,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-v4/baseline-q8v4/measurement/post-parallel-single-streams.json",
+          "sha256": "7e564003a5339341b496ed0907e42dde05d6cc365e78e2cbbebbdaa156d0571b",
+          "window": {
+            "start": 867268.869971076,
+            "end": 867272.886744149,
+            "seconds": 4.016773073002696,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 111.53231508423312
+          },
+          "prompt_tokens_sha256": [
+            "68f72f23adcef19ff7cce935705b5977d8a705f6abf85e3af3e981c547a37573"
+          ],
+          "prompt_tokens": [
+            66048
+          ],
+          "reused_tokens": [
+            65450
+          ],
+          "draft_generated": [
+            604
+          ],
+          "draft_accepted": [
+            424
+          ]
+        },
+        "candidate": {
+          "file": "models-v4/candidate-q8v4/measurement/post-parallel-single-streams.json",
+          "sha256": "04ea0afb2019828cfcbbb6b1a3f21a24a57ed25375a92bed0e9240efa7002277",
+          "window": {
+            "start": 867792.646908424,
+            "end": 867796.658678151,
+            "seconds": 4.0117697269888595,
+            "tokens": [
+              448
+            ],
+            "slots": 1,
+            "tokens_per_second": 111.67141448476364
+          },
+          "prompt_tokens_sha256": [
+            "68f72f23adcef19ff7cce935705b5977d8a705f6abf85e3af3e981c547a37573"
+          ],
+          "prompt_tokens": [
+            66048
+          ],
+          "reused_tokens": [
+            65450
+          ],
+          "draft_generated": [
+            604
+          ],
+          "draft_accepted": [
+            424
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q8v8",
+      "workload": "32k32k64k",
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 131072,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 80.05940971993641,
+      "after_tokens_per_second": 131.99154056444667,
+      "change_percent": 64.86699193283974,
+      "exact_output_tokens": 1536,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.7004405286343612,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-asymmetric-v7-20261202/baseline-q8v8/measurement/streams.json",
+          "sha256": "e6f4527aad5abd24a9e1074d53281d242cb161bd337bdcd35e7b5c47323027e8",
+          "window": {
+            "start": 872030.974509186,
+            "end": 872046.525460715,
+            "seconds": 15.550951529061422,
+            "tokens": [
+              409,
+              418,
+              418
+            ],
+            "slots": 3,
+            "tokens_per_second": 80.05940971993641
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            65536
+          ],
+          "reused_tokens": [
+            0,
+            0,
+            0
+          ],
+          "cuda_sha256": "059aaf2b234a9f23eecc6f03019e067d522715f709f54541eaff043a0dfc3d9e",
+          "draft_generated": [
+            618,
+            587,
+            611
+          ],
+          "draft_accepted": [
+            422,
+            427,
+            423
+          ]
+        },
+        "candidate": {
+          "file": "models-asymmetric-v7-20261202/candidate-q8v8/measurement/streams.json",
+          "sha256": "553bcd4dd49e46cedb1e4c12d9a02ed91ef8e2ef4908ec46dea5ddf3c670736c",
+          "window": {
+            "start": 872283.935168792,
+            "end": 872293.367591466,
+            "seconds": 9.432422674028203,
+            "tokens": [
+              409,
+              418,
+              418
+            ],
+            "slots": 3,
+            "tokens_per_second": 131.99154056444667
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            65536
+          ],
+          "reused_tokens": [
+            0,
+            0,
+            0
+          ],
+          "cuda_sha256": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+          "draft_generated": [
+            618,
+            587,
+            611
+          ],
+          "draft_accepted": [
+            422,
+            427,
+            423
+          ]
+        }
+      }
+    },
+    {
+      "kv_format": "q4v4",
+      "workload": "32k32k64k",
+      "selected_slots": 3,
+      "aggregate_prompt_tokens": 131072,
+      "arena_mib": 2328,
+      "before_tokens_per_second": 86.55070257304722,
+      "after_tokens_per_second": 190.87015130932693,
+      "change_percent": 120.52986935401937,
+      "exact_output_tokens": 1536,
+      "per_request_draft_counts_equal": true,
+      "draft_acceptance": 0.6472408457968025,
+      "raw_evidence": {
+        "baseline": {
+          "file": "models-asymmetric-v7-20261202/baseline-q4v4/measurement/streams.json",
+          "sha256": "e85459f1083c5fbaa352148ebbf865f44740e7d0b2e7e1f5d30d8c796f7a9593",
+          "window": {
+            "start": 872533.788150076,
+            "end": 872548.103458481,
+            "seconds": 14.315308404969983,
+            "tokens": [
+              434,
+              388,
+              417
+            ],
+            "slots": 3,
+            "tokens_per_second": 86.55070257304722
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            65536
+          ],
+          "reused_tokens": [
+            0,
+            0,
+            0
+          ],
+          "cuda_sha256": "059aaf2b234a9f23eecc6f03019e067d522715f709f54541eaff043a0dfc3d9e",
+          "draft_generated": [
+            633,
+            644,
+            662
+          ],
+          "draft_accepted": [
+            420,
+            419,
+            416
+          ]
+        },
+        "candidate": {
+          "file": "models-asymmetric-v7-20261202/candidate-q4v4/measurement/streams.json",
+          "sha256": "f30902ee167950b668c3e90ca35666d9cc5f9a6e94ec888cfddc1e6406940f3e",
+          "window": {
+            "start": 872788.042409221,
+            "end": 872794.533733252,
+            "seconds": 6.491324031027034,
+            "tokens": [
+              434,
+              388,
+              417
+            ],
+            "slots": 3,
+            "tokens_per_second": 190.87015130932693
+          },
+          "prompt_tokens_sha256": [
+            "0aaf6c9cc7ff342423ffa07935883b9791fca3f9eabd55f7e740a8ce0b013a51",
+            "14234d3ca2f6cec9a5f19489bc1efc864dcf41bda8d59e360595e2b62a95a60f",
+            "f5f26d981e9ec0f0fb706ca81750b8a51a4d9fa68018978321f3f760098b5be4"
+          ],
+          "prompt_tokens": [
+            32768,
+            32768,
+            65536
+          ],
+          "reused_tokens": [
+            0,
+            0,
+            0
+          ],
+          "cuda_sha256": "92587bad710e6e77e292b57911ad345fba96d3e51e7880590ca0d86dd5f3758f",
+          "draft_generated": [
+            633,
+            644,
+            662
+          ],
+          "draft_accepted": [
+            420,
+            419,
+            416
+          ]
+        }
+      }
+    }
+  ],
+  "updated_date": "2026-12-02"
+}

@@ -1,0 +1,8 @@
+{
+  "reason": "Investigate observed -1.11% initial streamed-single result; no blanket retries, warmups or reverse order",
+  "native_tps": 77.25750293931867,
+  "page_tps": 77.02425850724887,
+  "change_percent": -0.3019052172227199,
+  "page_calls": 0,
+  "outputs_and_draft_counts_exact": true
+}

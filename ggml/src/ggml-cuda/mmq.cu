@@ -6,6 +6,45 @@
 
 #include <cstdint>
 
+static ggml_prec ggml_cuda_mmq_get_prec_src1(const ggml_tensor * src0, const ggml_tensor * dst, int cc);
+
+bool ggml_cuda_mmq_prepare_kernels(ggml_backend_cuda_context & ctx, const ggml_tensor * weight, const ggml_tensor * op) {
+    if (!weight || !op) return false;
+    const auto type = weight->type;
+    const auto precision = ggml_cuda_mmq_get_prec_src1(weight, op, ggml_cuda_info().devices[ctx.device].cc);
+    if (precision == GGML_PREC_Q4) {
+        if (type == GGML_TYPE_MXFP4) return prepare_mul_mat_q<GGML_TYPE_MXFP4, GGML_PREC_Q4>(ctx);
+        if (type == GGML_TYPE_NVFP4) return prepare_mul_mat_q<GGML_TYPE_NVFP4, GGML_PREC_Q4>(ctx);
+        return false;
+    }
+    if (precision != GGML_PREC_Q8) return false;
+    switch (type) {
+        case GGML_TYPE_Q1_0: return prepare_mul_mat_q<GGML_TYPE_Q1_0, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q2_0: return prepare_mul_mat_q<GGML_TYPE_Q2_0, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q4_0: return prepare_mul_mat_q<GGML_TYPE_Q4_0, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q4_1: return prepare_mul_mat_q<GGML_TYPE_Q4_1, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q5_0: return prepare_mul_mat_q<GGML_TYPE_Q5_0, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q5_1: return prepare_mul_mat_q<GGML_TYPE_Q5_1, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q8_0: return prepare_mul_mat_q<GGML_TYPE_Q8_0, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q2_K: return prepare_mul_mat_q<GGML_TYPE_Q2_K, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q3_K: return prepare_mul_mat_q<GGML_TYPE_Q3_K, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q4_K: return prepare_mul_mat_q<GGML_TYPE_Q4_K, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q5_K: return prepare_mul_mat_q<GGML_TYPE_Q5_K, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_Q6_K: return prepare_mul_mat_q<GGML_TYPE_Q6_K, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_IQ1_S: return prepare_mul_mat_q<GGML_TYPE_IQ1_S, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_IQ2_XXS: return prepare_mul_mat_q<GGML_TYPE_IQ2_XXS, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_IQ2_XS: return prepare_mul_mat_q<GGML_TYPE_IQ2_XS, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_IQ2_S: return prepare_mul_mat_q<GGML_TYPE_IQ2_S, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_IQ3_XXS: return prepare_mul_mat_q<GGML_TYPE_IQ3_XXS, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_IQ3_S: return prepare_mul_mat_q<GGML_TYPE_IQ3_S, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_IQ4_XS: return prepare_mul_mat_q<GGML_TYPE_IQ4_XS, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_IQ4_NL: return prepare_mul_mat_q<GGML_TYPE_IQ4_NL, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_MXFP4: return prepare_mul_mat_q<GGML_TYPE_MXFP4, GGML_PREC_Q8>(ctx);
+        case GGML_TYPE_NVFP4: return prepare_mul_mat_q<GGML_TYPE_NVFP4, GGML_PREC_Q8>(ctx);
+        default: return false;
+    }
+}
+
 static void ggml_cuda_mul_mat_q_switch_type(ggml_backend_cuda_context & ctx, const mmq_args & args, cudaStream_t stream, const ggml_prec prec_src1) {
     switch (args.type_x) {
         case GGML_TYPE_Q1_0:

@@ -182,6 +182,7 @@ struct common_speculative_impl {
     const common_speculative_type type;
 
     uint32_t n_seq;
+    uint32_t n_active = 0;
     int32_t n_max; // maximum draft length after implementation-specific limits
 
     size_t n_call_begin  = 0; // number of times this implementation was called for refresh.
@@ -1264,7 +1265,7 @@ struct common_speculative_impl_draft_dflash : public common_speculative_impl {
             const auto & dp=dparams[seq_id];
             if (!dp.drafting || dp.pos0<0) continue;
             int32_t proposals=params.n_max;
-            if (is_dflash2 && n_seq>1 && dp.n_max>=0) proposals=std::min(proposals,dp.n_max);
+            if (is_dflash2) proposals=common_speculative_dflash_draft_limit(proposals,dp.n_max,n_active);
             if (is_dflash2) {
                 const auto capacity=llama_n_ctx_seq(ctx_dft);
                 if (uint64_t(dp.pos0)>=capacity || capacity-uint32_t(dp.pos0)<=1) continue;
@@ -3178,26 +3179,25 @@ void common_speculative_draft(common_speculative * spec) {
     }
 
     auto & dparams = spec->dparams;
-
+    uint32_t n_active = 0;
     {
-        int n_drafting = 0;
-
         for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) dparams.size(); ++seq_id) {
             auto & dp = dparams[seq_id];
             GGML_ASSERT(!dp.drafting || dp.result->empty());
 
             if (dp.drafting) {
                 spec->impl_last[seq_id] = nullptr;
-                n_drafting++;
+                n_active++;
             }
         }
 
-        if (n_drafting == 0) {
+        if (n_active == 0) {
             return;
         }
     }
 
     for (auto & impl : spec->impls) {
+        impl->n_active=n_active;
         {
             common_time_meas tm(impl->t_draft_us, !impl->gen_perf);
             impl->draft(dparams);

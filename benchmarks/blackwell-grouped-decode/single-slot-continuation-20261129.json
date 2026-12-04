@@ -1,0 +1,134 @@
+{
+  "base_commit": "26a7ea30a497f95e1684667c679cb0d71a95ff3f",
+  "model": "Qwen3.8-27B IQ4_XS",
+  "draft": "DFlash7",
+  "vision_projector_loaded": true,
+  "cache_k": "q8_0",
+  "cache_v": "q4_0",
+  "recurrent_rollback": "compact",
+  "configured_slots": 3,
+  "combined_context_limit": 262144,
+  "arena_mib": 2314,
+  "outputs_per_request": 512,
+  "workload": "Existing SWE A/B/C token banks, 32K prompts with a code-review thinking suffix; explicit slot 2, cached continuation, three-slot cohort, cached single continuation, temperature-1 control. No added warmups or reverse-order runs.",
+  "metric": "Server predicted_per_second for one request; SSE fixed-parallelism common decode window for the three-request cohort.",
+  "total_exact_output_tokens": 3584,
+  "diagnosis": "Numerical-continuity restoration retains native row placement. After batched prefill or group changes, a single selected request can retain holes/interleaving. The old source-count guard excluded this case from direct page attention, leaving gather and fragmented native attention waves.",
+  "fix": "During the existing aggregate row traversal, classify an identity-mapped single-source layout. Retain its native path; allow an eligible fragmented single source through the existing opt-in page path. Native coordinates, masks, partition IDs, arithmetic and arena quote remain unchanged.",
+  "rows": [
+    {
+      "case": "fresh-slot2",
+      "requests": 1,
+      "temperature": 0,
+      "cache_prompt": false,
+      "before_fix_tps": 109.47631418939518,
+      "fixed_tps": 110.08410729651015,
+      "change_percent": 0.5551822890780489,
+      "tokens_compared": 512,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "draft_counts": [
+        {
+          "proposed": 685,
+          "accepted": 413
+        }
+      ]
+    },
+    {
+      "case": "cached-slot2",
+      "requests": 1,
+      "temperature": 0,
+      "cache_prompt": true,
+      "before_fix_tps": 115.10052594779607,
+      "fixed_tps": 115.70486369829597,
+      "change_percent": 0.5250521190268032,
+      "tokens_compared": 512,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "draft_counts": [
+        {
+          "proposed": 655,
+          "accepted": 417
+        }
+      ]
+    },
+    {
+      "case": "three32k",
+      "requests": 3,
+      "temperature": 0,
+      "cache_prompt": false,
+      "before_fix_tps": 155.22132783658603,
+      "fixed_tps": 154.54706844939366,
+      "change_percent": -0.4343857874365087,
+      "tokens_compared": 1536,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "draft_counts": [
+        {
+          "proposed": 748,
+          "accepted": 403
+        },
+        {
+          "proposed": 726,
+          "accepted": 406
+        },
+        {
+          "proposed": 650,
+          "accepted": 417
+        }
+      ]
+    },
+    {
+      "case": "post-parallel-cached",
+      "requests": 1,
+      "temperature": 0,
+      "cache_prompt": true,
+      "before_fix_tps": 43.38608986609012,
+      "fixed_tps": 94.08231646695309,
+      "change_percent": 116.84903331306273,
+      "tokens_compared": 512,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "draft_counts": [
+        {
+          "proposed": 751,
+          "accepted": 402
+        }
+      ]
+    },
+    {
+      "case": "sampled-slot1",
+      "requests": 1,
+      "temperature": 1.0,
+      "cache_prompt": false,
+      "before_fix_tps": 82.08779588923758,
+      "fixed_tps": 81.84234552531979,
+      "change_percent": -0.299009568059283,
+      "tokens_compared": 512,
+      "outputs_exact": true,
+      "draft_counts_exact": true,
+      "draft_counts": [
+        {
+          "proposed": 945,
+          "accepted": 375
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "expanded-single-green.log": 891,
+    "multi-reader-green.log": 698,
+    "reader-proof-green.log": 39,
+    "head512-native-green.log": 1642,
+    "disabled-extension-green.log": 346,
+    "total_assertions": 3616
+  },
+  "cuda_sanitizers": {
+    "memcheck": "0 errors",
+    "racecheck": "0 hazards; 0 errors; 0 warnings",
+    "synccheck": "0 errors"
+  },
+  "qualification": "Matched 32K SWE reproduction and final 15-profile operator matrix on RTX 5070 Ti, CUDA 13.0.88, optimized Release. No live fixed-build traffic or wider product matrix is claimed.",
+  "invalid_measurement": "One prefill-only SIGBUS from concurrent in-place binary inspection was excluded. File checksums were verified and only that failed model measurement rerun; no successful timings were retried.",
+  "evidence": "/home/raymond/LLM/single-slot-regression-20261129"
+}

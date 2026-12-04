@@ -6423,8 +6423,13 @@ static ggml_backend_event_t ggml_backend_cuda_device_event_new(ggml_backend_dev_
 
     ggml_cuda_set_device(dev_ctx->device);
 
-    cudaEvent_t event;
-    CUDA_CHECK(cudaEventCreateWithFlags(&event, cudaEventDisableTiming));
+    cudaEvent_t event = nullptr;
+    const auto status = cudaEventCreateWithFlags(&event, cudaEventDisableTiming);
+    if (status != cudaSuccess) {
+        GGML_LOG_ERROR("CUDA event initialization failed: %s\n", cudaGetErrorString(status));
+        (void) cudaGetLastError();
+        return nullptr;
+    }
 
     return new ggml_backend_event {
         /* .device  = */ dev,
@@ -6543,6 +6548,23 @@ static ggml_backend_feature * ggml_backend_cuda_get_features(ggml_backend_reg_t 
 }
 
 #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+static bool ggml_backend_cuda_stream_prepare(ggml_backend_t backend) {
+    if (!backend || !ggml_backend_is_cuda(backend)) return false;
+    auto * ctx = static_cast<ggml_backend_cuda_context *>(backend->context);
+    auto & stream = ctx->streams[ctx->device][ctx->curr_stream_no];
+    if (stream) return true;
+    ggml_cuda_set_device(ctx->device);
+    cudaStream_t candidate = nullptr;
+    const auto status = cudaStreamCreateWithFlags(&candidate, cudaStreamNonBlocking);
+    if (status != cudaSuccess) {
+        GGML_LOG_ERROR("CUDA stream preflight failed: %s\n", cudaGetErrorString(status));
+        (void) cudaGetLastError();
+        return false;
+    }
+    stream = candidate;
+    return true;
+}
+
 // Available even when GGML's automatic graph cache is disabled.
 static bool ggml_backend_cuda_graph_is_capturing(ggml_backend_t backend) {
     GGML_ASSERT(backend && ggml_backend_is_cuda(backend));
@@ -6880,6 +6902,21 @@ static ggml_backend_operator_workspace_status ggml_backend_cuda_operator_workspa
     ggml_backend_operator_phase_workspace next;
     const auto result=ggml_cuda_operator_graph_plan(ctx,graph,next,false);
     if (result==status::success) {
+        for (int i = 0; i < graph->n_nodes; ++i) {
+            const auto * node = graph->nodes[i];
+            if (!(node->flags & GGML_TENSOR_FLAG_COMPUTE)) continue;
+            if (node->op == GGML_OP_CONCAT && !ggml_cuda_concat_prepare_kernels(ctx,node)) return status::failed;
+            if (node->op == GGML_OP_TOP_K && !ggml_cuda_top_k_prepare_kernels(ctx)) return status::failed;
+            if ((node->op == GGML_OP_ADD || node->op == GGML_OP_MUL) &&
+                    !ggml_cuda_binbcast_prepare_kernels(ctx,node)) return status::failed;
+            if (node->op != GGML_OP_MUL_MAT ||
+                    !node->src[0] || !ggml_is_quantized(node->src[0]->type)) continue;
+            if (ggml_cuda_should_use_mmvq(node->src[0]->type,ctx.operator_caps.cc,1) &&
+                    !ggml_cuda_mmvq_prepare_kernels(ctx,node->src[0])) return status::failed;
+            if (ggml_cuda_should_use_mmq(node->src[0]->type,ctx.operator_caps.cc,256,0) &&
+                    !ggml_cuda_mmq_prepare_kernels(*static_cast<ggml_backend_cuda_context *>(backend->context),
+                    node->src[0], node)) return status::failed;
+        }
         for (size_t i=0;i<next.count;++i) ctx.operator_library_required[i]=ctx.operator_library_required[i] || next.streams[i].library_bytes;
         *output=next;
     }
@@ -7016,8 +7053,10 @@ static void * ggml_backend_cuda_reg_get_proc_address(ggml_backend_reg_t reg, con
 
     GGML_UNUSED(reg);
 #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+    if (strcmp(name, "ggml_backend_cuda_stream_prepare") == 0) return (void *)ggml_backend_cuda_stream_prepare;
     if (strcmp(name,"ggml_backend_cuda_graph_is_capturing") == 0) return (void *)ggml_backend_cuda_graph_is_capturing;
     if (strcmp(name, "ggml_backend_kv_stream_partial_ops") == 0) return (void *)ggml_cuda_kv_stream_partial_ops;
+    if (strcmp(name, "ggml_backend_kv_stream_page_ops") == 0) return (void *)ggml_cuda_kv_stream_page_ops;
     if (strcmp(name, "ggml_backend_cuda_kv_stream_attention_plan") == 0) return (void *)ggml_cuda_kv_stream_attention_plan_query;
     if (strcmp(name, "ggml_backend_kv_stream_copy_ops") == 0) return (void *)ggml_cuda_kv_stream_copy_ops;
     if (strcmp(name, "ggml_backend_kv_stream_registered_copy_ops") == 0) return (void *)ggml_cuda_kv_stream_registered_copy_ops;

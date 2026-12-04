@@ -6,9 +6,11 @@
 #include "fattn.cuh"
 #include "kv-stream-attention-dispatch.h"
 #include "kv-stream-dispatch.cuh"
+#include "kv-stream-pages-dispatch.cuh"
 #include "kv-stream-runtime.cuh"
 #include "fattn-plan-cache.h"
 #include "../ggml-kv-stream-device.h"
+#include "../ggml-kv-stream-pages.h"
 #include "../ggml-backend-execution.h"
 #include "scratch-plan.h"
 
@@ -974,23 +976,50 @@ bool ggml_cuda_flash_attn_ext_mma_f16_spans_requirements(
     return true;
 }
 
-template<int DKQ, int DV, int ncols1, int ncols2>
+struct mma_page_launch {
+    const ggml_kv_stream_page_plan_view * view = nullptr;
+    void * metadata = nullptr;
+    ggml_cuda_kv_page_layout layout;
+    uint32_t * launched = nullptr;
+};
+
+template<int DKQ, int DV, int ncols1, int ncols2, bool paged = false>
 static bool ggml_cuda_flash_attn_ext_mma_f16_spans_case(
         ggml_backend_cuda_context & ctx, ggml_tensor * dst,
         const ggml_cuda_kv_span * spans, size_t count,
         void * workspace, const mma_span_launch & plan,
-        ggml_cuda_fattn_mma_resume_control control = {}) {
+        ggml_cuda_fattn_mma_resume_control control = {}, const mma_page_launch * pages = nullptr) {
     if (dst && dst->src[5] && !dst->src[3]) {
         ggml_tensor logical{}, mask{};
         if (!ggml_backend_execution_mask_metadata(dst,logical,mask)) return false;
         control.mask_bounds=static_cast<const int32_t *>(dst->src[5]->data);
         if (!control.mask_bounds) return false;
-        return ggml_cuda_flash_attn_ext_mma_f16_spans_case<DKQ,DV,ncols1,ncols2>(
-            ctx,&logical,spans,count,workspace,plan,control);
+        return ggml_cuda_flash_attn_ext_mma_f16_spans_case<DKQ,DV,ncols1,ncols2,paged>(
+            ctx,&logical,spans,count,workspace,plan,control,pages);
     }
     [[maybe_unused]] ggml_kv_mma_span_kernel_t kernel=nullptr;
     [[maybe_unused]] ggml_kv_mma_runtime_kernel_t runtime=nullptr;
-    if constexpr (DKQ == 512) {
+    [[maybe_unused]] ggml_kv_mma_page_kernel_t page_kernel=nullptr;
+    if constexpr (paged) {
+        static_assert(DKQ == 256 && DV == 256 && ncols2 == 8 && (ncols1 == 4 || ncols1 == 8));
+        if (!pages || !pages->view || !pages->metadata || !pages->launched) return false;
+        const auto & device=ggml_cuda_info().devices[ctx.device];
+        const int threads=ggml_cuda_fattn_mma_get_nthreads(DKQ,DV,ncols1*ncols2,device.cc);
+        if (!ggml_cuda_kv_page_columns_supported(ggml_cuda_highest_compiled_arch(device.cc),ncols1)) return false;
+        page_kernel=ggml_cuda_kv_stream_page_kernel(dst->src[1]->type,dst->src[2]->type,ncols1,plan.dense_strided);
+        cudaFuncAttributes attributes{};
+        if (!page_kernel || cudaFuncGetAttributes(&attributes,page_kernel) != cudaSuccess ||
+                threads > attributes.maxThreadsPerBlock || attributes.sharedSizeBytes > device.smpbo ||
+                plan.span_shared_offset > device.smpbo-attributes.sharedSizeBytes || plan.span_shared_offset > INT_MAX ||
+                cudaFuncSetAttribute(page_kernel,cudaFuncAttributeMaxDynamicSharedMemorySize,
+                int(plan.span_shared_offset)) != cudaSuccess) {
+            (void) cudaGetLastError(); return false;
+        }
+        int occupancy=0;
+        if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&occupancy,page_kernel,threads,plan.span_shared_offset) != cudaSuccess || !occupancy) {
+            (void) cudaGetLastError(); return false;
+        }
+    } else if constexpr (DKQ == 512) {
         runtime=ggml_cuda_kv_stream_mma_runtime_kernel(dst->src[1]->type,dst->src[2]->type,
             ncols1,ncols2,plan.resumable,plan.dense_strided);
         if (!runtime) return false;
@@ -999,8 +1028,6 @@ static bool ggml_cuda_flash_attn_ext_mma_f16_spans_case(
         if (!kernel) return false;
     }
     auto * device_spans = static_cast<ggml_cuda_kv_span *>(workspace);
-    CUDA_CHECK(cudaMemcpyAsync(
-        device_spans,spans,count*sizeof(*spans),cudaMemcpyHostToDevice,ctx.stream()));
     auto * meta = reinterpret_cast<float2 *>(static_cast<char *>(workspace)+plan.descriptor_bytes);
     auto * destination=plan.resumable && plan.output_offset ? reinterpret_cast<float *>(static_cast<char *>(workspace)+plan.output_offset) :
         static_cast<float *>(dst->data);
@@ -1014,9 +1041,10 @@ static bool ggml_cuda_flash_attn_ext_mma_f16_spans_case(
     const uint3 ne01 = init_fastdiv_values(q->ne[1]);
     const int nthreads = ggml_cuda_fattn_mma_get_nthreads(DKQ,DV,ncols1*ncols2,ggml_cuda_info().devices[ctx.device].cc);
     const int warp_size = ggml_cuda_info().devices[ctx.device].warp_size;
+    const size_t shared_bytes=paged ? plan.span_shared_offset : plan.shared_bytes;
     const ggml_cuda_kernel_launch_params launch(
         plan.blocks,{unsigned(warp_size),unsigned(nthreads/warp_size),1},
-        plan.shared_bytes,ctx.stream());
+        shared_bytes,ctx.stream());
     auto selected_launch=launch;
     std::vector<uint32_t> active_blocks;
     std::vector<uint32_t> state_ids;
@@ -1039,22 +1067,33 @@ static bool ggml_cuda_flash_attn_ext_mma_f16_spans_case(
                 catch (const std::bad_alloc &) { return false; }
                 if (!ggml_cuda_fattn_mma_resume_state_map(plan.ntiles_dst,plan.blocks.x,plan.ntiles_kv,
                         state_ids.data(),state_ids.size())) return false;
-                CUDA_CHECK(cudaMemcpyAsync(ids,state_ids.data(),state_ids.size()*sizeof(uint32_t),cudaMemcpyHostToDevice,ctx.stream()));
             }
             control.state_ids=ids;
         }
         control.native_blocks=plan.blocks.x;
         if (active_blocks.size() != plan.blocks.x) {
             auto * ids=reinterpret_cast<uint32_t *>(static_cast<char *>(workspace)+plan.block_map_offset);
-            CUDA_CHECK(cudaMemcpyAsync(ids,active_blocks.data(),active_blocks.size()*sizeof(uint32_t),cudaMemcpyHostToDevice,ctx.stream()));
             control.block_ids=ids;
             selected_launch=ggml_cuda_kernel_launch_params(
-                {unsigned(active_blocks.size()),1,1},{unsigned(warp_size),unsigned(nthreads/warp_size),1},plan.shared_bytes,ctx.stream());
+                {unsigned(active_blocks.size()),1,1},{unsigned(warp_size),unsigned(nthreads/warp_size),1},shared_bytes,ctx.stream());
         }
     }
+    // All host allocation and rejection gates precede the first asynchronous write.
+    if constexpr (paged) {
+        CUDA_CHECK(cudaMemcpyAsync(static_cast<char *>(pages->metadata)+pages->layout.rows_offset,
+            pages->view->rows,pages->view->row_count*sizeof(uint32_t),cudaMemcpyHostToDevice,ctx.stream()));
+        CUDA_CHECK(cudaMemcpyAsync(static_cast<char *>(pages->metadata)+pages->layout.pages_offset,
+            pages->view->device_pages,pages->view->count*sizeof(ggml_cuda_kv_page),cudaMemcpyHostToDevice,ctx.stream()));
+    } else CUDA_CHECK(cudaMemcpyAsync(device_spans,spans,count*sizeof(*spans),cudaMemcpyHostToDevice,ctx.stream()));
+    if (!state_ids.empty()) CUDA_CHECK(cudaMemcpyAsync(
+        const_cast<uint32_t *>(control.state_ids),state_ids.data(),state_ids.size()*sizeof(uint32_t),cudaMemcpyHostToDevice,ctx.stream()));
+    if (control.block_ids) CUDA_CHECK(cudaMemcpyAsync(
+        const_cast<uint32_t *>(control.block_ids),active_blocks.data(),active_blocks.size()*sizeof(uint32_t),cudaMemcpyHostToDevice,ctx.stream()));
+    const char * first_key = paged ? pages->view->device_pages[0].k : spans[0].k;
+    const char * first_value = paged ? pages->view->device_pages[0].v : spans[0].v;
     const auto launch_kernel=[&](auto function,auto... extra) {
         ggml_cuda_kernel_launch(function,selected_launch,
-            static_cast<const char *>(q->data),spans[0].k,spans[0].v,
+            static_cast<const char *>(q->data),first_key,first_value,
             static_cast<const char *>(mask->data),(const char *)nullptr,(const int *)nullptr,
             destination,meta,
             scale,0.0f,1.0f,1.0f,uint32_t(1),0.0f,
@@ -1065,11 +1104,17 @@ static bool ggml_cuda_flash_attn_ext_mma_f16_spans_case(
             int32_t(v->nb[1]),int32_t(v->nb[2]),int64_t(v->nb[3]),
             int32_t(mask->ne[1]),int32_t(mask->ne[2]),int32_t(mask->ne[3]),
             int32_t(mask->nb[1]),int32_t(mask->nb[2]),int64_t(mask->nb[3]),
-            device_spans,int(count),int(plan.span_shared_offset),
-            mma_span_conversion_flags(dst),control,extra...);
+            extra...);
     };
-    if constexpr (DKQ == 512) launch_kernel(runtime,k->type,v->type);
-    else launch_kernel(kernel);
+    if constexpr (paged) {
+        launch_kernel(page_kernel,
+            reinterpret_cast<const ggml_cuda_kv_page *>(static_cast<char *>(pages->metadata)+pages->layout.pages_offset),
+            reinterpret_cast<const uint32_t *>(static_cast<char *>(pages->metadata)+pages->layout.rows_offset),
+            mma_span_conversion_flags(dst),control);
+        *pages->launched=uint32_t(active_blocks.size());
+    } else if constexpr (DKQ == 512) launch_kernel(runtime,device_spans,int(count),int(plan.span_shared_offset),
+        mma_span_conversion_flags(dst),control,k->type,v->type);
+    else launch_kernel(kernel,device_spans,int(count),int(plan.span_shared_offset),mma_span_conversion_flags(dst),control);
     CUDA_CHECK(cudaGetLastError());
 
     if (plan.resumable && control.end < k->ne[1]) return true;
@@ -1166,6 +1211,31 @@ bool ggml_cuda_flash_attn_ext_mma_f16_resume(
             ggml_row_size(k->type,k->ne[0]),ggml_row_size(v->type,v->ne[0]))) return false;
     const ggml_cuda_fattn_mma_resume_control control{static_cast<char *>(workspace)+plan.state_offset,int32_t(first),int32_t(end)};
     return mma_span_launch_selected(ctx,dst,spans,count,workspace,plan,control);
+}
+
+bool ggml_cuda_flash_attn_ext_mma_f16_pages(
+        ggml_backend_cuda_context & ctx, ggml_tensor * dst, void * workspace, size_t workspace_bytes,
+        const ggml_kv_stream_page_plan_view & view, void * metadata, size_t metadata_bytes, uint32_t & launched) {
+    mma_span_launch plan;
+    ggml_cuda_kv_page_layout layout;
+    if (!dst || dst->ne[0] != 256 || !workspace || !metadata || uintptr_t(workspace)%128 || uintptr_t(metadata)%128 ||
+            !mma_span_launch_make(ctx,dst,3,plan,nullptr,true) || workspace_bytes < plan.bytes ||
+            plan.ncols2 != 8 || (plan.ncols1 != 4 && plan.ncols1 != 8) ||
+            !view.count || !view.device_pages || !view.rows || !view.row_count ||
+            view.native_tokens != size_t(dst->src[1]->ne[1]) || view.query_tokens != size_t(dst->src[0]->ne[1]) ||
+            view.first > view.native_tokens || view.row_count > view.native_tokens-view.first ||
+            !ggml_cuda_kv_page_layout_make(view.row_count,view.count,metadata_bytes,layout)) return false;
+    const auto cc=ggml_cuda_info().devices[ctx.device].cc;
+    const size_t tile=ggml_cuda_fattn_mma_get_nbatch_fa(256,256,plan.ncols1*plan.ncols2,cc);
+    const size_t end=view.first+view.row_count;
+    if (view.first%tile || (end != view.native_tokens && end%tile)) return false;
+    const ggml_cuda_fattn_mma_resume_control control{
+        static_cast<char *>(workspace)+plan.state_offset,int32_t(view.first),int32_t(end)};
+    const mma_page_launch pages{&view,metadata,layout,&launched};
+    if (plan.ncols1 == 4) return ggml_cuda_flash_attn_ext_mma_f16_spans_case<256,256,4,8,true>(
+        ctx,dst,nullptr,0,workspace,plan,control,&pages);
+    return ggml_cuda_flash_attn_ext_mma_f16_spans_case<256,256,8,8,true>(
+        ctx,dst,nullptr,0,workspace,plan,control,&pages);
 }
 
 bool ggml_cuda_flash_attn_ext_mma_f16_spans(

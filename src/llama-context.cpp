@@ -3086,6 +3086,15 @@ llm_graph_result * llama_context::process_ubatch(
 
     // A phase handoff can retire bindings even when graph dimensions still match.
     const bool binding_current=(!group_execution && !readonly) || (compute_memory && compute_memory->serial_ready());
+    // A single bounded DFlash child alternates injection and prediction graphs
+    // inside the same fixed workspace lease. Keep their native executables for
+    // full blocks; the backend still validates every rebuilt graph's properties.
+    // Prefill, partial blocks, other cohorts, and changed bindings retire them.
+    const bool retain_dflash_graphs=binding_current && group_execution && group_execution->shared_block &&
+        group_target && model.arch==LLM_ARCH_DFLASH && group_execution->projection &&
+        group_execution->projection->handles.size()==1 && cparams.serial_block_rows>=2 &&
+        cparams.serial_block_rows<=8 && ubatch.n_tokens==cparams.serial_block_rows &&
+        kv_resources.bounded && kv_resources.full && kv_resources.full->get_layer_ids().empty();
     if (binding_current && !graph_reuse_disable && gf_res_prev_active == res && res->can_reuse(gparams)) {
         //LLAMA_LOG_DEBUG("%s: reusing previous graph\n", __func__);
 
@@ -3099,7 +3108,8 @@ llm_graph_result * llama_context::process_ubatch(
         n_reused++;
     } else {
         gf_res_prev_active = nullptr;
-        if ((group_execution || readonly) && compute_memory && !compute_memory->retire_graph()) {ret=GGML_STATUS_FAILED;return nullptr;}
+        if (!retain_dflash_graphs && (group_execution || readonly) && compute_memory &&
+                !compute_memory->retire_graph()) {ret=GGML_STATUS_FAILED;return nullptr;}
         if (stream) stream->release_graphs();
         res->reset();
 
@@ -8146,16 +8156,20 @@ struct group_execution_resources {
             if (!reader->finish()) return false;
             reader.reset();
         }
-        if (!reader) reader=llama_kv_stream_group_reader::create(backend,visible,reader_staging,[this](uint32_t reading) {
-            if (!layer_ready(reading)) return false;
-            for (size_t i=0;i<sources.size();++i) {
-                std::shared_ptr<llama_kv_stream_logical_cache> cache;
-                if (!table->get(projection->handles[i],projection->role,cache) || cache->host()!=sources[i].host ||
-                        cache->content()!=sources[i].content || cache->content()->generation()!=projection->sources[i].generation ||
-                        cache->tokens()!=projection->sources[i].tokens || cache->frontiers().reserved!=sources[i].tokens) return false;
-            }
-            return true;
-        });
+        if (!reader) {
+            const auto matches=[this] {
+                for (size_t i=0;i<sources.size();++i) {
+                    std::shared_ptr<llama_kv_stream_logical_cache> cache;
+                    if (!table->get(projection->handles[i],projection->role,cache) || cache->host()!=sources[i].host ||
+                            cache->content()!=sources[i].content || cache->content()->generation()!=projection->sources[i].generation ||
+                            cache->tokens()!=projection->sources[i].tokens || cache->frontiers().reserved!=sources[i].tokens) return false;
+                }
+                return true;
+            };
+            reader=llama_kv_stream_group_reader::create(backend,visible,reader_staging,
+                [this,matches](uint32_t reading) {return layer_ready(reading) && matches();},
+                [this,matches] {return (reader_admission ? reader_admission() : context.group_submission_allowed()) && matches();});
+        }
         if (!reader) {LLAMA_LOG_ERROR("%s: grouped reader creation failed for role %u\n",__func__,projection->role);return false;}
         reader_sources=std::move(selected_sources);
         if (!(prepare ? reader->prepare_frame(frontiers,{rows,decode_transport(rows),false}) : reader->update_frontiers(frontiers))) {LLAMA_LOG_ERROR("%s: grouped reader frontier update failed\n",__func__);return false;}
@@ -8168,18 +8182,28 @@ struct group_execution_resources {
                 projection->cells->used_max_p1()>uint32_t(op->src[1]->ne[1]) ||
                 !layer_ready(layer)) return false;
         if (!ensure_reader(staging,false)) return false;
-        std::vector<uint32_t> remap(sources.size(),UINT32_MAX);
-        for (size_t i=0;i<reader_sources.size();++i) remap[reader_sources[i]]=uint32_t(i);
-        std::vector<ggml_kv_stream_gather_row> columns(projection->columns.begin(),
-            projection->columns.begin()+op->src[1]->ne[1]);
-        // Empty histories have no native columns. Keep column order and remap only reader ordinals.
-        for (auto & column : columns) if (column.source!=UINT32_MAX) {
-            if (column.source>=remap.size() || remap[column.source]==UINT32_MAX) return false;
-            column.source=remap[column.source];
-        }
         const bool decode_mode=reader_admission || decode_transport(size_t(op->src[0]->ne[1]));
-        const auto okay=decode_mode && !reader_admission ? reader->enqueue_attention(layer,columns,op,workspace,true) :
-            reader->attention(layer,columns,op,workspace,decode_mode);
+        bool okay=false;
+        // Admission fixes columns before the first layer; publication only updates their data.
+        if (decode_mode && !reader_admission && reader->can_continue(layer,size_t(op->src[1]->ne[1]))) {
+            okay=reader->enqueue_continuation(layer,op,workspace);
+        } else {
+            const auto * columns=&projection->columns;
+            std::vector<ggml_kv_stream_gather_row> mapped;
+            if (reader_sources.size()!=sources.size()) {
+                mapped.assign(columns->begin(),columns->begin()+op->src[1]->ne[1]);
+                columns=&mapped;
+                // Empty histories have no columns. Remap only reader ordinals.
+                std::vector<uint32_t> remap(sources.size(),UINT32_MAX);
+                for (size_t i=0;i<reader_sources.size();++i) remap[reader_sources[i]]=uint32_t(i);
+                for (auto & column : mapped) if (column.source!=UINT32_MAX) {
+                    if (column.source>=remap.size() || remap[column.source]==UINT32_MAX) return false;
+                    column.source=remap[column.source];
+                }
+            }
+            okay=decode_mode && !reader_admission ? reader->enqueue_attention(layer,*columns,op,workspace,true) :
+                reader->attention(layer,*columns,op,workspace,decode_mode);
+        }
         if (okay && profile) profile_resident_bytes+=reader->resident_upload_bytes();
         if (okay && layer+1==sources[reader_sources.front()].host->config().layers && !context.group_restore_recurrent_after_attention()) {
             LLAMA_LOG_ERROR("%s: grouped recurrent restore after attention failed\n",__func__);return false;
@@ -8443,14 +8467,14 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
             const auto aligned=ggml_backend_buft_get_alignment(type);
             std::vector<llama_memory_workspace_stage> target_stages,auxiliary_stages;
             for (auto stage : stages) {
-                target_stages.push_back({stage,stage<=2 ? bytes : 0});
-                auxiliary_stages.push_back({stage,stage>=3 ? bytes : 0});
+                target_stages.push_back({stage,bytes});
+                auxiliary_stages.push_back({stage,bytes});
             }
             groups.push_back({{type,bytes,aligned,i},{uint64_t(701+i),uint64_t(i+1),allocation,llama_memory_content::discardable},target_stages});
             if (child) {
                 if (ggml_backend_sched_get_buffer_type(auxiliary->sched.get(),auxiliary->backend_ptrs[i])!=type ||
                         ggml_backend_get_device(auxiliary->backend_ptrs[i])!=ggml_backend_get_device(backend_ptrs[i])) return false;
-                child_groups.push_back({{type,bytes,aligned,i},{uint64_t(801+i),uint64_t(i+1),allocation,llama_memory_content::discardable},auxiliary_stages});
+                child_groups.push_back({{type,bytes,aligned,i},{uint64_t(701+i),uint64_t(i+1),allocation,llama_memory_content::discardable},auxiliary_stages});
             }
             plan.domains.push_back({uint64_t(i+1),allocation,LLAMA_MEMORY_CAPABILITY_BUFFER_VIEWS});
             budgets.push_back({uint64_t(i+1),allocation,bytes,aligned});
@@ -8467,7 +8491,8 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
         if (child) {
             child->workspace=llama_context_memory::create_external_workspace(auxiliary->sched.get(),auxiliary->backend_ptrs,child_groups,
                 [auxiliary] {return auxiliary->group_submission_allowed();});
-            if (!child->workspace || !child->workspace->external_workspace()->register_resources(plan,stages)) return false;
+            // Both schedulers retain one grant. Phase admission and finish() serialize its use.
+            if (!child->workspace) return false;
         }
         llama_memory_transition_target target;target.plan=plan;target.stage=1;target.budgets=budgets;
         uint64_t maximum_rows=0;
@@ -8667,13 +8692,8 @@ bool llama_context::group_prefill_workload_fits(const llama_context_group_plan &
 }
 
 bool llama_context::prepare_group_prefill_reuse(const llama_context_group_plan & quote) {
-    if (!group_prefill_workload_fits(quote)) return false;
-    return group_execution->mutate([&] {
-        if (kv_resources.bounded) kv_resources.bounded->prune_checkpoint_rows();
-        if (const auto * peer=group_execution->peer)
-            if (peer->context.kv_resources.bounded) peer->context.kv_resources.bounded->prune_checkpoint_rows();
-        return true;
-    });
+    // Keep masked rows: clearing them changes the native allocator's next write positions.
+    return group_prefill_workload_fits(quote);
 }
 
 ggml_backend_buffer_t llama_context::group_parent() const noexcept {
