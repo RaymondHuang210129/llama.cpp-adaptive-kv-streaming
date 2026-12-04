@@ -4,7 +4,7 @@
     "image": "localhost/llama.cpp:server-single-active-78ad74bc5",
     "revision": "78ad74bc5029e35cbe107e678f94ca9968e6f2c6",
     "started_at": "2026-12-03T23:19:43.614191986-06:00",
-    "snapshot_until_utc": "2026-12-04T06:21:54.496903+00:00",
+    "snapshot_until_utc": "2026-12-04T14:41:58.785491+00:00",
     "restart_count": 0,
     "running": true,
     "config": {
@@ -17,27 +17,28 @@
       "--spec-draft-n-max": "7",
       "--recurrent-rollback": "compact"
     },
-    "log_bytes": 12319922,
-    "log_lines": 106084,
-    "log_sha256": "9c8bb4d8521e4134202e19d1309efa1a46be1dccd72d093d95d790a3f5a39567"
+    "log_bytes": 17276723,
+    "log_lines": 148352,
+    "log_sha256": "c38b5986f76a65a0b37401371809048ecb1ef0c517fbd01fd03e8d68f9162cba"
   },
-  "plotted_points": 153,
+  "plotted_points": 209,
+  "plotted_decode_output_tokens": 201370.0,
   "groups": [
     {
       "parallelism": 1,
-      "intervals": 83,
-      "median_aggregate_tps": 74.53383172303188,
-      "time_weighted_aggregate_tps": 76.88083249267574,
-      "minimum_context_tokens": 11972.0,
-      "maximum_context_tokens": 101269.0
+      "intervals": 135,
+      "median_aggregate_tps": 67.89239630019063,
+      "time_weighted_aggregate_tps": 61.23441991409003,
+      "minimum_context_tokens": 11914.0,
+      "maximum_context_tokens": 200670.0
     },
     {
       "parallelism": 2,
-      "intervals": 39,
-      "median_aggregate_tps": 85.04682692406166,
-      "time_weighted_aggregate_tps": 87.82771767974621,
+      "intervals": 43,
+      "median_aggregate_tps": 81.76967438422139,
+      "time_weighted_aggregate_tps": 76.91968097051053,
       "minimum_context_tokens": 15548.0,
-      "maximum_context_tokens": 167997.0
+      "maximum_context_tokens": 250758.0
     },
     {
       "parallelism": 3,
@@ -63,8 +64,8 @@
     "weighting": "equal base weight per segment",
     "range": "400 samples across each color observed entry-context range; no extrapolation",
     "group_counts": {
-      "1": 83,
-      "2": 39,
+      "1": 135,
+      "2": 43,
       "3": 24,
       "4": 7
     }
@@ -75,8 +76,38 @@
       32217
     ],
     "open_intervals": [],
-    "estimated_intervals": []
+    "estimated_intervals": [
+      178,
+      190,
+      203
+    ]
   },
+  "analysis_validation": {
+    "passed": true,
+    "previous_intervals_unchanged": 205,
+    "independent_reconstruction_matching_intervals": 212,
+    "plotted_points": 209,
+    "excluded_cancelled_estimates": [
+      178,
+      190,
+      203
+    ],
+    "original_research_intervals_unchanged": 153
+  },
+  "membership_resolution": [
+    {
+      "binding": 202,
+      "revision": 581,
+      "candidate_tasks": [
+        48514,
+        49366
+      ],
+      "selected_tasks": [
+        48514
+      ],
+      "method": "generation_progress_within_binding"
+    }
+  ],
   "production_mutations": false,
   "artifacts": {
     "png": "media/oceanus-v3-production-distribution.png",
@@ -90,36 +121,33 @@
     "decoded_tokens": 141016,
     "request_and_response": "README.md#real-workload-production-traffic"
   },
+  "follow_up_conversations": {
+    "purpose": "Extend single-slot measurements to longer contexts after the original research task, using the same server execution.",
+    "additional_plotted_intervals": 56,
+    "additional_plotted_decode_output_tokens": 60354,
+    "maximum_single_slot_entry_context_tokens": 200670,
+    "original_research_intervals": 153,
+    "original_research_decode_output_tokens": 141016
+  },
   "output_accounting": {
-    "total_decode_outputs": 141016.0,
-    "total_verified_kv_growth": 141022,
-    "stop_overshoot_tokens_removed": 6,
+    "total_decode_outputs": 202255.0,
+    "total_verified_kv_growth": 202263,
+    "stop_overshoot_tokens_removed": 8,
     "provider_counter_corrections": [],
     "checks": {
       "one_point_per_closed_decode_binding": true,
       "output_token_conservation": true,
       "selected_slot_membership_verified": true,
       "batched_finishes_folded_into_their_actual_binding": true
-    }
-  },
-  "analysis_validation": {
-    "passed": true,
-    "matching_intervals": 153,
-    "matching_fields": [
-      "segment_id",
-      "binding_revision",
-      "parallelism",
-      "combined_context_tokens",
-      "combined_context_end_tokens",
-      "combined_decode_tokens",
-      "stable_bind_seconds",
-      "bind_only_tokens_per_second"
-    ],
-    "closed_interval_output_tokens": 141016.0
+    },
+    "includes_cancelled_kv_proxies": true,
+    "plotted_output_tokens": 201370,
+    "excluded_estimated_output_tokens": 885
   },
   "limitations": [
     "Normal decode KV streaming remains included. Internal resident/ring adjustments are not separately timed.",
     "The final verification block may straddle adjacent binding boundaries, by up to eight tokens per continuing peer.",
+    "Three cancellation estimates are excluded from the plots and smoothing.",
     "Four-slot results contain only seven intervals. Production traffic is an observational workload distribution."
   ]
 }

@@ -51,26 +51,11 @@ A separate Q8V4 cached single-slot continuation after parallel prefill improved 
 
 Both charts below were measured on one **RTX 5070 Ti (16 GB)** with **Qwen3.8-27B UD-IQ4_XS and Q8V4 KV**. Their horizontal axes show combined context across active slots; their vertical axes show aggregate decode throughput.
 
-### SWE benchmark: one to four slots
-
-![V3.2 SWE benchmark: aggregate decode tokens per second versus combined input context for one to four slots, using Qwen DFlash2 with seven proposals and K4V.](media/oceanus-v3-swe-dflash2-k4v-slots.png)
-
-Different SWE histories run concurrently, using greedy decoding (`temperature=0`) with 512 output tokens per request. The single-slot curve averages separate runs of histories A and B; the parallel curves measure the combined output of two, three, or four requests. Each history grows in 8K steps using cached prefill on a persistent server. The chart above uses DFlash2 with seven proposals plus K4V. Other modes: [target-only](media/oceanus-v3-swe-target-only-slots.png), [MTP with three proposals](media/oceanus-v3-swe-mtp3-slots.png), and [DFlash2 with seven proposals](media/oceanus-v3-swe-dflash2-slots.png).
-
-<details>
-<summary>SWE measurement notes</summary>
-
-The V3.2 prefix sweeps use compact recurrent rollback and text-only inference. Each mode contributes 66 points from 98 executions using the fixed SWE histories A/B, A+B, A+B+C, and A+B+C+D. One server per mode/slot-count configuration measures ascending prefixes; generated output is removed through prompt checkpoints before the next extension. Context increases in 8K-token steps per slot within a fixed 256K combined budget, so aggregate context spacing is 8K, 16K, 24K, and 32K respectively. Native assistant-generation boundaries are included in the recorded input length. Endpoint prompts leave room for outputs. K4V uses a 12-token lookup, up to seven proposals, and a minimum of one hit.
-
-Throughput is measured over a common middle output window, after every request reaches 32 output tokens and until the first reaches 480. Runs use greedy sampling, one trial per case, no warmup requests, and each execution path's fitted maximum arena with zero extra reserve. Compatible completed arena fits are reused; missing configurations are fitted once at the 256K context budget. Cached and evaluated prompt-token counts are retained for every request. Different histories and draft acceptance rates make these workload comparisons rather than a test that changes only the slot count. These growing-prefix measurements use a different workload protocol from the earlier fixed-ending suffix sweeps.
-
-[Reproduce this sweep with your own GPU, model, draft mode, KV quantization, or context budget](benchmarks/SWE-CONTEXT-SWEEP.md).
-
-</details>
-
 ### Real workload: production traffic
 
 In this run, the server served an LLM agent coordinating three subagents to research flights, Hyatt hotels, and Broadway shows, while the coordinating agent compared rental cars. The task completed in 48 minutes, with 141,016 decoded tokens across the agents. The request and returned report are reproduced below.
+
+After the research task, additional conversations were run on the same server execution to extend the single-slot measurements to longer contexts, reaching approximately **196K tokens** (1K = 1024). Both production chart variants include the research task and these follow-up conversations; the 48-minute duration and 141,016-token count above describe the original research task.
 
 The server used sampling at `temperature=1`, DFlash2 with seven proposals, compact recurrent rollback in VRAM, a loaded vision projector, and up to four active slots. K4V was disabled.
 
@@ -135,9 +120,26 @@ Caveats: all prices as of today (12/4) and will drift — flights flagged "high"
 <details>
 <summary>Production measurement notes</summary>
 
-The log snapshot spans December 3, 2026 at 23:19 through December 4 at 00:21 CST, on revision `78ad74bc5`, with a 256K combined context budget and a 2292 MiB arena. The **48-minute task duration** is the reported end-to-end agent wall time; the snapshot covers the longer server-launch window. It contains 153 completed decode intervals: 83 single-slot, 39 two-slot, 24 three-slot, and seven four-slot. All 141,016 decode output tokens reconcile with the request totals and provider counters. One request cancelled during prefill is excluded; no decode intervals are open or estimated. Independent interval reconstruction matches all 153 intervals. The four-slot curve has only seven samples.
+The log snapshot spans December 3, 2026 at 23:19 through December 4 at 08:41 CST, on revision `78ad74bc5`, with a 256K combined context budget and a 2292 MiB arena. The charts contain 209 completed decode intervals: 135 single-slot, 43 two-slot, 24 three-slot, and seven four-slot, covering **201,370 decoded tokens** from the research task and subsequent conversations. The original 153 research-task intervals are unchanged. Three cancellation estimates and one prefill-only cancellation are excluded; no decode intervals are open. Independent interval reconstruction matches all 212 closed intervals before exclusions, and output accounting reconciles with request totals and provider counters. The four-slot curve has only seven samples.
 
 Context is the combined logical history at period entry, excluding unused arena headroom. These rates exclude decode activation/rebinding and prefill. They include scheduling, sampling, and pipeline gaps while the binding is active; they are not GPU-kernel-only timings. The SWE chart uses a different middle-output window. Curves use a Gaussian weighted mean with a 12K-token bandwidth, restricted to each color's observed context range. Different requests, output lengths, and draft acceptance rates make this a workload distribution rather than a controlled comparison of slot counts. Internal adaptive resident/ring repartitions are not separately logged. [Measurements](media/oceanus-v3-production-bound-intervals.csv) / [capture and methodology](media/oceanus-v3-production-bound-intervals.json).
+
+</details>
+
+### SWE benchmark: one to four slots
+
+![V3.2 SWE benchmark: aggregate decode tokens per second versus combined input context for one to four slots, using Qwen DFlash2 with seven proposals and K4V.](media/oceanus-v3-swe-dflash2-k4v-slots.png)
+
+Different SWE histories run concurrently, using greedy decoding (`temperature=0`) with 512 output tokens per request. The single-slot curve averages separate runs of histories A and B; the parallel curves measure the combined output of two, three, or four requests. Each history grows in 8K steps using cached prefill on a persistent server. The chart above uses DFlash2 with seven proposals plus K4V. Other modes: [target-only](media/oceanus-v3-swe-target-only-slots.png), [MTP with three proposals](media/oceanus-v3-swe-mtp3-slots.png), and [DFlash2 with seven proposals](media/oceanus-v3-swe-dflash2-slots.png).
+
+<details>
+<summary>SWE measurement notes</summary>
+
+The V3.2 prefix sweeps use compact recurrent rollback and text-only inference. Each mode contributes 66 points from 98 executions using the fixed SWE histories A/B, A+B, A+B+C, and A+B+C+D. One server per mode/slot-count configuration measures ascending prefixes; generated output is removed through prompt checkpoints before the next extension. Context increases in 8K-token steps per slot within a fixed 256K combined budget, so aggregate context spacing is 8K, 16K, 24K, and 32K respectively. Native assistant-generation boundaries are included in the recorded input length. Endpoint prompts leave room for outputs. K4V uses a 12-token lookup, up to seven proposals, and a minimum of one hit.
+
+Throughput is measured over a common middle output window, after every request reaches 32 output tokens and until the first reaches 480. Runs use greedy sampling, one trial per case, no warmup requests, and each execution path's fitted maximum arena with zero extra reserve. Compatible completed arena fits are reused; missing configurations are fitted once at the 256K context budget. Cached and evaluated prompt-token counts are retained for every request. Different histories and draft acceptance rates make these workload comparisons rather than a test that changes only the slot count. These growing-prefix measurements use a different workload protocol from the earlier fixed-ending suffix sweeps.
+
+[Reproduce this sweep with your own GPU, model, draft mode, KV quantization, or context budget](benchmarks/SWE-CONTEXT-SWEEP.md).
 
 </details>
 
