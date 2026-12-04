@@ -807,8 +807,9 @@ def fit_arena(args, mode, slots):
     arena = report['arena_mib'] - args.arena_reserve_mib
     if arena <= 0:
         raise ValueError('arena reserve exceeds the fitted ceiling')
-    write_json(directory / 'selected-arena.json', {'maximum_arena_mib': report['arena_mib'],
-                                                  'reserve_mib': args.arena_reserve_mib, 'arena_mib': arena})
+    write_json(directory / 'selected-arena.json', {
+        'maximum_arena_mib': report['arena_mib'], 'reserve_mib': args.arena_reserve_mib, 'arena_mib': arena,
+    })
     return arena
 
 
