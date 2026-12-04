@@ -29,7 +29,7 @@ python benchmarks/run-swe-context-sweep.py \
 
 Windows uses the same arguments, with `--server .\build\bin\llama-server.exe` and Windows model paths; the example can be entered on one line in PowerShell.
 
-The GPU context budget stays at 256K for fitting and all measured points. The arena is fitted once per mode/slot-count configuration, with zero extra reserve. A single-slot server measures A's entire ascending grid, erases its cached state, then measures B's grid; each plotted single-slot rate averages A and B. Parallel servers keep A/B, A/B/C, or A/B/C/D pinned to their own slots. Each prompt contains a growing native-token prefix plus the model's native turn-ending and assistant-generation boundary. No model-specific token IDs are assumed. Charts plot the actual combined input history, including that boundary and excluding generated outputs.
+The GPU context budget stays at 256K for fitting and all measured points. The arena is fitted once per mode/slot-count configuration; after prefix qualification, the script subtracts 16 MiB for CUDA graph instantiation outside the arena. A single-slot server measures A's entire ascending grid, erases its cached state, then measures B's grid; each plotted single-slot rate averages A and B. Parallel servers keep A/B, A/B/C, or A/B/C/D pinned to their own slots. Each prompt contains a growing native-token prefix plus the model's native turn-ending and assistant-generation boundary. No model-specific token IDs are assumed. Charts plot the actual combined input history, including that boundary and excluding generated outputs.
 
 Fitting needs no prior experiment. To reuse completed fits on the same hardware, binary, model, context budget, KV types, and execution settings, optionally append `--arena-fits-from ./previous-sweep`. Incompatible fits are rejected; missing configurations are fitted once. This directory is optional, so a fresh checkout can reproduce the experiment independently.
 
@@ -53,7 +53,7 @@ On Windows, use the Windows executable and paths; the remaining arguments are th
 python benchmarks/run-swe-context-sweep.py --server .\build\bin\llama-server.exe --model 'D:\models\Qwen3.8-27B-UD-IQ4_XS.gguf' --model-draft 'D:\models\Qwen3.8-27B-DFlash2-Q2_K_S-MIX.gguf' --modes dflash-k4v --recurrent-rollback compact --output .\swe-dflash7-k4v
 ```
 
-The defaults use the published workload and token window with zero VRAM margin. The earlier published chart used a 16 MiB reserve; append `--arena-reserve-mib 16` only to reproduce that historical arena policy.
+The defaults use the published workload and token window with a 16 MiB CUDA graph reserve. To reproduce the V3.2 prefix charts measured with zero reserve, append `--arena-reserve-mib 0`. Each fit's `result.json` retains its raw ceiling; `selected-arena.json` records the ceiling, reserve, and arena used for measurement. An explicit `--arena-mib` is used as supplied.
 
 | Setting | Default |
 | --- | --- |
@@ -70,7 +70,7 @@ The defaults use the published workload and token window with zero VRAM margin. 
 | KV cache | `q8_0` K / `q4_0` V |
 | DFlash | Maximum seven proposals |
 | K4V | Lookup length 12, maximum seven proposals, minimum one hit |
-| Arena | Each mode/slot path's fitted maximum, with no additional reserve |
+| Arena | Each mode/slot path's fitted maximum minus 16 MiB |
 | Batch / microbatch | 256 / 256 |
 | CPU threads | 4 |
 | Sampling protocol | One trial per case; startup warmup disabled; no extra warmup, reverse sweep, or automatic retry |
@@ -99,7 +99,7 @@ Use these options to adjust the experiment:
 | `--gpu SELECTOR` | Set `CUDA_VISIBLE_DEVICES` for launched servers. |
 | `--threads N` | Adjust CPU threads for the caller's hardware. |
 | `--arena-mib N` | Use an explicit fixed arena instead of fitting every path. |
-| `--arena-reserve-mib N` | Optional historical-comparison reserve; default: 0, earlier published setting: 16. |
+| `--arena-reserve-mib N` | Reserve after fitting and prefix qualification; default: 16 MiB. Use 0 for the published V3.2 prefix charts. |
 | `--reuse-prefill` | Keep one server per configuration and grow native SWE prefixes in ascending order with verified cache reuse. |
 | `--arena-fits-from DIR` | Optionally reuse compatible, completed fits from another sweep output; missing paths are fitted. |
 | `--decode-tokens N`, `--window-start N`, `--window-end N` | Change output length and the common token window. Default end is output length minus 32. |

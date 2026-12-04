@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Find a physical arena limit with runtime probes of a text or image workload.
 
-Does not stop containers, download models, enable UVM, or reserve arbitrary VRAM.
+Does not stop containers, download models, or enable UVM. After finding the maximum,
+leave 16 MiB for CUDA graph instantiation outside the arena, then probe the selected size.
 The result is workload-specific, not a guarantee for other image/prompt shapes.
 With --mmproj and no --image, report validated landscape and portrait resolutions.
 """
@@ -87,10 +88,14 @@ def arguments(argv=None):
     parser.add_argument("--fixed-image-budget", action="store_true",
                         help="fit the arena with --image-max-tokens fixed for every reported ratio; requires --mmproj and no --image")
     parser.add_argument("--initial-arena-mib", type=int, default=2240, help="optional initial search guess, not the final arena size or a safety reserve")
+    parser.add_argument("--arena-reserve-mib", type=int, default=16,
+                        help="VRAM left outside the arena after finding its maximum (default: 16 MiB for CUDA graphs)")
     parser.add_argument("--port", type=int, default=1249)
     parser.add_argument("--request-timeout", type=float, default=3600)
     parser.add_argument("--output", type=Path, default=ROOT /"benchmarks/results/arena-fit")
     args = parser.parse_args(argv)
+    if args.arena_reserve_mib < 0:
+        parser.error("arena reserve must be nonnegative")
     if args.probe_token_offset<0 or args.image and args.probe_token_offset:
         parser.error("probe token offset must be nonnegative and applies to text histories only")
     if args.measure_decode and args.decode_tokens<2:
@@ -1101,14 +1106,21 @@ def fit(args, report_vision=False):
     maximum = (SWEEP.find_max_arena_mib(args.initial_arena_mib, checked, upper_limit=args._arena_upper_limit)
                if hasattr(args,"_arena_upper_limit") else SWEEP.find_max_arena_mib(args.initial_arena_mib, checked))
     next_rejected = any(row["arena_mib"] == maximum +1 and not row["fits"] for row in records)
-    selected = next((row for row in records if row["arena_mib"] == maximum and row.get("fits")), None)
+    arena = maximum - args.arena_reserve_mib
+    if arena <= 0:
+        raise ValueError("arena reserve leaves no positive arena size")
+    selected = next((row for row in records if row["arena_mib"] == arena and row.get("fits")), None)
+    if selected is None and args.arena_reserve_mib:
+        if not checked(arena):
+            raise RuntimeError("arena after reserve failed qualification; no launch command published")
+        selected = records[-1]
     runtime_validated = selected is not None and selected.get("timings") is not None
     selected_validation = None
     plan=(selected or {}).get("vision_plan")
     if report_vision and args.mmproj and not plan and (selected or {}).get("vision_capacity_requested"):
-        plan=vision_plan_probe(args,maximum)
+        plan=vision_plan_probe(args,arena)
         if plan is None:raise RuntimeError("selected arena failed its vision planning initialization")
-    capacity=vision_capacity(args,maximum,plan) if plan else None
+    capacity=vision_capacity(args,arena,plan) if plan else None
     if capacity and (not capacity["all_ratios_validated"] or capacity["common_image_max_tokens"] is None):
         raise RuntimeError("no common image setting completed all listed ratios; no launch command published; see vision-capacity/results.json")
     command_args=argparse.Namespace(**vars(args))
@@ -1122,41 +1134,41 @@ def fit(args, report_vision=False):
         full.output = args.output /"selected-validation"
         try:
             if capacity:
-                selected_validation = vision_common_sequence(full,maximum,plan,capacity["common_image_max_tokens"],full.output,probe_mode="full")
+                selected_validation = vision_common_sequence(full,arena,plan,capacity["common_image_max_tokens"],full.output,probe_mode="full")
             else:
                 full.output.mkdir(exist_ok=False)
-                selected_validation = operation(full,maximum)
+                selected_validation = operation(full,arena)
         except Exception as error:
             full.output.mkdir(parents=True,exist_ok=True)
-            (full.output /"record.json").write_text(json.dumps({"arena_mib":maximum,"fits":False,"error":str(error)},indent=2) +"\n")
+            (full.output /"record.json").write_text(json.dumps({"arena_mib":arena,"fits":False,"error":str(error)},indent=2) +"\n")
             raise RuntimeError(f"selected arena full workload validation failed: {error}; see {full.output}") from error
         (full.output /"record.json").write_text(json.dumps(selected_validation,indent=2) +"\n")
         if not selected_validation["fits"]:
-            if args.probe_mode=="preflight" and selected_validation.get("limiting_factor")=="runtime_capacity" and maximum>1:
+            if args.probe_mode=="preflight" and selected_validation.get("limiting_factor")=="runtime_capacity" and arena>1:
                 retry=argparse.Namespace(**vars(command_args))
                 retry.probe_mode,retry.validate_selected="full",False
                 retry.output=args.output /"full-search"
                 retry.output.mkdir()
-                retry.initial_arena_mib=maximum -1
-                retry._arena_upper_limit=maximum -1
+                retry.initial_arena_mib=arena -1
+                retry._arena_upper_limit=arena -1
                 if capacity:retry.fixed_image_budget=True
-                sys.stdout.write("Preflight did not fit the full workload; fitting the full workload without a reserve.\n")
+                sys.stdout.write("Preflight did not fit the full workload; refitting before applying the arena reserve.\n")
                 sys.stdout.flush()
                 report=fit(retry,report_vision=report_vision)
                 report["preflight_arena_mib"]=maximum
                 report["preflight_full_validation_record"]=str(full.output /"record.json")
-                if report["arena_mib"]==maximum -1:report["next_mib_rejected"]=maximum
+                if report["maximum_arena_mib"]==arena -1:report["next_mib_rejected"]=arena
                 (args.output /"result.json").write_text(json.dumps(report,indent=2) +"\n",encoding="utf-8")
                 (args.output /"command.txt").write_text(report["shell_command"] +"\n",encoding="utf-8")
                 (args.output /"command.ps1").write_text(report["powershell_command"] +"\n",encoding="utf-8-sig")
                 return report
             raise RuntimeError(f"selected arena failed full workload validation; no fit published; see {full.output}")
-        if capacity and selected_validation.get("command") != server_command(command_args,maximum):
+        if capacity and selected_validation.get("command") != server_command(command_args,arena):
             raise RuntimeError("full workload validation used a different vision launch configuration")
     full_validated = bool(selected_validation and selected_validation["fits"]) or runtime_validated and (args.probe_mode == "full" or bool(args.image))
-    report = {"arena_mib":maximum, "initial_arena_mib":args.initial_arena_mib,
+    report = {"arena_mib":arena, "maximum_arena_mib":maximum, "initial_arena_mib":args.initial_arena_mib,
               "next_mib_rejected":maximum +1 if next_rejected else None,
-              "command":server_command(command_args,maximum), "uvm":False, "reserve_mib":0,
+              "command":server_command(command_args,arena), "uvm":False, "reserve_mib":args.arena_reserve_mib,
               "recurrent_rollback_ram":args.recurrent_rollback_ram,
               "recurrent_rollback_compact":args.recurrent_rollback_compact,
               "recurrent_rollback":args.recurrent_rollback,
@@ -1223,6 +1235,7 @@ def main(argv=None):
         sys.stdout.write(str("Windows: disabling UVM does not disable driver system-memory fallback. Configure this server's NVIDIA profile to Prefer No Sysmem Fallback before physical-VRAM fitting; allocation success alone does not verify residency.") + "\n")
         sys.stdout.flush()
     report = fit(args,report_vision=bool(args.mmproj and not args.image))
+    sys.stdout.write(f"\nMeasured maximum: {report['maximum_arena_mib']} MiB; CUDA graph reserve: {report['reserve_mib']} MiB; selected arena: {report['arena_mib']} MiB.\n")
     if report.get("vision_capacity"):
         sys.stdout.write(str("\n" +format_vision_capacity(report["vision_capacity"])) + "\n")
         sys.stdout.flush()

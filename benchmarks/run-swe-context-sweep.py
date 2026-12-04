@@ -134,7 +134,7 @@ def arguments(argv=None):
     parser.add_argument('--gpu', help='CUDA_VISIBLE_DEVICES selector; omit to retain the caller selection')
     parser.add_argument('--arena-mib', type=int, help='fixed arena override; omit to fit every mode/slot count')
     parser.add_argument('--initial-arena-mib', type=int, default=2240)
-    parser.add_argument('--arena-reserve-mib', type=int, default=0, help='optional historical-comparison reserve; default: use the fitted maximum')
+    parser.add_argument('--arena-reserve-mib', type=int, default=16, help='VRAM left for CUDA graphs after the final fitted maximum (default: 16 MiB; 0 reproduces earlier sweeps)')
     parser.add_argument('--arena-fits-from', type=Path, help='reuse compatible fits from an earlier sweep directory')
     parser.add_argument('--reuse-prefill', action='store_true', help='grow SWE prefixes with one persistent server per mode/slot count')
     parser.add_argument('--dataset-cache', type=Path, default=Path('swe-dataset-cache'))
@@ -775,12 +775,14 @@ def fit_arena(args, mode, slots):
             directory.rename(saved)
             log('Retained incomplete resource fit: ' + str(saved))
         directory.mkdir(parents=True)
+        # Fit the raw ceiling here; subtract the reserve after prefix qualification.
         argv = ['--server', str(args.server), '--model', str(args.model), '--parallel', str(slots),
                 '--probe-selected', str(slots), '--context-size', str(args.context_size), '--probe-mode', 'preflight',
                 '--decode-tokens', '16', '--batch-size', str(args.batch_size), '--ubatch-size', str(args.ubatch_size),
                 '--cache-type-k', args.cache_type_k, '--cache-type-v', args.cache_type_v, '--spec-mode',
                 'none' if mode == 'target' else mode, '--draft-length', str(depth(args, mode)),
                 '--initial-arena-mib', str(args.initial_arena_mib), '--port', str(free_port()),
+                '--arena-reserve-mib', '0',
                 '--no-warmup', '--no-webui', '--verbosity', '4', '--output', str(directory)]
         draft = args.mtp_model_draft if mode == 'mtp' else args.model_draft if mode.startswith('dflash') else None
         if draft:
@@ -805,6 +807,8 @@ def fit_arena(args, mode, slots):
     arena = report['arena_mib'] - args.arena_reserve_mib
     if arena <= 0:
         raise ValueError('arena reserve exceeds the fitted ceiling')
+    write_json(directory / 'selected-arena.json', {'maximum_arena_mib': report['arena_mib'],
+                                                  'reserve_mib': args.arena_reserve_mib, 'arena_mib': arena})
     return arena
 
 

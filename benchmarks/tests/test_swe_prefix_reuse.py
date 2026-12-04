@@ -116,13 +116,13 @@ class PrefixTests(unittest.TestCase):
             SWEEP.write_json(root / 'fits/target-n2/result.json', report)
             with patch.object(SWEEP, 'finder', side_effect=AssertionError('fit repeated')), \
                     patch.object(SWEEP, 'prefix_arena_probe', return_value={'fits': True, 'arena_mib': 1234}, create=True):
-                self.assertEqual(SWEEP.fit_arena(args, 'target', 2), 1234)
+                self.assertEqual(SWEEP.fit_arena(args, 'target', 2), 1218)
             source['runtime']['server'] = 'changed'
             SWEEP.write_json(root / 'identity.json', source)
             with self.assertRaisesRegex(ValueError, 'runtime|configuration'):
                 SWEEP.fit_arena(args, 'target', 2)
 
-    def test_cached_ceiling_is_requalified_for_actual_prefix_requests_without_fixed_margin(self):
+    def test_cached_ceiling_is_requalified_before_subtracting_the_reserve_once(self):
         with tempfile.TemporaryDirectory() as temporary:
             args = self.args('--modes', 'target', '--slots', '3', '--output', temporary)
             args._run_identity = {'arguments': {}, 'runtime': {}, 'models': {}, 'hardware': {}, 'backend_environment': {}}
@@ -146,10 +146,10 @@ class PrefixTests(unittest.TestCase):
             with patch.object(SWEEP, 'prefix_arena_probe', side_effect=probe, create=True) as probes, \
                     patch.object(SWEEP, 'finder') as finder:
                 finder.return_value.SWEEP.find_max_arena_mib.side_effect = search
-                self.assertEqual(SWEEP.fit_arena(args, 'target', 3), 1232)
+                self.assertEqual(SWEEP.fit_arena(args, 'target', 3), 1216)
                 self.assertEqual(probes.call_count, 3)
             with patch.object(SWEEP, 'prefix_arena_probe', side_effect=AssertionError('qualification repeated'), create=True):
-                self.assertEqual(SWEEP.fit_arena(args, 'target', 3), 1232)
+                self.assertEqual(SWEEP.fit_arena(args, 'target', 3), 1216)
 
     def test_mixed_prefix_qualification_exercises_four_successive_shapes_for_each_history(self):
         with tempfile.TemporaryDirectory() as temporary:

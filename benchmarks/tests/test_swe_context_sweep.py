@@ -25,7 +25,7 @@ class SweepTests(unittest.TestCase):
                                 '--model-draft', 'draft.gguf', '--recurrent-rollback', 'compact', *extra])
 
     def test_default_grid_reproduces_the_published_experiment(self):
-        self.assertEqual(self.args().arena_reserve_mib, 0)
+        self.assertEqual(self.args().arena_reserve_mib, 16)
         plan = SWEEP.make_plan(self.args())
         self.assertEqual(len(plan['cases']), 98)
         self.assertEqual(len(plan['points']), 66)
@@ -38,6 +38,29 @@ class SweepTests(unittest.TestCase):
         endpoints = {n: max(case['history_tokens'] for case in cases.values() if case['slots'] == n) for n in range(1, 5)}
         self.assertEqual(endpoints, {1: 261616, 2: 130544, 3: 81920, 4: 65008})
         self.assertEqual([case['labels'] for case in plan['cases'][:3]], [['A'], ['B'], ['A', 'B']])
+
+    def test_fitted_maximum_is_reserved_once_and_fixed_arenas_remain_explicit(self):
+        for reserve in (0, 16):
+            with self.subTest(reserve=reserve), tempfile.TemporaryDirectory() as temporary:
+                args = self.args('--modes', 'target', '--slots', '1', '--output', temporary,
+                                 '--arena-reserve-mib', str(reserve))
+                module = SWEEP.finder()
+
+                def fit(config):
+                    self.assertEqual(config.arena_reserve_mib, 0)
+                    SWEEP.write_json(config.output / 'result.json', {
+                        'arena_mib': 2308, 'next_mib_rejected': 2309, 'context_size': args.context_size,
+                        'context_semantics': {'slots': 1}, 'spec_mode': 'none', 'startup_warmup': False})
+
+                with patch.object(module, 'fit', side_effect=fit):
+                    self.assertEqual(SWEEP.fit_arena(args, 'target', 1), 2308 - reserve)
+                    self.assertEqual(SWEEP.fit_arena(args, 'target', 1), 2308 - reserve)
+                selected = json.loads((args.output / 'fits/target-n1/selected-arena.json').read_text())
+                self.assertEqual(selected, {'maximum_arena_mib': 2308, 'reserve_mib': reserve,
+                                            'arena_mib': 2308 - reserve})
+        args = self.args('--arena-mib', '2292')
+        with patch.object(SWEEP, 'finder', side_effect=AssertionError('fixed arena must not fit')):
+            self.assertEqual(SWEEP.fit_arena(args, 'target', 1), 2292)
 
     @unittest.skipUnless(importlib.util.find_spec('matplotlib'), 'install benchmarks/requirements-swe-sweep.txt')
     def test_tracked_checkout_runs_without_local_experiment_helpers(self):

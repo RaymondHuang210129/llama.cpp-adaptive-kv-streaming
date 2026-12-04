@@ -248,7 +248,7 @@ if ($OceanusMMProj) {
 }
 ```
 
-The finder will check image shapes and supply fitted image limits in step 7. Multiple images or different workloads can require another fit. Full validation is required for long histories: if a preflight candidate runs out of physical memory during validation, the finder searches the full workload for a valid size without an automatic reserve.
+The finder will check image shapes and supply fitted image limits in step 7. Multiple images or different workloads can require another fit. Full validation is required for long histories: if a preflight candidate runs out of physical memory during validation, the finder searches the full workload again, then subtracts the CUDA graph reserve from its measured maximum.
 
 To keep a required image budget, add `--fixed-image-budget` to the finder. For example, these settings fit the arena while retaining 4,096 image tokens for every reported aspect ratio:
 
@@ -479,7 +479,7 @@ $OceanusFitArgs = @($FIT | Select-Object -Skip 1)
 if ($LASTEXITCODE -ne 0) { throw 'Arena fitting did not complete successfully.' }
 ```
 
-The search uses bounded probes, then validates the full requested workload at the selected size. Oversized trial allocations can fail as part of the search. Continue after a successful result; check `max_observed_text_decode_selection` in `result.json` for the intended joint slot count. Long-context validation can take several minutes.
+The search finds the maximum arena, subtracts **16 MiB** for CUDA graph instantiation outside the arena, and validates the selected size. `maximum_arena_mib` records the measured ceiling; `arena_mib` and the emitted command use the reduced size. The SWE sweep also applies this reserve once, after prefix qualification. Use `--arena-reserve-mib 0` only when reproducing earlier measurements with zero reserve; an explicit SWE `--arena-mib` is used as supplied. Oversized trial allocations can fail as part of the search. Continue after a successful result; check `max_observed_text_decode_selection` in `result.json` for the intended joint slot count. Long-context validation can take several minutes.
 
 ### 7. Append the fitted limits and run CMD
 
