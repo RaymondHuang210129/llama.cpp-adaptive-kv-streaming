@@ -46,10 +46,17 @@ KV_STREAM_TEST_NOINLINE void * operator new(size_t bytes) {
     return result;
 }
 KV_STREAM_TEST_NOINLINE void * operator new[](size_t bytes) {return ::operator new(bytes);}
+// Sanitizers can intercept nothrow allocation instead of forwarding to the throwing form.
+KV_STREAM_TEST_NOINLINE void * operator new(size_t bytes,const std::nothrow_t &) noexcept {
+    try {return ::operator new(bytes);} catch (...) {return nullptr;}
+}
+KV_STREAM_TEST_NOINLINE void * operator new[](size_t bytes,const std::nothrow_t & tag) noexcept {return ::operator new(bytes,tag);}
 KV_STREAM_TEST_NOINLINE void operator delete(void * data) noexcept {std::free(data);}
 KV_STREAM_TEST_NOINLINE void operator delete[](void * data) noexcept {std::free(data);}
 KV_STREAM_TEST_NOINLINE void operator delete(void * data,size_t) noexcept {std::free(data);}
 KV_STREAM_TEST_NOINLINE void operator delete[](void * data,size_t) noexcept {std::free(data);}
+KV_STREAM_TEST_NOINLINE void operator delete(void * data,const std::nothrow_t &) noexcept {std::free(data);}
+KV_STREAM_TEST_NOINLINE void operator delete[](void * data,const std::nothrow_t &) noexcept {std::free(data);}
 #undef KV_STREAM_TEST_NOINLINE
 
 #ifdef KV_STREAM_PASCAL_CUDA_TEST
