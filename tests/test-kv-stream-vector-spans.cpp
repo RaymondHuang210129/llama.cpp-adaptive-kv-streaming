@@ -17,6 +17,40 @@
 #include <map>
 #include <thread>
 #include <fstream>
+#include <cstdlib>
+#include <new>
+
+namespace {
+thread_local size_t watched_column_bytes=0,watched_column_allocations=0;
+struct column_allocation_probe {
+    size_t previous_bytes=watched_column_bytes,previous_allocations=watched_column_allocations;
+    explicit column_allocation_probe(size_t bytes) {watched_column_bytes=bytes;watched_column_allocations=0;}
+    ~column_allocation_probe() {watched_column_bytes=previous_bytes;watched_column_allocations=previous_allocations;}
+};
+}
+
+// Observe full-column copies in the shared reader without wall-clock thresholds.
+#if defined(_MSC_VER)
+#define KV_STREAM_TEST_NOINLINE __declspec(noinline)
+#else
+#define KV_STREAM_TEST_NOINLINE __attribute__((noinline))
+#endif
+KV_STREAM_TEST_NOINLINE void * operator new(size_t bytes) {
+    void * result=nullptr;
+    while (!(result=std::malloc(bytes ? bytes : 1))) {
+        const auto handler=std::get_new_handler();
+        if (!handler) throw std::bad_alloc();
+        handler();
+    }
+    if (watched_column_bytes && bytes==watched_column_bytes) ++watched_column_allocations;
+    return result;
+}
+KV_STREAM_TEST_NOINLINE void * operator new[](size_t bytes) {return ::operator new(bytes);}
+KV_STREAM_TEST_NOINLINE void operator delete(void * data) noexcept {std::free(data);}
+KV_STREAM_TEST_NOINLINE void operator delete[](void * data) noexcept {std::free(data);}
+KV_STREAM_TEST_NOINLINE void operator delete(void * data,size_t) noexcept {std::free(data);}
+KV_STREAM_TEST_NOINLINE void operator delete[](void * data,size_t) noexcept {std::free(data);}
+#undef KV_STREAM_TEST_NOINLINE
 
 #ifdef KV_STREAM_PASCAL_CUDA_TEST
 bool kv_stream_test_is_sm61_only();
@@ -1132,6 +1166,9 @@ struct group_pipeline_probe {
     std::vector<upload> uploads;
     std::map<void *,size_t> held;
     size_t maximum_held=0,fail_seen=0,maximum_attention_span=0,maximum_stream_span=0,small_native_copies=0;
+    size_t native_span_calls=0,checkpoint_span_calls=0;
+    size_t feedback_runs=0;
+    bool feedback_eligible=false;
     int fail_kind=-1;
     bool fail_fired=false;
     bool force_deadlines=false;
@@ -1187,6 +1224,11 @@ struct group_pipeline_probe {
             return okay && !active->inject(2);
         };
         copy_probe.drain=[](void * queue) {active->copy->drain(queue);active->held[queue]=0;};
+        copy_probe.begin_with_feedback=[](void * queue,bool eligible) {
+            const bool okay=active->copy->begin_with_feedback(queue,eligible);
+            if (okay) {++active->feedback_runs;active->feedback_eligible=eligible;}
+            return okay;
+        };
         copy_probe.poll_feedback=[](void * queue,ggml_kv_stream_copy_snapshot * result) {
             const bool okay=active->copy->poll_feedback(queue,result);
             if (okay && active->force_deadlines && result->value.layer_samples) {
@@ -1221,10 +1263,23 @@ struct group_pipeline_probe {
         };
         partial_probe.resume_spans=[](ggml_backend_t backend,const ggml_tensor * op,ggml_backend_buffer_t workspace,
                 const ggml_kv_stream_resume_plan & plan,const ggml_kv_stream_span_plan_view & view,size_t first,size_t end) {
+            ++active->checkpoint_span_calls;
             active->maximum_attention_span=std::max(active->maximum_attention_span,end-first);
             if (std::any_of(active->held.begin(),active->held.end(),[](const auto & item) {return item.second!=0;}))
                 active->maximum_stream_span=std::max(active->maximum_stream_span,end-first);
             active->events.push_back('A');return active->partial->resume_spans(backend,op,workspace,plan,view,first,end);
+        };
+        if (partial->spans) partial_probe.spans=[](ggml_backend_t backend,const ggml_tensor * op,
+                ggml_kv_stream_span_plan_t plan,ggml_backend_buffer_t workspace) {
+            ggml_kv_stream_span_plan_view view;
+            if (!ggml_kv_stream_span_plan_get_view(plan,view) || !view.count) return false;
+            const auto & last=view.spans[view.count-1];
+            const size_t count=last.token_begin+last.tokens-view.spans[0].token_begin;
+            ++active->native_span_calls;
+            active->maximum_attention_span=std::max(active->maximum_attention_span,count);
+            if (std::any_of(active->held.begin(),active->held.end(),[](const auto & item) {return item.second!=0;}))
+                active->maximum_stream_span=std::max(active->maximum_stream_span,count);
+            active->events.push_back('A');return active->partial->spans(backend,op,plan,workspace);
         };
         reg->iface.get_proc_address=[](ggml_backend_reg_t reg,const char * name) -> void * {
             if (!std::strcmp(name,"ggml_backend_kv_stream_copy_ops"))
@@ -1250,6 +1305,23 @@ struct group_pipeline_probe {
     ~group_pipeline_probe() {reg->iface.get_proc_address=original;active=nullptr;}
 };
 
+struct resident_copy_probe {
+    static resident_copy_probe * active;
+    ggml_backend_t backend;
+    decltype(ggml_backend_i::cpy_tensor_async) original;
+    size_t calls=0,fallbacks=0;
+    explicit resident_copy_probe(ggml_backend_t backend) : backend(backend), original(backend->iface.cpy_tensor_async) {
+        GGML_ASSERT(!active);active=this;backend->iface.cpy_tensor_async=copy;
+    }
+    ~resident_copy_probe() {backend->iface.cpy_tensor_async=original;active=nullptr;}
+    static bool copy(ggml_backend_t source,ggml_backend_t destination,const ggml_tensor * from,ggml_tensor * to) {
+        ++active->calls;
+        const bool okay=active->original && active->original(source,destination,from,to);
+        active->fallbacks+=!okay;return okay;
+    }
+};
+resident_copy_probe * resident_copy_probe::active=nullptr;
+
 static void check_owned_cache_groups(testing & t,bool complete=false,bool double_buffer=false,bool resident_role=false,uint32_t safety_mode=0) {
     ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device!=nullptr)) return;
@@ -1264,8 +1336,10 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
     size_t profiles=0;
     const ggml_type types[]={GGML_TYPE_F32,GGML_TYPE_F16,GGML_TYPE_BF16,GGML_TYPE_Q8_0,GGML_TYPE_Q5_0,GGML_TYPE_Q5_1,GGML_TYPE_Q4_0,GGML_TYPE_Q4_1};
     for (uint32_t width : {256u,512u}) for (auto key : types) for (auto value : types) for (uint32_t queries : {1u,4u}) {
-        if (resident_role && (width!=256 || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0 || queries!=1)) continue;
-        if (!complete && !((key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0) || (key==GGML_TYPE_F16 && value==GGML_TYPE_F16))) continue;
+        if (resident_role && (width!=256 || queries!=1 || (safety_mode==3 ?
+                !ggml_cuda_kv_page_format_supported(key,value) : key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0))) continue;
+        if (!complete && !(resident_role && safety_mode==3) &&
+                !((key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0) || (key==GGML_TYPE_F16 && value==GGML_TYPE_F16))) continue;
         const ggml_kv_stream_shape shape{key,value,int32_t(width),int32_t(width),4,256,128};
         const uint32_t heads=width==256 ? 24 : 32;const size_t pages=resident_role ? 180 : 24;
         auto * type=llama_kv_stream_device_buffer_type(device);const auto alignment=ggml_backend_buft_get_alignment(type);
@@ -1293,7 +1367,7 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
         }
         block_inputs target_input(target,resident_role ? 4353 : double_buffer ? 2049 : 1537,queries,false,heads),auxiliary_input(auxiliary,resident_role ? 4353 : 1025,queries,false,heads);
         stock_attention_case target_control(target,target_input),auxiliary_control(auxiliary,auxiliary_input);
-        uint32_t role=0;
+        uint32_t role=0;bool layer_readable=true,storage_owned=true;
         const std::vector<std::shared_ptr<llama_kv_stream_host>> owners{target.host,auxiliary.host};
         std::unique_ptr<llama_kv_stream_group_reader> reader,draft;
         bool can_quiesce=true;size_t quiesces=0;
@@ -1306,7 +1380,9 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
         const auto make=[&](fixture & source,size_t tokens,uint32_t expected) {
             llama_kv_stream_group_reader_source grant{source.host,pool.get(),pages,tokens,prepared[expected],source.content};
             grant.owning_caches=owners;grant.buffering=buffering;
-            return llama_kv_stream_group_reader::create(backend.get(),{grant},staging.get(),[&,expected](uint32_t) {return role==expected;});
+            return llama_kv_stream_group_reader::create(backend.get(),{grant},staging.get(),
+                [&,expected](uint32_t) {return role==expected && layer_readable;},
+                [&,expected] {return role==expected && storage_owned;});
         };
         reader=make(target,target_input.active,0);draft=make(auxiliary,auxiliary_input.active,1);
         if (!t.assert_true(reader && draft)) return;
@@ -1317,7 +1393,8 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
         std::memcpy(target_bytes.data(),ggml_backend_buffer_get_base(target.host->buffer()),target_bytes.size());
         std::memcpy(auxiliary_bytes.data(),ggml_backend_buffer_get_base(auxiliary.host->buffer()),auxiliary_bytes.size());
         if (resident_role) {
-            bool spread=false,stale_checked=false;
+            resident_copy_probe migration_copies(backend.get());
+            bool spread=false,stale_checked=false;size_t preserved_resizes=0,blocked_resizes=0;
             const auto reject=[&](uint32_t selected_role,block_inputs & input,stock_attention_case & control) {
                 role=selected_role;auto & selected=role ? draft : reader;
                 std::vector<float> canary(size_t(ggml_nelements(input.output)),0.375f);
@@ -1335,9 +1412,13 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
                 auto & input=alternate ? *alternate : (role ? auxiliary_input : target_input);
                 auto & control=alternate_control ? *alternate_control : (role ? auxiliary_control : target_control);
                 auto & selected=role ? draft : reader;const auto before=buffering->snapshot();
+                const auto copies_before=migration_copies.calls,fallbacks_before=migration_copies.fallbacks;
+                if (safety_mode>=3) layer_readable=false;
+                if (safety_mode==4) storage_owned=false;
                 if (!t.assert_true(selected->prepare_frame({{input.active,input.active}},{queries,true,false}))) return false;
+                layer_readable=storage_owned=true;
                 const auto after=buffering->snapshot();
-                if (after.spread_streaming) {spread=true;instrumentation->force_deadlines=false;}
+                if (after.spread_streaming) {spread=true;if (safety_mode<3) instrumentation->force_deadlines=false;}
                 std::vector<ggml_kv_stream_gather_row> columns(input.padded);
                 for (size_t token=0;token<input.active;++token) columns[token]={0,token};
                 for (uint32_t layer=0;layer<source.host->config().layers;++layer) {
@@ -1353,6 +1434,18 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
                     if (!t.assert_true("role preferences preserve every native output bit",same_float_bits(native,input.read()))) return false;
                 }
                 if (!t.assert_true(selected->finish())) return false;
+                if (safety_mode==3 && before.spread_streaming && after.spread_streaming &&
+                        before.ring_slots!=after.ring_slots) {
+                    if (!t.assert_true("ring growth preserves already-resident encoded prefixes without host refresh",
+                            selected->resident_upload_bytes()==0)) return false;
+                    if (!t.assert_true("relocation uses the native asynchronous device copy interface",
+                            migration_copies.calls>copies_before && migration_copies.fallbacks==fallbacks_before)) return false;
+                    ++preserved_resizes;
+                }
+                if (safety_mode==4 && before.spread_streaming && after.spread_streaming && before.ring_slots!=after.ring_slots) {
+                    if (!t.assert_true("unowned storage is never relocated",migration_copies.calls==copies_before)) return false;
+                    ++blocked_resizes;
+                }
                 if (safety_mode==1 && !stale_checked && (before.ring_slots!=after.ring_slots ||
                         before.decode_active_pages!=after.decode_active_pages || before.spread_streaming!=after.spread_streaming)) {
                     if (!reject(1-selected_role,selected_role ? target_input : auxiliary_input,
@@ -1361,19 +1454,24 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
                 }
                 return true;
             };
-            for (size_t frame=0;frame<(safety_mode==1 ? 2u : 6u);++frame) {
-                instrumentation->force_deadlines=safety_mode!=1 && !spread;
+            for (size_t frame=0;frame<(safety_mode==1 ? 2u : safety_mode>=3 ? 16u : 6u);++frame) {
+                instrumentation->force_deadlines=safety_mode!=1 && (!spread || safety_mode>=3);
                 if (!verify(0) || !verify(1)) return;
                 const auto state=buffering->snapshot();
                 if (spread) {
+                    const size_t initial_upload=frame ? 0 : auxiliary_input.active*
+                        (auxiliary.host->layout().k_token_bytes+auxiliary.host->layout().v_token_bytes);
                     if (!t.assert_equal(size_t(0),draft->sequence_stats().copy_bytes) ||
-                            !t.assert_equal(size_t(0),draft->resident_upload_bytes())) return;
+                            !t.assert_equal("the preferred role uploads once, then preserves every rebalance",
+                                initial_upload,draft->resident_upload_bytes())) return;
                 }
                 t.assert_equal(17u,state.budget.layers);t.assert_true(!state.budget.double_buffer);
                 t.assert_equal(pages,size_t(state.ring_slots)+size_t(state.resident_pages_per_layer)*17);
             }
             if (safety_mode==1) t.assert_true("the stale reader was rejected before re-preparing it",stale_checked);
             else t.assert_true("forced layer deadlines exercised a real rebalance",spread && quiesces);
+            if (safety_mode==3) t.assert_true("fine-grained feedback growth exercised resident preservation",preserved_resizes>0);
+            if (safety_mode==4) t.assert_true("revoked storage exercised the host-refresh fallback",blocked_resizes>0);
             if (safety_mode==2) {
                 role=0;block_inputs grown(target,4609,queries,false,heads);stock_attention_case grown_control(target,grown);
                 if (!t.assert_true(target.host->prepare(grown.active) && reader->update_frontiers({{grown.active,target_input.active}}))) return;
@@ -1383,7 +1481,7 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
             t.assert_equal(target_generation,target.content->generation());t.assert_equal(auxiliary_generation,auxiliary.content->generation());
             t.assert_true(!std::memcmp(target_bytes.data(),ggml_backend_buffer_get_base(target.host->buffer()),target_bytes.size()));
             t.assert_true(!std::memcmp(auxiliary_bytes.data(),ggml_backend_buffer_get_base(auxiliary.host->buffer()),auxiliary_bytes.size()));
-            return;
+            ++profiles;continue;
         }
         const std::vector<std::pair<uint32_t,uint32_t>> steps=double_buffer ?
             std::vector<std::pair<uint32_t,uint32_t>>{{0,0},{0,1},{1,0},{0,0},{0,1},{1,0}} :
@@ -1465,7 +1563,7 @@ static void check_owned_cache_groups(testing & t,bool complete=false,bool double
         t.assert_true(!std::memcmp(auxiliary_bytes.data(),ggml_backend_buffer_get_base(auxiliary.host->buffer()),auxiliary_bytes.size()));
         ++profiles;
     }
-    t.assert_equal(size_t(complete ? 256 : 8),profiles);t.out<<"owned-cache profiles="<<profiles<<std::endl;
+    t.assert_equal(size_t(resident_role ? (safety_mode==3 ? 3 : 1) : complete ? 256 : 8),profiles);t.out<<"owned-cache profiles="<<profiles<<std::endl;
 }
 
 // Queue real GPU work before publishing host rows, so a missing producer fence reads stale KV.
@@ -1502,6 +1600,12 @@ static bool page_reader_qualification=false;
 static bool page_reader_native_fallback=false;
 static bool page_reader_proof_failure=false;
 static bool page_reader_single=false;
+static bool native_whole_wave=false;
+static bool native_column_prefix=false;
+static bool native_admission=false;
+static bool native_prefetch_headroom=false;
+static bool native_continuation=false,native_continuation_proof=false;
+static int native_column_mutation=-1;
 static bool page_reader_lifecycle=false;
 
 static void check_slot_joint_attention(testing & t,bool small,bool wide_only=false,bool managed=false,bool reader_errors=false,bool reader_grid=false,bool attention_adapter=false,size_t resident_pool_pages=0,bool pending_append=false,bool pipeline_probe=false,uint32_t prefill_queries=0,uint32_t pipeline_dimension=0,bool resident_direct=false,bool require_resident_wave=true,bool resident_rewind=false,bool stream_direct=false,bool large_stream_wave=false,bool device_publication=false,bool require_batched_gather=false,bool enqueue=false,bool double_buffer=false,uint32_t owning_layers=2,bool delayed_producer=false,bool aggregate=false,size_t history0=2049,size_t history1=0,uint32_t selected_maximum=2,bool workspace_gather=false) {
@@ -1529,9 +1633,9 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
         if (selected_maximum>2 && resident_direct && ((workspace_gather ? width!=(pipeline_dimension ? pipeline_dimension : 256) : width!=256) || !selected_format)) continue;
         if (!double_buffer && (reader_errors || pipeline_probe || resident_direct) && (width!=(pipeline_dimension ? pipeline_dimension : 256) ||
                 !selected_format)) continue;
-        if (owning_layers>2 && (width!=256 || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
+        if (owning_layers>2 && !native_prefetch_headroom && (width!=256 || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
         if (double_buffer && (reader_errors || pending_append) && (width!=256 || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
-        if (double_buffer && !((key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0) ||
+        if (double_buffer && !native_prefetch_headroom && !((key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0) ||
                 (key==GGML_TYPE_F16 && value==GGML_TYPE_F16))) continue;
         const ggml_kv_stream_shape shape{key,value,width,width,4,256,128};
         ggml_kv_stream_layout tile;
@@ -1552,18 +1656,20 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             if (prefill_queries) widths={{prefill_queries/2,prefill_queries/2}};
             if (workspace_gather && gather_smoke) widths={{1,3}};
             if (page_reader_single) widths={{1,1},{4,4},{8,8}};
-            for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 3u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
+            if (native_whole_wave) widths={{8,8}};
+            for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 4u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
             for (bool compact : {false,true}) {
-                if (owning_layers>2 && layout!=1) continue;
+                if (owning_layers>2 && !native_prefetch_headroom && layout!=1) continue;
                 if (workspace_gather && gather_smoke && layout<4 && !page_reader_single && !((page_reader_qualification || page_reader_lifecycle) && layout==0)) continue;
                 if (compact && layout!=0 && !(page_reader_single && layout==1)) continue;
+                if (native_whole_wave && (layout || compact)) continue;
                 if (wide_only && layout!=4) continue;
                 if (((double_buffer && (reader_errors || pending_append)) || (!double_buffer && (reader_errors || reader_grid || pipeline_probe))) && layout!=4) continue;
                 std::vector<uint32_t> own_queries(std::max(selected,size_t(2)),query_counts.second);own_queries.front()=query_counts.first;
                 uint32_t queries=0;for (size_t slot=0;slot<selected;++slot) queries+=own_queries[slot];
                 const uint32_t heads=width==256 ? 24 : 32;
                 std::vector<size_t> lengths(std::max(selected,size_t(2)),history1 ? history1 : (double_buffer ? 2049u : 769u));lengths.front()=history0;
-                const size_t gap=(layout==3 || (page_reader_single && layout==1)) ? 256 : 0;
+                const size_t gap=((layout==3 && !page_reader_single) || (page_reader_single && layout==1)) ? 256 : 0;
                 size_t active=gap;for (size_t slot=0;slot<selected;++slot) active+=lengths[slot];
                 if (page_reader_single && layout==2) active=(lengths[0]-1)/85*256+(lengths[0]-1)%85+1;
                 const size_t padded=(active+255)/256*256;
@@ -1618,6 +1724,10 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                 lease_ptr staging(ggml_backend_memory_arena_acquire(parent.get(),201),ggml_backend_memory_lease_free),
                     scratch(ggml_backend_memory_arena_acquire(parent.get(),202),ggml_backend_memory_lease_free);
                 lease_ptr short_scratch(attention_errors ? ggml_backend_memory_arena_acquire(parent.get(),203) : nullptr,ggml_backend_memory_lease_free);
+                if (native_whole_wave) {
+                    for (const auto & lease:source_lease) ggml_backend_buffer_clear(ggml_backend_memory_lease_buffer(lease.get()),0xff);
+                    ggml_backend_buffer_clear(ggml_backend_memory_lease_buffer(staging.get()),0xff);
+                }
                 std::unique_ptr<group_pending_host_producer> pending_producer;
                 if (delayed_producer) pending_producer=std::make_unique<group_pending_host_producer>(backend.get(),tile);
                 std::unique_ptr<llama_kv_stream_group_reader> reader;
@@ -1655,6 +1765,8 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                         if (!t.assert_true(reader->prepare_frame(frontiers,{queries,!prefill_queries,false}))) return;
                         t.assert_equal(owning_layers,buffer_states.front()->snapshot().budget.layers);
                         t.assert_true(!buffer_states.front()->snapshot().budget.double_buffer);
+                        if (native_prefetch_headroom && !t.assert_true("the native fixture exercises restored prefetch headroom",
+                                buffer_states.front()->snapshot().spread_streaming)) return;
                     }
                 }
                 fixture reference(backend.get(),true,key,value,std::max(size_t(double_buffer ? 8192 : 4096),padded+256),false,owning_layers,4,3,width,width,nullptr,49,0);
@@ -1684,6 +1796,8 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                     for (size_t token=0;token<lengths[0];++token) columns[token/85*256+token%85]={0,token};
                     cursor=active;
                 }
+                if (page_reader_single && layout==3)
+                    for (size_t column=128;column<lengths[0]-own_queries[0];column+=256) columns[column]={};
                 if (!t.assert_equal(active,cursor)) return;
                 block_inputs input(reference,active,queries,false,heads);
                 std::vector<ggml_fp16_t> mask(padded*queries,ggml_fp32_to_fp16(-INFINITY));
@@ -1738,6 +1852,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                         ggml_backend_tensor_set(control.v_storage,native.v,0,ggml_nbytes(control.v_storage));
                     }
                     for (size_t replay=0;replay<(double_buffer ? 1u : resident_rewind ? 4u : 3u);++replay) {
+                        size_t admission_allocations=0;
                         llama_kv_stream_write pending;
                         const bool publishing=pending_append && !layer && replay==(double_buffer ? 0u : 1u);
                         if (resident_rewind && !layer && replay==3) {
@@ -1869,7 +1984,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                                     pipeline->fail_kind=-1;
                                 }
                             }
-                            if (pipeline) {pipeline->events.clear();pipeline->page_receipts.clear();pipeline->before_attention_k.clear();pipeline->before_gather_k.clear();pipeline->maximum_held=0;pipeline->maximum_attention_span=0;pipeline->maximum_stream_span=0;pipeline->small_native_copies=0;}
+                            if (pipeline) {pipeline->events.clear();pipeline->page_receipts.clear();pipeline->before_attention_k.clear();pipeline->before_gather_k.clear();pipeline->maximum_held=0;pipeline->maximum_attention_span=0;pipeline->maximum_stream_span=0;pipeline->small_native_copies=0;pipeline->native_span_calls=0;pipeline->checkpoint_span_calls=0;}
 #ifdef KV_STREAM_READER_SYNC_TRACE
                             if (enqueue) kv_stream_reader_capture_syncs(true);
 #endif
@@ -1885,8 +2000,23 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                                 return;
                             }
                             const size_t upload_start=pipeline ? pipeline->uploads.size() : 0;
-                            const bool read=(enqueue || double_buffer || workspace_gather) ? reader->enqueue_attention(layer,columns,&op,scratch.get(),!prefill_queries) :
-                                reader->attention(layer,columns,&op,scratch.get(),!prefill_queries);
+                            auto extended_columns=native_column_prefix ? columns : std::vector<ggml_kv_stream_gather_row>{};
+                            if (native_column_prefix) extended_columns.resize(columns.size()+256,{UINT32_MAX-1,SIZE_MAX});
+                            if (native_continuation && layer && !replay)
+                                std::fill(extended_columns.begin(),extended_columns.end(),ggml_kv_stream_gather_row{UINT32_MAX-1,SIZE_MAX});
+                            const auto & input_columns=native_column_prefix ? extended_columns : columns;
+                            const auto read_attention=[&] {
+                                if (native_continuation && layer && (!replay || reader->can_continue(layer,padded)))
+                                    return reader->enqueue_continuation(layer,&op,scratch.get());
+                                return (enqueue || double_buffer || workspace_gather) ? reader->enqueue_attention(layer,input_columns,&op,scratch.get(),!prefill_queries) :
+                                    reader->attention(layer,input_columns,&op,scratch.get(),!prefill_queries);
+                            };
+                            bool read=false;size_t column_allocations=0;
+                            if (page_reader_single) {
+                                column_allocation_probe probe(columns.size()*sizeof(ggml_kv_stream_gather_row));
+                                read=read_attention();column_allocations=watched_column_allocations;
+                            } else read=read_attention();
+                            admission_allocations=column_allocations;
 #ifdef KV_STREAM_READER_SYNC_TRACE
                             if (enqueue) {
                                 kv_stream_reader_capture_syncs(false);
@@ -1897,6 +2027,10 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                             if (enqueue) {t.assert_true("native backend synchronization tracing is required",false);return;}
 #endif
                             if (!t.assert_true(read)) return;
+                            if (page_reader_single && !replay && plan.span_resume && plan.kernel_config[0]==2) {
+                                if (!t.assert_true(layer ? "continuation reuses its validated column snapshot" : "first layer owns its column snapshot",
+                                        layer ? column_allocations==0 : column_allocations>0)) return;
+                            }
                             if (page_reader_native_fallback && !t.assert_true("unavailable extension retains native wave execution",
                                     pipeline && pipeline->page_receipts.empty())) return;
                             if (page_reader_single && (layout==0 || !plan.span_resume || plan.kernel_config[0]!=2)) {
@@ -2066,6 +2200,48 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                                 <<" different="<<different<<" max_abs="<<worst<<std::endl;
                         }
                         if (!t.assert_true("shared native attention preserves every output bit",same_float_bits(expected,actual))) return;
+                        if (native_admission && !layer && !replay && plan.span_resume && plan.kernel_config[0]==2 &&
+                                !t.assert_equal("first-layer admission makes only its owned column snapshot",
+                                    size_t(1),admission_allocations)) return;
+                        if (native_continuation && !replay) {
+                            t.assert_true(!reader->can_continue(layer,padded));
+                            t.assert_true(!reader->can_continue(layer+1,padded+256));
+                            if (layer+1<owning_layers) {
+                                if (!t.assert_true("the next layer can consume the owned snapshot",reader->can_continue(layer+1,padded))) return;
+                                auto wrong=*op.src[1];wrong.ne[1]-=256;auto bad=op;bad.src[1]=&wrong;
+                                t.assert_true("a different extent cannot continue the old snapshot",!reader->enqueue_continuation(layer+1,&bad,scratch.get()));
+                                t.assert_true(reader->can_continue(layer+1,padded));
+                                if (native_continuation_proof) {
+                                    source_current=false;
+                                    t.assert_true("snapshot reuse still checks source ownership",!reader->enqueue_continuation(layer+1,&op,scratch.get()));
+                                    source_current=true;
+                                    t.assert_true(same_float_bits(actual,input.read()));
+                                    for (const auto & entry:pipeline->held) t.assert_equal(size_t(0),entry.second);
+                                    return;
+                                }
+                            } else t.assert_true(!reader->can_continue(layer+1,padded));
+                        }
+                        if (native_column_mutation>=0 && !layer && !replay) {
+                            auto changed=columns;
+                            if (native_column_mutation==0) changed.front().source=UINT32_MAX-1;
+                            else changed.front().token=SIZE_MAX;
+                            if (!t.assert_true("a changed continuation cannot reuse the validated snapshot",
+                                    !reader->enqueue_attention(1,changed,&op,scratch.get(),true))) return;
+                            t.assert_true("rejected continuation preserves the native output",same_float_bits(actual,input.read()));
+                            for (const auto & entry:pipeline->held) t.assert_equal(size_t(0),entry.second);
+                            return;
+                        }
+                        if (aggregate && page_reader_single && pipeline && pipeline->feedback_runs && !layer && !replay) {
+                            if (!t.assert_equal("one selected source keeps serial feedback eligibility",queries==1,pipeline->feedback_eligible)) return;
+                        }
+                        if (native_whole_wave && plan.span_resume && (layer==0 || !replay)) {
+                            if (!t.assert_true("a ready layer uses one native wave including padding",
+                                    pipeline && pipeline->maximum_attention_span==padded)) return;
+                            if (history0>32768 && !t.assert_true("a padded streamed tail needs no gather",
+                                    std::find(pipeline->events.begin(),pipeline->events.end(),'G')==pipeline->events.end())) return;
+                            if (plan.kernel_config[0]==2 && !t.assert_true("a complete MMA layer uses the stock spanned entry without checkpoints",
+                                    pipeline->native_span_calls==1 && pipeline->checkpoint_span_calls==0)) return;
+                        }
                         if (workspace_gather && layout>=4 && !t.assert_true("interleaved rows use charged scratch for a multi-tile native wave",pipeline->maximum_attention_span>256)) return;
                         if (device_publication && publishing && !t.assert_true("device-published append needs no host refresh",reader->resident_upload_bytes()==0)) return;
                         if (pipeline_probe && !double_buffer && !t.assert_true("next-wave copies are queued before the current attention dispatch",
@@ -2154,7 +2330,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
-    const size_t expected=size_t(page_reader_lifecycle ? 4 : page_reader_single ? 15 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
+    const size_t expected=size_t(native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
     t.assert_equal(expected*(page_formats ? 3 : 1),profiles);
 }
 
@@ -2302,10 +2478,53 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
-    if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-single") || !std::strcmp(argv[1],"--cuda-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-native-prefetch-headroom")) {
+        testing t;native_prefetch_headroom=native_whole_wave=native_column_prefix=
+            page_reader_single=page_reader_qualification=gather_smoke=true;
+        for (size_t history:{9985u,10240u}) t.test(history==9985 ? "uniform_prefetch_keeps_padded_native_bits" :
+                "uniform_prefetch_keeps_aligned_native_bits",[&](testing & t) {
+            for (uint32_t width:{256u,512u}) check_slot_joint_attention(t,true,false,true,false,false,true,342,false,false,0,width,true,false,
+                false,false,false,false,false,false,true,16,false,true,history,0,4,true);
+        });
+        return t.summary();
+    }
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-native-column-mutation")) {
+        testing t;native_whole_wave=page_reader_single=page_reader_qualification=gather_smoke=true;
+        for (int kind:{0,1}) t.test(kind ? "continuation_rejects_an_invalid_token" : "continuation_rejects_an_invalid_source",[&](testing & t) {
+            native_column_mutation=kind;
+            check_slot_joint_attention(t,true,false,true,false,false,true,400,false,false,0,256,true,false,
+                false,false,false,false,false,false,false,2,false,true,65537,4097,4,true);
+        });
+        return t.summary();
+    }
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-native-whole-wave") || !std::strcmp(argv[1],"--cuda-native-column-prefix") ||
+            !std::strcmp(argv[1],"--cuda-native-admission") ||
+            !std::strcmp(argv[1],"--cuda-native-continuation") || !std::strcmp(argv[1],"--cuda-native-continuation-proof"))) {
+        native_continuation=!std::strcmp(argv[1],"--cuda-native-continuation") || !std::strcmp(argv[1],"--cuda-native-continuation-proof");
+        native_continuation_proof=!std::strcmp(argv[1],"--cuda-native-continuation-proof");
+        native_admission=!std::strcmp(argv[1],"--cuda-native-admission");
+        native_column_prefix=native_continuation || native_admission || !std::strcmp(argv[1],"--cuda-native-column-prefix");
+        testing t;native_whole_wave=page_reader_single=page_reader_qualification=gather_smoke=true;
+        t.test("native_ready_transfer_and_padded_tail_share_one_attention_wave",[&](testing & t) {
+            for (uint32_t width:{256u,512u}) check_slot_joint_attention(t,true,false,true,false,false,true,400,false,false,0,width,true,false,
+                false,false,false,false,false,false,false,2,false,true,65537,4097,4,true);
+        });
+        t.test("resident_prefix_and_gathered_tail_share_one_native_wave",[&](testing & t) {
+            for (uint32_t width:{256u,512u}) check_slot_joint_attention(t,true,false,true,false,false,true,128,false,false,0,width,true,false,
+                false,false,false,false,false,false,false,2,false,true,8193,4097,4,true);
+        });
+        t.test("aligned_resident_history_uses_one_owned_native_span",[&](testing & t) {
+            for (uint32_t width:{256u,512u}) check_slot_joint_attention(t,true,false,true,false,false,true,128,false,false,0,width,true,false,
+                false,false,false,false,false,false,false,2,false,true,8192,4097,4,true);
+        });
+        return t.summary();
+    }
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-continuation") || !std::strcmp(argv[1],"--cuda-page-reader-single") || !std::strcmp(argv[1],"--cuda-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
             !std::strcmp(argv[1],"--cuda-page-reader-proof"))) {
         testing t;
         gather_smoke=true;
+        native_continuation=!std::strcmp(argv[1],"--cuda-page-reader-continuation");
+        native_column_prefix=native_continuation;
         page_reader_qualification=std::strcmp(argv[1],"--cuda-page-reader-fallback")!=0;
         page_reader_native_fallback=!page_reader_qualification;
         page_reader_proof_failure=!std::strcmp(argv[1],"--cuda-page-reader-proof");
@@ -2326,6 +2545,12 @@ int main(int argc, char ** argv) {
             check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,256,true,false,
                 false,false,false,false,false,false,false,2,false,true,8193,4097,4,true);
         });
+        if (page_reader_single) {
+            t.test("resident_contiguous_single_retains_native_attention",[&](testing & t) {
+                check_slot_joint_attention(t,true,false,true,false,false,true,128,false,false,0,256,true,false,
+                    false,false,false,false,false,false,false,2,false,true,8193,4097,4,true);
+            });
+        }
         return t.summary();
     }
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-pages") || !std::strcmp(argv[1],"--cuda-pages-native") ||
@@ -2451,6 +2676,15 @@ int main(int argc, char ** argv) {
     if (argc>1 && !std::strcmp(argv[1],"--cuda-owned-double-buffer")) {
         testing t;t.test("owned_double_buffer_repartitions_both_roles_after_quiesce",[&](testing & t) {
             check_owned_cache_groups(t,false,true);
+        });
+        return t.summary();
+    }
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-resident-relocate")) {
+        testing t;t.test("aggregate_ring_growth_preserves_clean_resident_prefixes",[&](testing & t) {
+            check_owned_cache_groups(t,false,true,true,3);
+        });
+        t.test("revoked_storage_never_executes_resident_moves",[&](testing & t) {
+            check_owned_cache_groups(t,false,true,true,4);
         });
         return t.summary();
     }

@@ -100,6 +100,7 @@ private:
 };
 
 struct ggml_kv_stream_copy_stats {
+    // Native copy API submissions; one batch can contain several registered fragments.
     size_t bytes = 0, calls = 0;
     size_t ready_fences = 0, ready_waits = 0, consumed_fences = 0, consumed_waits = 0;
 };

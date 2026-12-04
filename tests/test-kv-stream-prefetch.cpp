@@ -720,6 +720,44 @@ int main(int argc, char ** argv) {
         t.assert_true(mutable_tail.start({0},257,512,256,2,2,0) && mutable_tail.reserve(next));
         t.assert_true(!mutable_tail.mark_submitted(0,true));
     });
+    t.test("submitted_page_lookup_preserves_layers_partial_consumption_and_physical_wrap",[](testing & t) {
+        llama_kv_stream_prefetch_plan plan;
+        size_t slot=99;
+        t.assert_true(!plan.locate_page(0,256,slot) && slot==99);
+        if (!t.assert_true(plan.start({256,256},1537,1792,256,4,4,1536))) return;
+        llama_kv_stream_prefetch_request request;
+        if (!t.assert_true(plan.reserve(request) && request.pages==4)) return;
+        t.assert_true(!plan.locate_page(0,256,slot) && slot==99);
+        if (!t.assert_true(plan.mark_submitted(0))) return;
+        if (!t.assert_true(plan.locate_page(0,256,slot) && slot==0)) return;
+        t.assert_true(plan.locate_page(0,1024,slot) && slot==3);
+        slot=99;
+        t.assert_true(!plan.locate_page(1,256,slot) && slot==99);
+        t.assert_true(!plan.locate_page(0,257,slot) && slot==99);
+        if (!t.assert_true(plan.consume(2))) return;
+        t.assert_true(!plan.locate_page(0,256,slot) && slot==99);
+        t.assert_true(plan.locate_page(0,768,slot) && slot==2);
+        if (!t.assert_true(plan.reserve(request) && request.first==1280 && request.slot==0 && plan.mark_submitted(1))) return;
+        if (!t.assert_true(plan.reserve(request) && request.first==1536 && request.slot==1 && !request.stable)) return;
+        slot=99;
+        t.assert_true(!plan.locate_page(0,1536,slot) && slot==99);
+        if (!t.assert_true(plan.make_ready(0) && plan.mark_submitted(2))) return;
+        t.assert_true(plan.locate_page(0,1536,slot) && slot==1);
+        if (!t.assert_true(plan.consume(2) && plan.reserve(request) && request.layer==1 && request.slot==2 && plan.mark_submitted(2))) return;
+        t.assert_true(plan.locate_page(1,256,slot) && slot==2);
+        t.assert_true(plan.locate_page(1,512,slot) && slot==3);
+        slot=99;
+        t.assert_true(!plan.locate_page(0,256,slot) && slot==99);
+        if (!t.assert_true(plan.consume_at(1,1))) return;
+        t.assert_true(!plan.locate_page(0,1536,slot) && slot==99);
+        if (!t.assert_true(plan.consume(1) && plan.reserve(request) && request.layer==1 && request.first==768 && request.slot==0 && plan.mark_submitted(1))) return;
+        t.assert_true(plan.locate_page(1,768,slot) && slot==0);
+        t.assert_true(plan.locate_page(1,1024,slot) && slot==1);
+        slot=99;
+        t.assert_true(!plan.locate_page(0,1280,slot) && slot==99);
+        t.assert_true(!plan.locate_page(2,768,slot) && slot==99);
+        t.assert_true(!plan.locate_page(1,SIZE_MAX,slot) && slot==99);
+    });
     t.test("query_width_changes_preserve_only_same_extent_immutable_prefetch", [](testing & t) {
         for (size_t active : {size_t(514),size_t(515),size_t(516),size_t(517),size_t(518),size_t(519),size_t(520),size_t(521)}) {
             llama_kv_stream_prefetch_plan plan;

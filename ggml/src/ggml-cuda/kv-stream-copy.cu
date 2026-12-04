@@ -512,16 +512,39 @@ static bool enqueue_span_impl(void * handle, size_t slot, const void * k, const 
         const size_t stride = value ? q.page.v_token_bytes : q.page.k_token_bytes;
         const size_t offset = value ? q.ring.v_offset+slot*q.page.v_bytes : slot*q.page.k_bytes;
         if (q.source_type) {
-            const auto * parts = value ? vp : kp;
-            const size_t count = value ? nv : nk;
-            size_t copied = 0;
-            for (size_t i = 0; i < count; ++i) {
-                const auto & part = parts[i];
-                const auto * source = static_cast<const char *>(ggml_backend_buffer_get_base(part.owner))+part.offset;
-                CUDA_CHECK(cudaMemcpyAsync(base+offset+copied,source,part.bytes,cudaMemcpyHostToDevice,q.stream));
-                copied += part.bytes;
-                q.statistics.bytes += part.bytes; ++q.statistics.calls;
+            const auto * parts=value ? vp : kp;
+            const size_t fragments=value ? nv : nk;
+            size_t copied=0;
+#if CUDART_VERSION >= 13000
+            // Keep registration boundaries and stream ordering; only the host submissions are batched.
+            std::array<void *,64> destinations;
+            std::array<const void *,64> sources;
+            std::array<size_t,64> sizes;
+            cudaMemcpyAttributes attributes{};
+            attributes.srcAccessOrder=cudaMemcpySrcAccessOrderStream;
+            size_t attribute_first=0;
+            for (size_t first=0;first<fragments;) {
+                const size_t batch=std::min(destinations.size(),fragments-first);
+                for (size_t i=0;i<batch;++i) {
+                    const auto & part=parts[first+i];
+                    destinations[i]=base+offset+copied;
+                    sources[i]=static_cast<const char *>(ggml_backend_buffer_get_base(part.owner))+part.offset;
+                    sizes[i]=part.bytes;copied+=part.bytes;
+                }
+                if (batch==1) CUDA_CHECK(cudaMemcpyAsync(destinations[0],sources[0],sizes[0],cudaMemcpyHostToDevice,q.stream));
+                else CUDA_CHECK(cudaMemcpyBatchAsync(destinations.data(),sources.data(),sizes.data(),batch,
+                    &attributes,&attribute_first,1,q.stream));
+                ++q.statistics.calls;first+=batch;
             }
+#else
+            for (size_t i=0;i<fragments;++i) {
+                const auto & part=parts[i];
+                const auto * source=static_cast<const char *>(ggml_backend_buffer_get_base(part.owner))+part.offset;
+                CUDA_CHECK(cudaMemcpyAsync(base+offset+copied,source,part.bytes,cudaMemcpyHostToDevice,q.stream));
+                copied+=part.bytes;++q.statistics.calls;
+            }
+#endif
+            q.statistics.bytes+=copied;
         } else {
             CUDA_CHECK(cudaMemcpyAsync(base+offset,value ? v : k,live*stride,cudaMemcpyHostToDevice,q.stream));
             q.statistics.bytes += live*stride; ++q.statistics.calls;

@@ -63,6 +63,8 @@ public:
     bool clear(uint8_t value = 0);
     bool demand_backed() const noexcept;
     bool valid() const noexcept;
+    // Committed backing for every layer's prefix; this does not publish content.
+    bool contains_rows(size_t rows) const noexcept;
     bool prepare(size_t rows);
     bool ranges(uint32_t layer, ggml_kv_stream_operand operand, size_t offset, size_t bytes,
             std::vector<llama_kv_stream_host_range> & output) const;
@@ -123,6 +125,7 @@ public:
     // Serialize mutation against all readers/writers. Failed growth preserves prior coverage and bytes.
     bool prepare(size_t rows);
     bool truncate(size_t rows);
+    bool contains_rows(size_t rows) const noexcept;
     // Clear materialized bytes without releasing physical coverage or publishing logical state.
     void clear(uint8_t value = 0);
     // Split at registration boundaries. Each retained buffer keeps its reservation alive for queued users.

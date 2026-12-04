@@ -188,6 +188,43 @@ All four refits qualify 2328 MiB with their adjacent next MiB rejected, includin
 
 All 3072 additional output tokens and each request's draft proposal/acceptance counts match exactly, bringing the format extension's total to 15360 matched candidate tokens in 14 pairs. The baseline and candidate both select all three requests during the scored interval. These remain individual matched measurements, with the same hardware and wider product-qualification limits as above. The [CSV](../../benchmarks/blackwell-grouped-decode/kv-formats-20261201.csv) and [JSON](../../benchmarks/blackwell-grouped-decode/kv-formats-20261201.json) include both the original sequences and this separate cold-start follow-up.
 
+## Preserve resident KV during adaptive repartition
+
+The long-context single-request investigation found that small ring increases could invalidate approximately 1.62 GiB of resident KV and upload it again from RAM. These changes happen inside an active decode phase, including when only one of three configured slots is selected. The authoritative host histories do not need to move.
+
+The reader now retains certified clean rows when their resident offsets change. It quiesces readers, validates storage ownership and arena generation, then moves encoded K/V bytes through the existing staging grant using native asynchronous device copies. Left-moving ranges execute in ascending order and right-moving ranges in descending order; bounded chunks protect overlapping ranges. Completion precedes acknowledgement of the preserved rows. Dirty, newly resident or unpreserved rows continue through the existing host refresh. Validation or planning failure retains that fallback. This adds no VRAM allocation and changes no attention arithmetic or arena sizing policy.
+
+Storage ownership is checked separately from readiness of the current layer's new rows: a completed prefix can move before those new rows are produced. The storage check still requires the active admission and matching table handles, host/content identities, generation and reserved frontier. Revoked ownership blocks relocation.
+
+### TDD and safety checks
+
+The retained RED fixture fails the zero-resident-refresh contract against the frozen pre-optimization application after 530 assertions, having passed its native attention comparisons first. CPU tests compare relocation against independent byte snapshots with seven-byte scratch, both move directions, mixed directions, overflow, overlap, invalid permutations, one/three/four requests and multiple cache roles. Clean-range tests check dirty holes, bitmap boundaries, pending writes and generation/epoch preservation. ASAN/UBSAN pass 967 aggregate assertions and 195683 content assertions with leak detection enabled.
+
+The new `test-kv-stream-vector-spans --cuda-resident-relocate` fixture forces repeated feedback-driven repartitions. It requires zero resident host refresh after eligible growth, actual native device-copy calls without host fallback, unchanged canonical host bytes and bit-exact native attention outputs for Q8V8, Q8V4 and Q4V4. A separate revoked-ownership case requires no relocation and correct host-refresh fallback. The final application passes 3872 assertions in these two cases; CUDA memcheck passes 3887 assertions with zero errors. Assertion totals can vary with feedback cadence. Final aggregate safety, preferred-role, owned-buffer, grouped-page, single-page and lifecycle controls pass another 9196 assertions with no failures, exceptions or skips.
+
+### Matched long-context reproduction
+
+Both applications use Qwen3.8-27B IQ4_XS, DFlash7, Q8V4, compact rollback, a loaded vision projector, three configured slots, 262144 context and the unchanged 2314 MiB production arena. The original reproduction starts with pinned SWE A/B/C requests at 3 x 32K and 16 greedy outputs each as structural setup. It then extends C in slot 2 to 128K and 160K, generating 512 tokens at temperature 1 with seed 1234 at each point. Rates use positions 32..480 within decode, excluding phase transitions. No added warmup or reverse-order run is used. Baseline and candidate share identical CUDA libraries; the candidate changes the CPU code that manages resident data.
+
+| One active slot, three configured | Before tok/s | After tok/s | Change |
+| --- | ---: | ---: | ---: |
+| 128K | 102.39 | 101.98 | -0.39% |
+| 160K | 40.95 | 45.04 | +10.01% |
+
+The 160K middle interval contains 116 decode bursts on each side. Client-observed inter-burst gaps over 110 ms fall from 29 to zero; the 95th percentile falls from 122.88 to 90.75 ms, while the median remains near 85 ms. These are token-arrival intervals, not isolated CUDA kernel timings. All 1024 measured output tokens, the 48 setup tokens and each request's draft proposal/acceptance counts match exactly.
+
+### Controls and qualification limits
+
+A separate persistent-server control sequence measures C8K, A/B8K and A/B/C32K with 512 greedy outputs each, followed by C128K/512 outputs and C160K/2048 outputs at temperature 1. Its different prefill history and draft behavior make it a separate workload from the original reproduction. Single8K changes by +0.77%, two8K aggregate by +0.60%, three32K aggregate by -0.02%, cached128K by +0.54% and the longer cached160K run by +0.83%. A true `--parallel 1` C32K control changes from 139.47 to 139.18 tok/s (-0.21%). All 6144 control tokens and draft counts match, bringing the total to 7216 matched candidate tokens including structural setup.
+
+The true single-slot path requires a separate physical fit: 2314 MiB fails during projector cuBLAS initialization. Both applications independently qualify 2302 MiB and reject 2303 MiB, with no extra reserve; the matched 32K/512-token control validates that setting. This text workload loads the projector but does not execute image requests.
+
+An unscored CPU-only observer confirms that resident moves execute in the real application. In the alternative 160K control, subsequent placement changes finish in 2.5-4.2 ms, preserving up to approximately 1.5 GiB of clean encoded KV, with no following resident host uploads of at least 1 MiB. The initial cold placement still loads resident KV normally. Observer timing can affect adaptive feedback cadence and is excluded from the scored rates.
+
+These are individual matched pairs on one RTX 5070 Ti, not a statistical speed guarantee. The measured gain removes repartition stalls; ordinary decode rounds retain their existing cost. Full-model qualification here covers Qwen DFlash7 Q8V4 compact text workloads. Gemma, MTP, target-only, other KV formats, actual images, Windows and other physical GPUs retain their separate gates. The relocation uses the existing backend copy interface and introduces no architecture-specific kernel.
+
+[CSV results](../../benchmarks/blackwell-grouped-decode/resident-relocation-20261202.csv) and [the audited report](../../benchmarks/blackwell-grouped-decode/resident-relocation-20261202.json) retain both workload sequences, fitted serial limits, runtime/source hashes, RED/GREEN and sanitizer evidence, migration observations and qualification scope. Raw evidence remains in `/home/raymond/LLM/production-single-slot-audit-20261202`. Production was stopped during these isolated measurements.
+
 ## Integration and remaining gates
 
 The optional page interface is separate from the existing version-15 partial-operation ABI. Its metadata borrows the idle existing gather staging lease; native continuation/fixup scratch and fallback storage remain quoted. Executable variants must be prepared before arena sizing. There is no new persistent VRAM bank or raw-KV pointer cache.
@@ -220,3 +257,5 @@ The recorded hardware build uses CUDA 13.0.88, `CMAKE_CUDA_ARCHITECTURES=120a-re
 For independent backend references, `--cuda-pages-native <directory>` exports native fragments/checkpoints/output, and `--cuda-pages <directory>` checks the page path against those files. The qualification above compiled this export fixture against a separately frozen native application. CUDA `memcheck`, `racecheck` and `synccheck` wrap the backend and reader test commands.
 
 On Linux with CUDA, `test-cuda-mmq-init` checks kernel preparation and failure/retry handling before arena admission. Run its default MMQ control and the separate modes `--mmvq q2_k`, `--concat`, `--top-k` and `--binbcast`. These modes exercise the native execution variants that can change with layout, batch width or fusion count; they do not require model downloads. The corresponding CTest entries skip with code 77 when a CUDA device or the required backend interface is unavailable.
+
+With an idle CUDA GPU, run `test-kv-stream-vector-spans --cuda-resident-relocate` to check preservation during feedback-driven ring growth and the revoked-storage fallback. CPU checks are `test-kv-stream-aggregate` and `test-kv-stream-content`. Run the relocation mode under CUDA memcheck and these CPU tests under ASAN/UBSAN when changing copy ordering, acknowledgement or mirror validity.

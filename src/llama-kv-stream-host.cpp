@@ -142,6 +142,10 @@ bool llama_kv_stream_host::prepare(size_t rows) {
     return demand ? demand->prepare(rows) : rows <= planes.tokens;
 }
 
+bool llama_kv_stream_host::contains_rows(size_t rows) const noexcept {
+    return valid() && rows<=planes.tokens && (!demand || demand->contains_rows(rows));
+}
+
 bool llama_kv_stream_host::ranges(uint32_t layer, ggml_kv_stream_operand operand, size_t offset, size_t bytes,
         std::vector<llama_kv_stream_host_range> & output) const {
     if (demand) return demand->ranges(layer, operand, offset, bytes, output);
@@ -388,6 +392,10 @@ size_t llama_kv_stream_host_reservation::committed_bytes() const noexcept {
     return ggml_backend_host_reservation_committed(state->reservation.get());
 }
 size_t llama_kv_stream_host_reservation::registered_bytes() const noexcept { return state->registered; }
+
+bool llama_kv_stream_host_reservation::contains_rows(size_t rows) const noexcept {
+    return !state->failed && rows<=state->rows;
+}
 
 bool llama_kv_stream_host_reservation::layer(uint32_t index, llama_kv_stream_host_layer & output) const noexcept {
     const auto & s = *state;

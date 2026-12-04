@@ -381,12 +381,23 @@ bool llama_kv_stream_writer::generate_async_impl(const ggml_tensor * source, boo
                 size_t copied=0;
                 while (copied < count*stride) {
                     const auto & range=(*destinations)[destination];
-                    const size_t bytes=std::min(range.bytes-destination_offset,count*stride-copied);
-                    auto * target=static_cast<char *>(ggml_backend_buffer_get_base(range.buffer.get()))+range.offset+destination_offset;
+                    auto * owner=range.buffer.get();
+                    const size_t offset=range.offset+destination_offset;
+                    size_t bytes=0;
+                    // Adjacent routed rows share one encoded run. Keep each
+                    // registration and encoding tile as an independent bound.
+                    while (destination<destinations->size() && bytes<count*stride-copied) {
+                        const auto & next=(*destinations)[destination];
+                        if (next.buffer.get()!=owner || next.offset+destination_offset!=offset+bytes) break;
+                        const size_t part=std::min(next.bytes-destination_offset,count*stride-copied-bytes);
+                        bytes+=part;destination_offset+=part;
+                        if (destination_offset==next.bytes) {++destination;destination_offset=0;}
+                    }
+                    if (!bytes) return fail();
+                    auto * target=static_cast<char *>(ggml_backend_buffer_get_base(owner))+offset;
                     ggml_backend_tensor_get_async(download,plan->output,target,copied,bytes);
                     s.last.d2h_bytes += bytes; ++s.last.d2h_calls;
-                    copied += bytes; destination_offset += bytes;
-                    if (destination_offset == range.bytes) { ++destination; destination_offset=0; }
+                    copied += bytes;
                 }
             } else {
                 ggml_backend_tensor_get_async(s.backend,plan->output,static_cast<char *>(host)+first*stride,0,count*stride);

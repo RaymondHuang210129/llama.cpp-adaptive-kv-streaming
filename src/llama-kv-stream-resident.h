@@ -182,6 +182,11 @@ public:
     static std::unique_ptr<llama_kv_stream_group_reader> create(ggml_backend_t backend,
         const std::vector<llama_kv_stream_group_reader_source> & sources,
         ggml_backend_memory_lease_t staging, std::function<bool(uint32_t)> source_current);
+    // Storage ownership can precede readiness of the current layer's newly produced rows.
+    static std::unique_ptr<llama_kv_stream_group_reader> create(ggml_backend_t backend,
+        const std::vector<llama_kv_stream_group_reader_source> & sources,
+        ggml_backend_memory_lease_t staging, std::function<bool(uint32_t)> source_current,
+        std::function<bool()> storage_current);
     ~llama_kv_stream_group_reader();
     // Replan only before a producer starts publishing a new frame.
     bool prepare_frame(const std::vector<llama_kv_stream_group_frontier> & sources,
@@ -197,17 +202,22 @@ public:
     bool begin(uint32_t layer, const std::vector<ggml_kv_stream_gather_row> & columns);
     // Submit one 256-column tile in increasing native order. Attention consumes it before the next tile.
     bool gather(size_t first);
-    // Consume the exact native column order with the original query, mask and checkpoint plan.
+    // Consume the attention tensor's column prefix in native order; unused capacity is not read.
     bool attention(uint32_t layer,const std::vector<ggml_kv_stream_gather_row> & columns,
         ggml_tensor * op,ggml_backend_memory_lease_t workspace,bool decode);
     // Keep caller-owned inputs and workspace live until finish; subsequent GPU work uses this same backend.
     bool enqueue_attention(uint32_t layer,const std::vector<ggml_kv_stream_gather_row> & columns,
         ggml_tensor * op,ggml_backend_memory_lease_t workspace,bool decode);
+    // Structural eligibility only; enqueue still validates ownership and data readiness.
+    bool can_continue(uint32_t layer,size_t columns) const noexcept;
+    // Query and mask must describe the same owned batch projection.
+    bool enqueue_continuation(uint32_t layer,ggml_tensor * op,ggml_backend_memory_lease_t workspace);
     bool finish() noexcept;
     size_t resident_upload_bytes() const noexcept;
     llama_kv_stream_prefetch_stats sequence_stats() const noexcept;
 private:
     llama_kv_stream_group_reader() = default;
+    bool begin_prefix(uint32_t layer,const std::vector<ggml_kv_stream_gather_row> & columns,size_t count);
     bool gather_into(size_t first,size_t tile_index,size_t tiles);
     bool attention_impl(uint32_t layer,const std::vector<ggml_kv_stream_gather_row> & columns,
         ggml_tensor * op,ggml_backend_memory_lease_t workspace,bool decode,bool queued);
