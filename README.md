@@ -70,16 +70,72 @@ Throughput is measured over a common middle output window, after every request r
 
 ### Real workload: production traffic
 
-The refreshed `llm-llmster` capture uses sampling at `temperature=1`, DFlash2 with seven proposals, compact recurrent rollback in VRAM, vision support, and up to three active slots. K4V is disabled in this run.
+In this run, the server served an LLM agent coordinating three subagents to research flights, Hyatt hotels, and Broadway shows, while the coordinating agent compared rental cars. The task completed in 48 minutes, with 141,016 decoded tokens across the agents. The request and returned report are reproduced below.
 
-![Production active-binding decode throughput: aggregate tokens per second versus combined context, with separate colors and smoothed mean curves for one, two, and three active slots.](media/oceanus-v3-production-bound-intervals.png)
+The server used sampling at `temperature=1`, DFlash2 with seven proposals, compact recurrent rollback in VRAM, a loaded vision projector, and up to four active slots. K4V was disabled.
+
+**The chart below excludes decode activation and rebinding time.** [View the same intervals with activation and rebinding time included](media/oceanus-v3-production-distribution.png).
+
+![Production active-binding decode throughput: aggregate tokens per second versus combined context, with separate colors and smoothed mean curves for one, two, three, and four active slots. Activation and rebinding time are excluded.](media/oceanus-v3-production-bound-intervals.png)
 
 Each point represents a completed decode binding with an unchanged selected slot/task set, colored by parallelism. Its context is the selected slots' combined history at entry; throughput is their total emitted decode tokens divided by the interval after that binding becomes active. Activation and rebinding time are excluded. A new binding starts a new point. Curves show a smoothed average within each color's observed context range.
 
 <details>
+<summary>Agent request and returned report (December 4, 2026)</summary>
+
+**Request**
+
+```text
+Can you spawn three subagents to investigate: 1. the cheapest available flight from ORD to new york, departure at 2026/12/10
+and return at 2026/12/14 2. the cheapest hyatt brand hotel during the stay in new york manhattan. 3. The brodway show options
+during my trip that has ticket price less than 250 dollors but with best sight. and as for you, please investigate what's the
+best price of rental car from 12/10 10AM to 12/14 6PM, rent/return at LGA and JFK.
+```
+
+**Recorded agent response**
+
+```text
+All three subagent reports are in and verified against their saved files. Complete picture of the trip:
+
+1. Flights ORD → NYC, 12/10 → 12/14 (cheapest, economy, 1 adult)
+
+Google flags prices "currently high" (typical $340–630).
+
+- $415 — Frontier, 1 stop via Orlando. Technically cheapest but a trap: 5:24 PM out, 20h51m layover in MCO, lands LGA Dec 11 at 8:58 PM — you lose your first night.
+- $435 — the real pick: nonstop American ORD↔LGA. Outbound AA 3019 6:00 AM → 9:16 AM; return 11:28 AM → 1:27 PM. $20 more than Frontier, arrives same day, no layover. (Delta/AA combos also at $435, e.g. DL 2767 out 6:00 AM.) $445 United Express if you want evening outbound.
+
+My recommendation: the $435 American nonstop — a $20 premium for not losing a travel day. Re-verify on booking day; Google says quotes are high and drifting.
+
+2. Cheapest Hyatt in Manhattan, 12/10–12/14 (4 nights)
+
+- Hotel Seville NoMad (Unbound Collection by Hyatt) — $371/night, NoMad near Grand Central/Madison Park, 4.1/5, "GREAT PRICE" badge. Est. bookable total ~$1,707 incl. NYC taxes (371 × 4 × 1.15 estimate).
+- Comparison: Grayson Hotel (Unbound, Gramercy) $457, Hyatt Centric Wall Street $538, Hyatt Place Chelsea $539, Hyatt Regency Times Square $612. Seville wins on price; if you want Times Square/West Side, that's a $170–240/night premium.
+
+3. Best Broadway under $250, nights 12/10–12/13 (Scorecard critic scores, run 2026-11-30)
+
+1. The Book of Mormon — 89/100 — in-window face $114–139, $15 lottery. Thu/Fri 7pm, Sat/Sun 2+7pm. Best value/quality combo.
+2. Chicago — 86/100 — every in-window show $81–123, $39 rush. The most reliably sub-$250 option.
+3. Maybe Happy Ending — 85/100 — every show $61–65, $20 lottery (Sun is matinee-only).
+4. The Lion King — 86/100 — $179–193, $60 lottery (Sat 2pm matinee $359, over).
+5. Oh, Mary! — 88/100 — only Sat 8:30pm ($146) and Sun ($133–144) fit budget; Thu/Fri $309–351 over.
+
+Hamilton (91, top of the board) is out — $345–544 all window, lottery already drawn. Harry Potter & the Cursed Child (84) is the runner-up: $147–208, $40 lottery. My pick: Book of Mormon Thu or Fri 7pm (~$114–139, or $15 via lottery), Chicago the following night.
+
+4. Rental car (me, direct)
+
+LGA 10:00 AM 12/10 → JFK 6:00 PM 12/14: $274.33 total — Mitsubishi Mirage or similar (Economy, auto, 5 seats, unlimited mileage, free cancellation, instant confirmation, free LGA shuttle, ACE Rent a car). Compact Nissan Versa $277.95; Toyota Corolla $283.37; SUVs from $299.65. Big-5 suppliers cost $367–568. One-way fee is already included in these totals.
+
+All files: /opt/data/trip-dec10/flights.json, hyatt.json, broadway.json, car_offers.json, car_rental.md
+
+Caveats: all prices as of today (12/4) and will drift — flights flagged "high" by Google, hotels/shows get pricier as dates approach. The car quote's $274 cluster all looks like one small-car class; the $3–9 step-up to a real compact is worth it if you'll drive it.
+```
+
+</details>
+
+<details>
 <summary>Production measurement notes</summary>
 
-The chart covers the November 29, 2026 production launch from 13:49 to 18:46 CST, on revision `15a29b1f3`, with the page-attention and fragmented-single-slot fixes. It contains 273 completed intervals: 179 single-slot, 57 two-slot, and 37 three-slot. One active interval and one cancellation estimate are excluded. Closed portions of the ongoing final request group use cumulative provider counters at the observed completion boundaries. This capture predates the architecture-port test shutdown and is an observation of SM120 production traffic, not a hardware benchmark of other CUDA architectures.
+The log snapshot spans December 3, 2026 at 23:19 through December 4 at 00:21 CST, on revision `78ad74bc5`, with a 256K combined context budget and a 2292 MiB arena. The **48-minute task duration** is the reported end-to-end agent wall time; the snapshot covers the longer server-launch window. It contains 153 completed decode intervals: 83 single-slot, 39 two-slot, 24 three-slot, and seven four-slot. All 141,016 decode output tokens reconcile with the request totals and provider counters. One request cancelled during prefill is excluded; no decode intervals are open or estimated. Independent interval reconstruction matches all 153 intervals. The four-slot curve has only seven samples.
 
 Context is the combined logical history at period entry, excluding unused arena headroom. These rates exclude decode activation/rebinding and prefill. They include scheduling, sampling, and pipeline gaps while the binding is active; they are not GPU-kernel-only timings. The SWE chart uses a different middle-output window. Curves use a Gaussian weighted mean with a 12K-token bandwidth, restricted to each color's observed context range. Different requests, output lengths, and draft acceptance rates make this a workload distribution rather than a controlled comparison of slot counts. Internal adaptive resident/ring repartitions are not separately logged. [Measurements](media/oceanus-v3-production-bound-intervals.csv) / [capture and methodology](media/oceanus-v3-production-bound-intervals.json).
 

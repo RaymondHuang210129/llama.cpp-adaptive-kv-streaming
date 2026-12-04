@@ -1,0 +1,125 @@
+{
+  "capture": {
+    "container_id": "ea2c69b1bd3840688ca8ebb827cb43de262da1f403a1e69a7e6f5ea762c5a39d",
+    "image": "localhost/llama.cpp:server-single-active-78ad74bc5",
+    "revision": "78ad74bc5029e35cbe107e678f94ca9968e6f2c6",
+    "started_at": "2026-12-03T23:19:43.614191986-06:00",
+    "snapshot_until_utc": "2026-12-04T06:21:54.496903+00:00",
+    "restart_count": 0,
+    "running": true,
+    "config": {
+      "--ctx-size": "262144",
+      "--parallel": "4",
+      "--shared-device-memory-mib": "2292",
+      "--cache-type-k": "q8_0",
+      "--cache-type-v": "q4_0",
+      "--spec-type": "draft-dflash",
+      "--spec-draft-n-max": "7",
+      "--recurrent-rollback": "compact"
+    },
+    "log_bytes": 12319922,
+    "log_lines": 106084,
+    "log_sha256": "9c8bb4d8521e4134202e19d1309efa1a46be1dccd72d093d95d790a3f5a39567"
+  },
+  "plotted_points": 153,
+  "groups": [
+    {
+      "parallelism": 1,
+      "intervals": 83,
+      "median_aggregate_tps": 74.53383172303188,
+      "time_weighted_aggregate_tps": 76.88083249267574,
+      "minimum_context_tokens": 11972.0,
+      "maximum_context_tokens": 101269.0
+    },
+    {
+      "parallelism": 2,
+      "intervals": 39,
+      "median_aggregate_tps": 85.04682692406166,
+      "time_weighted_aggregate_tps": 87.82771767974621,
+      "minimum_context_tokens": 15548.0,
+      "maximum_context_tokens": 167997.0
+    },
+    {
+      "parallelism": 3,
+      "intervals": 24,
+      "median_aggregate_tps": 68.26663406978167,
+      "time_weighted_aggregate_tps": 77.3827695553449,
+      "minimum_context_tokens": 55010.0,
+      "maximum_context_tokens": 202085.0
+    },
+    {
+      "parallelism": 4,
+      "intervals": 7,
+      "median_aggregate_tps": 71.31176066197574,
+      "time_weighted_aggregate_tps": 74.44557525667493,
+      "minimum_context_tokens": 67089.0,
+      "maximum_context_tokens": 161484.0
+    }
+  ],
+  "metric": "Aggregate decode outputs / elapsed seconds including activation/rebinding",
+  "smoothing": {
+    "method": "Gaussian kernel weighted arithmetic mean",
+    "bandwidth_tokens": 12288,
+    "weighting": "equal base weight per segment",
+    "range": "400 samples across each color observed entry-context range; no extrapolation",
+    "group_counts": {
+      "1": 83,
+      "2": 39,
+      "3": 24,
+      "4": 7
+    }
+  },
+  "includes_activation_rebind": true,
+  "exclusions": {
+    "prefill_only_tasks": [
+      32217
+    ],
+    "open_intervals": [],
+    "estimated_intervals": []
+  },
+  "production_mutations": false,
+  "artifacts": {
+    "png": "media/oceanus-v3-production-distribution.png",
+    "csv": "media/oceanus-v3-production-distribution.csv",
+    "json": "media/oceanus-v3-production-distribution.json"
+  },
+  "task": {
+    "description": "One coordinating LLM agent and three subagents research New York flights, Hyatt hotels, Broadway shows, and rental cars.",
+    "reported_wall_time_minutes": 48,
+    "wall_time_source": "User-provided end-to-end agent duration; not inferred from the server-launch snapshot.",
+    "decoded_tokens": 141016,
+    "request_and_response": "README.md#real-workload-production-traffic"
+  },
+  "output_accounting": {
+    "total_decode_outputs": 141016.0,
+    "total_verified_kv_growth": 141022,
+    "stop_overshoot_tokens_removed": 6,
+    "provider_counter_corrections": [],
+    "checks": {
+      "one_point_per_closed_decode_binding": true,
+      "output_token_conservation": true,
+      "selected_slot_membership_verified": true,
+      "batched_finishes_folded_into_their_actual_binding": true
+    }
+  },
+  "analysis_validation": {
+    "passed": true,
+    "matching_intervals": 153,
+    "matching_fields": [
+      "segment_id",
+      "binding_revision",
+      "parallelism",
+      "combined_context_tokens",
+      "combined_context_end_tokens",
+      "combined_decode_tokens",
+      "stable_bind_seconds",
+      "bind_only_tokens_per_second"
+    ],
+    "closed_interval_output_tokens": 141016.0
+  },
+  "limitations": [
+    "Normal decode KV streaming remains included. Internal resident/ring adjustments are not separately timed.",
+    "The final verification block may straddle adjacent binding boundaries, by up to eight tokens per continuing peer.",
+    "Four-slot results contain only seven intervals. Production traffic is an observational workload distribution."
+  ]
+}

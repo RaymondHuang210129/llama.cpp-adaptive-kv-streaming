@@ -1,105 +1,125 @@
 {
   "capture": {
-    "container_id": "8a0f9952116c61cdbbea2741ea0aab524ed32d642f2853b6b3ab9891ea453f0e",
-    "image": "localhost/llama.cpp:server-page-attention-15a29b1f3",
-    "revision": "15a29b1f3c2402b7ba9ec7c4f0d4d1887783217c",
-    "started_at": "2026-11-29T13:49:27.875390732-06:00",
-    "snapshot_until_utc": "2026-11-30T00:46:10.043165+00:00",
+    "container_id": "ea2c69b1bd3840688ca8ebb827cb43de262da1f403a1e69a7e6f5ea762c5a39d",
+    "image": "localhost/llama.cpp:server-single-active-78ad74bc5",
+    "revision": "78ad74bc5029e35cbe107e678f94ca9968e6f2c6",
+    "started_at": "2026-12-03T23:19:43.614191986-06:00",
+    "snapshot_until_utc": "2026-12-04T06:21:54.496903+00:00",
     "restart_count": 0,
     "running": true,
     "config": {
       "--ctx-size": "262144",
-      "--parallel": "3",
-      "--shared-device-memory-mib": "2314",
+      "--parallel": "4",
+      "--shared-device-memory-mib": "2292",
       "--cache-type-k": "q8_0",
       "--cache-type-v": "q4_0",
       "--spec-type": "draft-dflash",
       "--spec-draft-n-max": "7",
       "--recurrent-rollback": "compact"
     },
-    "log_bytes": 21792247,
-    "log_lines": 187277
+    "log_bytes": 12319922,
+    "log_lines": 106084,
+    "log_sha256": "9c8bb4d8521e4134202e19d1309efa1a46be1dccd72d093d95d790a3f5a39567"
   },
-  "plotted_points": 273,
+  "plotted_points": 153,
   "groups": [
     {
       "parallelism": 1,
-      "intervals": 179,
-      "minimum_context_tokens": 12230.0,
-      "maximum_entry_context_tokens": 182748.0,
-      "post_binding_time_weighted_tps": 60.967499217324594,
-      "median_post_binding_tps": 68.89999205301447
+      "intervals": 83,
+      "median_aggregate_tps": 80.88286068928196,
+      "time_weighted_aggregate_tps": 78.94314042254601,
+      "minimum_context_tokens": 11972.0,
+      "maximum_context_tokens": 101269.0
     },
     {
       "parallelism": 2,
-      "intervals": 57,
-      "minimum_context_tokens": 15521.0,
-      "maximum_entry_context_tokens": 205129.0,
-      "post_binding_time_weighted_tps": 89.14254702753591,
-      "median_post_binding_tps": 98.53932441099532
+      "intervals": 39,
+      "median_aggregate_tps": 104.69395416507312,
+      "time_weighted_aggregate_tps": 104.09696584973751,
+      "minimum_context_tokens": 15548.0,
+      "maximum_context_tokens": 167997.0
     },
     {
       "parallelism": 3,
-      "intervals": 37,
-      "minimum_context_tokens": 40179.0,
-      "maximum_entry_context_tokens": 221987.0,
-      "post_binding_time_weighted_tps": 75.40385093102698,
-      "median_post_binding_tps": 86.7349332381486
+      "intervals": 24,
+      "median_aggregate_tps": 94.51788792584111,
+      "time_weighted_aggregate_tps": 91.33512062782958,
+      "minimum_context_tokens": 55010.0,
+      "maximum_context_tokens": 202085.0
+    },
+    {
+      "parallelism": 4,
+      "intervals": 7,
+      "median_aggregate_tps": 112.30945594054808,
+      "time_weighted_aggregate_tps": 95.56928584313187,
+      "minimum_context_tokens": 67089.0,
+      "maximum_context_tokens": 161484.0
     }
   ],
-  "excluded_cancelled_estimates": [
-    127
-  ],
-  "excluded_open_bindings": [
-    275
-  ],
-  "metric": "Aggregate decode outputs / (final member release before next binding - stream group bind timestamp). Prefill first token and time before binding excluded.",
+  "metric": "Aggregate decode outputs / post-binding elapsed seconds",
   "smoothing": {
-    "method": "Gaussian kernel arithmetic mean",
+    "method": "Gaussian kernel weighted arithmetic mean",
     "bandwidth_tokens": 12288,
-    "weighting": "equal base weight per plotted interval",
-    "grid_samples_per_color": 400,
-    "extrapolation": false
+    "weighting": "equal base weight per segment",
+    "range": "400 samples across each color observed entry-context range; no extrapolation",
+    "group_counts": {
+      "1": 83,
+      "2": 39,
+      "3": 24,
+      "4": 7
+    }
   },
-  "limitations": [
-    "Normal decode KV transfers and in-decode internal arena adjustments remain included. Logs do not separately time fine-grained resident/ring repartitions.",
-    "The final verification block may cross adjacent binding attribution boundaries: up to eight tokens per continuing peer; short intervals are more sensitive.",
-    "The distribution is descriptive production traffic, not a controlled slot-count comparison."
-  ],
-  "artifacts": {
-    "png": "/home/raymond/LLM/production-decode-bind-only-20261129-184610/decode-throughput-bound-intervals.png",
-    "svg": "/home/raymond/LLM/production-decode-bind-only-20261129-184610/decode-throughput-bound-intervals.svg",
-    "csv": "/home/raymond/LLM/production-decode-bind-only-20261129-184610/decode-throughput-bound-intervals.csv"
+  "includes_activation_rebind": false,
+  "exclusions": {
+    "prefill_only_tasks": [
+      32217
+    ],
+    "open_intervals": [],
+    "estimated_intervals": []
   },
   "production_mutations": false,
+  "artifacts": {
+    "png": "media/oceanus-v3-production-bound-intervals.png",
+    "csv": "media/oceanus-v3-production-bound-intervals.csv",
+    "json": "media/oceanus-v3-production-bound-intervals.json"
+  },
+  "task": {
+    "description": "One coordinating LLM agent and three subagents research New York flights, Hyatt hotels, Broadway shows, and rental cars.",
+    "reported_wall_time_minutes": 48,
+    "wall_time_source": "User-provided end-to-end agent duration; not inferred from the server-launch snapshot.",
+    "decoded_tokens": 141016,
+    "request_and_response": "README.md#real-workload-production-traffic"
+  },
+  "output_accounting": {
+    "total_decode_outputs": 141016.0,
+    "total_verified_kv_growth": 141022,
+    "stop_overshoot_tokens_removed": 6,
+    "provider_counter_corrections": [],
+    "checks": {
+      "one_point_per_closed_decode_binding": true,
+      "output_token_conservation": true,
+      "selected_slot_membership_verified": true,
+      "batched_finishes_folded_into_their_actual_binding": true
+    }
+  },
   "analysis_validation": {
-    "previous_snapshot": "/home/raymond/LLM/production-decode-bind-only-20261129-180041",
-    "matching_closed_intervals": 234,
+    "passed": true,
+    "matching_intervals": 153,
     "matching_fields": [
+      "segment_id",
+      "binding_revision",
+      "parallelism",
       "combined_context_tokens",
       "combined_context_end_tokens",
       "combined_decode_tokens",
       "stable_bind_seconds",
       "bind_only_tokens_per_second"
     ],
-    "passed": true
+    "closed_interval_output_tokens": 141016.0
   },
-  "closed_parts_of_ongoing_cohort": [
-    {
-      "tasks": [
-        77229,
-        77483,
-        78525
-      ],
-      "closed_bindings": [
-        273,
-        274
-      ],
-      "unfinished_tasks": [
-        78525
-      ],
-      "observed_prefix_outputs": 687,
-      "continuing_task_prefix_kv_growth": 297
-    }
+  "limitations": [
+    "Normal decode KV streaming remains included. Internal resident/ring adjustments are not separately timed.",
+    "The final verification block may straddle adjacent binding boundaries, by up to eight tokens per continuing peer.",
+    "Four-slot results contain only seven intervals. Production traffic is an observational workload distribution."
   ]
 }
