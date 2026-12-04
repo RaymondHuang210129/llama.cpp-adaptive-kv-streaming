@@ -1,5 +1,6 @@
 import threading
 import pytest
+from filelock import FileLock
 from utils import *
 
 server: ServerProcess
@@ -511,6 +512,17 @@ MODEL_DOWNLOAD_ID = "ggml-org/test-model-router-download:F16"
 MODEL_DOWNLOAD_TIMEOUT = 30
 
 
+@pytest.fixture
+def model_download_lock(create_server):
+    # These tests mutate the same cached model across xdist workers.
+    cache = os.environ.get("LLAMA_CACHE", "tmp")
+    with FileLock(os.path.join(cache, "router-download.lock"), timeout=DEFAULT_REQUEST_TIMEOUT):
+        try:
+            yield
+        finally:
+            server.stop()
+
+
 def _listen_sse(
     server: ServerProcess, collected: list, stop: threading.Event, ready: threading.Event | None = None
 ):
@@ -546,7 +558,7 @@ def _wait_for_sse_event(collected: list, event_type: str, model: str, timeout: i
     return False
 
 
-def test_router_download_model():
+def test_router_download_model(model_download_lock):
     """Case 1: download a model at the model limit, verify SSE events and GET /models."""
     global server
     server.models_max = 1
@@ -594,7 +606,7 @@ def test_router_download_model():
     assert _get_model_status(MODEL_B) == "loaded"
 
 
-def test_router_delete_model():
+def test_router_delete_model(model_download_lock):
     """Case 2: delete the downloaded model, verify it disappears from GET /models."""
     global server
     server.start()
