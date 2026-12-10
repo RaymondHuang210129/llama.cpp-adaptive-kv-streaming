@@ -30,6 +30,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G6.3a - Complete cohort-reference planner | Complete, CPU tests | Natural endpoints,all matching serial C/D references and exact comparison records; defaults preserved |
 | G4.2a - Long-history bounded-wave decision | Complete,unscored host census | All 2,048 tokens exact; later 16-query calls use one full-grid page submission; new bounded pages deferred |
 | G6.3b - Aligned cohort figures/acceptance | Complete,CPU/layout tests | Aggregate/per-request figures,count-weighted acceptance and clean-clone four-mode rendering |
+| G3.2b - Bounded SWA storage/shared reads | Complete on SM120a/Q8V4 | 32 profiles,384 exact reader outputs across 192 states,and all three device tools |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -288,3 +289,11 @@ The large Nsight trace could not be imported within available memory and is excl
 The [figure/output receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plots-20261209.json) adds both matched context views with aligned draft-acceptance panels. Solid curves show the selected-slot rate; lighter dashed curves show that cohort's serial mean at the same aggregate or per-request history. Acceptance uses summed accepted/proposed counts rather than averaging request percentages, and target-only has no fabricated acceptance value.
 
 The new RED case and all 30 sweep/prefix tests pass. A tracked-only checkout renders both extra views for all four modes, and a labeled synthetic layout was visually inspected. JSON/CSV retain acceptance and exact reference IDs; missing comparisons stay absent and incomplete figures are labeled. Real GPU sweeps and the remaining pointwise performance/lifecycle/release gates remain open.
+
+## G3.2b completed
+
+The [storage/shared-read receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-swa-lifecycle-20261209.json) reuses the same bounded 2,048-row allocation and graph at six logical frontiers from 4K through positions beyond 64K. Two readers share the encoded rows while one reads an older frontier. Both padded/contiguous policies, aligned nonzero offsets, causal/noncausal masks, native small-query reads and all accelerated query tiles are covered.
+
+All 384 reader outputs match independent native capture/replay bytes. Repeated execution is exact, poisoning invisible rows leaves output unchanged, and mutating a visible value changes it. All 32 profiles pass memcheck, racecheck and synccheck with no kernel filters or hazards. The CUDA backend is unchanged, so this adds numerical/lifetime qualification without retiming successful performance controls.
+
+The fixture orders host updates before readers. It does not replace real host-cache pruning,vision or changing-server-cohort qualification, and it introduces no wider GQA2 continuation geometry.

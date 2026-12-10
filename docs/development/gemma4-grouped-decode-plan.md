@@ -264,6 +264,15 @@ G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-
 
 Evidence: [resident SWA receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.csv). Direct bounded reads avoid unnecessary page metadata and whole-FP16 projections. Queries 1/2 and wider C32 remain native; no continuation quote/checkpoint geometry is widened. Broader G3.2 visibility/alias and G3.3 asymmetric qualification remain open.
 
+#### G3.2b - Qualify bounded storage reuse and shared reads
+
+- [x] Reuse one bounded 2,048-row allocation/graph across six logical frontiers, including wrap boundaries and positions beyond 64K. Keep the actual 1K mask window and zero production hint.
+- [x] Exercise two readers of the same encoded rows with different frontiers, native one-query and accelerated three-query alias reads, both layout policies and causal/noncausal visibility.
+- [x] Freeze independent native outputs and replay them before comparison. Require exact repeated output, no effect from invisible-row poisoning and a positive visible-value mutation witness.
+- [x] Pass all 32 profiles and all three CUDA sanitizers without kernel filters. Keep full host-cache pruning,real-image and changing-server-cohort qualification separate.
+
+Evidence: [bounded storage/shared-read receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-swa-lifecycle-20261209.json). All 384 shared-reader outputs across 192 logical states match the independent native bytes. The production CUDA backend is unchanged; no GQA2 continuation geometry is widened.
+
 #### G3.3 - Measure the complete cost
 
 - [ ] Compare native versus page loading, complete attention including metadata/fixup, and model throughput. Use real window sizes, one/two/three/four requests and symmetric/asymmetric histories.
@@ -477,7 +486,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G0 production references/tests | Complete | Reference/operator/workspace/profile manifests |
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
-| G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
+| G3 SWA qualification/decision | G3.1/G3.2a-b complete | Native geometry,resident reads and bounded shared-reader states; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a complete | Committed reads,capacity boundaries,long-history decision and short many-source records; broader lifecycle qualification pending |
 | G5 performance/regression gates | G5.2a/G5.3a complete | Fresh 8K/64K parity and Qwen four-mode controls; broader attribution/parity/lifecycle matrix pending |
 | G6 product qualification | G6.1a/G6.3a-b complete | Compiler stubs,cohort planner and figures; remaining format/platform/sweep/release gates open |

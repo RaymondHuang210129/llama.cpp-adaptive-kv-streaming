@@ -143,6 +143,125 @@ static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, 
     return result;
 }
 
+// Reuse one bounded allocation while logical positions wrap and two views share its rows.
+static std::vector<float> swa_lifecycle_case(ggml_backend_t backend, int queries, int alias_queries,
+        bool padded, bool noncausal, bool require_encoded) {
+    constexpr int dim = 256, heads = 32, kv_heads = 16, tokens = 2048, window = 1024;
+    ggml_context_ptr context(ggml_init({2*1024*1024, nullptr, true}));
+    if (!context) throw std::runtime_error("failed to create SWA lifecycle context");
+    auto * k_base = ggml_new_tensor_2d(context.get(), GGML_TYPE_Q8_0, dim*(kv_heads+int(padded)), tokens+2);
+    auto * v_base = ggml_new_tensor_2d(context.get(), GGML_TYPE_Q4_0, dim*(kv_heads+int(padded)), tokens+2);
+    auto * k = ggml_view_3d(context.get(), k_base, dim, tokens, kv_heads,
+            k_base->nb[1], ggml_row_size(k_base->type, dim), k_base->nb[1]);
+    auto * v = ggml_view_3d(context.get(), v_base, dim, tokens, kv_heads,
+            v_base->nb[1], ggml_row_size(v_base->type, dim), v_base->nb[1]);
+    ggml_tensor * outputs[2];
+    ggml_tensor * masks[2];
+    for (int reader = 0; reader < 2; ++reader) {
+        const int count = reader ? alias_queries : queries;
+        auto * q = ggml_new_tensor_3d(context.get(), GGML_TYPE_F32, dim, count, heads);
+        masks[reader] = ggml_new_tensor_2d(context.get(), GGML_TYPE_F16, tokens, count);
+        outputs[reader] = ggml_flash_attn_ext(context.get(), q, k, v, masks[reader], 1.0f, 0.0f, 0.0f);
+        ggml_flash_attn_ext_set_n_kv_max(outputs[reader], 0);
+        ggml_set_output(outputs[reader]);
+        if (!ggml_backend_supports_op(backend, outputs[reader])) throw std::runtime_error("SWA lifecycle unsupported");
+        if (require_encoded && count >= 3 && ggml_backend_buft_get_alloc_size(
+                ggml_backend_get_default_buffer_type(backend), outputs[reader]) != ggml_nbytes(outputs[reader])) {
+            throw std::runtime_error("SWA lifecycle must use direct encoded allocation");
+        }
+    }
+    auto * graph = ggml_new_graph(context.get());
+    for (auto * output : outputs) ggml_build_forward_expand(graph, output);
+    ggml_backend_buffer_ptr buffer(ggml_backend_alloc_ctx_tensors(context.get(), backend));
+    if (!buffer) throw std::runtime_error("failed to allocate SWA lifecycle tensors");
+    using release_fn = void (*)(ggml_backend_t, const void *);
+    auto * registry = ggml_backend_dev_backend_reg(ggml_backend_get_device(backend));
+    auto release = reinterpret_cast<release_fn>(ggml_backend_reg_get_proc_address(registry, "ggml_backend_cuda_graph_release"));
+    struct retirement {
+        ggml_backend_t backend;
+        const void * key;
+        release_fn release;
+        ~retirement() { if (release) { ggml_backend_synchronize(backend); release(backend, key); } }
+    } captured{backend, ggml_graph_node(graph, 0), release};
+    ggml_backend_buffer_clear(buffer.get(), 0);
+    fill_tensor(outputs[0]->src[0], 11);
+    fill_tensor(outputs[1]->src[0], 29);
+    const auto compute = [&]() {
+        if (ggml_backend_graph_compute(backend, graph) != GGML_STATUS_SUCCESS) throw std::runtime_error("SWA lifecycle compute failed");
+        ggml_backend_synchronize(backend);
+        std::vector<float> result;
+        for (auto * output : outputs) {
+            const size_t offset = result.size();
+            result.resize(offset+ggml_nelements(output));
+            ggml_backend_tensor_get(output, result.data()+offset, 0, ggml_nbytes(output));
+        }
+        if (!std::all_of(result.begin(), result.end(), [](float x) { return std::isfinite(x); })) {
+            throw std::runtime_error("nonfinite SWA lifecycle output");
+        }
+        return result;
+    };
+    const auto store = [](ggml_tensor * base, const std::vector<float> & values) {
+        std::vector<uint8_t> encoded(ggml_nbytes(base));
+        ggml_quantize_chunk(base->type, values.data(), encoded.data(), 0, ggml_nrows(base), base->ne[0], nullptr);
+        ggml_backend_tensor_set(base, encoded.data(), 0, encoded.size());
+    };
+    std::vector<float> snapshots;
+    for (int history : {4096, 4097, 4608, 5121, 65536, 65544}) {
+        std::vector<float> keys(ggml_nelements(k_base)), values(ggml_nelements(v_base));
+        std::vector<int> positions(tokens);
+        std::vector<bool> visible(tokens, false);
+        for (int row = 0; row < tokens; ++row) {
+            positions[row] = history-1-((history-1-row)%tokens);
+            const size_t first = size_t(row+1)*k_base->ne[0];
+            for (int lane = 0; lane < k_base->ne[0]; ++lane) {
+                keys[first+lane] = float(int((uint32_t(positions[row])*31+lane*7)%509)-254)/512.0f;
+                values[first+lane] = float(int((uint32_t(positions[row])*43+lane*11)%503)-251)/512.0f;
+            }
+        }
+        for (int reader = 0; reader < 2; ++reader) {
+            const int count = reader ? alias_queries : queries;
+            std::vector<ggml_fp16_t> mask(size_t(tokens)*count);
+            for (int query = 0; query < count; ++query) {
+                // The alias reads an older committed frontier, excluding pending appended rows.
+                const int end = history-1-(reader ? 37 : 0)-(noncausal ? 0 : count-1-query);
+                for (int row = 0; row < tokens; ++row) {
+                    const bool live = positions[row] <= end && positions[row] > end-window;
+                    mask[size_t(query)*tokens+row] = ggml_fp32_to_fp16(live ? 0.0f : -INFINITY);
+                    visible[row] = visible[row] || live;
+                }
+            }
+            ggml_backend_tensor_set(masks[reader], mask.data(), 0, mask.size()*sizeof(ggml_fp16_t));
+        }
+        store(k_base, keys);
+        store(v_base, values);
+        const auto expected = compute();
+        const auto repeated = compute();
+        if (std::memcmp(expected.data(), repeated.data(), expected.size()*sizeof(float))) {
+            throw std::runtime_error("SWA lifecycle repeat changed output bits");
+        }
+        for (int row = 0; row < tokens; ++row) if (!visible[row]) {
+            const size_t first = size_t(row+1)*k_base->ne[0];
+            std::fill(keys.begin()+first, keys.begin()+first+k_base->ne[0], 2.0f);
+            std::fill(values.begin()+first, values.begin()+first+v_base->ne[0], -3.0f);
+        }
+        store(k_base, keys);
+        store(v_base, values);
+        const auto poisoned = compute();
+        if (std::memcmp(expected.data(), poisoned.data(), expected.size()*sizeof(float))) {
+            throw std::runtime_error("invisible wrapped or pruned rows changed SWA output");
+        }
+        const size_t changed = size_t((history-1)%tokens+1)*v_base->ne[0];
+        std::fill(values.begin()+changed, values.begin()+changed+v_base->ne[0], 4.0f);
+        store(v_base, values);
+        const auto visible_change = compute();
+        if (!std::memcmp(expected.data(), visible_change.data(), expected.size()*sizeof(float))) {
+            throw std::runtime_error("SWA lifecycle visibility witness failed to observe a live row");
+        }
+        snapshots.insert(snapshots.end(), expected.begin(), expected.end());
+    }
+    return snapshots;
+}
+
 // Snapshot files are local test artifacts; reject incompatible or truncated records.
 template<size_t dimensions>
 static void snapshot_case(std::fstream & file, bool writing, const uint32_t (&shape)[dimensions], const std::vector<float> & output) {
@@ -182,11 +301,13 @@ int main(int argc, char ** argv) {
     bool writing = false;
     bool gemma_swa = false;
     bool require_encoded_swa = false;
+    bool swa_lifecycle = false;
     int swa_hint = 1024;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--backend") && i+1 < argc) name = argv[++i];
         else if (!std::strcmp(argv[i], "--gemma-swa")) gemma_swa = true;
         else if (!std::strcmp(argv[i], "--gemma-swa-encoded")) gemma_swa = require_encoded_swa = true;
+        else if (!std::strcmp(argv[i], "--gemma-swa-lifecycle")) swa_lifecycle = true;
         else if (!std::strcmp(argv[i], "--swa-hint") && i+1 < argc &&
                 (!std::strcmp(argv[i+1], "0") || !std::strcmp(argv[i+1], "1024"))) {
             swa_hint = !std::strcmp(argv[++i], "0") ? 0 : 1024;
@@ -195,7 +316,7 @@ int main(int argc, char ** argv) {
             writing = !std::strcmp(argv[i], "--write");
             path = argv[++i];
         } else {
-            std::fprintf(stderr, "usage: %s [--backend NAME] [--gemma-swa | --gemma-swa-encoded] [--swa-hint 0|1024] [--write FILE | --compare FILE]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [--backend NAME] [--gemma-swa | --gemma-swa-encoded] [--gemma-swa-lifecycle] [--swa-hint 0|1024] [--write FILE | --compare FILE]\n", argv[0]);
             return 1;
         }
     }
@@ -209,7 +330,16 @@ int main(int argc, char ** argv) {
     }
     size_t cases = 0;
     try {
-        if (gemma_swa) {
+        if (swa_lifecycle) {
+            for (bool padded : {false, true}) for (bool noncausal : {false, true})
+                for (int queries : {4, 8, 12, 16}) for (int alias_queries : {1, 3}) {
+                    const auto output = swa_lifecycle_case(backend.get(), queries, alias_queries, padded, noncausal, require_encoded_swa);
+                    const uint32_t shape[] = {0x53574c30, 256, 32, 16, 2048, 1024, uint32_t(queries), uint32_t(alias_queries), uint32_t(padded), uint32_t(noncausal), 6};
+                    if (path) snapshot_case(snapshot, writing, shape, output);
+                    std::printf("Gemma SWA lifecycle %zu: queries=%d alias=%d padded=%d noncausal=%d PASS\n", ++cases, queries, alias_queries, int(padded), int(noncausal));
+                }
+            if (cases != 32) throw std::runtime_error("incomplete SWA lifecycle matrix");
+        } else if (gemma_swa) {
             const auto run = [&](int queries, int tokens, bool strided, int slots, int tail,
                     int window = 1024, bool noncausal = false) {
                 const uint32_t shape[] = {256, GGML_TYPE_Q8_0, GGML_TYPE_Q4_0, uint32_t(queries), uint32_t(tokens),
