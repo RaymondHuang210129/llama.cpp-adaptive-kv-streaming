@@ -7,7 +7,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | Subphase | Status | Evidence |
 | --- | --- | --- |
 | G0.1 - Preserve references and inputs | Complete | Clean optimized build, immutable source/application, portable manifest, six passing CPU controls |
-| G0.2 - Independent RED matrix | In progress | Dimension-aware page/span fixtures, compact masks, native fallback, sentinel/metadata guards, preparation-failure and role-resource tests prepared; GPU RED runs pending |
+| G0.2 - Independent RED matrix | Complete | 52 native profiles, 156 frozen byte oracles, exact independent parent replays and four observed RED witnesses |
 | G0.3 - Layer-role profile | In progress | Archived three-slot capture audited; fresh target/MTP and lifecycle matrix pending |
 | G1-G6 | Pending | Runtime implementation has not started |
 
@@ -48,3 +48,13 @@ The independent Release build passed with native CUDA objects and the exact repl
 The first clean server build downloaded UI assets that do not match the archived source's asset validator. The headless qualification build disables both local UI build and prebuilt provisioning; the rejected assets and failure log are retained. It reuses the completed CUDA objects with unchanged optimizer flags. This setup failure is not numerical RED evidence.
 
 The roadmap/prototype-evidence checkpoint is `9367e5ab9`. New fixture objects now compile successfully using one consistent source/header tree and link against the frozen reference application. Earlier mixed-header and standalone-link setup failures are retained as setup diagnostics, not numerical failures. GPU positives and intended RED cases have not yet run.
+
+## G0.2 completed
+
+The fixtures run against the immutable reference backend using the regular compiled test interfaces. Encoded Q8V4 and wide prepared-F16 cases cover dense/compact masks and both conversion policies. All 52 native profiles pass and produce 156 raw byte oracles; separate-process replays match every byte. Default CUDA initialization and operator controls pass 2,542 counted assertions in total, without failures/skips, and CPU D512 page metadata checks pass.
+
+Four intended RED witnesses are observed: parent D512 page admission is unsupported; parent C8 lacks the selected role resource profile; preparation cannot initialize D512 after D256; the archived rejected page module fails the full-workspace check at the native state-ID table. The private module is used only as a fault witness, not product implementation. The native data path itself has no source changes.
+
+The [operator record](../../benchmarks/blackwell-grouped-decode/gemma4-g0-operators-20261209.json) identifies exact fixture hashes, positive/negative outcomes and oracle manifest. Raw matrices/logs remain in the local `gemma4-production-20261209/g0-operators` workspace. No model throughput is scored in this subphase. The source fixtures are in the existing page, vector/span and initialization test targets, with explicit CUDA qualification modes documented above.
+
+G0.1 is committed as `1008fcc1c`. Production was idle when inference was paused for the operator checks; its original image, environment, command, four slots and 2,292 MiB arena were restored after the block. G0.3 fresh model/layer-role profiling remains open before G1 implementation.

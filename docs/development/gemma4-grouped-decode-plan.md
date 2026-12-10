@@ -146,10 +146,12 @@ G0.1 evidence: [portable reference manifest](../../benchmarks/blackwell-grouped-
 
 #### G0.2 - Add the independent RED matrix
 
-- [ ] Move the private numerical fixtures into `test-kv-stream-vector-spans.cpp` and the existing page/geometry tests. Keep native evidence independent of the candidate dispatch/factory.
-- [ ] Reproduce unsupported D512 page preparation, physical/logical thread mismatch, missing state-ID initialization and unprepared geometry/format admission as focused failures.
-- [ ] Cover D512 native C1/C2/C4/C8, query counts 1/2/3/4/8/12/16/256, dense/compact masks, both conversion policies, holes, tails, shared rows and independently strided K/V storage.
-- [ ] Add invalid shape/count/type, alignment/extent, aliased grant, stale generation and preparation-failure checks. Rejection must preserve public output, receipt and caller-owned state.
+- [x] Move the private numerical fixtures into `test-kv-stream-vector-spans.cpp` and the existing page/geometry tests. Keep native evidence independent of the candidate dispatch/factory.
+- [x] Reproduce unsupported D512 page preparation, physical/logical thread mismatch, missing state-ID initialization and unprepared geometry/format admission as focused failures.
+- [x] Cover D512 native C1/C2/C4/C8, query counts 1/2/3/4/8/12/16/256, dense/compact masks, both conversion policies, holes, tails, shared rows and independently strided K/V storage.
+- [x] Add invalid shape/count/type, alignment/extent, aliased grant, stale generation and preparation-failure checks. Rejection must preserve public output, receipt and caller-owned state.
+
+G0.2 evidence: [operator qualification record](../../benchmarks/blackwell-grouped-decode/gemma4-g0-operators-20261209.json). The 52 native profiles produce 156 independent byte oracles (3.56 GB), and separate parent replays match all bytes. Positive initialization/operator checks pass 2,542 counted assertions plus CPU page-plan checks. Four intended RED witnesses reject missing pages/resources/preparation and the archived checkpoint-map defect. These are fixture receipts; optimized runtime paths and throughput are still pending.
 
 #### G0.3 - Locate remaining work by layer role
 
@@ -348,7 +350,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | --- | --- | --- |
 | Zero-spill experiment | Complete, private SM120a/Q8V4 prototype | `gemma4-zero-spill-20261207.csv` and reuse audit linked above |
 | Combined D512-page experiment | Complete, private whole-layer prototype | `gemma4-page-combined-20261208.csv/.json` linked above |
-| G0 production references/tests | In progress: G0.1 complete | G0.1 manifest; G0.2-G0.3 pending qualification |
+| G0 production references/tests | In progress: G0.1-G0.2 complete | Reference/operator manifests; G0.3 profiling pending |
 | G1 production span kernel | Pending | G1.1-G1.3 |
 | G2 production D512 pages | Pending | G2.1-G2.3 |
 | G3 SWA qualification/decision | Pending | G3.1-G3.3 |

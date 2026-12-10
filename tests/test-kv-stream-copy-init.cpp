@@ -164,6 +164,37 @@ int main(int argc, char ** argv) {
             t.assert_true(!pages->prepare(backend.get(), request) && probe.attributes == prepared);
         }
     });
+    if (argc>1 && !std::strcmp(argv[1],"--gemma-page-qualification"))
+    t.test("head512_pages_prepare_after_head256_without_sharing_readiness", [&](testing & t) {
+        const auto * pages=ggml_kv_stream_page_ops_query(backend.get());
+        if (!t.assert_true(pages != nullptr)) return;
+        failure_probe probe(SIZE_MAX,false);
+        const ggml_kv_stream_attention_request qwen{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,256,256,4,256,128},24,8,8192};
+        if (!t.assert_true(pages->prepare(backend.get(),qwen))) return;
+        const size_t before=probe.attributes;
+        const ggml_kv_stream_attention_request gemma{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,512,512,4,256,128},32,1,8192};
+        probe.fail_attribute=before+2;
+        if (!t.assert_true(!pages->prepare(backend.get(),gemma))) return;
+        if (!t.assert_equal(before+2,probe.attributes)) return;
+        if (!t.assert_true(pages->prepare(backend.get(),qwen) && probe.attributes == before+2)) return;
+        probe.fail_attribute=0;
+        if (!t.assert_true(pages->prepare(backend.get(),gemma) && probe.attributes > before+2)) return;
+        const size_t prepared=probe.attributes;
+        if (!t.assert_true(pages->prepare(backend.get(),gemma) && probe.attributes == prepared)) return;
+        for (int defect=0;defect<7;++defect) {
+            auto invalid=gemma;
+            if (defect==0) invalid.shape.head_dim_k=256;
+            if (defect==1) invalid.shape.head_dim_v=256;
+            if (defect==2) invalid.query_heads=24;
+            if (defect==3) invalid.shape.heads=0;
+            if (defect==4) invalid.shape.page_tokens=128;
+            if (defect==5) invalid.shape.type_k=GGML_TYPE_COUNT;
+            if (defect==6) invalid.query_tokens=0;
+            t.assert_true(!pages->prepare(backend.get(),invalid) && probe.attributes == prepared);
+        }
+        t.assert_true(pages->prepare(backend.get(),qwen) && probe.attributes == prepared);
+        t.assert_true(pages->prepare(backend.get(),gemma) && probe.attributes == prepared);
+    });
     t.test("decode_quote_prepares_vector_fallbacks_before_group_reduction", [&](testing & t) {
         const auto get_native = reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(
             ggml_backend_dev_backend_reg(dev), "ggml_backend_kv_stream_partial_ops"));

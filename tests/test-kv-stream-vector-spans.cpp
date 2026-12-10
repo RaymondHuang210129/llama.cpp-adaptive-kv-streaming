@@ -9,6 +9,7 @@
 #include "../ggml/src/ggml-kv-stream-registered-copy.h"
 #include "../ggml/src/ggml-kv-stream-page-device.h"
 #include "../ggml/src/ggml-cuda/kv-stream-pages.h"
+#include "../ggml/src/ggml-cuda/fattn-mma-resume.h"
 
 #include <algorithm>
 #include <chrono>
@@ -2353,7 +2354,7 @@ static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t
     return result;
 }
 
-static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24) {
+static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24, uint32_t dimension = 256, bool compact = false, bool compare_native = false) {
     ggml_backend_load_all();
     auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device != nullptr)) return;
@@ -2364,40 +2365,79 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     const auto * paged=native_only ? nullptr : ggml_kv_stream_page_ops_query(backend.get());
     if (!t.assert_true("page extension is available automatically",native_only || paged)) return;
     if (!t.assert_true(native && native->resume_spans)) return;
-    const std::pair<size_t,uint32_t> cases[]{{529,3},{529,4},{8192,16},{8192,32},{16641,24}};
-    for (auto pair : {std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q4_0}, std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q8_0},
-                      std::pair{GGML_TYPE_Q4_0, GGML_TYPE_Q4_0}})
+    const std::vector<std::pair<size_t,uint32_t>> cases=dimension == 512 ?
+        std::vector<std::pair<size_t,uint32_t>>{{529,1},{529,2},{529,3},{529,4},{529,8},{529,12},{529,16},
+            {529,20},{529,32},{529,256},{8193,12},{65537,12}} :
+        std::vector<std::pair<size_t,uint32_t>>{{529,3},{529,4},{8192,16},{8192,32},{16641,24}};
+    const std::vector<std::pair<ggml_type,ggml_type>> formats=dimension == 512 ?
+        std::vector<std::pair<ggml_type,ggml_type>>{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_F16,GGML_TYPE_F16}} :
+        std::vector<std::pair<ggml_type,ggml_type>>{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},
+            {GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}};
+    size_t profiles=0;
+    for (auto pair : formats)
     for (const auto & test : cases) for (bool stock_conversion : {false,true}) {
+        const bool prepared=dimension == 512 && pair.first == GGML_TYPE_F16;
+        if (prepared && test.second != 256) continue;
+        if (const auto * rows=std::getenv("GGML_TEST_KV_PAGE_ROWS")) if (test.first != std::stoul(rows)) continue;
+        if (const auto * queries=std::getenv("GGML_TEST_KV_PAGE_QUERIES")) if (test.second != std::stoul(queries)) continue;
+        ++profiles;
         const size_t active=test.first,padded=(active+255)/256*256;
-        const uint32_t queries=test.second,slots=queries < 8 ? queries : queries/8;
-        fixture f(backend.get(),true,pair.first,pair.second,padded,false,2,4);
+        const uint32_t queries=test.second;
+        const uint32_t slots=dimension == 512 ? (queries <= 4 ? queries : queries/4) : (queries < 8 ? queries : queries/8);
+        fixture f(backend.get(),true,pair.first,pair.second,padded,false,2,4,0,dimension,dimension);
         llama_kv_stream_host_layer host;
         if (!t.assert_true(f.host->layer(0,host))) return;
         const auto & encoded=f.host->layout();
-        for (size_t row=0;row<padded;++row) if (row >= active || row%97 == 17) {
+        for (size_t row=0;row<padded;++row) if (row >= active || (!compact && row%97 == 17)) {
             std::memset(static_cast<uint8_t *>(host.k)+row*encoded.k_token_bytes,0,encoded.k_token_bytes);
             std::memset(static_cast<uint8_t *>(host.v)+row*encoded.v_token_bytes,0,encoded.v_token_bytes);
         }
         block_inputs input(f,active,queries,false,heads);
         std::vector<ggml_fp16_t> masks(padded*queries);
-        for (size_t q=0;q<queries;++q) for (size_t row=0;row<padded;++row)
-            masks[q*padded+row]=ggml_fp32_to_fp16(row < active && row%97 != 17 && row%slots == q*slots/queries &&
-                row <= active-queries+q ? 0 : -INFINITY);
+        std::vector<int32_t> intervals(4*queries);
+        for (size_t q=0;q<queries;++q) {
+            const size_t slot=q*slots/queries;
+            const size_t first=slot*active/slots,stop=(slot+1)*active/slots;
+            const size_t local=q-slot*queries/slots;
+            const size_t end=stop-queries/slots+local+1;
+            intervals[4*q]=int32_t(first);intervals[4*q+1]=int32_t(end);
+            intervals[4*q+2]=int32_t(padded);intervals[4*q+3]=1;
+            for (size_t row=0;row<padded;++row) {
+                const bool visible=compact ? row >= first && row < end :
+                    row < active && row%97 != 17 && row%slots == slot && row <= active-queries+q;
+                masks[q*padded+row]=ggml_fp32_to_fp16(visible ? 0 : -INFINITY);
+            }
+        }
         ggml_backend_tensor_set(input.mask,masks.data(),0,masks.size()*sizeof(ggml_fp16_t));
         auto storage=span_storage::create(f,0,padded,queries,{0,padded});
         ggml_kv_stream_span_plan_view source;
         if (!t.assert_true(storage && ggml_kv_stream_span_plan_get_view(storage->plan,source))) return;
         ggml_context_ptr context(ggml_init({65536,nullptr,true}));
-        auto * k=ggml_new_tensor_3d(context.get(),pair.first,256,int64_t(padded),4);
-        auto * v=ggml_new_tensor_3d(context.get(),pair.second,256,int64_t(padded),4);
+        auto * k=ggml_new_tensor_3d(context.get(),pair.first,dimension,int64_t(padded),4);
+        auto * v=ggml_new_tensor_3d(context.get(),pair.second,dimension,int64_t(padded),4);
         k->nb[1]=encoded.k_token_bytes;k->nb[2]=encoded.k_row_bytes;
         v->nb[1]=encoded.v_token_bytes;v->nb[2]=encoded.v_row_bytes;
-        auto * op=ggml_flash_attn_ext(context.get(),input.q,k,v,input.mask,1.0f/16,0,0);
+        auto * op=ggml_flash_attn_ext(context.get(),input.q,k,v,input.mask,1.0f/std::sqrt(float(dimension)),0,0);
         ggml_prec_set_acc(op,GGML_PREC_F32);
         ggml_backend_execution_set_stock_conversion(op,stock_conversion);
         op->buffer=input.output->buffer;op->data=input.output->data;
+        ggml_context_ptr bounds_context;
+        ggml_backend_buffer_ptr bounds_buffer;
+        if (compact) {
+            bounds_context.reset(ggml_init({4096,nullptr,true}));
+            auto * bounds=ggml_new_tensor_2d(bounds_context.get(),GGML_TYPE_I32,4,queries);
+            bounds_buffer.reset(ggml_backend_alloc_ctx_tensors(bounds_context.get(),backend.get()));
+            if (!t.assert_true(bool(bounds_buffer))) return;
+            ggml_backend_tensor_set(bounds,intervals.data(),0,intervals.size()*sizeof(int32_t));
+            op->src[3]=nullptr;
+            if (!t.assert_true(ggml_backend_execution_set_mask_bounds(op,bounds))) return;
+        }
         ggml_kv_stream_attention_request request{f.policy.shape,heads,queries,padded,3};
-        if (paged && !t.assert_true(paged->prepare(backend.get(),request) && paged->supports(backend.get(),op))) return;
+        if (paged) {
+            const bool ready=paged->prepare(backend.get(),request),supported=paged->supports(backend.get(),op);
+            if (!t.assert_true("page admission preserves encoded geometry and prepared-F16 fallback",
+                    prepared ? !ready && !supported : ready && supported)) return;
+        }
         ggml_kv_stream_resume_plan plan;
         if (!t.assert_true(ggml_kv_stream_resume_plan_query(native,backend.get(),request,plan) && plan.kernel_config[0] == 2)) return;
         const size_t count=padded/256,metadata_bytes=((padded*4+127)/128*128+count*64+127)/128*128;
@@ -2421,11 +2461,13 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                 original.v_offset+physical*encoded.v_token_bytes});
         }
         std::vector<uint32_t> rows(padded,GGML_KV_STREAM_ZERO_ROW);
-        for (size_t row=0;row<active;++row) if (row%97 != 17)
+        for (size_t row=0;row<active;++row) if (compact || row%97 != 17)
             rows[row]=uint32_t(((count-1-row/256)<<8)|(row%256));
         auto * native_buffer=ggml_backend_memory_lease_buffer(reference.get());
         auto * page_buffer=ggml_backend_memory_lease_buffer(candidate.get());
+        const std::vector<float> sentinel(size_t(ggml_nelements(input.output)),-77.f);
         for (size_t waves : {size_t(1),size_t(2)}) {
+            if (dimension == 512) ggml_backend_tensor_set(input.output,sentinel.data(),0,ggml_nbytes(input.output));
             ggml_backend_buffer_clear(native_buffer,0xa5);ggml_backend_buffer_clear(page_buffer,0xa5);
             size_t first=0;
             for (size_t wave=0;wave<waves;++wave) {
@@ -2433,6 +2475,15 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                 auto part=original;part.token_begin=first;part.tokens=end-first;
                 part.k_offset+=first*encoded.k_token_bytes;part.v_offset+=first*encoded.v_token_bytes;
                 auto view=source;view.spans=&part;
+                if (dimension == 512) {
+                    const auto before=input.read();
+                    const auto untouched=page_test_bytes(native_buffer);
+                    auto physical=plan;physical.state_bytes=plan.state_bytes ? 2*plan.state_bytes : 1;
+                    if (!t.assert_true("native continuation rejects physical-sized logical checkpoints",
+                            !native->resume_spans(backend.get(),op,native_buffer,physical,view,first,end))) return;
+                    if (!t.assert_true("rejected native state geometry does not publish output or checkpoints",
+                            same_float_bits(before,input.read()) && page_test_bytes(native_buffer) == untouched)) return;
+                }
                 if (!t.assert_true("valid token-major native reference wave is admitted",
                         native->resume_spans(backend.get(),op,native_buffer,plan,view,first,end))) return;
                 ggml_backend_synchronize(backend.get());
@@ -2442,10 +2493,11 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                 expected.insert(expected.end(),output_bytes,output_bytes+expected_output.size()*sizeof(float));
                 const std::string key=std::string(ggml_type_name(pair.first))+"-"+ggml_type_name(pair.second)+"-"+
                     std::to_string(active)+"-"+std::to_string(queries)+"-"+std::to_string(stock_conversion)+"-"+
-                    std::to_string(waves)+"-"+std::to_string(wave)+".bin";
+                    std::to_string(waves)+"-"+std::to_string(wave)+
+                    (dimension == 512 ? "-d512-"+std::to_string(compact) : "")+".bin";
                 if (evidence) {
                     const std::string path=std::string(evidence)+"/"+key;
-                    if (native_only) {
+                    if (native_only && !compare_native) {
                         std::ofstream file(path,std::ios::binary);file.write(reinterpret_cast<const char *>(expected.data()),expected.size());
                         if (!t.assert_true(bool(file))) return;
                     } else {
@@ -2459,29 +2511,62 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                     if (!t.assert_true(ggml_kv_stream_page_plan_make(f.policy.shape,pages.data(),pages.size(),rows.data()+first,end-first,
                             first,padded,queries,generation,raw).status == ggml_kv_stream_status::success)) return;
                     std::unique_ptr<ggml_kv_stream_page_plan,decltype(&ggml_kv_stream_page_plan_free)> page_plan(raw,ggml_kv_stream_page_plan_free);
+                    if (dimension == 512) ggml_backend_tensor_set(input.output,sentinel.data(),0,ggml_nbytes(input.output));
+                    const auto rejected_workspace=dimension == 512 ? page_test_bytes(page_buffer) : std::vector<uint8_t>{};
+                    const auto rejected_reference=dimension == 512 ? page_test_bytes(native_buffer) : std::vector<uint8_t>{};
+                    const auto rejected_metadata=dimension == 512 ? page_test_bytes(ggml_backend_memory_lease_buffer(metadata.get())) : std::vector<uint8_t>{};
                     ggml_kv_stream_page_receipt receipt{73,79};
                     auto wrong=plan;++wrong.splits;
                     if (!t.assert_true(!paged->execute(backend.get(),op,candidate.get(),metadata.get(),wrong,raw,receipt) &&
                             receipt.first == 73 && receipt.end == 79)) return;
                     if (!t.assert_true(!paged->execute(backend.get(),op,candidate.get(),candidate.get(),plan,raw,receipt))) return;
+                    if (dimension == 512) {
+                        auto physical=plan;physical.state_bytes=plan.state_bytes ? 2*plan.state_bytes : 1;
+                        if (!t.assert_true(!paged->execute(backend.get(),op,candidate.get(),metadata.get(),physical,raw,receipt))) return;
+                        ggml_kv_stream_page_plan_t stale_raw=nullptr;
+                        if (!t.assert_true(ggml_kv_stream_page_plan_make(f.policy.shape,pages.data(),pages.size(),rows.data()+first,
+                                end-first,first,padded,queries,generation+1,stale_raw).status == ggml_kv_stream_status::success)) return;
+                        std::unique_ptr<ggml_kv_stream_page_plan,decltype(&ggml_kv_stream_page_plan_free)> stale(stale_raw,ggml_kv_stream_page_plan_free);
+                        if (!t.assert_true(!paged->execute(backend.get(),op,candidate.get(),metadata.get(),plan,stale_raw,receipt))) return;
+                        auto shifted_query=*input.q;
+                        shifted_query.data=static_cast<char *>(shifted_query.data)+sizeof(float);
+                        auto unaligned=*op;unaligned.src[0]=&shifted_query;
+                        if (!t.assert_true(!paged->execute(backend.get(),&unaligned,candidate.get(),metadata.get(),plan,raw,receipt))) return;
+                        if (!t.assert_true(ggml_backend_buffer_get_size(ggml_backend_memory_lease_buffer(metadata.get())) < plan.bytes)) return;
+                        if (!t.assert_true(!paged->execute(backend.get(),op,metadata.get(),reference.get(),plan,raw,receipt))) return;
+                    }
                     const auto before=input.read();
-                    if (!t.assert_true("persistent native and gather grants admit page attention",
-                            paged->execute(backend.get(),op,candidate.get(),metadata.get(),plan,raw,receipt))) return;
+                    if (dimension == 512 && !t.assert_true("rejected page requests preserve output, native state and metadata",
+                            receipt.first == 73 && receipt.end == 79 && same_float_bits(sentinel,before) &&
+                            page_test_bytes(page_buffer) == rejected_workspace && page_test_bytes(native_buffer) == rejected_reference &&
+                            page_test_bytes(ggml_backend_memory_lease_buffer(metadata.get())) == rejected_metadata)) return;
+                    const bool bounded=first != 0 || end != padded;
+                    const auto untouched=dimension == 512 && (bounded || prepared) ? page_test_bytes(page_buffer) : std::vector<uint8_t>{};
+                    const bool handled=paged->execute(backend.get(),op,candidate.get(),metadata.get(),plan,raw,receipt);
+                    if (!handled && dimension == 512 && (bounded || prepared)) {
+                        if (!t.assert_true("native page fallback preserves receipt and complete workspace",
+                                receipt.first == 73 && receipt.end == 79 && page_test_bytes(page_buffer) == untouched)) return;
+                        if (!t.assert_true("page fallback preserves public output before native continuation",
+                                same_float_bits(before,input.read()))) return;
+                        if (!t.assert_true("native continuation handles a rejected page view",
+                                native->resume_spans(backend.get(),op,page_buffer,plan,view,first,end))) return;
+                    } else if (!t.assert_true("persistent native and gather grants admit page attention",handled)) return;
                     ggml_backend_synchronize(backend.get());
                     const auto actual=input.read();
                     if (!t.assert_true("page launch preserves native checkpoint and partial bytes",
                             page_test_bytes(page_buffer,plan.meta_offset) == page_test_bytes(native_buffer,plan.meta_offset))) return;
                     if (!t.assert_true("page launch preserves native final-output bytes",same_float_bits(expected_output,actual))) return;
                     if (end != padded && !t.assert_true("intermediate wave does not publish output",same_float_bits(before,actual))) return;
-                    if (!t.assert_true(receipt.first == first && receipt.end == end && receipt.pages == count &&
+                    if (handled && !t.assert_true(receipt.first == first && receipt.end == end && receipt.pages == count &&
                             receipt.native_blocks == plan.splits && receipt.launched_blocks > 0 && receipt.launched_blocks <= plan.splits)) return;
                 }
                 first=end;
             }
         }
-        t.out << "page backend exact: heads=" << heads << " K=" << ggml_type_name(pair.first) << " V=" << ggml_type_name(pair.second)
+        t.out << "page backend exact: dimension=" << dimension << " compact=" << compact << " heads=" << heads << " K=" << ggml_type_name(pair.first) << " V=" << ggml_type_name(pair.second)
               << " context=" << active << " queries=" << queries << " stock_conversion=" << stock_conversion << '\n';
     }
+    t.assert_true("requested page profiles execute",profiles > 0);
 }
 
 int main(int argc, char ** argv) {
@@ -2559,6 +2644,50 @@ int main(int argc, char ** argv) {
             });
         }
         return t.summary();
+    }
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-gemma-pages") || !std::strcmp(argv[1],"--cuda-gemma-pages-native") ||
+            !std::strcmp(argv[1],"--cuda-gemma-pages-compact") || !std::strcmp(argv[1],"--cuda-gemma-pages-native-compact") ||
+            !std::strcmp(argv[1],"--cuda-gemma-spans-frozen") || !std::strcmp(argv[1],"--cuda-gemma-spans-frozen-compact"))) {
+        testing t;
+        const bool compare_native=std::strstr(argv[1],"spans-frozen") != nullptr;
+        t.test("head512_pages_preserve_native_partials_checkpoints_and_fallback",[&](testing & t) {
+            if (compare_native && !t.assert_true("frozen native evidence directory is required",argc>2)) return;
+            check_page_backend(t,compare_native || std::strstr(argv[1],"native") != nullptr,argc>2 ? argv[2] : nullptr,32,512,
+                std::strstr(argv[1],"compact") != nullptr,compare_native);
+        });
+        return t.summary();
+    }
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-gemma-role-resources")) {
+#ifdef KV_STREAM_PASCAL_CUDA_TEST
+        testing t;
+        t.test("encoded_C8_role_kernel_retains_logical_checkpoint_geometry",[](testing & t) {
+            ggml_backend_load_all();auto * dev=ggml_backend_dev_by_name("CUDA0");
+            if (!t.assert_true(dev != nullptr)) return;
+            ggml_backend_ptr backend(ggml_backend_dev_init(dev,nullptr));
+            if (kv_stream_test_compiled_cc(backend.get()) != 1200) {t.skip("SM120a role qualification required");return;}
+            for (bool dense:{false,true}) {
+                size_t shared=0,local=0;int registers=0;
+                if (!t.assert_true(kv_stream_test_dimension_resources(backend.get(),GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,
+                        512,8,8,true,dense,shared,local,registers))) return;
+                t.assert_equal(size_t(16384),shared);
+                t.assert_equal(128,registers);
+                t.out << "role-resource dense=" << dense << " shared=" << shared << " registers=" << registers << " local=" << local << '\n';
+                auto get=reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(
+                    ggml_backend_dev_backend_reg(dev),"ggml_backend_kv_stream_partial_ops"));
+                const ggml_kv_stream_attention_request request{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,512,512,4,256,128},32,12,8192};
+                ggml_kv_stream_resume_plan plan;
+                if (!t.assert_true(get && ggml_kv_stream_resume_plan_query(get(),backend.get(),request,plan))) return;
+                ggml_cuda_fattn_mma_resume_layout layout;
+                const size_t destinations=(request.query_tokens+plan.kernel_config[3]-1)/plan.kernel_config[3]*size_t(request.shape.heads);
+                if (!t.assert_true(ggml_cuda_fattn_mma_resume_layout_make(destinations,plan.splits,256,
+                        plan.kernel_config[3],plan.kernel_config[4],layout,plan.tokens/plan.kernel_config[2],true,512))) return;
+                t.assert_equal(layout.bytes,plan.state_bytes);
+            }
+        });
+        return t.summary();
+#else
+        return 77;
+#endif
     }
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-pages") || !std::strcmp(argv[1],"--cuda-pages-native") ||
             !std::strcmp(argv[1],"--cuda-pages-gqa8") || !std::strcmp(argv[1],"--cuda-pages-native-gqa8"))) {
