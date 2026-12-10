@@ -23,6 +23,11 @@ static constexpr bool ggml_cuda_kv_page_columns_supported(int compiled, uint32_t
     return (compiled >= 750 && columns == 4) || (compiled >= 800 && columns == 8);
 }
 
+static constexpr bool ggml_cuda_kv_page_geometry_columns_supported(int compiled, uint32_t dimension, uint32_t columns) {
+    return dimension == 256 ? ggml_cuda_kv_page_columns_supported(compiled,columns) :
+        dimension == 512 && compiled == 1200 && (columns == 1 || columns == 2 || columns == 4 || columns == 8);
+}
+
 static inline bool ggml_cuda_kv_page_reference(size_t page, size_t row, uint32_t & output) {
     if (page >= UINT32_MAX/256 || row >= 256) return false;
     output = uint32_t(page*256 + row);

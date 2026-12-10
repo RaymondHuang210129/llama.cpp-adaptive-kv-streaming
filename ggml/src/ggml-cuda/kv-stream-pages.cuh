@@ -154,7 +154,7 @@ static __global__ void ggml_cuda_fattn_mma_pages(
         int32_t ne31, int32_t ne32, int32_t ne33, int32_t nb31, int32_t nb32, int64_t nb33,
         const ggml_cuda_kv_page * pages, const uint32_t * map, uint32_t flags,
         ggml_cuda_fattn_mma_resume_control control) {
-    static_assert(dimension == 256, "unqualified page MMA head dimension");
+    static_assert(dimension == 256 || dimension == 512, "unqualified page MMA head dimension");
 #if defined(TURING_MMA_AVAILABLE)
     ggml_cuda_pdl_sync();
     flash_attn_ext_f16_impl<dimension, dimension, columns, groups, false, false, false>(

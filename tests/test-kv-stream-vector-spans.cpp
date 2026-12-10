@@ -70,6 +70,11 @@ bool kv_stream_test_dimension_instance(ggml_backend_t backend,ggml_type key,ggml
         uint32_t width,uint32_t columns,uint32_t groups,bool mma,bool resume,bool dense,bool report=false);
 bool kv_stream_test_runtime_shared_instances();
 bool kv_stream_test_runtime_role_admission(ggml_backend_t backend);
+bool kv_stream_test_page_load_bits(ggml_backend_t backend, int32_t format,
+        const ggml_cuda_kv_span * spans, size_t count, const ggml_cuda_kv_page * pages, size_t page_count,
+        const uint32_t * map, size_t map_tokens, bool value, bool dense, int head, int first, int live,
+        int feature, bool contiguous, int map_first,
+        std::vector<ggml_fp16_t> & expected, std::vector<ggml_fp16_t> & actual);
 bool kv_stream_test_dimension_resources(ggml_backend_t backend, ggml_type key, ggml_type value,
         uint32_t width, uint32_t columns, uint32_t groups, bool resume, bool dense,
         size_t & shared_bytes, size_t & local_bytes, int & registers);
@@ -2437,8 +2442,10 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
         ggml_kv_stream_attention_request request{f.policy.shape,heads,queries,padded,3};
         if (paged) {
             const bool ready=paged->prepare(backend.get(),request),supported=paged->supports(backend.get(),op);
-            if (!t.assert_true("page admission preserves encoded geometry and prepared-F16 fallback",
-                    prepared ? !ready && !supported : ready && supported)) return;
+            if (!t.assert_true("page preparation preserves encoded geometry and prepared-F16 fallback",
+                    prepared ? !ready : ready)) return;
+            if (!t.assert_true("page admission retains physical masks while classifying logical native geometry",
+                    prepared ? !supported : supported)) return;
         }
         ggml_kv_stream_resume_plan plan;
         if (!t.assert_true(ggml_kv_stream_resume_plan_query(native,backend.get(),request,plan) && plan.kernel_config[0] == 2)) return;
@@ -2572,6 +2579,101 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-page-load-bits")) {
+#ifdef KV_STREAM_PASCAL_CUDA_TEST
+        testing t;
+        t.test("D512_page_loads_match_native_spans_across_features_pages_strides_and_zero_rows",[](testing & t) {
+            ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
+            if (!t.assert_true(device != nullptr)) return;
+            ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
+            fixture f(backend.get(),true,GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,768,false,2,4,0,512,512);
+            llama_kv_stream_host_layer host;
+            if (!t.assert_true(f.host->layer(0,host))) return;
+            const auto & encoded=f.host->layout();
+            const size_t k_head=encoded.k_row_bytes+16,v_head=encoded.v_row_bytes+16;
+            const size_t k_stride=4*k_head+64,v_stride=4*v_head+128;
+            std::vector<uint8_t> key(768*k_stride,0xcd),value(768*v_stride,0xef);
+            for (size_t row=0;row<768;++row) for (size_t head=0;head<4;++head) {
+                std::memcpy(key.data()+row*k_stride+head*k_head,
+                    static_cast<const uint8_t *>(host.k)+row*encoded.k_token_bytes+head*encoded.k_row_bytes,encoded.k_row_bytes);
+                std::memcpy(value.data()+row*v_stride+head*v_head,
+                    static_cast<const uint8_t *>(host.v)+row*encoded.v_token_bytes+head*encoded.v_row_bytes,encoded.v_row_bytes);
+            }
+            ggml_context_ptr context(ggml_init({65536,nullptr,true}));
+            auto * keys=ggml_new_tensor_1d(context.get(),GGML_TYPE_I8,int64_t(key.size()));
+            auto * values=ggml_new_tensor_1d(context.get(),GGML_TYPE_I8,int64_t(value.size()));
+            auto * reference_k=ggml_new_tensor_1d(context.get(),GGML_TYPE_I8,32*encoded.k_row_bytes);
+            auto * reference_v=ggml_new_tensor_1d(context.get(),GGML_TYPE_I8,32*encoded.v_row_bytes);
+            ggml_backend_buffer_ptr storage(ggml_backend_alloc_ctx_tensors(context.get(),backend.get()));
+            if (!t.assert_true(bool(storage))) return;
+            ggml_backend_tensor_set(keys,key.data(),0,key.size());
+            ggml_backend_tensor_set(values,value.data(),0,value.size());
+            std::vector<ggml_cuda_kv_page> pages(3);
+            const size_t order[]={2,0,1};
+            for (size_t i=0;i<3;++i) {
+                auto & page=pages[i];page.k=static_cast<const char *>(keys->data)+order[i]*256*k_stride;
+                page.v=static_cast<const char *>(values->data)+order[i]*256*v_stride;
+                page.k_token_stride=k_stride;page.v_token_stride=v_stride;
+                page.k_head_stride=k_head;page.v_head_stride=v_head;
+                page.tokens=256;page.flags=GGML_CUDA_KV_PAGE_READABLE;page.generation=1;
+            }
+            constexpr int first=245,live=29;
+            std::vector<uint32_t> map(512,GGML_CUDA_KV_ZERO_ROW);
+            std::vector<size_t> physical(32);
+            const size_t boundary[]={255,256,511,512,767};
+            for (size_t row=0;row<32;++row) {
+                physical[row]=row<5 ? boundary[row] : (row*73+255)%768;
+                if ((row>=9 && row<12) || (row>=21 && row<23)) continue;
+                const size_t page=(physical[row]/256+1)%3;
+                if (!t.assert_true(ggml_cuda_kv_page_reference(page,physical[row]%256,map[first+row]))) return;
+            }
+            size_t profiles=0;
+            for (int head : {0,1,3}) for (int feature : {0,128}) for (bool window : {false,true}) {
+                const int map_first=window ? 250 : 0,map_tokens=window ? 20 : 512;
+                std::vector<uint8_t> ref_k(32*encoded.k_row_bytes,0xa5),ref_v(32*encoded.v_row_bytes,0xa5);
+                std::vector<bool> valid(32);
+                for (size_t row=0;row<32;++row) {
+                    const int token=first+int(row);
+                    valid[row]=row<size_t(live) && token>=map_first && token<map_first+map_tokens && map[token]!=GGML_CUDA_KV_ZERO_ROW;
+                    if (!valid[row]) continue;
+                    std::memcpy(ref_k.data()+row*encoded.k_row_bytes,
+                        static_cast<const uint8_t *>(host.k)+physical[row]*encoded.k_token_bytes+head*encoded.k_row_bytes,encoded.k_row_bytes);
+                    std::memcpy(ref_v.data()+row*encoded.v_row_bytes,
+                        static_cast<const uint8_t *>(host.v)+physical[row]*encoded.v_token_bytes+head*encoded.v_row_bytes,encoded.v_row_bytes);
+                }
+                ggml_backend_tensor_set(reference_k,ref_k.data(),0,ref_k.size());
+                ggml_backend_tensor_set(reference_v,ref_v.data(),0,ref_v.size());
+                std::vector<ggml_cuda_kv_span> spans;
+                for (size_t row=0;row<32;) {
+                    if (!valid[row]) {++row;continue;}
+                    const size_t begin=row;
+                    while (row<32 && valid[row]) ++row;
+                    spans.push_back({static_cast<const char *>(reference_k->data)+begin*encoded.k_row_bytes,
+                        static_cast<const char *>(reference_v->data)+begin*encoded.v_row_bytes,int32_t(begin),int32_t(row-begin),
+                        int64_t(encoded.k_row_bytes),int64_t(encoded.v_row_bytes),int64_t(encoded.k_row_bytes),int64_t(encoded.v_row_bytes)});
+                }
+                if (!t.assert_true(!spans.empty() && spans.size()<=3)) return;
+                for (uint32_t flags : {0u,1u,2u,3u}) for (bool dense : {false,true}) {
+                    if (dense && flags) continue;
+                    for (bool value_plane : {false,true}) {
+                        std::vector<ggml_fp16_t> expected,actual;
+                        if (!t.assert_true(kv_stream_test_page_load_bits(backend.get(),value_plane ? GGML_TYPE_Q4_0 : GGML_TYPE_Q8_0,
+                                spans.data(),spans.size(),pages.data(),pages.size(),map.data()+map_first,map_tokens,value_plane,dense,
+                                head,first,live,feature,(flags&(value_plane ? 2u : 1u))!=0,map_first,expected,actual))) return;
+                        if (!t.assert_true("page loads preserve every native FP16 bit",expected==actual)) return;
+                        ++profiles;
+                    }
+                }
+            }
+            t.assert_equal(size_t(120),profiles);
+            t.out << "page-load-bit profiles=" << profiles << " dimensions=512 feature-halves=2 independent-strides=1 zero-rows=1\n";
+        });
+        return t.summary();
+#else
+        return 77;
+#endif
+    }
+
     if (argc>1 && !std::strcmp(argv[1],"--cuda-gemma-role-admission")) {
 #ifdef KV_STREAM_PASCAL_CUDA_TEST
         testing t;

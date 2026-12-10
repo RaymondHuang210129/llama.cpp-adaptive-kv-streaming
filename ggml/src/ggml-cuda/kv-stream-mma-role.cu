@@ -1,6 +1,7 @@
 #include "kv-stream-runtime.cuh"
 
 #if !defined(GGML_USE_HIP) && !defined(GGML_USE_MUSA)
+#include "kv-stream-mma-runtime.cuh"
 #include "kv-stream-mma-role.cuh"
 
 #if defined(GGML_CUDA_FATTN_ROLE_SM120) && defined(GGML_CUDA_FA_Q8_0_Q4_0)

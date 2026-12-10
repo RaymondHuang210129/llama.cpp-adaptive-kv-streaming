@@ -4,8 +4,81 @@
 #include "../ggml/src/ggml-cuda/kv-stream-runtime.cuh"
 #include "../ggml/src/ggml-cuda/kv-stream-tile.cuh"
 #include "../ggml/src/ggml-cuda/fattn.cuh"
+#ifdef KV_STREAM_PASCAL_CUDA_TEST
+#include "../ggml/src/ggml-cuda/kv-stream-pages.cuh"
+#endif
 #include "ggml-cpp.h"
 #include <cstdlib>
+
+#ifdef KV_STREAM_PASCAL_CUDA_TEST
+template<ggml_type format, bool paged, bool dense>
+static __global__ void page_load_probe(const ggml_cuda_kv_span * spans, int count,
+        const ggml_cuda_kv_page * pages, const uint32_t * map, bool value, int head, int first,
+        int live, int feature, bool contiguous, int map_first, int map_tokens, half2 * output) {
+    __shared__ __align__(16) half2 tile[32*128];
+    if constexpr (paged) {
+        ggml_cuda_kv_pages_decode<format,128,8,32,dense>(
+            pages,map,value,head,first,feature,tile,128,live,contiguous,map_first,map_tokens);
+    } else {
+        ggml_cuda_fattn_load_encoded_tile<format,128,8,32>(
+            spans,count,value,0,0,feature,tile,128,live,contiguous);
+    }
+    __syncthreads();
+    const unsigned thread = threadIdx.x + threadIdx.y*blockDim.x;
+    for (unsigned i = thread; i < 32*128; i += blockDim.x*blockDim.y) output[i] = tile[i];
+}
+
+template<ggml_type format>
+static bool page_load_probe_format(ggml_backend_t backend, const ggml_cuda_kv_span * spans, size_t count,
+        const ggml_cuda_kv_page * pages, size_t page_count, const uint32_t * map, size_t map_tokens,
+        bool value, bool dense, int head, int first, int live, int feature, bool contiguous, int map_first,
+        std::vector<ggml_fp16_t> & expected, std::vector<ggml_fp16_t> & actual) {
+    auto & ctx = *static_cast<ggml_backend_cuda_context *>(backend->context);
+    ggml_cuda_set_device(ctx.device);
+    const size_t pages_offset = (count*sizeof(*spans) + 127)/128*128;
+    const size_t map_offset = (pages_offset + page_count*sizeof(*pages) + 127)/128*128;
+    const size_t metadata_bytes = map_offset + map_tokens*sizeof(*map);
+    constexpr size_t tile_bytes = 32*128*sizeof(half2);
+    auto * type = ggml_backend_get_default_buffer_type(backend);
+    ggml_backend_buffer_ptr metadata(ggml_backend_buft_alloc_buffer(type,metadata_bytes));
+    ggml_backend_buffer_ptr output(ggml_backend_buft_alloc_buffer(type,2*tile_bytes));
+    if (!metadata || !output) return false;
+    auto * base = static_cast<char *>(ggml_backend_buffer_get_base(metadata.get()));
+    auto * device_spans = reinterpret_cast<ggml_cuda_kv_span *>(base);
+    auto * device_pages = reinterpret_cast<ggml_cuda_kv_page *>(base + pages_offset);
+    auto * device_map = reinterpret_cast<uint32_t *>(base + map_offset);
+    auto * result = static_cast<half2 *>(ggml_backend_buffer_get_base(output.get()));
+    CUDA_CHECK(cudaMemcpyAsync(device_spans,spans,count*sizeof(*spans),cudaMemcpyHostToDevice,ctx.stream()));
+    CUDA_CHECK(cudaMemcpyAsync(device_pages,pages,page_count*sizeof(*pages),cudaMemcpyHostToDevice,ctx.stream()));
+    CUDA_CHECK(cudaMemcpyAsync(device_map,map,map_tokens*sizeof(*map),cudaMemcpyHostToDevice,ctx.stream()));
+    const dim3 threads(ggml_cuda_info().devices[ctx.device].warp_size,8,1);
+    page_load_probe<format,false,false><<<1,threads,0,ctx.stream()>>>(device_spans,int(count),device_pages,
+        device_map,value,0,0,live,feature,contiguous,map_first,int(map_tokens),result);
+    if (dense) page_load_probe<format,true,true><<<1,threads,0,ctx.stream()>>>(device_spans,int(count),device_pages,
+        device_map,value,head,first,live,feature,contiguous,map_first,int(map_tokens),result + 32*128);
+    else page_load_probe<format,true,false><<<1,threads,0,ctx.stream()>>>(device_spans,int(count),device_pages,
+        device_map,value,head,first,live,feature,contiguous,map_first,int(map_tokens),result + 32*128);
+    CUDA_CHECK(cudaGetLastError());
+    expected.resize(tile_bytes/sizeof(ggml_fp16_t));actual.resize(expected.size());
+    CUDA_CHECK(cudaMemcpyAsync(expected.data(),result,tile_bytes,cudaMemcpyDeviceToHost,ctx.stream()));
+    CUDA_CHECK(cudaMemcpyAsync(actual.data(),result + 32*128,tile_bytes,cudaMemcpyDeviceToHost,ctx.stream()));
+    CUDA_CHECK(cudaStreamSynchronize(ctx.stream()));
+    return true;
+}
+
+bool kv_stream_test_page_load_bits(ggml_backend_t backend, int32_t format,
+        const ggml_cuda_kv_span * spans, size_t count, const ggml_cuda_kv_page * pages, size_t page_count,
+        const uint32_t * map, size_t map_tokens, bool value, bool dense, int head, int first, int live,
+        int feature, bool contiguous, int map_first,
+        std::vector<ggml_fp16_t> & expected, std::vector<ggml_fp16_t> & actual) {
+    if (!backend || !count || !page_count || !map_tokens || map_tokens > INT_MAX) return false;
+    if (format == GGML_TYPE_Q8_0) return page_load_probe_format<GGML_TYPE_Q8_0>(backend,spans,count,pages,
+        page_count,map,map_tokens,value,dense,head,first,live,feature,contiguous,map_first,expected,actual);
+    if (format == GGML_TYPE_Q4_0) return page_load_probe_format<GGML_TYPE_Q4_0>(backend,spans,count,pages,
+        page_count,map,map_tokens,value,dense,head,first,live,feature,contiguous,map_first,expected,actual);
+    return false;
+}
+#endif
 
 // Exercise the real tile family on the current device, without pretending its architecture is older.
 bool kv_stream_test_native_tile(ggml_backend_t backend, ggml_tensor * op) {

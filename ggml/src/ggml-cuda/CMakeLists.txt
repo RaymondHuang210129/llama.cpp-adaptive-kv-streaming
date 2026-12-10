@@ -194,11 +194,13 @@ if (CUDAToolkit_FOUND)
             "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-1-8.cu"
             "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-4-8.cu"
             "${CMAKE_CURRENT_SOURCE_DIR}/kv-stream-mma-role.cu"
+            "${CMAKE_CURRENT_SOURCE_DIR}/kv-stream-pages-d512.cu"
             APPEND PROPERTY COMPILE_DEFINITIONS GGML_CUDA_FATTN_ROLE_SM120)
         set_property(SOURCE
             "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-1-8.cu"
             "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-4-8.cu"
             "${CMAKE_CURRENT_SOURCE_DIR}/kv-stream-mma-role.cu"
+            "${CMAKE_CURRENT_SOURCE_DIR}/kv-stream-pages-d512.cu"
             APPEND PROPERTY COMPILE_OPTIONS --resource-usage)
     endif()
 

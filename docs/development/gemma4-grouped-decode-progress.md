@@ -13,7 +13,8 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G1.1 - Native role dispatch | Complete | 92 exact profiles, 22 positive sanitizer processes,normal model controls and actual 512-thread dispatch |
 | G1.2 - Resource preparation/admission | Complete | Normal exact/one-byte-short quota, no-write rejection and identical retry; 15 assertions |
 | G1.3 - Matched span performance | Complete | Four matched 512-token points pass exactness and both 97% retention floors |
-| G2-G6 | Pending | Direct pages, SWA, reader lifecycle, regression sweeps and broader qualification remain open |
+| G2.1 - D512 page factory/preparation/load policies | Complete | 120 primitive bit pairs, 92 page/fallback profiles and geometry-scoped failure/retry pass |
+| G2.2-G6 | Pending | Reader/model page dispatch, SWA, lifecycle, regression sweeps and broader qualification remain open |
 
 ## G0 preparation
 
@@ -106,3 +107,11 @@ The [performance receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g1-sp
 | Four x 16K | 40.55 | 47.15 | 48.35 | +19.21% |
 
 Every point preserves all output IDs and draft counts, passes the 97% native floor and retains at least 97% of the selected prototype. The normal multi-slot path improves the prototype by 2.58% and 2.53%. This closes G1, including its normal-dispatch and resource gates. These controls attribute the span change within identical workloads; they do not establish a complete cross-cohort scaling curve. G2-G6 remain open.
+
+## G2.1 completed
+
+The [page-factory receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g2-page-factory-20261209.json) enables qualified D512/GQA8/Q8V4 C1/C2/C4/C8 pages through normal factory and launch selection. The original D256 factory symbol and small-query gate remain. Preparation publishes a head-dimension family only after all eligible geometries and both policies load; injected failure on the second attribute cannot reuse D256 readiness and retries correctly.
+
+Independent native-span row loads match 120 page-load tiles bit-for-bit across both feature halves, reordered/crossed pages, missing/window/tail rows, independently padded K/V token/head strides and conversion flags. Those existing low-level primitives were characterized before the factory changed. Normal attention then matches all 276 frozen snapshots across 92 profiles. Every eligible whole-layer encoded call must execute pages; bounded and prepared requests prove untouched rejection and native continuation. D256 GQA6/GQA8 page and G1 resource guards pass.
+
+The shared role policy now depends on its generic CUDA primitives rather than the span reader, allowing page reuse without duplicating attention math. All eight new page specializations compile with zero spills and a 16-byte automatic frame. C8 retains 128 entry registers and 16 KiB static shared memory; its native dynamic region is 83,584 bytes, totaling 99,968. Compact-mask admission uses the original physical bounds for validation and a separate logical mask for native classification. Reader-level adoption, sanitizers, real small-query dispatch and performance remain G2.2/G2.3 work.

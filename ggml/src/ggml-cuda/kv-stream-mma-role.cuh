@@ -1,6 +1,6 @@
 #pragma once
 
-#include "kv-stream-mma-runtime.cuh"
+#include "common.cuh"
 
 static __device__ __forceinline__ half2 * ggml_cuda_fattn_mma_role_buffer() {
     __shared__ __align__(16) half2 buffer[4096];

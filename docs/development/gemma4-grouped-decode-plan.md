@@ -112,7 +112,7 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | --- | --- | --- | --- |
 | G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Complete: frozen references, independent RED oracles and fresh layer profiles |
 | G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Complete: normal dispatch, exact state/output, sanitizer/resource checks and matched speed retention |
-| G2 | D512/GQA8 direct pages, including small query counts | G1 | Private whole-layer prototype only |
+| G2 | D512/GQA8 direct pages, including small query counts | G1 | G2.1 normal factory/preparation/bit gates complete; reader and model acceptance pending |
 | G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Generic infrastructure exists; Gemma qualification pending |
 | G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Narrow private controls complete; production matrix pending |
@@ -204,10 +204,12 @@ G1.3 evidence: [matched controls](../../benchmarks/blackwell-grouped-decode/gemm
 
 #### G2.1 - Factory, readiness and load policies
 
-- [ ] Extend the existing page factory/launch adapter with dimension/group-aware selection. Instantiate D512/G8 C1/C2/C4/C8; retain existing D256/G8 behavior.
-- [ ] Key preparation and readiness by the effective device/compiled target, K/V pair and kernel geometry/implementation needed by execution. Preparing Qwen D256 must not admit unprepared Gemma D512, or the reverse.
-- [ ] Share the existing quote, plan and fixup helpers. Avoid a second host implementation of native scheduling/layout like the private experiment adapter used.
-- [ ] Establish independent bit oracles for both D512 feature halves, quant conversion, zero rows, page crossings and independent K/V strides before attention tests. Preserve the selected feature order.
+- [x] Extend the existing page factory/launch adapter with dimension/group-aware selection. Instantiate D512/G8 C1/C2/C4/C8; retain existing D256/G8 behavior.
+- [x] Key preparation and readiness by the effective device/compiled target, K/V pair and kernel geometry/implementation needed by execution. Preparing Qwen D256 must not admit unprepared Gemma D512, or the reverse.
+- [x] Share the existing quote, plan and fixup helpers. Avoid a second host implementation of native scheduling/layout like the private experiment adapter used.
+- [x] Establish independent bit oracles for both D512 feature halves, quant conversion, zero rows, page crossings and independent K/V strides before attention tests. Preserve the selected feature order.
+
+G2.1 evidence: [normal page-factory qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g2-page-factory-20261209.json). The initial supported D512 family is actual GQA8/Q8V4 on the qualified SM120a build. All four column geometries and both policies prepare before atomic family publication; a second-attribute failure and retry prove D256 readiness cannot leak into D512. The 120 independent row-load bit pairs pass before integration. All 92 normal page/fallback profiles match 276 frozen native snapshots: 80 eligible whole-layer page calls must execute, while 196 bounded/prepared steps retain native execution. D256 GQA6/GQA8 page and G1 resource regressions pass. Compact masks retain physical validation separately from logical family selection. All eight page variants compile without spills; C8 uses 99,968 total shared bytes. Model dispatch and speed acceptance remain open.
 
 #### G2.2 - Whole-layer reader integration and small queries
 
