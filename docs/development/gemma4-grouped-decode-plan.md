@@ -139,8 +139,10 @@ Implement G0 -> G1 -> G2 first and repeat the measured controls before expanding
 - [x] Record the selected zero-spill and combined-page sources, module hashes, resource reports, numerical/sanitizer logs and failed experiments.
 - [x] Preserve the fresh three-slot four-way comparison, four-slot pair, and single-active 8K/64K controls with their exact scope.
 - [x] Record the frozen backend's legacy page opt-in and Q8V4-only page support separately from current V3 capabilities.
-- [ ] Freeze a clean, optimized repository baseline at the implementation start. Verify relevant native sources against the old reference and list every difference; do not label the complete runtimes identical from an attention-only comparison.
-- [ ] Preserve SWE A/B/C/D instance/token-bank identifiers, tokenizer/model/projector/draft identities, command lines and source/build hashes in a portable experiment manifest.
+- [x] Freeze a clean, optimized repository baseline at the implementation start. Verify relevant native sources against the old reference and list every difference; do not label the complete runtimes identical from an attention-only comparison.
+- [x] Preserve SWE A/B/C/D instance/token-bank identifiers, tokenizer/model/projector/draft identities, command lines and source/build hashes in a portable experiment manifest.
+
+G0.1 evidence: [portable reference manifest](../../benchmarks/blackwell-grouped-decode/gemma4-production-reference-20261209.json). The clean Release build and six CPU controls pass (101,505 counted assertions plus page-plan assertions). GPU numerical/resource qualification remains in G0.2. Headless qualification disables both UI build and prebuilt provisioning after an incompatible downloaded UI bundle was rejected; CUDA sources and optimizer flags are unchanged.
 
 #### G0.2 - Add the independent RED matrix
 
@@ -346,7 +348,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | --- | --- | --- |
 | Zero-spill experiment | Complete, private SM120a/Q8V4 prototype | `gemma4-zero-spill-20261207.csv` and reuse audit linked above |
 | Combined D512-page experiment | Complete, private whole-layer prototype | `gemma4-page-combined-20261208.csv/.json` linked above |
-| G0 production references/tests | Pending | G0.1-G0.3 |
+| G0 production references/tests | In progress: G0.1 complete | G0.1 manifest; G0.2-G0.3 pending qualification |
 | G1 production span kernel | Pending | G1.1-G1.3 |
 | G2 production D512 pages | Pending | G2.1-G2.3 |
 | G3 SWA qualification/decision | Pending | G3.1-G3.3 |

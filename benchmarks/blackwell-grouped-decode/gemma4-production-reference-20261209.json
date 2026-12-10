@@ -1,0 +1,538 @@
+{
+  "schema_version": 1,
+  "phase": "G0.1",
+  "date": "2026-12-09",
+  "reference_commit": "defeec14a32b22d58c961c4f4e0b41573c104048",
+  "reference_tree": "cd71a77f8bffb780dbbb4b032dc6c3460f4796b4",
+  "historical_runtime_commit": "78ad74bc5029e35cbe107e678f94ca9968e6f2c6",
+  "source_files": [
+    {
+      "path": "ggml/src/ggml-cuda/fattn-mma-f16.cuh",
+      "sha256": "b179166db4ce99f14a30c70ecdb7a02925d3aa4418e3eb4146fc7d4bc8199612",
+      "historical_sha256": "b179166db4ce99f14a30c70ecdb7a02925d3aa4418e3eb4146fc7d4bc8199612",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "ggml/src/ggml-cuda/fattn-mma-span.cuh",
+      "sha256": "d534a301c6da30812f4de2057a53a24741642f96c153338cd48c049c4a214fea",
+      "historical_sha256": "d534a301c6da30812f4de2057a53a24741642f96c153338cd48c049c4a214fea",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "ggml/src/ggml-cuda/fattn-mma-resume.h",
+      "sha256": "8fa42cc7bbb2f234bc7ae8ce1b1ebd9a25cc73dc98f372f477954f2bb549bf69",
+      "historical_sha256": "8fa42cc7bbb2f234bc7ae8ce1b1ebd9a25cc73dc98f372f477954f2bb549bf69",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "ggml/src/ggml-cuda/fattn.cu",
+      "sha256": "ce40d7e72c0c488f7ad22d18ae71090d89e8077f836a3c543c66931d9ac144bc",
+      "historical_sha256": "ce40d7e72c0c488f7ad22d18ae71090d89e8077f836a3c543c66931d9ac144bc",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "ggml/src/ggml-cuda/kv-stream-partial.cu",
+      "sha256": "84cb3e51cdf90b116a747f8a032642bb95d9fd367081e960fd6247df05f04a47",
+      "historical_sha256": "84cb3e51cdf90b116a747f8a032642bb95d9fd367081e960fd6247df05f04a47",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "ggml/src/ggml-cuda/kv-stream-runtime.cuh",
+      "sha256": "2b8cfca22adce33d0e83776d955faabaa035c1778c09b2c62684aaa4e0da441e",
+      "historical_sha256": "2b8cfca22adce33d0e83776d955faabaa035c1778c09b2c62684aaa4e0da441e",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "ggml/src/ggml-cuda/kv-stream-pages.cu",
+      "sha256": "e21202f44a13df738c29ad2b6f066edd1d5485ade362d545ca888d21ab34e192",
+      "historical_sha256": "e21202f44a13df738c29ad2b6f066edd1d5485ade362d545ca888d21ab34e192",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "ggml/src/ggml-cuda/kv-stream-pages.cuh",
+      "sha256": "7f9d44bbc8b4f2c2a2bc57d769c83e14150dceb5c4f81cad67a22278b7213e88",
+      "historical_sha256": "7f9d44bbc8b4f2c2a2bc57d769c83e14150dceb5c4f81cad67a22278b7213e88",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "ggml/src/ggml-cuda/kv-stream-dispatch.cuh",
+      "sha256": "79004086fe81453fcd28b3475cb016cb1c026dd2cfa760b3a373506876c5041d",
+      "historical_sha256": "79004086fe81453fcd28b3475cb016cb1c026dd2cfa760b3a373506876c5041d",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "src/llama-kv-stream-resident.cpp",
+      "sha256": "903870364eeed4880d614f775ef8bae9986e9b7b8a790437ff1c06391ce0a8c8",
+      "historical_sha256": "903870364eeed4880d614f775ef8bae9986e9b7b8a790437ff1c06391ce0a8c8",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "tests/test-kv-stream-vector-spans.cpp",
+      "sha256": "f7cff5e065a51b124ddfc5d06f8512830940abdb26ffe76f5fd363345750fd33",
+      "historical_sha256": "f7cff5e065a51b124ddfc5d06f8512830940abdb26ffe76f5fd363345750fd33",
+      "unchanged_from_historical": true
+    },
+    {
+      "path": "benchmarks/run-swe-context-sweep.py",
+      "sha256": "6cb35e04d1e592f044738f4780a617a70fdac67fc2e675275b92bb1b98861fc0",
+      "historical_sha256": "cc9f7e41c50cf05af24f49181661bfdd7c7898c60613822cfd68527d7fa79f18",
+      "unchanged_from_historical": false
+    }
+  ],
+  "dataset": {
+    "repository": "nvidia/Open-SWE-Traces",
+    "revision": "4fa4c2ae9afc6b397bc50391d43450c79993c138",
+    "shards": {
+      "minisweagent": {
+        "path": "data/minisweagent/qwen38_27b/swe-rebench-v2/train-00004-of-00022.parquet",
+        "bytes": 254284293,
+        "sha256": "8cc8fe7e8e554c780e5c2f6d909e4d18618ac291e6e85ac7a91b97f3b47bb471"
+      },
+      "openhands": {
+        "path": "data/openhands/qwen38_27b/swe-rebench-v2/train-00001-of-00006.parquet",
+        "bytes": 385849856,
+        "sha256": "9ce0b21a1db8c4e47bf2ec952ce67d3b584f2dc8fb3738ff9e1ffac5a26af355"
+      }
+    },
+    "token_banks": [
+      {
+        "label": "A",
+        "file": "tokens-A.json",
+        "bytes": 3165837,
+        "sha256": "0050b6a8b3dd25c0cbfff2cef2ea3bf8a79eeee6583d182b6d59d8cc73d8a7df",
+        "tokens": 368334,
+        "identity": {
+          "label": "A",
+          "shard": "minisweagent",
+          "row": 351,
+          "assistant": 439,
+          "repo": "rust-lang/rust-analyzer",
+          "instance_id": "rust-lang__rust-analyzer-13854",
+          "trajectory_id": "d3b99c19-5573-426b-b68c-38cbe46570c3",
+          "request_sha256": "17ebde020bbda4be43ebdb539a7a76604714a11ee4da681b5bb87075a52dd7a9"
+        }
+      },
+      {
+        "label": "B",
+        "file": "tokens-B.json",
+        "bytes": 2888970,
+        "sha256": "5666a94e7a7dfc11f432d4aaa6e0f8396a763d8ec0f1cc95a7b3c3cd4bc85755",
+        "tokens": 330474,
+        "identity": {
+          "label": "B",
+          "shard": "minisweagent",
+          "row": 1289,
+          "assistant": 458,
+          "repo": "Kozea/WeasyPrint",
+          "instance_id": "kozea__weasyprint-843",
+          "trajectory_id": "b3d141be-abc0-477d-a967-051ae73aff70",
+          "request_sha256": "18461c4d50103b221684be4ef514100713932e293ba62c3f863eaa11987b05ff"
+        }
+      },
+      {
+        "label": "C",
+        "file": "tokens-C.json",
+        "bytes": 2311586,
+        "sha256": "503b338bbd76db3f2777d6bb740550b9a5e5b6124916589ecdd6372518e270dc",
+        "tokens": 265323,
+        "identity": {
+          "label": "C",
+          "shard": "openhands",
+          "row": 628,
+          "assistant": 397,
+          "repo": "kubernetes/kops",
+          "instance_id": "kubernetes__kops-16605",
+          "trajectory_id": "af53397e-f434-44ea-a60a-5609dc5c703f",
+          "request_sha256": "7d2f2f952ee10bc322463a16ef786a469cc42f46b1c23cc63036962314461a77"
+        }
+      },
+      {
+        "label": "D",
+        "file": "tokens-D.json",
+        "bytes": 2188477,
+        "sha256": "215b78b780b4fe2bcf93ef2f9a3e0dbc19642f82333bc0d30bcfb8e12e9232ae",
+        "tokens": 259670,
+        "identity": {
+          "label": "D",
+          "shard": "openhands",
+          "row": 876,
+          "assistant": 340,
+          "repo": "elastic/synthetics",
+          "instance_id": "elastic__synthetics-488",
+          "trajectory_id": "1373d637-7e2d-4460-bf21-caa03c3dce79",
+          "request_sha256": "0deff8bb52a2f751b42c95300c0ce92a56bbf2643c7de9cbbd99847eeef31a93"
+        }
+      }
+    ],
+    "boundaries": {
+      "file": "boundaries.json",
+      "bytes": 239,
+      "sha256": "0ea2147207c5778a974757ea9ae1312f6332c262e4ecc55844c18ecf8a86ff36"
+    },
+    "natural_token_limits": {
+      "A": 368334,
+      "B": 330474,
+      "C": 265323,
+      "D": 259670
+    }
+  },
+  "models": [
+    {
+      "role": "target",
+      "file": "gemma-4-31B-it-Q3_K_S.gguf",
+      "bytes": 13210856384,
+      "sha256": "02cdd36af753d2a61832c3e71b621e6d6be65906bbee4adfcde9f62b42154d97"
+    },
+    {
+      "role": "draft",
+      "file": "mtp-gemma-4-31B-it-Q8_0.gguf",
+      "bytes": 514687104,
+      "sha256": "5ae8b0117bed601e8924c6305bd5b0585de361d51f0e77091bcb4252cf1f27de"
+    },
+    {
+      "role": "projector",
+      "file": "mmproj-gemma4-31B-Q8_0-local.gguf",
+      "bytes": 807772384,
+      "sha256": "ce5b38c7b9f22468acd0156c278cf8d70622d9b1669f34e23ea01f448d45448e"
+    }
+  ],
+  "prototype_evidence": [
+    "gemma4-zero-spill-20261207.csv",
+    "gemma4-reuse-audit-20261208.json",
+    "gemma4-page-combined-20261208.csv",
+    "gemma4-page-combined-20261208.json"
+  ],
+  "reference_build": {
+    "status": "validated",
+    "type": "Release",
+    "cuda_architectures": [
+      "120a-real"
+    ],
+    "cuda_flags_release": "-O3 -DNDEBUG",
+    "fa_all_quants": true,
+    "embedded_ui": "disabled for headless qualification",
+    "compiler_version": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2025 NVIDIA Corporation\nBuilt on Wed_Aug_20_01:58:59_PM_PDT_2025\nCuda compilation tools, release 13.0, V13.0.88\nBuild cuda_13.0.r13.0/compiler.36424714_0",
+    "cpu_controls": [
+      {
+        "test": "test-kv-stream-vector-spans",
+        "returncode": 0
+      },
+      {
+        "test": "test-kv-stream-pages",
+        "returncode": 0
+      },
+      {
+        "test": "test-kv-stream-geometry",
+        "returncode": 0
+      },
+      {
+        "test": "test-kv-stream-attention-plan",
+        "returncode": 0
+      },
+      {
+        "test": "test-kv-stream-tile-resume",
+        "returncode": 0
+      },
+      {
+        "test": "test-kv-stream-resume",
+        "returncode": 0
+      }
+    ],
+    "artifacts": [
+      {
+        "file": "libggml-base.so",
+        "symlink": "libggml-base.so.0.26.0"
+      },
+      {
+        "file": "libggml-base.so.0",
+        "symlink": "libggml-base.so.0.26.0"
+      },
+      {
+        "file": "libggml-base.so.0.26.0",
+        "bytes": 1093536,
+        "sha256": "2e75b3e7b8c5c58aafd696f7cb8a1576e60196754059f7f7796d3b3ad8a71615"
+      },
+      {
+        "file": "libggml-cpu.so",
+        "symlink": "libggml-cpu.so.0.26.0"
+      },
+      {
+        "file": "libggml-cpu.so.0",
+        "symlink": "libggml-cpu.so.0.26.0"
+      },
+      {
+        "file": "libggml-cpu.so.0.26.0",
+        "bytes": 1427264,
+        "sha256": "004fda523f66c174961331ce2d174d197f983e8835fe1b9f8ba8206919e662fb"
+      },
+      {
+        "file": "libggml-cuda.so",
+        "symlink": "libggml-cuda.so.0.26.0"
+      },
+      {
+        "file": "libggml-cuda.so.0",
+        "symlink": "libggml-cuda.so.0.26.0"
+      },
+      {
+        "file": "libggml-cuda.so.0.26.0",
+        "bytes": 144098608,
+        "sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f"
+      },
+      {
+        "file": "libggml.so",
+        "symlink": "libggml.so.0.26.0"
+      },
+      {
+        "file": "libggml.so.0",
+        "symlink": "libggml.so.0.26.0"
+      },
+      {
+        "file": "libggml.so.0.26.0",
+        "bytes": 60360,
+        "sha256": "8cd81c5d8bf5ed6c455a92917b39cac7312c9562edfbf3376d4777f15ad067e0"
+      },
+      {
+        "file": "libllama-common.so",
+        "symlink": "libllama-common.so.0.6.0"
+      },
+      {
+        "file": "libllama-common.so.0",
+        "symlink": "libllama-common.so.0.6.0"
+      },
+      {
+        "file": "libllama-common.so.0.6.0",
+        "bytes": 6427000,
+        "sha256": "0924e596c1dc60abe6e291f24688afbe19e821975c681d4ed9680b8244d29684"
+      },
+      {
+        "file": "libllama-server-impl.so",
+        "bytes": 4350144,
+        "sha256": "39deadbe0609e189c05e3a5778dd587f509295acbc87cba1919862d683ad484d"
+      },
+      {
+        "file": "libllama.so",
+        "symlink": "libllama.so.0.6.0"
+      },
+      {
+        "file": "libllama.so.0",
+        "symlink": "libllama.so.0.6.0"
+      },
+      {
+        "file": "libllama.so.0.6.0",
+        "bytes": 7394384,
+        "sha256": "1a7f77343295f4d57ebd1bcc199b3ebf4f54170ad0a20740ce3fa26d5fbb250e"
+      },
+      {
+        "file": "libmtmd.so",
+        "symlink": "libmtmd.so.0.6.0"
+      },
+      {
+        "file": "libmtmd.so.0",
+        "symlink": "libmtmd.so.0.6.0"
+      },
+      {
+        "file": "libmtmd.so.0.6.0",
+        "bytes": 2190576,
+        "sha256": "f974a1f43b9aeef212b1918bc56bf36f0c4e3ba9e881989b85a4c22847cfb73a"
+      },
+      {
+        "file": "llama-server",
+        "bytes": 17880,
+        "sha256": "f4c523aa8290130fc9dfc721ae6cff65e5a9231e096d171966566d544680c64f"
+      },
+      {
+        "file": "test-kv-stream-attention-plan",
+        "bytes": 135528,
+        "sha256": "be40927e14259af9b1d44f5e8e447019dcb7bc8ce00e2a781863cecbba0c4706"
+      },
+      {
+        "file": "test-kv-stream-copy-init",
+        "bytes": 160952,
+        "sha256": "ec510869c5834cbfcb7ff8225f9146e56e0ca75e78c27d1819f9ed02e3ed1b2d"
+      },
+      {
+        "file": "test-kv-stream-geometry",
+        "bytes": 135992,
+        "sha256": "b033d94a538466f9be598338696abae4f9ebf0ae6f608eca3a674ed99e2b9711"
+      },
+      {
+        "file": "test-kv-stream-pages",
+        "bytes": 30664,
+        "sha256": "96c5fad8629fe32dbf1dbed1ae463d516502e303ecc459503671a69c75bcfd8b"
+      },
+      {
+        "file": "test-kv-stream-resume",
+        "bytes": 214792,
+        "sha256": "6cdf1f1414c96888f310a4f1de259dc027cd06ff5035f6465ac93c06791f8aab"
+      },
+      {
+        "file": "test-kv-stream-tile-resume",
+        "bytes": 119760,
+        "sha256": "1928b73b2586e1fe9be76ab2f4f931d1ee2c422c38f3542c66d48c1be5397b26"
+      },
+      {
+        "file": "test-kv-stream-vector-spans",
+        "bytes": 963896,
+        "sha256": "719aeb3ee4d094826cee9332c75b76b3e0dbbe353587d6fbd26e5f67fc0b68a3"
+      }
+    ],
+    "source_snapshot": "independent clean archive of reference_commit",
+    "configuration_command": [
+      "cmake",
+      "-S",
+      "${SOURCE}",
+      "-B",
+      "${BUILD}",
+      "-G",
+      "Ninja",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc",
+      "-DCMAKE_CUDA_ARCHITECTURES=120a-real",
+      "-DCMAKE_CUDA_FLAGS_RELEASE=-O3 -DNDEBUG",
+      "-DGGML_CUDA=ON",
+      "-DGGML_CUDA_FA=ON",
+      "-DGGML_CUDA_FA_ALL_QUANTS=ON",
+      "-DLLAMA_BUILD_COMMON=ON",
+      "-DLLAMA_BUILD_SERVER=ON",
+      "-DLLAMA_BUILD_TESTS=ON",
+      "-DLLAMA_BUILD_EXAMPLES=OFF",
+      "-DLLAMA_BUILD_MTMD=OFF",
+      "-DLLAMA_BUILD_UI=OFF",
+      "-DLLAMA_FATAL_WARNINGS=ON",
+      "-DLLAMA_USE_PREBUILT_UI=OFF"
+    ],
+    "server_command_template": [
+      "${APP}/llama-server",
+      "--model",
+      "${MODEL_DIR}/gemma-4-31B-it-Q3_K_S.gguf",
+      "--ctx-size",
+      "262144",
+      "--batch-size",
+      "256",
+      "--ubatch-size",
+      "256",
+      "--parallel",
+      "4",
+      "--n-gpu-layers",
+      "999",
+      "--flash-attn",
+      "on",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q4_0",
+      "--shared-device-memory-mib",
+      "2464",
+      "--fit",
+      "off",
+      "--spec-type",
+      "draft-mtp",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "${PORT}",
+      "--offline",
+      "--no-context-shift",
+      "--cache-ram",
+      "0",
+      "-lv",
+      "3",
+      "--kv-unified",
+      "--no-webui",
+      "--recurrent-rollback",
+      "compact",
+      "--no-warmup",
+      "--spec-draft-n-max",
+      "3",
+      "--spec-draft-n-min",
+      "0",
+      "--spec-draft-p-min",
+      "0",
+      "--model-draft",
+      "${MODEL_DIR}/mtp-gemma-4-31B-it-Q8_0.gguf",
+      "--spec-draft-ngl",
+      "999",
+      "--mmproj",
+      "${MODEL_DIR}/mmproj-gemma4-31B-Q8_0-local.gguf",
+      "--threads",
+      "4",
+      "--threads-batch",
+      "4",
+      "--jinja",
+      "--reasoning",
+      "on",
+      "--reasoning-format",
+      "deepseek"
+    ],
+    "cpu_counted_assertions": 101505
+  },
+  "protocol": {
+    "combined_context": 262144,
+    "configured_slots": 4,
+    "arena_mib": 2464,
+    "kv_k": "q8_0",
+    "kv_v": "q4_0",
+    "rollback": "compact",
+    "draft_mode": "mtp",
+    "draft_length": 3,
+    "projector_loaded": true,
+    "outputs_per_request": 512,
+    "temperature": 1,
+    "seed": 1234,
+    "top_k": 20,
+    "top_p": 0.95,
+    "common_decode_window": [
+      32,
+      480
+    ],
+    "warmups": 0,
+    "timing_retries": 0
+  },
+  "notes": [
+    "All artifact/model references use basenames and hashes; local storage paths are not part of the portable identity.",
+    "The old private runtime is a separate historical control; source deltas are recorded individually.",
+    "No runtime implementation change is included in this reference.",
+    "Source comparisons use the historical Git commit; the old runtime binary retains a legacy page opt-in. Historical binary-to-source identity is not assumed. The clean optimized snapshot is the authoritative production-port control.",
+    "The Gemma D bank has 259670 natural tokens, below a nominal 256 Ki-token serial prompt. Final common cohort endpoints must respect the shortest bank, generation boundaries and output/verification reserves without synthetic padding.",
+    "The initial automatically downloaded UI bundle failed the source asset validator. UI build and prebuilt provisioning are both disabled for the headless qualification server; runtime CUDA sources and optimizer flags are unchanged.",
+    "Default CPU reference controls were executed with CUDA_VISIBLE_DEVICES empty; GPU numerical/resource qualification is a separate G0.2 record.",
+    "The immutable reference application and source are deep copies; future dependency-tracked builds may reuse the separate working build without modifying these references."
+  ],
+  "tokenizer": {
+    "source": "embedded tokenizer and chat template in the target GGUF",
+    "target_file": "gemma-4-31B-it-Q3_K_S.gguf",
+    "target_sha256": "02cdd36af753d2a61832c3e71b621e6d6be65906bbee4adfcde9f62b42154d97",
+    "generation_boundary_tokens": {
+      "A": [
+        106,
+        107,
+        105,
+        4368,
+        107
+      ],
+      "B": [
+        106,
+        107,
+        105,
+        4368,
+        107
+      ],
+      "C": [
+        106,
+        107,
+        105,
+        4368,
+        107
+      ],
+      "D": [
+        106,
+        107,
+        105,
+        4368,
+        107
+      ]
+    }
+  },
+  "phase_status": "complete",
+  "work_branch": "feature/gemma4-grouped-decode"
+}

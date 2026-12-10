@@ -6,20 +6,20 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 
 | Subphase | Status | Evidence |
 | --- | --- | --- |
-| G0.1 - Preserve references and inputs | In progress | Clean source snapshot, optimized build recipe and exact input/source identities prepared; fresh build and artifact validation pending |
+| G0.1 - Preserve references and inputs | Complete | Clean optimized build, immutable source/application, portable manifest, six passing CPU controls |
 | G0.2 - Independent RED matrix | In progress | Dimension-aware page/span fixtures, compact masks, native fallback, sentinel/metadata guards, preparation-failure and role-resource tests prepared; GPU RED runs pending |
 | G0.3 - Layer-role profile | In progress | Archived three-slot capture audited; fresh target/MTP and lifecycle matrix pending |
 | G1-G6 | Pending | Runtime implementation has not started |
 
 ## G0 preparation
 
-The reference source is a clean archive of the starting commit. Its build uses CUDA 13.0.88, `120a-real`, Release `-O3 -DNDEBUG`, Flash Attention and all compiled KV quantizations. The CUDA compiler path is explicit. Build artifacts use temporary memory-backed storage because the data filesystem has little free space. Existing user data and experiment evidence are retained.
+The reference source is a clean archive of the starting commit. Its build uses CUDA 13.0.88, `120a-real`, Release `-O3 -DNDEBUG`, Flash Attention and all compiled KV quantizations. The CUDA compiler path is explicit. The build resumed after the user reclaimed disk space. Its existing objects remain in the temporary build workspace; compiler temporaries use the reclaimed data filesystem. Existing user data and experiment evidence are retained.
 
 The input manifest pins the Gemma Q3_K_S target, matching Q8 MTP assistant, Q8 projector, SWE dataset revision/shards/row identities and A/B/C/D token-bank checksums. Native attention and reader source comparisons against the historical Git commit are recorded separately from the older application's binary identity. The historical application retains its legacy page opt-in; it is not assumed to be a byte-identical current-V3 build.
 
 Input validation found that Gemma's frozen D token bank contains 259,670 natural tokens. The final four-cohort aggregate-context reference cannot assume a full 256 Ki-token serial prompt is available. The roadmap now requires a common endpoint bounded by natural input availability and decode/verification space, or an explicitly versioned natural trajectory extension. It forbids padding/repeating the prompt to reach the nominal point.
 
-The new D512 fixtures share the existing page test infrastructure. They include native C1/C2/C4/C8 query geometries, MTP3 query groups, compact interval masks, reordered pages, native holes, padded tails and bounded continuation. Frozen-reference comparisons cover complete native workspace bytes after the descriptor area, including the state-ID table, and public output. Candidate output starts from a sentinel so a missing final write cannot pass by leaving the native result in place. Rejected requests must preserve native state, metadata, receipt and output before fallback.
+The new D512 fixtures share the existing page test infrastructure. They include native C1/C2/C4/C8 query geometries, MTP3 query groups, compact interval masks, reordered pages, native holes, padded tails and bounded continuation. A wide prepared-F16 control protects the existing prefill pipeline, and an invalid doubled checkpoint-size witness rejects physical-thread-sized state before any native write. Frozen-reference comparisons cover complete native workspace bytes after the descriptor area, including the state-ID table, and public output. Candidate output starts from a sentinel so a missing final write cannot pass by leaving the native result in place. Rejected requests must preserve native state, metadata, receipt and output before fallback.
 
 New qualification modes are explicit so an expected future-feature RED does not become an unrelated default-suite regression:
 
@@ -40,3 +40,11 @@ The two GPU fixture sources passed strict syntax compilation during preparation.
 The archived three-slot MTP decode capture contains ordinary SWA `flash_attn_ext_f16<256,256,16,2>` launches with 140 blocks, 128 threads/block and 34,048 dynamic shared bytes. This path already exposes a full native grid. The heavy D512 encoded runtime instead contains 12-/14-block C8 waves (83,752 shared bytes, 255 registers) and many four-block C4 waves (67,752 shared bytes, 253 registers).
 
 This supports prioritizing D512 page integration. G3 must first profile SWA again after that change; it must not assume that adding GQA2 streaming/page admission improves an already ordinary, resident native SWA operation. These are archived instrumented kernel observations, not fresh production qualification or scored throughput.
+
+## G0.1 completed
+
+The independent Release build passed with native CUDA objects and the exact replay compiler marker enabled. Six default CPU controls pass, totaling 101,505 counted assertions plus the page-plan assertion suite, with no failures or skips. The reference application contains 30 executable/library/symlink identities, and its source snapshot is preserved separately from the reusable working build. The [portable manifest](../../benchmarks/blackwell-grouped-decode/gemma4-production-reference-20261209.json) pins source/build/model/tokenizer/SWE identities and launch settings.
+
+The first clean server build downloaded UI assets that do not match the archived source's asset validator. The headless qualification build disables both local UI build and prebuilt provisioning; the rejected assets and failure log are retained. It reuses the completed CUDA objects with unchanged optimizer flags. This setup failure is not numerical RED evidence.
+
+The roadmap/prototype-evidence checkpoint is `9367e5ab9`. New fixture objects now compile successfully using one consistent source/header tree and link against the frozen reference application. Earlier mixed-header and standalone-link setup failures are retained as setup diagnostics, not numerical failures. GPU positives and intended RED cases have not yet run.
