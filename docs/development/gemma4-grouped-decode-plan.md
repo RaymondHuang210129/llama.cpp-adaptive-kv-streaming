@@ -372,6 +372,15 @@ Evidence: [seed parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [ ] At the final prepared kernel set, check code/module, operator/library and CUDA-graph allocation lifetimes; require a correctly fitted arena with the existing once-applied graph reserve.
 - [ ] Retain phase/task logs, actual selected counts and dispatch receipts so a serialized run, accidental fallback or allocation failure cannot be scored as a parallel kernel gain.
 
+#### G5.3a - Protect Qwen's current modes and operator formats
+
+- [x] Run eight fresh before/after Qwen IQ4_XS + vision controls across target-only, MTP3, DFlash7 and DFlash7+K4V at a common 2,292 MiB arena. Include two-slot target-only vector fallback, speculative verification and ordinary single requests.
+- [x] Match all 8,704 output tokens per variant, draft counts, integer timing counts and prompt hashes. Pass the 97% throughput floor at every point without warmups or successful timing retries.
+- [x] Prove both K4V copying and neural fallback execute. Accepted copied-token counts and neural-forward counts must match before/after.
+- [x] Pass current-build D256 GQA6/GQA8 page/native/checkpoint and single/group-reader controls for Q8V4, Q8V8 and Q4V4. Keep real-model cached/sparse, vision, resource-ceiling and complete-format/context qualification open.
+
+Evidence: [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-qwen-regressions-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-qwen-regressions-20261209.csv). Observed throughput changes range from -0.03% to +3.60%; these are matched before/after controls, not an upstream engine comparison.
+
 **Exit:** all measured correctness pairs are exact; single-active parity passes point by point; Qwen has no unexplained numerical, allocation or throughput regression. Retain the measured Gemma gains through production dispatch. Any failure gets a reduced reproducer and fix before claiming G5 complete.
 
 ### G6 - Formats, architectures, sweeps and release qualification
@@ -435,7 +444,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.3a complete | Committed reads,all D512 query-capacity boundaries and short many-source records; broader producer/lifecycle qualification pending |
-| G5 performance/regression gates | G5.2a complete | Fresh 8K/64K single-active parity; remaining attribution/parity/Qwen matrix pending |
+| G5 performance/regression gates | G5.2a/G5.3a complete | Fresh 8K/64K parity and Qwen four-mode controls; broader attribution/parity/lifecycle matrix pending |
 | G6 product qualification | Pending | G6.1-G6.4 |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.

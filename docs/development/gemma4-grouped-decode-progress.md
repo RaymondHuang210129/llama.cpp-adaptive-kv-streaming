@@ -25,6 +25,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G4.3a - Short source sets beyond four | Complete on SM120a/Q8V4 | Five/nine sources, 20-72 query rows, 16 exact profiles and all device tools |
 | G5.2a - Fresh single-active parity controls | Complete at 8K/64K | All configured-one/two/three/four output/counter pairs exact; largest throughput gap 1.42% |
 | G4.1b - Single-source/C1 capacity boundary | Complete on SM120a/Q8V4 | Native contiguous path and sparse exact-fit/short fallback; 36 profiles and all device tools |
+| G5.3a - Qwen mode/operator regression controls | Complete at measured points | Eight matched pairs, 8,704 exact tokens per variant, four modes and all-KV-pair operator controls |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -238,3 +239,22 @@ All six comparisons pass the 97% floor. The backend is unchanged. This closes th
 The [single-source capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-single-capacity-20261209.json) adds C1/C4/C8 boundary controls. An 18-page resident prefix and eight-page ring cover a 26-page history exactly; a 27-page history retains native continuation. Contiguous single-source attention keeps its original native route, while nonidentity exact-fit views use one original-grid page call without gathering.
 
 All 36 dense/compact, leading-gap, scattered and permuted profiles match independent native final-output bytes. The 3,044 normal assertions and all three CUDA sanitizers pass, including policy, canary, retirement and mirror checks. The backend is unchanged. Combined with G4.1a, the admitted D512 C1/C2/C4/C8 capacity boundaries are qualified; broader producer, wrap, mixed-layer and lifecycle requirements remain open.
+
+## G5.3a completed
+
+The [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-qwen-regressions-20261209.json) compares the immutable current-V3 baseline with the retained build using production Qwen IQ4_XS weights, a loaded vision projector, Q8V4, compact rollback and a common 2,292 MiB arena. Eight fresh pairs cover target-only, MTP3, DFlash7 and DFlash7+K4V. Every one of the 8,704 output tokens per variant, draft counter, integer timing count and prompt hash matches.
+
+| Mode/workload | Baseline tokens/s | Retained build | Change |
+| --- | ---: | ---: | ---: |
+| Target, two x 4K | 77.76 | 77.74 | -0.03% |
+| Target, two x 32K | 39.05 | 40.46 | +3.60% |
+| MTP3, single 8K | 111.78 | 111.77 | -0.01% |
+| MTP3, two x 32K | 127.54 | 128.63 | +0.86% |
+| DFlash7, single 64K | 79.56 | 79.64 | +0.10% |
+| DFlash7, four x 16K | 216.55 | 217.37 | +0.38% |
+| DFlash7+K4V, single 8K | 143.10 | 143.35 | +0.18% |
+| DFlash7+K4V, four x 16K | 217.89 | 218.00 | +0.05% |
+
+All points pass the 97% floor without warmups or successful timing retries. K4V accepts 171 copied tokens in the single-request case and 614 across the four-request case; neural prediction also executes, and both route-counter sets match the baseline. Current-build D256 GQA6/GQA8 page/native/checkpoint and sparse single/group-reader controls pass for Q8V4, Q8V8 and Q4V4.
+
+The baseline is this fork's current-V3 implementation, not upstream stock llama.cpp. The real-model pairs use Q8V4 and fresh text requests; vision execution, cached/post-parallel sparse model continuations, own fitted maxima and the complete context/format matrix remain open.
