@@ -1,0 +1,248 @@
+{
+  "phase": "G2.2",
+  "base_commit": "0e8cb8473",
+  "scope": "Normal whole-layer reader adoption, small native query geometry and fail-before-write metadata admission; throughput and sanitizers remain G2.3.",
+  "build": {
+    "compiler": "NVIDIA CUDA 13.0.88",
+    "target": "120a-real",
+    "release_flags": "-O3 -DNDEBUG",
+    "test_source_sha256": "64af045a19b7511f1f74530b0e64d12e76596c5d1bea07f9f2d2ae82dad0cd82",
+    "artifacts": {
+      "test-kv-stream-vector-spans": "1c1f2d54a99ebc8578001896945ea8a731b8733404046e31f03f43ac0d444b2e",
+      "libggml-cuda.so.0.26.0": "e6663d5f91c944593f4077069661b351b6b70cbeec1a92d8d0791a25a0951bdc",
+      "libllama.so.0.6.0": "1a7f77343295f4d57ebd1bcc199b3ebf4f54170ad0a20740ce3fa26d5fbb250e"
+    }
+  },
+  "reader": {
+    "implementation": "Existing aggregate attention_pages and lease/event retirement; no new host scheduling path",
+    "eligible_receipt": "One whole-layer grid, original plan.splits, complete native block IDs and no intermediate gather event",
+    "fallback": "Contiguous and unsupported single-source calls, replay beginning within a layer sequence and unavailable extension retain native execution",
+    "small_queries": "D512/GQA8 C1/C2 admit native MMA pages; D256/GQA6 one/two queries retain native vector family",
+    "lifetime": "Delayed producers, appended rows, rewound suffixes and revocation after priming preserve reference output and host bytes"
+  },
+  "metadata": {
+    "profiles": 92,
+    "frozen_snapshots": 276,
+    "active_rows": [
+      529,
+      8193,
+      65537
+    ],
+    "mask_forms": [
+      "dense holes",
+      "compact intervals"
+    ],
+    "short_grant": "Same-generation exact metadata size minus one byte rejects before receipt/output/native workspace/metadata mutation",
+    "other_rejections": [
+      "wrong native splits",
+      "physical-sized logical state",
+      "aliased grants",
+      "stale generation",
+      "unaligned query",
+      "short native scratch"
+    ]
+  },
+  "test_processes": [
+    {
+      "case": "metadata-r529-c0",
+      "tests": 1,
+      "assertions": 1560,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "68bb57fd0506eb55e1a377f8f589ec07dd1e0e9052473592b49bf75eb334b523"
+    },
+    {
+      "case": "metadata-r529-c1",
+      "tests": 1,
+      "assertions": 1604,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "2a9c68540e06cdc765d1b26ff01a8abb94fce6c36e9645cda716471dd59c23ac"
+    },
+    {
+      "case": "metadata-r65537-c0",
+      "tests": 1,
+      "assertions": 850,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "9dd73a1de5e2a41304efe27114fee2bbcdf1bb0846fbc93ef07726e226ae0d05"
+    },
+    {
+      "case": "metadata-r65537-c1",
+      "tests": 1,
+      "assertions": 874,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "b94475446df5cde2d1ec99cac69498ab9be916961db1941949eb81ef3ef9affe"
+    },
+    {
+      "case": "metadata-r8193-c0",
+      "tests": 1,
+      "assertions": 850,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "8959fe8d14d9d024985d5eb1ae28e8e6645b471fdbaf02a15c4a4bbc38f6ed73"
+    },
+    {
+      "case": "metadata-r8193-c1",
+      "tests": 1,
+      "assertions": 874,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "31cae2426992298e6438ccbd4f9dafcda0f9818eff023de036cd15066b764196"
+    },
+    {
+      "case": "normal-small-query",
+      "tests": 1,
+      "assertions": 28,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "fada0f2487142f23b9151dec4214baf56b8c96ef5955bd1ea29556666b93266d"
+    },
+    {
+      "case": "parent-small-query-red",
+      "tests": 1,
+      "assertions": 16,
+      "failures": 1,
+      "skipped": 0,
+      "expected_red": true,
+      "log_sha256": "8623d5e18042d6528480e9c806ef99edc4e167554f2d27638643933ce3777ed4"
+    },
+    {
+      "case": "cuda-gemma-page-reader-fallback",
+      "tests": 1,
+      "assertions": 346,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "f609bf22e477bea5a7827ea9fc25871c1a649049c028c628a0e8b333e88fb4d9"
+    },
+    {
+      "case": "cuda-gemma-page-reader-lifecycle",
+      "tests": 3,
+      "assertions": 1007,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "6b804e79ab88df344661b4aa06297c9686cdd672dbc00da39a70a87b3fcc1a92"
+    },
+    {
+      "case": "cuda-gemma-page-reader-proof",
+      "tests": 1,
+      "assertions": 39,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "a305e07f8301c3e516ced066d33f45b3adcc26b33fe2a61b7b2d488dc3d91183"
+    },
+    {
+      "case": "cuda-gemma-page-reader-single",
+      "tests": 2,
+      "assertions": 2270,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "1aaa8465a4624e6b4aa4bc75948890b3098f3a14f368e2de7317cd8f7d7cf8bb"
+    },
+    {
+      "case": "cuda-gemma-page-reader-two",
+      "tests": 1,
+      "assertions": 600,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "8747654894761c8a451215f19d32b808901f62b6a2631cf0961c8f2fff003257"
+    },
+    {
+      "case": "cuda-gemma-page-reader",
+      "tests": 1,
+      "assertions": 698,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "c74926dedaafac2cd973220efbfd87fcc45b0dc95a46fa4b808be30ad4711f5d"
+    },
+    {
+      "case": "cuda-page-reader-single",
+      "tests": 2,
+      "assertions": 6582,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "e630aeb862d311b50b0e6b4d59309fe45357183c53f57b678bef2eb1224e9f14"
+    },
+    {
+      "case": "cuda-page-reader",
+      "tests": 1,
+      "assertions": 2088,
+      "failures": 0,
+      "skipped": 0,
+      "expected_red": false,
+      "log_sha256": "74765501c5bb8484275e55aa1823c2da90d3a5850d7dffe48534e3bcc51861df"
+    }
+  ],
+  "unscored_model_dispatch": [
+    {
+      "case": "target2",
+      "parent": "target-slots2-fallback-copy-inputs-trial",
+      "exact_tokens_per_slot": 256,
+      "exact_draft_counts": true,
+      "page_variants": [
+        {
+          "name": "void ggml_cuda_fattn_mma_pages<(int)512, (int)2, (int)8, (ggml_type)8, (ggml_type)2, (bool)1, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_kv_stream_device_page *, const unsigned int *, unsigned int, ggml_cuda_fattn_mma_resume_control)",
+          "launches": 539,
+          "blocks_min": 68,
+          "blocks_max": 68,
+          "threads": 256,
+          "registers": 250
+        }
+      ],
+      "gather_kernel_launches": 2156,
+      "passed": true
+    },
+    {
+      "case": "cached-single",
+      "parent": "mtp-postparallel-single-workspace-fixed",
+      "exact_tokens_per_slot": 256,
+      "cached_setup_exact_tokens": 768,
+      "exact_draft_counts": true,
+      "page_variants": [
+        {
+          "name": "void ggml_cuda_fattn_mma_pages<(int)512, (int)4, (int)8, (ggml_type)8, (ggml_type)2, (bool)1, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_kv_stream_device_page *, const unsigned int *, unsigned int, ggml_cuda_fattn_mma_resume_control)",
+          "launches": 134,
+          "blocks_min": 68,
+          "blocks_max": 68,
+          "threads": 256,
+          "registers": 238
+        }
+      ],
+      "C1_page_dispatch_observed": false,
+      "scope_note": "The cached target verification uses C4 pages. Absence of C1 pages here is not a numerical failure and is not claimed as C1 acceleration evidence.",
+      "passed": true
+    },
+    {
+      "case": "mtp3-stream64k",
+      "parent": "mtp-slots3-stream64k-workspace-fixed",
+      "exact_tokens_per_slot": 256,
+      "exact_draft_counts": true,
+      "passed": true,
+      "trace_qualified": false,
+      "trace_failure": "Nsight raw-event processing failed to resolve exterior string IDs; partial trace counts and timings are discarded."
+    }
+  ],
+  "model_scope": "256 outputs per slot; every output ID and draft counter exact against independent native parent. Cached setup also matches all 768 IDs and counters. Nsight is dispatch evidence, not throughput.",
+  "gather_scope": "The target-only model still has gathers in other operators. Reader-level assertions prove eligible page calls avoid a gather; total-model gather elimination is not claimed.",
+  "limits": [
+    "C1 is executed by the independent page/reader fixtures; the cached model trace uses C4 and is not a C1 acceleration witness.",
+    "Component/reader CUDA sanitizers, scored model retention and broader formats/architectures remain open.",
+    "Three-slot 64K model numerical output/counters pass, but its Nsight raw-event processing failed. No dispatch count or timing is accepted from that incomplete trace; recapture remains open."
+  ],
+  "all_checks_pass": true
+}

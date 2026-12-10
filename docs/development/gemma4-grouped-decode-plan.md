@@ -112,7 +112,7 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | --- | --- | --- | --- |
 | G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Complete: frozen references, independent RED oracles and fresh layer profiles |
 | G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Complete: normal dispatch, exact state/output, sanitizer/resource checks and matched speed retention |
-| G2 | D512/GQA8 direct pages, including small query counts | G1 | G2.1 normal factory/preparation/bit gates complete; reader and model acceptance pending |
+| G2 | D512/GQA8 direct pages, including small query counts | G1 | G2.1-G2.2 complete; page sanitizers and scored model acceptance pending |
 | G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Generic infrastructure exists; Gemma qualification pending |
 | G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Narrow private controls complete; production matrix pending |
@@ -213,11 +213,13 @@ G2.1 evidence: [normal page-factory qualification](../../benchmarks/blackwell-gr
 
 #### G2.2 - Whole-layer reader integration and small queries
 
-- [ ] Reuse `attention_pages`, aggregate ownership and existing metadata grants. Require the actual missing pages to be ready; gather eligibility from actual geometry rather than configured slot count.
-- [ ] Use native D512 C1/C2 for small admitted MMA operations. A two-slot target-only Gemma operation must have an explicit test and actual dispatch receipt; it is absent from the current real-model evidence.
-- [ ] Keep Qwen's one-/two-row D256 vector path native. Do not remove the common three-row gate globally or force Qwen into MMA to admit Gemma; any Qwen vector-page optimization is separate work.
-- [ ] Preserve original block partitions and ordered uniform/general fixups. Initialize native state-ID metadata exactly, including whole-layer calls that do not read checkpoints.
-- [ ] Reject unsupported/unready views before mutation. Prove eligible calls execute a full native grid without an intermediate global KV gather, and that invalid/oversized maps retain native execution safely.
+- [x] Reuse `attention_pages`, aggregate ownership and existing metadata grants. Require the actual missing pages to be ready; gather eligibility from actual geometry rather than configured slot count.
+- [x] Use native D512 C1/C2 for small admitted MMA operations. A two-slot target-only Gemma operation has an explicit reader test and actual C2 model dispatch receipt.
+- [x] Keep Qwen's one-/two-row D256 vector path native. Do not remove the common three-row gate globally or force Qwen into MMA to admit Gemma; any Qwen vector-page optimization is separate work.
+- [x] Preserve original block partitions and ordered uniform/general fixups. Initialize native state-ID metadata exactly, including whole-layer calls that do not read checkpoints.
+- [x] Reject unsupported/unready views before mutation. Prove eligible calls execute a full native grid without an intermediate global KV gather, and that invalid/oversized maps retain native execution safely.
+
+G2.2 evidence: [reader/admission and real-model dispatch](../../benchmarks/blackwell-grouped-decode/gemma4-g2-reader-20261209.json). D512 two-slot, three/four-slot and sparse single-source reader profiles preserve native output, ownership and retirement, with positive full-grid/no-gather receipts. One-byte-short metadata rejects without mutation across the 92-profile frozen matrix. Qwen small queries retain vector geometry and existing multi-format reader controls pass. Valid unscored model traces confirm native C2 target-only and C4 cached verification; all generated tokens/draft counts, including three-slot MTP, match the independent parent. The three-slot Nsight trace has raw-event string processing errors, so its partial counts/timings are discarded pending recapture. C1 execution is fixture-qualified, not claimed from the cached model trace. Page sanitizers and throughput remain G2.3.
 
 #### G2.3 - Numerical and model acceptance
 
@@ -363,12 +365,12 @@ For each subphase, add a row with its implementation commit, independent parent/
 | --- | --- | --- |
 | Zero-spill experiment | Complete, private SM120a/Q8V4 prototype | `gemma4-zero-spill-20261207.csv` and reuse audit linked above |
 | Combined D512-page experiment | Complete, private whole-layer prototype | `gemma4-page-combined-20261208.csv/.json` linked above |
-| G0 production references/tests | In progress: G0.1-G0.2 complete | Reference/operator manifests; G0.3 profiling pending |
-| G1 production span kernel | Pending | G1.1-G1.3 |
-| G2 production D512 pages | Pending | G2.1-G2.3 |
+| G0 production references/tests | Complete | Reference/operator/workspace/profile manifests |
+| G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
+| G2 production D512 pages | G2.1-G2.2 complete | Factory/reader manifests; G2.3 sanitizer/performance acceptance pending |
 | G3 SWA qualification/decision | Pending | G3.1-G3.3 |
 | G4 reader/lifecycle qualification | Pending | G4.1-G4.3 |
 | G5 performance/regression gates | Pending | G5.1-G5.3 |
 | G6 product qualification | Pending | G6.1-G6.4 |
 
-The measured experiments establish the checked prototype receipts only. They do not close production integration, two-slot Gemma model qualification, configured-one parity, the SWA investigation or the full context/feature/architecture matrix. The next implementation step is G0.1-G0.2, followed by G1 through ordinary repository dispatch.
+The production G1/G2 receipts supersede the private prototype for their stated scope. They do not close G2.3 scored acceptance, configured-one parity, the SWA investigation or the full context/feature/architecture matrix. The next step is G2.3, followed by G3-G6.

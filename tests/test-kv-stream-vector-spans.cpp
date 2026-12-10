@@ -1614,6 +1614,8 @@ static bool page_reader_qualification=false;
 static bool page_reader_native_fallback=false;
 static bool page_reader_proof_failure=false;
 static bool page_reader_single=false;
+static bool page_reader_gemma=false;
+static bool page_reader_two=false;
 static bool native_whole_wave=false;
 static bool native_column_prefix=false;
 static bool native_admission=false;
@@ -1641,7 +1643,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
         const bool extended=(key==GGML_TYPE_Q8_0 && (value==GGML_TYPE_Q4_0 || value==GGML_TYPE_Q8_0)) ||
             (key==GGML_TYPE_Q5_1 && value==GGML_TYPE_Q5_1) ||
             (page_formats && ggml_cuda_kv_page_format_supported(key,value));
-        const bool selected_format=page_formats ? ggml_cuda_kv_page_format_supported(key,value) :
+        const bool selected_format=page_formats && !page_reader_gemma ? ggml_cuda_kv_page_format_supported(key,value) :
             key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0;
         if (small && !extended && !(selected_maximum>2 && key==GGML_TYPE_F16 && value==GGML_TYPE_F16)) continue;
         if (selected_maximum>2 && resident_direct && ((workspace_gather ? width!=(pipeline_dimension ? pipeline_dimension : 256) : width!=256) || !selected_format)) continue;
@@ -1670,6 +1672,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             if (prefill_queries) widths={{prefill_queries/2,prefill_queries/2}};
             if (workspace_gather && gather_smoke) widths={{1,3}};
             if (page_reader_single) widths={{1,1},{4,4},{8,8}};
+            if (page_reader_two) widths={{1,1},{4,4}};
             if (native_whole_wave) widths={{8,8}};
             for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 4u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
             for (bool compact : {false,true}) {
@@ -2345,7 +2348,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
         }
     }
     const size_t expected=size_t(native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
-    t.assert_equal(expected*(page_formats ? 3 : 1),profiles);
+    t.assert_equal(expected*(page_formats && !page_reader_gemma ? 3 : 1),profiles);
 }
 
 static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t first = 0) {
@@ -2451,15 +2454,21 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
         if (!t.assert_true(ggml_kv_stream_resume_plan_query(native,backend.get(),request,plan) && plan.kernel_config[0] == 2)) return;
         const size_t count=padded/256,metadata_bytes=((padded*4+127)/128*128+count*64+127)/128*128;
         const size_t stride=(plan.bytes+127)/128*128;
-        arena_ptr workspace(ggml_backend_memory_arena_new(llama_kv_stream_device_buffer_type(device),2*stride+metadata_bytes+512),
+        const bool short_metadata_test=dimension == 512 && !native_only && !prepared;
+        const size_t extra_metadata=short_metadata_test ? metadata_bytes+128 : 0;
+        arena_ptr workspace(ggml_backend_memory_arena_new(llama_kv_stream_device_buffer_type(device),2*stride+metadata_bytes+512+extra_metadata),
             ggml_backend_memory_arena_free);
         if (!t.assert_true(workspace && ggml_backend_memory_arena_begin(workspace.get(),0))) return;
         for (uint64_t id=1;id<=3;++id) if (!t.assert_true(ggml_backend_memory_arena_reserve_at(workspace.get(),id,
             128+(id-1)*stride,id == 3 ? metadata_bytes : plan.bytes,128,GGML_BACKEND_MEMORY_REGION_PERSISTENT,nullptr))) return;
+        if (short_metadata_test && !t.assert_true(ggml_backend_memory_arena_reserve_at(workspace.get(),4,
+                256+2*stride+metadata_bytes,metadata_bytes-1,128,GGML_BACKEND_MEMORY_REGION_PERSISTENT,nullptr))) return;
         if (!t.assert_true(ggml_backend_memory_arena_commit(workspace.get()))) return;
         lease_ptr reference(ggml_backend_memory_arena_acquire(workspace.get(),1),ggml_backend_memory_lease_free),
             candidate(ggml_backend_memory_arena_acquire(workspace.get(),2),ggml_backend_memory_lease_free),
             metadata(ggml_backend_memory_arena_acquire(workspace.get(),3),ggml_backend_memory_lease_free);
+        lease_ptr short_metadata(short_metadata_test ? ggml_backend_memory_arena_acquire(workspace.get(),4) : nullptr,
+            ggml_backend_memory_lease_free);
         const auto generation=ggml_backend_memory_lease_generation(metadata.get());
         const auto source_lease=storage->storage->lease.get();
         const auto & original=source.spans[0];
@@ -2543,6 +2552,16 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                         if (!t.assert_true(!paged->execute(backend.get(),&unaligned,candidate.get(),metadata.get(),plan,raw,receipt))) return;
                         if (!t.assert_true(ggml_backend_buffer_get_size(ggml_backend_memory_lease_buffer(metadata.get())) < plan.bytes)) return;
                         if (!t.assert_true(!paged->execute(backend.get(),op,metadata.get(),reference.get(),plan,raw,receipt))) return;
+                        if (short_metadata_test && first == 0 && end == padded) {
+                            if (!t.assert_true(short_metadata && ggml_backend_memory_lease_generation(short_metadata.get()) == generation)) return;
+                            auto * short_buffer=ggml_backend_memory_lease_buffer(short_metadata.get());
+                            if (!t.assert_equal(metadata_bytes-1,ggml_backend_buffer_get_size(short_buffer))) return;
+                            ggml_backend_buffer_clear(short_buffer,0xa5);
+                            const auto untouched=page_test_bytes(short_buffer);
+                            if (!t.assert_true("one-byte-short page metadata rejects before publication",
+                                    !paged->execute(backend.get(),op,candidate.get(),short_metadata.get(),plan,raw,receipt) &&
+                                    receipt.first == 73 && receipt.end == 79 && page_test_bytes(short_buffer) == untouched)) return;
+                        }
                     }
                     const auto before=input.read();
                     if (dimension == 512 && !t.assert_true("rejected page requests preserve output, native state and metadata",
@@ -2579,6 +2598,52 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-page-small-query-admission")) {
+        testing t;
+        t.test("small_queries_keep_Qwen_vector_geometry_and_admit_Gemma_native_MMA_pages",[](testing & t) {
+            ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
+            if (!t.assert_true(device != nullptr)) return;
+            ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
+            auto * registry=ggml_backend_dev_backend_reg(device);
+            auto get=reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(registry,"ggml_backend_kv_stream_partial_ops"));
+            const auto * pages=ggml_kv_stream_page_ops_query(backend.get());
+            if (!t.assert_true(get && get() && pages)) return;
+            for (uint32_t width : {256u,512u}) for (uint32_t queries : {1u,2u}) {
+                const uint32_t heads=width == 256 ? 24 : 32;
+                fixture f(backend.get(),true,GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,8192,false,2,4,0,width,width);
+                block_inputs input(f,8192,queries,false,heads);
+                const std::vector<float> sentinel(size_t(ggml_nelements(input.output)),-77.f);
+                ggml_backend_tensor_set(input.output,sentinel.data(),0,ggml_nbytes(input.output));
+                const auto & encoded=f.host->layout();
+                ggml_context_ptr context(ggml_init({65536,nullptr,true}));
+                auto * k=ggml_new_tensor_3d(context.get(),GGML_TYPE_Q8_0,width,8192,4);
+                auto * v=ggml_new_tensor_3d(context.get(),GGML_TYPE_Q4_0,width,8192,4);
+                k->nb[1]=encoded.k_token_bytes;k->nb[2]=encoded.k_row_bytes;
+                v->nb[1]=encoded.v_token_bytes;v->nb[2]=encoded.v_row_bytes;
+                auto * op=ggml_flash_attn_ext(context.get(),input.q,k,v,input.mask,1.0f/std::sqrt(float(width)),0,0);
+                ggml_prec_set_acc(op,GGML_PREC_F32);op->buffer=input.output->buffer;op->data=input.output->data;
+                const ggml_kv_stream_attention_request request{f.policy.shape,heads,queries,8192,3};
+                ggml_kv_stream_resume_plan native;
+                if (!t.assert_true(ggml_kv_stream_resume_plan_query(get(),backend.get(),request,native))) return;
+                if (!t.assert_true(pages->prepare(backend.get(),request))) return;
+                auto source=span_storage::create(f,0,8192,queries,{0,8192});
+                size_t native_bytes=0;
+                if (!t.assert_true(source && get()->spans_workspace(backend.get(),op,source->plan,native_bytes) && native_bytes)) return;
+                if (width == 256) {
+                    t.assert_equal(uint32_t(0),native.kernel_config[0]);
+                    t.assert_true("Qwen one/two-row requests retain vector attention",!pages->supports(backend.get(),op));
+                } else {
+                    t.assert_equal(uint32_t(2),native.kernel_config[0]);
+                    t.assert_equal(queries,native.kernel_config[3]);
+                    t.assert_true("Gemma C1/C2 pages use their own native MMA geometry",pages->supports(backend.get(),op));
+                }
+                const auto output=input.read();
+                t.assert_true("preparation and admission do not write output",std::all_of(output.begin(),output.end(),[](float x){return x == -77.f;}));
+            }
+        });
+        return t.summary();
+    }
+
     if (argc>1 && !std::strcmp(argv[1],"--cuda-page-load-bits")) {
 #ifdef KV_STREAM_PASCAL_CUDA_TEST
         testing t;
@@ -2782,34 +2847,42 @@ int main(int argc, char ** argv) {
         return t.summary();
     }
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-continuation") || !std::strcmp(argv[1],"--cuda-page-reader-single") || !std::strcmp(argv[1],"--cuda-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
-            !std::strcmp(argv[1],"--cuda-page-reader-proof"))) {
+            !std::strcmp(argv[1],"--cuda-page-reader-proof") || !std::strcmp(argv[1],"--cuda-gemma-page-reader") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-two") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-single") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-fallback") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-proof"))) {
         testing t;
+        page_reader_gemma=std::strstr(argv[1],"gemma")!=nullptr;
+        const std::string mode=argv[1],prefix=page_reader_gemma ? "--cuda-gemma-page-reader" : "--cuda-page-reader";
+        const auto selected_mode=[&](const char * suffix) {return mode==prefix+suffix;};
+        const uint32_t dimension=page_reader_gemma ? 512 : 256;
         gather_smoke=true;
-        native_continuation=!std::strcmp(argv[1],"--cuda-page-reader-continuation");
+        native_continuation=selected_mode("-continuation");
         native_column_prefix=native_continuation;
-        page_reader_qualification=std::strcmp(argv[1],"--cuda-page-reader-fallback")!=0;
+        page_reader_qualification=!selected_mode("-fallback");
         page_reader_native_fallback=!page_reader_qualification;
-        page_reader_proof_failure=!std::strcmp(argv[1],"--cuda-page-reader-proof");
-        page_reader_single=!std::strcmp(argv[1],"--cuda-page-reader-single");
-        page_reader_lifecycle=!std::strcmp(argv[1],"--cuda-page-reader-lifecycle");
+        page_reader_proof_failure=selected_mode("-proof");
+        page_reader_single=selected_mode("-single");
+        page_reader_lifecycle=selected_mode("-lifecycle");
+        page_reader_two=selected_mode("-two");
         if (page_reader_lifecycle) {
             if (argc>2 && !std::strcmp(argv[2],"--expect-native")) {
                 page_reader_qualification=false;page_reader_native_fallback=true;
             }
             for (int kind : {0,1,2}) t.test(kind==0 ? "page_reader_waits_for_host_producers" :
                     kind==1 ? "page_reader_publishes_appended_rows" : "page_reader_rewinds_without_stale_pages",[&](testing & t) {
-                check_slot_joint_attention(t,true,false,true,false,false,true,43,kind==1,false,0,256,true,false,
+                check_slot_joint_attention(t,true,false,true,false,false,true,43,kind==1,false,0,dimension,true,false,
                     kind==2,false,false,false,false,false,false,2,kind==0,true,8193,4097,2,true);
             });
             return t.summary();
         }
         t.test("whole_layer_page_reader_preserves_native_bits_and_copy_retirement",[&](testing & t) {
-            check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,256,true,false,
-                false,false,false,false,false,false,false,2,false,true,8193,4097,4,true);
+            check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,dimension,true,false,
+                false,false,false,false,false,false,false,2,false,true,8193,4097,page_reader_two ? 2 : 4,true);
         });
         if (page_reader_single) {
             t.test("resident_contiguous_single_retains_native_attention",[&](testing & t) {
-                check_slot_joint_attention(t,true,false,true,false,false,true,128,false,false,0,256,true,false,
+                check_slot_joint_attention(t,true,false,true,false,false,true,128,false,false,0,dimension,true,false,
                     false,false,false,false,false,false,false,2,false,true,8193,4097,4,true);
             });
         }

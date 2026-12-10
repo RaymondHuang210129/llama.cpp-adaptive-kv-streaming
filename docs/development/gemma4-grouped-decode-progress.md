@@ -14,7 +14,8 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G1.2 - Resource preparation/admission | Complete | Normal exact/one-byte-short quota, no-write rejection and identical retry; 15 assertions |
 | G1.3 - Matched span performance | Complete | Four matched 512-token points pass exactness and both 97% retention floors |
 | G2.1 - D512 page factory/preparation/load policies | Complete | 120 primitive bit pairs, 92 page/fallback profiles and geometry-scoped failure/retry pass |
-| G2.2-G6 | Pending | Reader/model page dispatch, SWA, lifecycle, regression sweeps and broader qualification remain open |
+| G2.2 - Reader integration and small queries | Complete | Exact reader/lifetime matrix, one-byte-short metadata rejection, actual two-slot C2 model dispatch; three-slot numerical control |
+| G2.3-G6 | Pending | Page sanitizers/performance, SWA, broader lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
 
@@ -115,3 +116,11 @@ The [page-factory receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g2-p
 Independent native-span row loads match 120 page-load tiles bit-for-bit across both feature halves, reordered/crossed pages, missing/window/tail rows, independently padded K/V token/head strides and conversion flags. Those existing low-level primitives were characterized before the factory changed. Normal attention then matches all 276 frozen snapshots across 92 profiles. Every eligible whole-layer encoded call must execute pages; bounded and prepared requests prove untouched rejection and native continuation. D256 GQA6/GQA8 page and G1 resource guards pass.
 
 The shared role policy now depends on its generic CUDA primitives rather than the span reader, allowing page reuse without duplicating attention math. All eight new page specializations compile with zero spills and a 16-byte automatic frame. C8 retains 128 entry registers and 16 KiB static shared memory; its native dynamic region is 83,584 bytes, totaling 99,968. Compact-mask admission uses the original physical bounds for validation and a separate logical mask for native classification. Reader-level adoption, sanitizers, real small-query dispatch and performance remain G2.2/G2.3 work.
+
+## G2.2 completed
+
+The [reader qualification record](../../benchmarks/blackwell-grouped-decode/gemma4-g2-reader-20261209.json) extends the existing aggregate-reader fixtures to D512. Eligible calls require one full native grid and no intermediate gather. Two-slot target-only C2, three/four-slot, compact masks and sparse single-source cases match the native output. Delayed producers, append/rewind, ownership revocation and unavailable-extension fallback pass without changing host histories. The existing D256 multi-format reader and single-source controls pass as well.
+
+Small-query admission preserves D256/GQA6 vector attention for one/two queries and independently admits native D512/GQA8 C1/C2 MMA. The independent G1 backend fails the intended missing-D512 admission check. All 92 page/checkpoint profiles still match the 276 frozen snapshots after adding same-generation one-byte-short metadata tests. Rejected calls preserve receipt, output, native workspace and metadata.
+
+Unscored model captures retain every 256-token output and draft count. Two-slot target-only records 539 C2 page launches with 68 blocks. Three-slot 64K MTP output/counters match, but Nsight failed during raw-event string processing; its partial trace counts and timings are discarded and recapture remains open. Cached single continuation records C4 pages, with all 768 setup tokens and counters also exact; it is not evidence of model-level C1 acceleration. Other operators in the target-only model still gather KV, so total-model gather elimination is not claimed. These are dispatch and numerical receipts; page sanitizers and scored retention remain G2.3. Production was restored to its original image/configuration after each isolated block.
