@@ -858,7 +858,9 @@
       "assertions": 33,
       "failures": 1,
       "skipped": 0,
-      "racecheck_hazards": 10
+      "racecheck_hazards_displayed": 10,
+      "racecheck_errors": 56,
+      "racecheck_warnings": 1
     }
   ],
   "fault_module": {

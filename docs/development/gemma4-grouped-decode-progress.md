@@ -17,7 +17,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G2.2 - Reader integration and small queries | Complete | Exact reader/lifetime matrix, one-byte-short metadata rejection, actual two-slot C2 model dispatch; three-slot numerical control |
 | G2.3a - Build capability regression | Complete | Disabled-pair/FA RED-GREEN, device-free CTest and identical enabled machine code for all 14 new variants |
 | G2.3b - Shared-row/device qualification | Complete | Independent unoptimized replay, 50 positive sanitizer processes and an actual page-bank race witness |
-| G2.3c - Model/performance acceptance | In progress | Valid complete attribution and matched 512-token controls remain open |
+| G2.3c - Model/performance acceptance | Complete on SM120a/Q8V4 | All 16 graphs-on controls pass exactness/retention; separate valid operator profiles identify remaining read-only waves |
 | G3-G6 | Pending | SWA, broader lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -141,3 +141,22 @@ The [device qualification record](../../benchmarks/blackwell-grouped-decode/gemm
 All 50 positive sanitizer processes pass, including C1/C2, wide queries, long waves, both mask/conversion policies, two through four sources, sparse single requests and lifecycle transitions. Lifecycle race/sync instrumentation targets attention and gather kernels while the unchanged artificial producer-delay GEMMs execute normally; memory checking covers all kernels. A deliberately reused shared bank produces actual `role_pages` race reports under the same filters, proving the check observes the changed kernel. The interrupted unfiltered delay-heavy run and the first fault module's separate-runtime preparation failure remain excluded setup/instrumentation attempts.
 
 The final guarded build preserves all 14 optimized kernel instruction streams, and its positive resource/admission/frozen controls pass. The full-process model profile hit a CUDA-graph instantiation OOM at the fixed arena; this is retained as an unresolved instrumented-model failure. G2.3c will compare unprofiled native/span/page/combined controls with the arena unchanged before accepting throughput or complete attribution. Production was restored after the isolated qualification blocks.
+
+## G2.3c completed
+
+The [matched performance record](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.csv) retain 16 fresh graphs-on measurements at the original 2,464 MiB arena, 256K combined budget and four configured slots. Every request generates 512 temperature-1 tokens with the original sampler and 32-480 common decode window. All output IDs/draft counts match; every native/prototype retention floor passes without warmups, reverse-order runs or successful timing retries.
+
+| Workload | Native aggregate tokens/s | Normal combined | Change |
+| --- | ---: | ---: | ---: |
+| Single 8K, MTP3 | 68.94 | 69.09 | +0.22% |
+| Single 64K, MTP3 | 37.26 | 37.46 | +0.54% |
+| Two x 32K, target only | 14.32 | 51.83 | +261.92% |
+| Two x 32K, MTP3 | 16.96 | 35.46 | +109.09% |
+| Three x 21,845, MTP3 | 26.56 | 58.51 | +120.31% |
+| Four x 16K, MTP3 | 40.59 | 86.10 | +112.10% |
+
+The three-slot four-way comparison is native 26.56, span-only 31.70, page-only 55.22 and combined 58.51. Retained prototypes measure 58.12/85.47 for three/four requests; the normal implementation retains both. Singles use dataset A and parallel runs use AB/ABC/ABCD, so this is matched optimization attribution rather than complete cohort scaling. The two-slot MTP3 rate remains below the single-64K A sample. Whole-request acceptance is 35.9%/58.4%/77.9% for two/three/four requests; it is not an aligned per-window cost attribution.
+
+The same page-only/combined workloads finish unprofiled at the unchanged arena, separating their successful runtime controls from the failed full-process Nsight graph capture. Two new [operator-focused profiles](../../benchmarks/blackwell-grouped-decode/gemma4-g2-operator-profile-20261209.json) disable graphs explicitly, preserve all 512 IDs/draft counts against graphs-on native controls, and contain 129,738/114,971 kernel executions without processing errors. Their timings are diagnostic rather than production throughput.
+
+The two-slot trace contains 23,130 D512 runtime waves, using 4-8 blocks and 1,851 ms, against 300 role-page launches using 68 blocks and 344 ms. Native SWA plus conversions is secondary in this sample. Code inspection finds committed-read admission bypassing enqueue attention and sequence initialization restricted to layer 0. G4 already depends on G2 and is prioritized next for a frozen-layer read path with existing ownership/readiness checks. G3 coverage remains open; these samples do not justify forcing a SWA kernel. Production's original image/configuration was restored after both benchmark and profiling blocks.

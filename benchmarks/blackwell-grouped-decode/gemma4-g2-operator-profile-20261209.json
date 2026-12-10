@@ -1,0 +1,861 @@
+{
+  "phase": "G2.3c operator attribution",
+  "scope": "Valid full-process operator-focused traces with CUDA graphs explicitly disabled to avoid graph-instantiation instrumentation OOM. These timings are not graphs-on production throughput.",
+  "implementation_commit": "5370eecd6",
+  "qualification_commit": "c6a178fba",
+  "device": "RTX5070Ti/SM120a",
+  "compiler": "CUDA13.0.88",
+  "arena_mib": 2464,
+  "graphs_on_scored_controls": "gemma4-g2-performance-20261209.json",
+  "numerical_comparison": "Every512 output ID and both draft counters match the corresponding unprofiled graphs-on native control.",
+  "records": [
+    {
+      "case": "two32k",
+      "histories": [
+        32768,
+        32768
+      ],
+      "arena_mib": 2464,
+      "cuda_graphs_enabled": false,
+      "scope": "Operator-focused profiling only; graph-disabled scheduling/times are not production throughput.",
+      "exact_tokens_per_slot": 512,
+      "exact_draft_counts": true,
+      "nvtx_seconds": 3.797328042,
+      "kernels": [
+        [
+          "void ggml_cuda_fattn_mma_runtime<(bool)1, (bool)1, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_cuda_kv_span *, int, int, unsigned int, ggml_cuda_fattn_mma_resume_control, ggml_type, ggml_type)",
+          23130,
+          1851.13567,
+          4,
+          8,
+          256,
+          251
+        ],
+        [
+          "void mul_mat_q<(ggml_type)11, (int)8, (bool)0, (ggml_prec)30>(const char *, const int *, const int *, const int *, float *, float *, const float *, uint3, int, int, int, int, int, uint3, uint3, int, int, int, uint3, uint3, int, int, int, uint3)",
+          12330,
+          729.7474,
+          64,
+          2048,
+          256,
+          142
+        ],
+        [
+          "void ggml_cuda_fattn_mma_role_pages<(bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_kv_stream_device_page *, const unsigned int *, unsigned int, ggml_cuda_fattn_mma_resume_control)",
+          300,
+          344.201659,
+          68,
+          68,
+          512,
+          128
+        ],
+        [
+          "<unnamed>::gather_rectangles(<unnamed>::gather_batch)",
+          23298,
+          108.873256,
+          1,
+          96,
+          256,
+          32
+        ],
+        [
+          "void mul_mat_vec_q<(ggml_type)8, (int)2, (bool)0, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+          2070,
+          60.394771,
+          512,
+          131072,
+          128,
+          48
+        ],
+        [
+          "void flash_attn_ext_f16<(int)256, (int)256, (int)8, (int)2, (bool)0, (bool)0, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+          1500,
+          34.860702,
+          70,
+          70,
+          256,
+          204
+        ],
+        [
+          "void dequantize_block_q4_0<__half>(const void *, T1 *, int)",
+          1500,
+          33.447413,
+          36864,
+          36864,
+          32,
+          22
+        ],
+        [
+          "void rms_norm_f32<(int)1024, (bool)1, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+          4530,
+          31.982339,
+          2,
+          8,
+          1024,
+          48
+        ],
+        [
+          "void dequantize_block_q8_0_f16<(bool)0>(const void *, __half *, long)",
+          1500,
+          22.988171,
+          4608,
+          4608,
+          32,
+          39
+        ],
+        [
+          "void mul_mat_q_stream_k_fixup<(ggml_type)11, (int)8, (bool)0, (ggml_prec)30>(const int *, const int *, float *, float *, uint3, int, int, int, uint3, int, uint3, int, uint3)",
+          10500,
+          20.667833,
+          280,
+          280,
+          128,
+          32
+        ],
+        [
+          "void k_set_rows_quant<long, block_q8_0, (int)32, &quantize_f32_q8_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+          1800,
+          19.36699,
+          2,
+          4,
+          256,
+          40
+        ],
+        [
+          "void rms_norm_f32<(int)1024, (bool)1, (bool)1, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+          4230,
+          19.191242,
+          2,
+          8,
+          1024,
+          40
+        ],
+        [
+          "void quantize_mmq_q8_1<(mmq_q8_1_ds_layout)0, (bool)0>(const float *, const int *, void *, long, long, long, long, long, int, int, int)",
+          12330,
+          15.729394,
+          88,
+          336,
+          128,
+          18
+        ],
+        [
+          "void flash_attn_combine_results<(int)256>(const float *, const float2 *, float *, int)",
+          270,
+          10.925792,
+          64,
+          64,
+          256,
+          40
+        ],
+        [
+          "void flash_attn_ext_vec<(int)256, (int)2, (ggml_type)8, (ggml_type)2, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+          270,
+          10.684704,
+          128,
+          128,
+          128,
+          254
+        ],
+        [
+          "void k_set_rows_quant<long, block_q4_0, (int)32, &quantize_f32_q4_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+          1800,
+          10.095756,
+          2,
+          4,
+          256,
+          47
+        ],
+        [
+          "void k_bin_bcast<&op_mul, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+          2190,
+          9.65582,
+          8,
+          168,
+          128,
+          20
+        ],
+        [
+          "void fwht_cuda<(int)64, float>(const T2 *, float *, long, float)",
+          3960,
+          7.243083,
+          64,
+          512,
+          128,
+          16
+        ],
+        [
+          "void flash_attn_stream_k_fixup_general<(int)256, (int)8, (int)2>(float *, const float2 *, int, int, int, int, uint3, uint3, uint3, uint3)",
+          1500,
+          6.879075,
+          1120,
+          1120,
+          256,
+          38
+        ],
+        [
+          "void rms_norm_mul_rope_f32<(int)256, (bool)0, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+          3270,
+          6.760904,
+          64,
+          256,
+          256,
+          40
+        ],
+        [
+          "void fwht_cuda<(int)256, float>(const T2 *, float *, long, float)",
+          3270,
+          6.586744,
+          16,
+          64,
+          128,
+          22
+        ],
+        [
+          "quantize_q8_1(const float *, void *, long, long, long, long, long, unsigned int, uint3)",
+          2070,
+          4.656424,
+          8,
+          128,
+          256,
+          24
+        ],
+        [
+          "void unary_gated_op_kernel<&op_gelu, float>(const T2 *, const T2 *, T2 *, long, long, long, long)",
+          2160,
+          4.478979,
+          64,
+          672,
+          256,
+          18
+        ],
+        [
+          "<unnamed>::publish_ready(unsigned long *, unsigned long, unsigned long, unsigned long)",
+          1530,
+          3.149475,
+          1,
+          1,
+          1,
+          16
+        ],
+        [
+          "void top_k_radix_select<(int)256, (int)8>(const int *, top_k_radix_state *, int, int)",
+          720,
+          2.751639,
+          1,
+          1,
+          256,
+          26
+        ],
+        [
+          "void rms_norm_f32<(int)256, (bool)0, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+          1800,
+          2.500623,
+          32,
+          128,
+          256,
+          40
+        ],
+        [
+          "void top_k_radix_histogram<(int)256, (int)8>(const float *, const top_k_radix_state *, int *, int, int, int)",
+          720,
+          2.473813,
+          64,
+          64,
+          256,
+          26
+        ],
+        [
+          "<unnamed>::sample_layer_range(unsigned long *, unsigned long, unsigned long, unsigned long, unsigned long)",
+          930,
+          1.999538,
+          1,
+          1,
+          1,
+          16
+        ],
+        [
+          "void fwht_cuda<(int)512, float>(const T2 *, float *, long, float)",
+          690,
+          1.70542,
+          8,
+          64,
+          128,
+          38
+        ],
+        [
+          "void rms_norm_mul_rope_f32<(int)256, (bool)1, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+          690,
+          1.611561,
+          32,
+          256,
+          256,
+          40
+        ],
+        [
+          "void flash_attn_stream_k_fixup_uniform<(int)512, (int)8, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+          300,
+          1.305646,
+          256,
+          256,
+          512,
+          40
+        ],
+        [
+          "<unnamed>::sample_deadline(unsigned long *, unsigned long, unsigned long, unsigned long, unsigned long)",
+          930,
+          0.968075,
+          1,
+          1,
+          1,
+          16
+        ],
+        [
+          "void k_get_rows_float<float, float>(const T1 *, const int *, T2 *, long, long, uint3, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+          390,
+          0.837253,
+          8,
+          168,
+          256,
+          40
+        ],
+        [
+          "void top_k_radix_gather<(int)256>(const float *, int *, top_k_radix_state *, int, int, int)",
+          180,
+          0.642471,
+          64,
+          64,
+          256,
+          22
+        ],
+        [
+          "pad_f32(const float *, unsigned long, unsigned long, unsigned long, unsigned long, float *, int, int, int, int, int, int, int, int, int, int, int, int, bool)",
+          90,
+          0.609098,
+          3072,
+          3072,
+          256,
+          37
+        ],
+        [
+          "softcap_f32(const float *, float *, float, float, int)",
+          30,
+          0.381987,
+          8192,
+          8192,
+          256,
+          16
+        ],
+        [
+          "void k_bin_bcast<&op_add, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+          90,
+          0.339202,
+          8,
+          8,
+          128,
+          20
+        ],
+        [
+          "void flash_attn_stream_k_fixup_uniform<(int)512, (int)2, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+          90,
+          0.327396,
+          64,
+          64,
+          512,
+          40
+        ],
+        [
+          "<unnamed>::finish_layer_sample(unsigned long *, unsigned long)",
+          240,
+          0.276867,
+          1,
+          1,
+          1,
+          16
+        ],
+        [
+          "top_k_radix_init(top_k_radix_state *, int, int)",
+          180,
+          0.163265,
+          1,
+          1,
+          256,
+          16
+        ],
+        [
+          "top_k_radix_reset_counters(top_k_radix_state *, int)",
+          180,
+          0.133536,
+          1,
+          1,
+          256,
+          16
+        ],
+        [
+          "void concat_cont<unsigned int, (int)0>(const T1 *, const T1 *, T1 *, long, long, long, long, long, long)",
+          90,
+          0.103328,
+          84,
+          84,
+          256,
+          34
+        ],
+        [
+          "void scale_f32<float>(const T1 *, T1 *, float, float, long)",
+          90,
+          0.086016,
+          42,
+          42,
+          256,
+          28
+        ]
+      ],
+      "kernel_count": 129738,
+      "passed": true,
+      "attribution": {
+        "d512_runtime_ms": 1851.13567,
+        "d512_runtime_launches": 23130,
+        "role_page_ms": 344.201659,
+        "role_page_launches": 300,
+        "gather_ms": 108.873256,
+        "gather_launches": 23298,
+        "swa_native_ms": 34.860702,
+        "conversion_ms": 56.435584,
+        "weight_mmq_ms": 729.7474
+      }
+    },
+    {
+      "case": "triple21k",
+      "histories": [
+        21845,
+        21845,
+        21845
+      ],
+      "arena_mib": 2464,
+      "cuda_graphs_enabled": false,
+      "scope": "Operator-focused profiling only; graph-disabled scheduling/times are not production throughput.",
+      "exact_tokens_per_slot": 512,
+      "exact_draft_counts": true,
+      "nvtx_seconds": 3.967673954,
+      "kernels": [
+        [
+          "void ggml_cuda_fattn_mma_typed_q8v4<(bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_cuda_kv_span *, int, int, unsigned int, ggml_cuda_fattn_mma_resume_control, ggml_type, ggml_type)",
+          20067,
+          1661.208057,
+          4,
+          8,
+          256,
+          252
+        ],
+        [
+          "void mul_mat_q<(ggml_type)11, (int)16, (bool)0, (ggml_prec)30>(const char *, const int *, const int *, const int *, float *, float *, const float *, uint3, int, int, int, int, int, uint3, uint3, int, int, int, uint3, uint3, int, int, int, uint3)",
+          10686,
+          715.265982,
+          64,
+          2048,
+          256,
+          168
+        ],
+        [
+          "void ggml_cuda_fattn_mma_role_pages<(bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_kv_stream_device_page *, const unsigned int *, unsigned int, ggml_cuda_fattn_mma_resume_control)",
+          260,
+          582.610812,
+          70,
+          70,
+          512,
+          128
+        ],
+        [
+          "<unnamed>::gather_rectangles(<unnamed>::gather_batch)",
+          20154,
+          73.62532,
+          2,
+          144,
+          256,
+          32
+        ],
+        [
+          "void flash_attn_ext_f16<(int)256, (int)256, (int)16, (int)2, (bool)0, (bool)0, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+          1300,
+          72.470898,
+          140,
+          140,
+          128,
+          254
+        ],
+        [
+          "void dequantize_block_q4_0<__half>(const void *, T1 *, int)",
+          1534,
+          66.626445,
+          53248,
+          53248,
+          32,
+          22
+        ],
+        [
+          "void mul_mat_vec_q<(ggml_type)8, (int)3, (bool)0, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+          1794,
+          53.719603,
+          512,
+          131072,
+          128,
+          56
+        ],
+        [
+          "void dequantize_block_q8_0_f16<(bool)0>(const void *, __half *, long)",
+          1534,
+          32.421637,
+          6656,
+          6656,
+          32,
+          39
+        ],
+        [
+          "void rms_norm_f32<(int)1024, (bool)1, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+          3926,
+          27.80548,
+          3,
+          12,
+          1024,
+          48
+        ],
+        [
+          "void mul_mat_q_stream_k_fixup<(ggml_type)11, (int)16, (bool)0, (ggml_prec)30>(const int *, const int *, float *, float *, uint3, int, int, int, uint3, int, uint3, int, uint3)",
+          9100,
+          20.190792,
+          280,
+          280,
+          128,
+          38
+        ],
+        [
+          "void k_set_rows_quant<long, block_q8_0, (int)32, &quantize_f32_q8_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+          1560,
+          16.929667,
+          3,
+          6,
+          256,
+          40
+        ],
+        [
+          "void rms_norm_f32<(int)1024, (bool)1, (bool)1, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+          3666,
+          16.896629,
+          3,
+          12,
+          1024,
+          40
+        ],
+        [
+          "void flash_attn_stream_k_fixup_general<(int)256, (int)16, (int)2>(float *, const float2 *, int, int, int, int, uint3, uint3, uint3, uint3)",
+          1300,
+          14.181609,
+          4480,
+          4480,
+          256,
+          38
+        ],
+        [
+          "void quantize_mmq_q8_1<(mmq_q8_1_ds_layout)0, (bool)0>(const float *, const int *, void *, long, long, long, long, long, int, int, int)",
+          10686,
+          13.940768,
+          132,
+          504,
+          128,
+          18
+        ],
+        [
+          "void flash_attn_ext_f16<(int)256, (int)256, (int)4, (int)2, (bool)0, (bool)0, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+          234,
+          10.920753,
+          70,
+          70,
+          128,
+          240
+        ],
+        [
+          "void k_set_rows_quant<long, block_q4_0, (int)32, &quantize_f32_q4_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+          1560,
+          8.87482,
+          3,
+          6,
+          256,
+          47
+        ],
+        [
+          "void k_bin_bcast<&op_mul, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+          1898,
+          8.448746,
+          12,
+          252,
+          128,
+          20
+        ],
+        [
+          "void rms_norm_mul_rope_f32<(int)256, (bool)0, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+          2834,
+          6.606611,
+          96,
+          384,
+          256,
+          40
+        ],
+        [
+          "void fwht_cuda<(int)256, float>(const T2 *, float *, long, float)",
+          2834,
+          6.018688,
+          24,
+          96,
+          128,
+          22
+        ],
+        [
+          "void flash_attn_stream_k_fixup_general<(int)512, (int)8, (int)8>(float *, const float2 *, int, int, int, int, uint3, uint3, uint3, uint3)",
+          260,
+          5.446507,
+          4480,
+          4480,
+          512,
+          38
+        ],
+        [
+          "void unary_gated_op_kernel<&op_gelu, float>(const T2 *, const T2 *, T2 *, long, long, long, long)",
+          1872,
+          4.88001,
+          96,
+          1008,
+          256,
+          18
+        ],
+        [
+          "void fwht_cuda<(int)64, float>(const T2 *, float *, long, float)",
+          3432,
+          4.563331,
+          96,
+          768,
+          128,
+          16
+        ],
+        [
+          "<unnamed>::publish_ready(unsigned long *, unsigned long, unsigned long, unsigned long)",
+          1924,
+          4.138631,
+          1,
+          1,
+          1,
+          16
+        ],
+        [
+          "quantize_q8_1(const float *, void *, long, long, long, long, long, unsigned int, uint3)",
+          1794,
+          4.05184,
+          12,
+          192,
+          256,
+          24
+        ],
+        [
+          "void top_k_radix_select<(int)256, (int)8>(const int *, top_k_radix_state *, int, int)",
+          936,
+          3.684289,
+          1,
+          1,
+          256,
+          26
+        ],
+        [
+          "void top_k_radix_histogram<(int)256, (int)8>(const float *, const top_k_radix_state *, int *, int, int, int)",
+          936,
+          3.18109,
+          64,
+          64,
+          256,
+          26
+        ],
+        [
+          "<unnamed>::sample_layer_range(unsigned long *, unsigned long, unsigned long, unsigned long, unsigned long)",
+          1066,
+          2.821397,
+          1,
+          1,
+          1,
+          16
+        ],
+        [
+          "void rms_norm_f32<(int)256, (bool)0, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+          1560,
+          2.343396,
+          48,
+          192,
+          256,
+          40
+        ],
+        [
+          "void fwht_cuda<(int)512, float>(const T2 *, float *, long, float)",
+          598,
+          1.860854,
+          12,
+          96,
+          128,
+          38
+        ],
+        [
+          "void rms_norm_mul_rope_f32<(int)256, (bool)1, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+          598,
+          1.549108,
+          48,
+          384,
+          256,
+          40
+        ],
+        [
+          "<unnamed>::sample_deadline(unsigned long *, unsigned long, unsigned long, unsigned long, unsigned long)",
+          1066,
+          1.11176,
+          1,
+          1,
+          1,
+          16
+        ],
+        [
+          "void flash_attn_stream_k_fixup_general<(int)256, (int)4, (int)2>(float *, const float2 *, int, int, int, int, uint3, uint3, uint3, uint3)",
+          234,
+          0.885513,
+          560,
+          560,
+          256,
+          38
+        ],
+        [
+          "void top_k_radix_gather<(int)256>(const float *, int *, top_k_radix_state *, int, int, int)",
+          234,
+          0.827494,
+          64,
+          64,
+          256,
+          22
+        ],
+        [
+          "void k_get_rows_float<float, float>(const T1 *, const int *, T2 *, long, long, uint3, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+          416,
+          0.810244,
+          10,
+          252,
+          256,
+          40
+        ],
+        [
+          "pad_f32(const float *, unsigned long, unsigned long, unsigned long, unsigned long, float *, int, int, int, int, int, int, int, int, int, int, int, int, bool)",
+          78,
+          0.687496,
+          4096,
+          4096,
+          256,
+          37
+        ],
+        [
+          "softcap_f32(const float *, float *, float, float, int)",
+          26,
+          0.4865,
+          12288,
+          12288,
+          256,
+          16
+        ],
+        [
+          "void flash_attn_stream_k_fixup_uniform<(int)512, (int)4, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+          78,
+          0.312418,
+          128,
+          128,
+          512,
+          40
+        ],
+        [
+          "<unnamed>::finish_layer_sample(unsigned long *, unsigned long)",
+          234,
+          0.302145,
+          1,
+          1,
+          1,
+          16
+        ],
+        [
+          "void k_bin_bcast<&op_add, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+          78,
+          0.287043,
+          12,
+          12,
+          128,
+          20
+        ],
+        [
+          "top_k_radix_init(top_k_radix_state *, int, int)",
+          234,
+          0.199748,
+          1,
+          1,
+          256,
+          16
+        ],
+        [
+          "top_k_radix_reset_counters(top_k_radix_state *, int)",
+          234,
+          0.172897,
+          1,
+          1,
+          256,
+          16
+        ],
+        [
+          "void concat_cont<unsigned int, (int)0>(const T1 *, const T1 *, T1 *, long, long, long, long, long, long)",
+          78,
+          0.088708,
+          126,
+          126,
+          256,
+          34
+        ],
+        [
+          "void scale_f32<float>(const T1 *, T1 *, float, float, long)",
+          78,
+          0.075232,
+          63,
+          63,
+          256,
+          28
+        ]
+      ],
+      "kernel_count": 114971,
+      "passed": true,
+      "attribution": {
+        "d512_runtime_ms": 1661.208057,
+        "d512_runtime_launches": 20067,
+        "role_page_ms": 582.610812,
+        "role_page_launches": 260,
+        "gather_ms": 73.62532,
+        "gather_launches": 20154,
+        "swa_native_ms": 83.39165100000001,
+        "conversion_ms": 99.048082,
+        "weight_mmq_ms": 715.265982
+      }
+    }
+  ],
+  "source_leads": [
+    {
+      "file": "src/llama-context.cpp",
+      "behavior": "Committed read-only Gemma assistant admission selects synchronous reader->attention instead of enqueue_attention."
+    },
+    {
+      "file": "src/llama-kv-stream-resident.cpp",
+      "behavior": "Paged aggregate attention requires pipeline; a new sequence currently starts only at layer0. A read-only last-layer pass cannot use that path."
+    }
+  ],
+  "decision": "Prioritize the committed-read transport under G4, whose prerequisite G2 is now qualified. The current traces put most remaining D512 time in thousands of4-8block waves; SWA is secondary in these samples. Retain G3 coverage and measure before implementing a SWA kernel.",
+  "limits": [
+    "Graph-disabled timing changes scheduling and can change adaptive placement. It does not establish the exact graphs-on wall-time share or a throughput prediction.",
+    "Kernel register fields show entry usage; compiler/resource/SASS evidence establishes spilling and dynamic role budgets separately.",
+    "Source leads require a reduced failing eligibility/lifetime test and a measured fix before claiming a solution.",
+    "These two traces do not qualify all contexts, modes, formats or architectures."
+  ]
+}

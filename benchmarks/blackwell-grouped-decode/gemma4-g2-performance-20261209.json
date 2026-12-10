@@ -1,0 +1,400 @@
+{
+  "phase": "G2.3c",
+  "scope": "Matched graphs-on512-token performance/retention controls, supplemented by separate graph-disabled operator profiles. BroaderG3-G6 qualification remains open.",
+  "implementation_commits": [
+    "4c3abb468",
+    "0e8cb8473",
+    "5370eecd6"
+  ],
+  "device_qualification_commit": "c6a178fba",
+  "protocol": {
+    "target": "Pinned Gemma4-31B Q3_K_S",
+    "draft": "Pinned matching Q8_0 assistant for MTP3",
+    "kv": "Q8V4",
+    "projector": "Q8_0 loaded; text-only requests",
+    "configured_slots": 4,
+    "combined_context_budget": 262144,
+    "arena_mib": 2464,
+    "outputs_per_slot": 512,
+    "temperature": 1,
+    "seed": 1234,
+    "top_k": 20,
+    "top_p": 0.95,
+    "default_min_p": 0.05,
+    "ignore_eos": true,
+    "cache_prompt": false,
+    "cuda_graphs": true,
+    "window": [
+      32,
+      480
+    ],
+    "separate_warmup_requests": 0,
+    "successful_timing_retries": 0,
+    "order": "Native then candidates per workload; no reverse-order pass",
+    "isolation": "No other GPU processes or native CPU/CUDA compiler jobs during scoring",
+    "draft_acceptance_scope": "Final counters across each512-token request; throughput uses the common32-to480 window."
+  },
+  "minimum_retention": 0.97,
+  "all_retention_points_pass": true,
+  "all_output_ids_and_draft_counts_exact": true,
+  "records": [
+    {
+      "case": "triple21k",
+      "mode": "mtp",
+      "histories": [
+        21845,
+        21845,
+        21845
+      ],
+      "aggregate_context": 65535,
+      "normal_vs_native_percent": 120.31396042858921,
+      "retention_pass": true,
+      "cohort": "ABC",
+      "variants": {
+        "native": {
+          "aggregate_tokens_per_second": 26.555824540356834,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1667,
+          "accepted_draft_tokens": 974,
+          "draft_acceptance": 0.5842831433713257,
+          "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "aabf7e42fc34528a3f346606a7e4b41b1a64ab6a256fb0a74a5e462bc2e7e5b1",
+            "ddbb421d5803180d227446ff7e7d5197167d9277eb294325220d6e770c2c073f",
+            "c6ad48c7c311b8c0f1a4451ca73ec88713b01a72755f72649fa560e50bc17601"
+          ],
+          "result_sha256": "d1a0d05c4075bc8b989a678dd05a86b84d7be69869ac2b77198591377290baae"
+        },
+        "span": {
+          "aggregate_tokens_per_second": 31.698008978443394,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1667,
+          "accepted_draft_tokens": 974,
+          "draft_acceptance": 0.5842831433713257,
+          "cuda_sha256": "b8488f360925e5d237790b9023ade48414bcc758a10d903d2e8f2a226288b3b9",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "aabf7e42fc34528a3f346606a7e4b41b1a64ab6a256fb0a74a5e462bc2e7e5b1",
+            "ddbb421d5803180d227446ff7e7d5197167d9277eb294325220d6e770c2c073f",
+            "c6ad48c7c311b8c0f1a4451ca73ec88713b01a72755f72649fa560e50bc17601"
+          ],
+          "result_sha256": "18c69d18ea69c602bd2c7999f6dee5907b920838db4c72c2dbafb412b4d30503"
+        },
+        "page": {
+          "aggregate_tokens_per_second": 55.2203236054656,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1667,
+          "accepted_draft_tokens": 974,
+          "draft_acceptance": 0.5842831433713257,
+          "cuda_sha256": "0bfa2016187c4838dda8fbf4ae1b75baf676ef5aa562c55a393935fcc06eabab",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "aabf7e42fc34528a3f346606a7e4b41b1a64ab6a256fb0a74a5e462bc2e7e5b1",
+            "ddbb421d5803180d227446ff7e7d5197167d9277eb294325220d6e770c2c073f",
+            "c6ad48c7c311b8c0f1a4451ca73ec88713b01a72755f72649fa560e50bc17601"
+          ],
+          "result_sha256": "9446797c76cb5c72236b61ed93266b6a135a5606371374b86bf84ca9320c1979"
+        },
+        "prototype": {
+          "aggregate_tokens_per_second": 58.12054675236281,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1667,
+          "accepted_draft_tokens": 974,
+          "draft_acceptance": 0.5842831433713257,
+          "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "prototype_modules": {
+            "page-extension-v2.so": "a0bcda693b81c42e394daf7b690c8aaf74b0720b642fe2c6616d1917b30fb994",
+            "candidate.so": "d5c9aa9742d6b9d9cf22defd3e9f0f2c5dd5eaa56d8f34dfce5be3b00aa990a1"
+          },
+          "prompt_sha256": [
+            "aabf7e42fc34528a3f346606a7e4b41b1a64ab6a256fb0a74a5e462bc2e7e5b1",
+            "ddbb421d5803180d227446ff7e7d5197167d9277eb294325220d6e770c2c073f",
+            "c6ad48c7c311b8c0f1a4451ca73ec88713b01a72755f72649fa560e50bc17601"
+          ],
+          "result_sha256": "1974cb59b7b694ef95b321dd83379f110569f95d638414de880a544ea35be2a2"
+        },
+        "combined": {
+          "aggregate_tokens_per_second": 58.506188769327345,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1667,
+          "accepted_draft_tokens": 974,
+          "draft_acceptance": 0.5842831433713257,
+          "cuda_sha256": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "aabf7e42fc34528a3f346606a7e4b41b1a64ab6a256fb0a74a5e462bc2e7e5b1",
+            "ddbb421d5803180d227446ff7e7d5197167d9277eb294325220d6e770c2c073f",
+            "c6ad48c7c311b8c0f1a4451ca73ec88713b01a72755f72649fa560e50bc17601"
+          ],
+          "result_sha256": "4ad9097820bb6d6626c1a9c3864e998648f26d3a26161cb291eb66bdac714e45"
+        }
+      },
+      "normal_vs_prototype_percent": 0.6635209723811819
+    },
+    {
+      "case": "two32k-target",
+      "mode": "target",
+      "histories": [
+        32768,
+        32768
+      ],
+      "aggregate_context": 65536,
+      "normal_vs_native_percent": 261.9238614963453,
+      "retention_pass": true,
+      "cohort": "AB",
+      "variants": {
+        "native": {
+          "aggregate_tokens_per_second": 14.320697430143985,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 0,
+          "accepted_draft_tokens": 0,
+          "draft_acceptance": null,
+          "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "43d39c1f7e050d59fc5eef83e8e427db985c6c1ea3cf7d7c7ef21262b66a719e",
+            "2f7e448b97a2dc569b9265d1e03b7f7f6bc6c5ea4ef36847cb2ff2f81690ce7c"
+          ],
+          "result_sha256": "2350d7818eb067c8a9e80994eff50d37cb44d9b7b32370c2d4ee63f9052b0a54"
+        },
+        "combined": {
+          "aggregate_tokens_per_second": 51.830021132385,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 0,
+          "accepted_draft_tokens": 0,
+          "draft_acceptance": null,
+          "cuda_sha256": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "43d39c1f7e050d59fc5eef83e8e427db985c6c1ea3cf7d7c7ef21262b66a719e",
+            "2f7e448b97a2dc569b9265d1e03b7f7f6bc6c5ea4ef36847cb2ff2f81690ce7c"
+          ],
+          "result_sha256": "38691a0fe69e9440b2eb685a73f187cdf3c409ad56291fcab832858c0c6e91aa"
+        }
+      },
+      "normal_vs_prototype_percent": null
+    },
+    {
+      "case": "two32k-mtp",
+      "mode": "mtp",
+      "histories": [
+        32768,
+        32768
+      ],
+      "aggregate_context": 65536,
+      "normal_vs_native_percent": 109.08905798142779,
+      "retention_pass": true,
+      "cohort": "AB",
+      "variants": {
+        "native": {
+          "aggregate_tokens_per_second": 16.959148805313536,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1475,
+          "accepted_draft_tokens": 529,
+          "draft_acceptance": 0.3586440677966102,
+          "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "43d39c1f7e050d59fc5eef83e8e427db985c6c1ea3cf7d7c7ef21262b66a719e",
+            "2f7e448b97a2dc569b9265d1e03b7f7f6bc6c5ea4ef36847cb2ff2f81690ce7c"
+          ],
+          "result_sha256": "c8361c75f7c976202231cf83b82ed12cee60b91e5ef218b83fd27c9033ac70c6"
+        },
+        "combined": {
+          "aggregate_tokens_per_second": 35.45972447869864,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1475,
+          "accepted_draft_tokens": 529,
+          "draft_acceptance": 0.3586440677966102,
+          "cuda_sha256": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "43d39c1f7e050d59fc5eef83e8e427db985c6c1ea3cf7d7c7ef21262b66a719e",
+            "2f7e448b97a2dc569b9265d1e03b7f7f6bc6c5ea4ef36847cb2ff2f81690ce7c"
+          ],
+          "result_sha256": "beb3e613a5f406a2414991acbfa18ce20714462e6dcaa17df63b74350a746f66"
+        }
+      },
+      "normal_vs_prototype_percent": null
+    },
+    {
+      "case": "four16k",
+      "mode": "mtp",
+      "histories": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "aggregate_context": 65536,
+      "normal_vs_native_percent": 112.10327888353842,
+      "retention_pass": true,
+      "cohort": "ABCD",
+      "variants": {
+        "native": {
+          "aggregate_tokens_per_second": 40.592582328422814,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1836,
+          "accepted_draft_tokens": 1430,
+          "draft_acceptance": 0.7788671023965141,
+          "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "63a955e1bae26a9903fd00159743dc2a3a6153b6a0572747b1c55860764a4b19",
+            "9329b9b94b368a7511910901c1f548e04d68eeb2bf172a3a24ef3c28f34bc200",
+            "02e615af48e211e1365d194029e05dbf9886b1b2884ac43347dba95898558506",
+            "9ddaaf4d2fdd30dbacf9ebcef9c3676e9f4855ee2401b7568d35752f38fc14e8"
+          ],
+          "result_sha256": "87f5ae739dabe19c5e22cce04263f5dfb1eca94b396687c132e61f1e277287a6"
+        },
+        "prototype": {
+          "aggregate_tokens_per_second": 85.47458216618203,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1836,
+          "accepted_draft_tokens": 1430,
+          "draft_acceptance": 0.7788671023965141,
+          "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "prototype_modules": {
+            "page-extension-v2.so": "a0bcda693b81c42e394daf7b690c8aaf74b0720b642fe2c6616d1917b30fb994",
+            "candidate.so": "d5c9aa9742d6b9d9cf22defd3e9f0f2c5dd5eaa56d8f34dfce5be3b00aa990a1"
+          },
+          "prompt_sha256": [
+            "63a955e1bae26a9903fd00159743dc2a3a6153b6a0572747b1c55860764a4b19",
+            "9329b9b94b368a7511910901c1f548e04d68eeb2bf172a3a24ef3c28f34bc200",
+            "02e615af48e211e1365d194029e05dbf9886b1b2884ac43347dba95898558506",
+            "9ddaaf4d2fdd30dbacf9ebcef9c3676e9f4855ee2401b7568d35752f38fc14e8"
+          ],
+          "result_sha256": "e10debc19f3056139d1971f76325d61e6ffb1b1a944f50093043206af2152d48"
+        },
+        "combined": {
+          "aggregate_tokens_per_second": 86.09819810208458,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 1836,
+          "accepted_draft_tokens": 1430,
+          "draft_acceptance": 0.7788671023965141,
+          "cuda_sha256": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "63a955e1bae26a9903fd00159743dc2a3a6153b6a0572747b1c55860764a4b19",
+            "9329b9b94b368a7511910901c1f548e04d68eeb2bf172a3a24ef3c28f34bc200",
+            "02e615af48e211e1365d194029e05dbf9886b1b2884ac43347dba95898558506",
+            "9ddaaf4d2fdd30dbacf9ebcef9c3676e9f4855ee2401b7568d35752f38fc14e8"
+          ],
+          "result_sha256": "de538d7e2a25fc020d92f46058f74c3324002a6d5d357dce1062d529c41b61b2"
+        }
+      },
+      "normal_vs_prototype_percent": 0.7295922601763705
+    },
+    {
+      "case": "single8k",
+      "mode": "mtp",
+      "histories": [
+        8192
+      ],
+      "aggregate_context": 8192,
+      "normal_vs_native_percent": 0.21676646203263594,
+      "retention_pass": true,
+      "cohort": "A",
+      "variants": {
+        "native": {
+          "aggregate_tokens_per_second": 68.93771291779746,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 543,
+          "accepted_draft_tokens": 330,
+          "draft_acceptance": 0.6077348066298343,
+          "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "497019587cdc534fe76610cc9295aedba3409004d88197aa6907636cb4637af9"
+          ],
+          "result_sha256": "f8a69072a03aacb7d7999967baa3efebff89d91c16d3c1aa99a202f425bdcd70"
+        },
+        "combined": {
+          "aggregate_tokens_per_second": 69.08714675909557,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 543,
+          "accepted_draft_tokens": 330,
+          "draft_acceptance": 0.6077348066298343,
+          "cuda_sha256": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "497019587cdc534fe76610cc9295aedba3409004d88197aa6907636cb4637af9"
+          ],
+          "result_sha256": "0d1858201b9ef5fa482b99a3b1d796358b4b17877ac0f691262039684260d4f5"
+        }
+      },
+      "normal_vs_prototype_percent": null
+    },
+    {
+      "case": "single64k",
+      "mode": "mtp",
+      "histories": [
+        65536
+      ],
+      "aggregate_context": 65536,
+      "normal_vs_native_percent": 0.5362024670322096,
+      "retention_pass": true,
+      "cohort": "A",
+      "variants": {
+        "native": {
+          "aggregate_tokens_per_second": 37.25938503893299,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 661,
+          "accepted_draft_tokens": 290,
+          "draft_acceptance": 0.43872919818456885,
+          "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "bce304dcf2becc0f571333e3775baa8a2764e214c3aac62313e7485372ac85a2"
+          ],
+          "result_sha256": "7c9c77777128b0ef822e5e5465bc9a97bc15e20b4696c008cb5290aa43bd4fd3"
+        },
+        "combined": {
+          "aggregate_tokens_per_second": 37.459170780712775,
+          "exact_output_ids": true,
+          "exact_draft_counts": true,
+          "draft_tokens": 661,
+          "accepted_draft_tokens": 290,
+          "draft_acceptance": 0.43872919818456885,
+          "cuda_sha256": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740",
+          "prototype_modules": {},
+          "prompt_sha256": [
+            "bce304dcf2becc0f571333e3775baa8a2764e214c3aac62313e7485372ac85a2"
+          ],
+          "result_sha256": "94ba09c65795af2872f3122676e03ac80436087fd077bf0cca5432e63fde4de4"
+        }
+      },
+      "normal_vs_prototype_percent": null
+    }
+  ],
+  "attribution_ablation": {
+    "span": "Normal G1 application, page integration absent",
+    "page": "Separate source ablation through ordinary reader/factory/launch: original spans plus native C8 pages; no optimization overlay",
+    "combined": "Final repository implementation through normal dispatch; no overlay",
+    "prototype": "Explicit retained private page+role modules used only as an independent speed reference"
+  },
+  "limits": [
+    "Single references here use dataset A. Parallel AB/ABC/ABCD workloads have different prompt lengths and acceptance; they do not establish matched cohort scaling.",
+    "The two32K MTP3 point is below the single64K A rate despite its matched optimization gain; matched cohort controls and transport optimization remain open.",
+    "Full-process Nsight with graphs enabled hit an instantiation OOM; the same unprofiled page-only and combined workloads pass at unchanged arena. Profiling rates are not performance scores.",
+    "Single-active configured-one versus configured-many parity and broader contexts/modes/formats/architectures remain G5/G6."
+  ],
+  "production_restored": true,
+  "operator_profiles": "gemma4-g2-operator-profile-20261209.json"
+}

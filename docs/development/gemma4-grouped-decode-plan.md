@@ -112,9 +112,9 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | --- | --- | --- | --- |
 | G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Complete: frozen references, independent RED oracles and fresh layer profiles |
 | G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Complete: normal dispatch, exact state/output, sanitizer/resource checks and matched speed retention |
-| G2 | D512/GQA8 direct pages, including small query counts | G1 | G2.1-G2.2 complete; page sanitizers and scored model acceptance pending |
+| G2 | D512/GQA8 direct pages, including small query counts | G1 | Complete on qualified SM120a/Q8V4: factory, reader, device checks and matched model retention |
 | G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
-| G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Generic infrastructure exists; Gemma qualification pending |
+| G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Prioritized next: measured committed-read packet fragmentation; generic machinery exists |
 | G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Narrow private controls complete; production matrix pending |
 | G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Pending |
 
@@ -226,12 +226,14 @@ G2.2 evidence: [reader/admission and real-model dispatch](../../benchmarks/black
 - [x] G2.3a: reject disabled compiled-pair and FA configurations before preparing Gemma factories. Use actual backend definitions in the device-free regression test and preserve all enabled kernel instructions.
 - [x] G2.3b: port and pass the 18-profile/345-assertion private matrix against the independent reference; extend it to compact interval masks, shared rows and resource/ownership failures.
 - [x] Pass the component and reader sanitizer matrices. Require a positive page count for eligible tests; a successful fallback is not an acceleration pass.
-- [ ] G2.3c: run the four-way native/zero/page/combined attribution case at approximately 64K total history using production dispatch.
-- [ ] Add fresh two-slot 32K+32K controls for target-only and MTP3. Repeat three/four-slot and single-active controls, with exact token IDs/draft counts and fixed arena.
+- [x] G2.3c: run the four-way native/zero/page/combined attribution case at approximately 64K total history using production dispatch.
+- [x] Add fresh two-slot 32K+32K controls for target-only and MTP3. Repeat three/four-slot and single-active controls, with exact token IDs/draft counts and fixed arena.
 
 G2.3a evidence: [build capability regression](../../benchmarks/blackwell-grouped-decode/gemma4-g2-build-gates-20261209.json). Disabled-pair value 0 and FA-disabled profiles reproduce the parent failure and pass with corrected guards. The default CTest uses backend compile definitions and runs without a CUDA device. All 14 enabled variants preserve their exact SASS instructions/encodings. This build-only subphase does not complete G2.3 sanitizer/model/performance acceptance.
 
 G2.3b evidence: [shared-row and device qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g2-device-qualification-20261209.json). Four new shared-row profiles produce 12 snapshots independently replayed by the unoptimized native backend. All 50 positive sanitizer processes pass. Lifecycle race/sync checks target attention and gather kernels while the deliberate producer-delay GEMMs run normally; unfiltered lifecycle memcheck and full numerical checks remain. A same-bank fault produces actual page-kernel race reports with those filters. The full-process instrumented model profile hit a graph-instantiation OOM; unprofiled fixed-arena controls and complete attribution remain G2.3c rather than being counted as a pass.
+
+G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.csv), and separate [operator profiles](../../benchmarks/blackwell-grouped-decode/gemma4-g2-operator-profile-20261209.json). All 16 runs preserve every output ID/draft counter and pass the 97% floors. Three/four-slot throughput rises 26.56->58.51 and 40.59->86.10; two-slot target/MTP rises 14.32->51.83 and 16.96->35.46. Single 8K/64K stays within 1%. The original arena and CUDA graphs remain enabled for scoring. Graph-disabled diagnostic traces avoid the instrumentation OOM and preserve the graphs-on outputs, but do not establish graphs-on timing shares. They identify thousands of small D512 committed-read waves; G4 is prioritized within its existing G2 prerequisite. Complete context/cohort scaling remains G5/G6.
 
 **Exit:** clone-built binaries reproduce the D512 page benefit with normal dispatch and the prepared resource set. Small-query Gemma and small-query Qwen follow their own native geometries. Performance retention at the recorded prototype points targets 97% or better under matched settings; a miss stays under investigation. D256 page numerical regressions remain blocking.
 
@@ -263,6 +265,16 @@ G2.3b evidence: [shared-row and device qualification](../../benchmarks/blackwell
 ### G4 - Readiness, bounded waves and request lifecycle
 
 **Result:** full/SWA readers remain correct and efficient when layers cannot all be ready at once or the selected cohort changes.
+
+#### G4.0 - Remove measured committed-read fragmentation
+
+- [ ] Reproduce the current admitted Gemma assistant read on a nonzero owning layer as a focused failure: valid committed data still takes page-sized native waves. Preserve independent native output/state bytes and actual source admission.
+- [ ] Allow an explicitly frozen committed-layer range to reuse aggregate readiness/page execution. Prepare only declared layers; retain source generations, mirror epochs, lease ranges, producer completion and reader retirement. Do not impersonate a layer-0 writer frame or schedule unrelated layers.
+- [ ] Keep committed reads outside target policy training, preserve the original serial policy and avoid an extra KV bank. Retain bounded native fallback when the missing working set cannot fit or a proof is unavailable.
+- [ ] Require positive full-grid/page receipts for eligible C1/C2/C4 reads, plus no intermediate gather. Test short capacity, gaps/shared rows, revoked admission, early release, stale generation and repeated target/read-only/target transitions.
+- [ ] Pass focused numerical/lifetime/sanitizer checks and matched two-/three-/four-slot MTP3 controls, with exact IDs/draft counters. Preserve single-active 8K/64K retention and measure actual kernel-count reduction.
+
+The G2 diagnostic two-slot interval contains 23,130 D512 runtime launches at 4-8 blocks, versus 300 full-grid target page launches. `reader_admission` currently selects synchronous attention, and pipeline initialization begins only at layer 0. These source leads explain the experiment to run; they are not a qualified fix. G4's existing prerequisite permits this work before completing the lower-cost SWA investigation. G3's remaining numerical/window/format coverage is retained.
 
 #### G4.1 - Prove demand, capacity and ownership
 
@@ -372,10 +384,10 @@ For each subphase, add a row with its implementation commit, independent parent/
 | Combined D512-page experiment | Complete, private whole-layer prototype | `gemma4-page-combined-20261208.csv/.json` linked above |
 | G0 production references/tests | Complete | Reference/operator/workspace/profile manifests |
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
-| G2 production D512 pages | G2.1-G2.2 complete | Factory/reader manifests; G2.3 sanitizer/performance acceptance pending |
+| G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | Pending | G3.1-G3.3 |
 | G4 reader/lifecycle qualification | Pending | G4.1-G4.3 |
 | G5 performance/regression gates | Pending | G5.1-G5.3 |
 | G6 product qualification | Pending | G6.1-G6.4 |
 
-The production G1/G2 receipts supersede the private prototype for their stated scope. They do not close G2.3 scored acceptance, configured-one parity, the SWA investigation or the full context/feature/architecture matrix. The next step is G2.3, followed by G3-G6.
+The production G1/G2 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. The next measured priority is G4.0 committed-read transport, followed by the remaining G3-G6 coverage and gates.
