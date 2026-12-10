@@ -34,6 +34,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.1a - Two-slot kernel attribution | Complete at 32K each | Target/MTP3 four-way table,exact outputs/counters and separate final host/SWA column |
 | G4.3b - Cached nonzero-slot model continuation | Complete on SM120a/Q8V4 | Three 8K setup requests then slot 3 continuation; all 2,048 IDs/counts exact and 8,703 cached tokens |
 | G4.3c - Vision and changing model cohorts | Complete on SM120a/Q8V4 | Target/MTP3 actual encoders and 1/3/2/1 cohorts; all 7,168 IDs/counts exact per build |
+| G5.1b - Asymmetric target/MTP3 histories | Complete at measured points | All six pairs preserve output/counter identities and pass the 97% floor |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -316,7 +317,7 @@ The target-only C2 span change stays near native throughput; pages supply its me
 
 The [cached model receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-cached-model-20261209.json) compares current-V3 and retained builds through three parallel 8K SWE requests followed by A's cached continuation in slot 3. Both executions deliver 512 outputs per request under the same temperature-1 sampler and common 2,464 MiB arena.
 
-All 2,048 output IDs, draft counters,integer timing counts and prompt hashes match. The 8704-token continuation uses 8703 cached tokens and actual single-selected-slot decode. This qualifies a nonzero logical slot after parallel execution; it does not claim configured-one performance parity or close cancellation and the remaining lifecycle matrix.
+All 2,048 output IDs, draft counters, integer timing counts and prompt hashes match. The 8704-token continuation uses 8703 cached tokens and actual single-selected-slot decode. This qualifies a nonzero logical slot after parallel execution; it does not claim configured-one performance parity or close cancellation and the remaining lifecycle matrix.
 
 ## G4.3c completed
 
@@ -325,3 +326,18 @@ The [vision/cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-
 All 7,168 output token IDs per build, draft counts, integer timing counts and prompt hashes match current-V3. Each mode performs three actual image encodings: the 128px source is normalized to 768px and produces 256 image tokens. Positive weight/compute receipts and zero remaining vision grants prove the encoder executed and returned the phase arena.
 
 This is greedy numerical/lifecycle qualification, not a vision-speed or maximum-image-budget benchmark. Other image geometries, cancellation,prefill admission and the complete context/format performance gates remain open.
+
+## G5.1b completed
+
+The [asymmetric receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) uses the same 512-output, temperature-1,common 32-480 window and 2,464 MiB arena protocol. Every output ID, draft count, integer timing count and prompt hash matches the native reference.
+
+| Histories | Mode | Native tokens/s | Retained | Change |
+| --- | --- | ---: | ---: | ---: |
+| 32K+96K | Target | 8.34 | 20.14 | +141.41% |
+| 32K+96K | MTP3 | 13.91 | 44.26 | +218.21% |
+| 1K+128K | Target | 13.99 | 19.91 | +42.36% |
+| 1K+128K | MTP3 | 23.03 | 40.28 | +74.95% |
+| 32K+32K+64K | Target | 11.68 | 26.94 | +130.59% |
+| 32K+32K+64K | MTP3 | 16.84 | 51.52 | +205.96% |
+
+All six pairs pass the 97% floor without warmups or successful timing retries. The target-only layout effect cannot be explained by draft acceptance; the improvement is consistent with removing gathers for interleaved native histories. MTP comparisons across different histories retain their whole-response acceptance counters and should not be interpreted as a slot-count-only experiment. Full-grid serial/cohort and parity qualification remains open.

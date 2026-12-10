@@ -381,7 +381,7 @@ Evidence: [vision/cohort receipt](../../benchmarks/blackwell-grouped-decode/gemm
 #### G5.1 - Complete the matched attribution table
 
 - [ ] At the same arena, compare V3, zero-only, page-only and combined for the approximately 64K aggregate point, now including two slots and both target-only/MTP3.
-- [ ] Add 32K+96K, 1K+128K and 32K+32K+64K workloads when their combined budget permits. Use A/B/C/D prefixes and identical inputs within each before/after pair.
+- [x] Add 32K+96K, 1K+128K and 32K+32K+64K workloads when their combined budget permits. Use A/B/C/D prefixes and identical inputs within each before/after pair.
 - [ ] Record full/SWA attention time, total helper/metadata/fixup time, gathers, native blocks, page calls, transfers and host waits in separate attribution captures. Scored throughput stays uninstrumented.
 - [ ] Report phase/arena activation time separately from fixed-plan decode time. Split intervals whenever selected slots, decode parallelism or the arena plan changes.
 
@@ -393,6 +393,15 @@ Evidence: [vision/cohort receipt](../../benchmarks/blackwell-grouped-decode/gemm
 - [x] Publish the source-only page ablation against its exact G2 base,with no private overlay or production toggle. Keep asymmetric/cohort scaling and the full attribution captures open.
 
 Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.csv) and [benchmark-only source ablation](../../benchmarks/blackwell-grouped-decode/gemma4-g2-page-only-ablation.patch).
+
+#### G5.1b - Qualify asymmetric model histories
+
+- [x] Compare current-V3 and retained target-only/MTP3 at 32K+96K, 1K+128K and 32K+32K+64K using distinct frozen SWE prefixes and a common arena.
+- [x] Preserve all 512 output IDs per request,draft/integer counts,prompt hashes and sampler settings. Require every retained point to pass the 97% native floor.
+- [x] Publish aggregate rates plus whole-response acceptance counters,keeping implementation comparisons separate from serial cohort scaling and timed-window acceptance.
+- [x] Preserve all completed timings without warmups,retries or reverse-order passes. Keep the remaining full-grid gates open.
+
+Evidence: [asymmetric receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.csv).
 
 #### G5.2 - Enforce single-active parity
 
@@ -515,7 +524,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a-b complete | Native geometry,resident reads and bounded shared-reader states; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-c complete | Committed/capacity tests,long-history decision,many-source units,cached continuation and vision/cohorts; cancellation/admission remain open |
-| G5 performance/regression gates | G5.1a/G5.2a/G5.3a complete | Two-slot attribution,fresh 8K/64K parity and Qwen four-mode controls; broader matrix pending |
+| G5 performance/regression gates | G5.1a-b/G5.2a/G5.3a complete | Two-slot attribution,fresh 8K/64K parity and Qwen four-mode controls; broader matrix pending |
 | G6 product qualification | G6.1a/G6.3a-b complete | Compiler stubs,cohort planner and figures; remaining format/platform/sweep/release gates open |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.
