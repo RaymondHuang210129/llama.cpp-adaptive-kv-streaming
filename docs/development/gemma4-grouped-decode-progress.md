@@ -22,6 +22,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G3.1 - Native SWA geometry/window oracle | Complete on SM120a/Q8V4 | 64 actual-scale profiles, independent capture/replay and exact current comparisons; vector/C4/C8/C16/C32 dispatch |
 | G3.2a - Direct resident SWA loads | Complete on SM120a/Q8V4 | Independent zero-hint/window/dense/noncausal bytes, sanitizers, preparation RED/GREEN, actual model dispatch and five matched controls |
 | G4.1a - Committed-reader capacity boundary | Complete on SM120a/Q8V4 | Exact-fit page grid and one-page-short native fallback; 24 profiles, 4,899 assertions and all device tools |
+| G4.3a - Short source sets beyond four | Complete on SM120a/Q8V4 | Five/nine sources, 20-72 query rows, 16 exact profiles and all device tools |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -212,3 +213,9 @@ All five use the frozen 512-token, temperature-1, common 32-480 window, 2,464 Mi
 The [capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-capacity-20261209.json) confirms the existing boundary without changing production code. An eight-page nonresident tail fits the shared ring exactly and uses one original page-attention grid without gathering. A nine-page tail falls back to native continuation. The resident 39 pages are counted separately from that demand.
 
 Both histories run with C2/C4/C8 queries, dense/compact masks and interleaved or hole-bearing columns. All 24 profiles preserve independent native final-output bytes, original-grid receipts, placement/feedback invariants, canaries, reader retirement and mirror revocation. Normal execution passes 4,899 assertions; memory, race and synchronization checks pass without errors or hazards. The backend binary is identical to G3.2a. Broader producer, wrap, mixed-layer, lifecycle and long-context qualification remains open.
+
+## G4.3a completed
+
+The [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-many-sources-20261209.json) qualifies five and nine independent short histories, with 20, 36, 40 and 72 query rows. Page execution preserves the original native block grid and output bytes; replay inside a layer sequence retains valid native fallback. Compact masks and interleaved/holey coordinates preserve source identity and visibility.
+
+All 16 profiles pass 2,292 assertions and all three CUDA sanitizers. The backend remains identical to G3.2a. This verifies the reader/kernel source-count handling independently of physical thread count; it does not establish that nine loaded-model requests fit the card. Many-source streaming, changing cohorts/phases and larger configured-server qualification remain open.

@@ -318,6 +318,15 @@ Evidence: [capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4
 - [ ] Test more than four selected sources with short synthetic histories and larger configured capacities. Query-tile packing and physical thread count must not become a logical slot limit; unsupported shapes use valid native fallback.
 - [ ] Prove output, receipt, lease generation, arena canaries and original partial/checkpoint bytes through lifecycle tests and the existing sanitizer fixtures.
 
+#### G4.3a - Qualify short source sets beyond four
+
+- [x] Exercise five and nine independent sources with four/eight query rows each (20, 36, 40 and 72 total rows). Preserve native tiles, block IDs and logical checkpoint geometry.
+- [x] Cover ordinary/compact masks, interleaved/holey coordinates, page execution without gathering and valid native replay fallback. Match independent native final-output bytes and retain canary/reader checks.
+- [x] Pass all 16 profiles and all three CUDA sanitizers. Keep the production backend unchanged.
+- [x] Record the limit explicitly: this is a short resident-source unit qualification, not proof that nine full-model requests fit this card. Many-source streaming, changing cohorts/phases and larger configured servers remain open.
+
+Evidence: [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-many-sources-20261209.json). All 2,292 normal assertions pass; the original native grid handles up to 72 query rows without treating the 512 physical role threads as a logical slot limit.
+
 **Exit:** no stale read, early ring reuse, duplicate visibility or public mutation on rejection; adaptive capacity handles actual per-layer aggregate demand. Whole-ready and capacity-constrained paths both have numerical/lifetime receipts. No extra scheduler, authoritative host-history relocation or slot-specific ring policy is introduced.
 
 ### G5 - Attribute gains and enforce regression limits
@@ -407,7 +416,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
-| G4 reader/lifecycle qualification | G4.0/G4.1a complete | Committed-read and exact-fit boundary records; broader G4.1-G4.3 pending |
+| G4 reader/lifecycle qualification | G4.0/G4.1a/G4.3a complete | Committed reads,capacity boundaries and short many-source records; broader G4.1-G4.3 pending |
 | G5 performance/regression gates | Pending | G5.1-G5.3 |
 | G6 product qualification | Pending | G6.1-G6.4 |
 

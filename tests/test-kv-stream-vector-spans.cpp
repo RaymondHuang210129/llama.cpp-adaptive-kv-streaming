@@ -1620,6 +1620,7 @@ static bool page_reader_proof_failure=false;
 static bool page_reader_single=false;
 static bool page_reader_gemma=false;
 static bool page_reader_two=false;
+static bool page_reader_many=false;
 static bool page_reader_committed=false;
 static bool page_reader_committed_fallback=false;
 static int page_reader_capacity=-1;
@@ -1663,7 +1664,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
         const ggml_kv_stream_shape shape{key,value,width,width,4,256,128};
         ggml_kv_stream_layout tile;
         if (!t.assert_true(ggml_kv_stream_layout_make(shape,256,tile).status==ggml_kv_stream_status::success)) return;
-        for (size_t selected : (page_reader_single ? std::vector<size_t>{1} : selected_maximum>2 ? std::vector<size_t>{3,4} : std::vector<size_t>{1,2})) {
+        for (size_t selected : (page_reader_many ? std::vector<size_t>{5,9} : page_reader_single ? std::vector<size_t>{1} : selected_maximum>2 ? std::vector<size_t>{3,4} : std::vector<size_t>{1,2})) {
             if ((reader_errors || reader_grid || pipeline_probe || resident_direct) && selected<2 && !page_reader_single) continue;
             if (wide_only && selected<2) continue;
             std::vector<std::pair<uint32_t,uint32_t>> widths={{1,1}};
@@ -1681,6 +1682,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             if (page_reader_single) widths={{1,1},{4,4},{8,8}};
             if (page_reader_two) widths={{1,1},{4,4}};
             if (page_reader_committed && !page_reader_single) widths={{1,1},{1,3},{4,4}};
+            if (page_reader_many) widths={{4,4},{8,8}};
             if (native_whole_wave) widths={{8,8}};
             for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 4u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
             for (bool compact : {false,true}) {
@@ -2421,7 +2423,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
-    const size_t expected=size_t(native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? (page_reader_committed ? 12 : 8) : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
+    const size_t expected=size_t(native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? (page_reader_many ? 16 : page_reader_committed ? 12 : 8) : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
     t.assert_equal(expected*(page_formats && !page_reader_gemma ? 3 : 1),profiles);
 }
 
@@ -2934,6 +2936,7 @@ int main(int argc, char ** argv) {
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-continuation") || !std::strcmp(argv[1],"--cuda-page-reader-single") || !std::strcmp(argv[1],"--cuda-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
             !std::strcmp(argv[1],"--cuda-page-reader-proof") || !std::strcmp(argv[1],"--cuda-gemma-page-reader") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-two") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-single") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-many") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-single") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-proof") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-fallback") ||
@@ -2952,6 +2955,7 @@ int main(int argc, char ** argv) {
         page_reader_native_fallback=!page_reader_qualification;
         page_reader_proof_failure=selected_mode("-proof") || selected_mode("-committed-proof");
         page_reader_single=selected_mode("-single") || selected_mode("-committed-single");
+        page_reader_many=selected_mode("-many");
         page_reader_lifecycle=selected_mode("-lifecycle");
         page_reader_committed_fallback=selected_mode("-committed-fallback");
         page_reader_committed=selected_mode("-committed") || selected_mode("-committed-single") || selected_mode("-committed-proof") || page_reader_committed_fallback;
@@ -2982,7 +2986,8 @@ int main(int argc, char ** argv) {
         }
         t.test("whole_layer_page_reader_preserves_native_bits_and_copy_retirement",[&](testing & t) {
             check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,dimension,true,false,
-                false,false,false,false,false,false,false,2,false,true,8193,4097,page_reader_two ? 2 : 4,true);
+                false,false,false,false,false,false,false,2,false,true,page_reader_many ? 513 : 8193,
+                page_reader_many ? 257 : 4097,page_reader_two ? 2 : 4,true);
         });
         if (page_reader_single) {
             t.test("resident_contiguous_single_retains_native_attention",[&](testing & t) {
