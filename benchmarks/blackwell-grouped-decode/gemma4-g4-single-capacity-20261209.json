@@ -1,0 +1,86 @@
+{
+  "phase": "G4.1b",
+  "status": "complete",
+  "scope": "Single-source committed D512/Q8V4 exact-fit boundary,including C1 and sparse native coordinates,on SM120a",
+  "production_backend_changed": false,
+  "application": {
+    "source_sha256": "cb3188bdfc959915b74aaa5fadffef4b3138ffcb698b9ead7ca72c7b73dd83ba",
+    "binary_sha256": "b208a74ded293174ec19eff8c33853905af4af6b109b2896062c0a1cc93be810",
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a"
+  },
+  "profiles": 36,
+  "normal_assertions": 3044,
+  "query_rows": [
+    1,
+    4,
+    8
+  ],
+  "resident_pages_per_layer": 18,
+  "ring_pages": 8,
+  "total_pool_pages": 44,
+  "cases": [
+    {
+      "history": 6656,
+      "physical_pages": 26,
+      "nonresident_pages": 8,
+      "contiguous_dispatch": "original native single-source path",
+      "nonidentity_dispatch": "one full native-grid page call,no gather"
+    },
+    {
+      "history": 6912,
+      "physical_pages": 27,
+      "nonresident_pages": 9,
+      "dispatch": "native continuation fallback"
+    }
+  ],
+  "coverage": [
+    "Dense/compact masks",
+    "Leading gaps,scattered rows and permuted native coordinates",
+    "Independent native final-output bytes",
+    "Original native block receipts and valid fallback",
+    "Read-only placement and feedback invariants",
+    "Canaries,reader retirement and mirror revocation"
+  ],
+  "normal": {
+    "scope": "Single-source exact-fit versus one-page-short committed D512 demand; independent native output/state and page/native dispatch receipts",
+    "passed": true,
+    "returncode": 0,
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a"
+  },
+  "sanitizers": {
+    "scope": "Single-source C1/C4/C8 committed D512 exact-fit/one-page-short native byte and dispatch matrix,all CUDA kernels checked",
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "records": [
+      {
+        "tool": "memcheck",
+        "profiles": 36,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "fbd5b52dfa20c798317c6ef6fc728d18fbf3f244834e78dd5ecc9b17ee34b44a"
+      },
+      {
+        "tool": "racecheck",
+        "profiles": 36,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "b4f895c2e0e11d3ffc4649bcc1e3ac8e9f908b15e540b1dfd08aaf5e8b486f1b"
+      },
+      {
+        "tool": "synccheck",
+        "profiles": 36,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "fbd5b52dfa20c798317c6ef6fc728d18fbf3f244834e78dd5ecc9b17ee34b44a"
+      }
+    ]
+  },
+  "reproduction": "test-kv-stream-vector-spans --cuda-gemma-page-reader-committed-capacity-single",
+  "limits": [
+    "Test qualification only; no production backend or policy change.",
+    "No new intermediate-checkpoint golden corpus or throughput measurement is claimed.",
+    "Broader producer,wrap,mixed-layer and lifecycle requirements remain open."
+  ]
+}

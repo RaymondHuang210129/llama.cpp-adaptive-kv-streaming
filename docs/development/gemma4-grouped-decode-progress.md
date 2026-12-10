@@ -24,6 +24,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G4.1a - Committed-reader capacity boundary | Complete on SM120a/Q8V4 | Exact-fit page grid and one-page-short native fallback; 24 profiles, 4,899 assertions and all device tools |
 | G4.3a - Short source sets beyond four | Complete on SM120a/Q8V4 | Five/nine sources, 20-72 query rows, 16 exact profiles and all device tools |
 | G5.2a - Fresh single-active parity controls | Complete at 8K/64K | All configured-one/two/three/four output/counter pairs exact; largest throughput gap 1.42% |
+| G4.1b - Single-source/C1 capacity boundary | Complete on SM120a/Q8V4 | Native contiguous path and sparse exact-fit/short fallback; 36 profiles and all device tools |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -231,3 +232,9 @@ The [seed parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-pa
 | 64K | 39.79 | 39.30 | 39.23 | 39.28 | 1.42% |
 
 All six comparisons pass the 97% floor. The backend is unchanged. This closes the two fresh-context controls only; the full context grid, cached/post-parallel sparse continuations, other modes/formats/models and own fitted maxima remain open.
+
+## G4.1b completed
+
+The [single-source capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-single-capacity-20261209.json) adds C1/C4/C8 boundary controls. An 18-page resident prefix and eight-page ring cover a 26-page history exactly; a 27-page history retains native continuation. Contiguous single-source attention keeps its original native route, while nonidentity exact-fit views use one original-grid page call without gathering.
+
+All 36 dense/compact, leading-gap, scattered and permuted profiles match independent native final-output bytes. The 3,044 normal assertions and all three CUDA sanitizers pass, including policy, canary, retirement and mirror checks. The backend is unchanged. Combined with G4.1a, the admitted D512 C1/C2/C4/C8 capacity boundaries are qualified; broader producer, wrap, mixed-layer and lifecycle requirements remain open.

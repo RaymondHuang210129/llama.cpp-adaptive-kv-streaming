@@ -304,6 +304,15 @@ G4.0 evidence: [qualification/performance record](../../benchmarks/blackwell-gro
 
 Evidence: [capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-capacity-20261209.json). Both boundaries pass 4,899 normal assertions and every device tool. This is qualification of existing behavior; no new intermediate-checkpoint golden corpus or performance gain is claimed.
 
+#### G4.1b - Qualify the single-source boundary and C1
+
+- [x] Test a single committed source with 18 resident pages per layer and an eight-page ring. Histories of 26/27 physical pages require exactly eight/nine streamed pages.
+- [x] Preserve native execution for the contiguous single-source case. At exact fit, require one original-grid page call without gathering for nonidentity coordinates; one page short retains native continuation.
+- [x] Cover C1/C4/C8, compact/dense masks, leading gaps, scattered/permuted coordinates, final native bytes, policy invariants, canaries, retirement and mirror revocation.
+- [x] Pass all 36 profiles and all three CUDA sanitizers without changing the production backend. Keep broader G4.1 requirements open.
+
+Evidence: [single-source capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-single-capacity-20261209.json). All 3,044 normal assertions pass. Together with G4.1a this covers the admitted D512 C1/C2/C4/C8 capacity boundaries; resident-only SWA introduces no nonresident ring demand.
+
 #### G4.2 - Add bounded pages only if needed
 
 - [ ] Record whether whole-layer rejection materially limits the long-context target. If it does, reproduce the expensive native/gather case before adding bounded page waves.
@@ -425,7 +434,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
-| G4 reader/lifecycle qualification | G4.0/G4.1a/G4.3a complete | Committed reads,capacity boundaries and short many-source records; broader G4.1-G4.3 pending |
+| G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.3a complete | Committed reads,all D512 query-capacity boundaries and short many-source records; broader producer/lifecycle qualification pending |
 | G5 performance/regression gates | G5.2a complete | Fresh 8K/64K single-active parity; remaining attribution/parity/Qwen matrix pending |
 | G6 product qualification | Pending | G6.1-G6.4 |
 

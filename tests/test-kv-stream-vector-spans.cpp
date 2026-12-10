@@ -2941,6 +2941,7 @@ int main(int argc, char ** argv) {
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-single") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-proof") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-fallback") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-capacity") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-capacity-single") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-fallback") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-proof"))) {
         testing t;
@@ -2954,21 +2955,25 @@ int main(int argc, char ** argv) {
         page_reader_qualification=!selected_mode("-fallback");
         page_reader_native_fallback=!page_reader_qualification;
         page_reader_proof_failure=selected_mode("-proof") || selected_mode("-committed-proof");
-        page_reader_single=selected_mode("-single") || selected_mode("-committed-single");
+        page_reader_single=selected_mode("-single") || selected_mode("-committed-single") ||
+            selected_mode("-committed-capacity-single");
         page_reader_many=selected_mode("-many");
         page_reader_lifecycle=selected_mode("-lifecycle");
         page_reader_committed_fallback=selected_mode("-committed-fallback");
         page_reader_committed=selected_mode("-committed") || selected_mode("-committed-single") || selected_mode("-committed-proof") || page_reader_committed_fallback;
         page_reader_two=selected_mode("-two") || (page_reader_committed && !page_reader_single);
-        if (selected_mode("-committed-capacity")) {
-            page_reader_committed=page_reader_two=true;
+        if (selected_mode("-committed-capacity") || selected_mode("-committed-capacity-single")) {
+            page_reader_committed=true;page_reader_two=!page_reader_single;
             for (int short_pages : {0,1}) {
                 page_reader_capacity=short_pages;
                 page_reader_committed_fallback=short_pages!=0;
-                t.test(short_pages ? "one_page_short_committed_demand_uses_native_fallback" :
-                        "exact_fit_committed_demand_uses_the_whole_page_grid",[&](testing & t) {
-                    check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,dimension,true,false,
-                        false,false,false,false,false,false,false,2,false,true,8192,short_pages ? 4096 : 3840,2,true);
+                const std::string label=page_reader_single ? "single_" : "";
+                t.test(label+(short_pages ? "one_page_short_committed_demand_uses_native_fallback" :
+                        "exact_fit_committed_demand_uses_the_whole_page_grid"),[&](testing & t) {
+                    check_slot_joint_attention(t,true,false,true,false,false,true,page_reader_single ? 44 : 43,
+                        false,false,0,dimension,true,false,false,false,false,false,false,false,false,2,false,true,
+                        page_reader_single ? size_t(6656+short_pages*256) : size_t(8192),
+                        short_pages ? 4096 : 3840,2,true);
                 });
             }
             return t.summary();
