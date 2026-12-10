@@ -8,8 +8,9 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | --- | --- | --- |
 | G0.1 - Preserve references and inputs | Complete | Clean optimized build, immutable source/application, portable manifest, six passing CPU controls |
 | G0.2 - Independent RED matrix | Complete | 52 native profiles, 156 frozen byte oracles, exact independent parent replays and four observed RED witnesses |
+| G0.3a - Baseline workspace regression | Complete | Shrinking-mask RED; bounded placement retry; full allocator suite and exact target/MTP controls |
 | G0.3 - Layer-role profile | In progress | Archived three-slot capture audited; fresh target/MTP and lifecycle matrix pending |
-| G1-G6 | Pending | Runtime implementation has not started |
+| G1-G6 | Pending | Optimized attention-kernel integration has not started |
 
 ## G0 preparation
 

@@ -1436,6 +1436,79 @@ static void test_borrowed_buffer_exhausted_tail_matches_measurement() {
     GGML_ASSERT(backend.context->allocated_total() == offset+bytes);
 }
 
+// A smaller mask can strand an inplace chain between two free ranges.
+static void test_borrowed_buffer_smaller_input_inplace_chain() {
+    for (bool compute : {false, true}) {
+        for (bool explicit_input : {false, true}) {
+            for (size_t mask_units = 1; mask_units <= 10; mask_units++) {
+                for (size_t offset_units : {size_t(0), size_t(2)}) {
+                    dummy_backend backend = dummy_backend_init(SIZE_MAX);
+                    ggml_backend_ptr cpu(compute ? ggml_backend_cpu_init() : nullptr);
+                    auto * buft = compute ? ggml_backend_get_default_buffer_type(cpu.get()) : &backend.buffer_type;
+                    const size_t unit = ggml_backend_buft_get_alignment(buft);
+                    auto [ctx, graph, ctx_ptr] = make_context();
+                    auto * mask = make_input_with_size(ctx, 10*unit);
+                    auto * input = make_input_with_size(ctx, unit);
+                    if (!explicit_input) mask->flags = input->flags = 0;
+                    auto * start = ggml_cont(ctx, input);
+                    auto * release = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, 1);
+                    float external = 0;
+                    release->data = &external;
+                    release->src[0] = mask;
+                    auto * chain = ggml_scale(ctx, start, 2.0f);
+                    auto * shape = ggml_new_tensor_1d(ctx, GGML_TYPE_F32, 8*unit/sizeof(float));
+                    shape->data = &external;
+                    auto * output = ggml_repeat(ctx, chain, shape);
+                    ggml_set_output(output);
+                    ggml_tensor * nodes[] = {mask, input, start, release, chain, output};
+                    for (auto * node : nodes) {
+                        node->flags |= GGML_TENSOR_FLAG_COMPUTE;
+                        graph->nodes[graph->n_nodes++] = node;
+                    }
+                    graph->leafs[graph->n_leafs++] = shape;
+                    ggml_gallocr_ptr alloc(ggml_gallocr_new(buft));
+                    size_t bytes = 0;
+                    ggml_gallocr_reserve_n_size(alloc.get(), graph, nullptr, nullptr, &bytes);
+                    GGML_ASSERT(bytes == 12*unit);
+                    mask->ne[0] = mask_units*unit/sizeof(float);
+                    const size_t offset = offset_units*unit;
+                    ggml_backend_buffer_ptr parent(ggml_backend_buft_alloc_buffer(buft, offset + bytes + 2*unit));
+                    GGML_ASSERT(ggml_gallocr_set_buffer_range(alloc.get(), 0, parent.get(), offset, bytes));
+                    GGML_ASSERT(ggml_gallocr_reserve(alloc.get(), graph));
+                    GGML_ASSERT(ggml_gallocr_alloc_graph(alloc.get(), graph));
+                    const uintptr_t base = uintptr_t(ggml_backend_buffer_get_base(parent.get()));
+                    for (auto * node : {mask, input, start, chain, output}) {
+                        GGML_ASSERT(node->buffer == parent.get());
+                        GGML_ASSERT(uintptr_t(node->data) >= base + offset);
+                        GGML_ASSERT(uintptr_t(node->data) + ggml_nbytes(node) <= base + offset + bytes);
+                    }
+                    check_no_overlap(graph);
+                    if (compute) {
+                        ggml_backend_buffer_clear(parent.get(), 0xa5);
+                        std::vector<float> values(unit/sizeof(float));
+                        for (size_t i = 0; i < values.size(); i++) values[i] = float(i) + 0.25f;
+                        ggml_backend_tensor_set(input, values.data(), 0, unit);
+                        GGML_ASSERT(ggml_backend_graph_compute(cpu.get(), graph) == GGML_STATUS_SUCCESS);
+                        std::vector<float> result(8*values.size());
+                        ggml_backend_tensor_get(output, result.data(), 0, ggml_nbytes(output));
+                        for (size_t i = 0; i < result.size(); i++) {
+                            if (result[i] != 2.0f*values[i%values.size()]) {
+                                fprintf(stderr, "numeric placement: input=%d mask=%zu offset=%zu index=%zu got=%g expected=%g\n", explicit_input, mask_units, offset_units, i, result[i], 2.0f*values[i%values.size()]);
+                            }
+                            GGML_ASSERT(result[i] == 2.0f*values[i%values.size()]);
+                        }
+                        const auto * data = reinterpret_cast<const uint8_t *>(base);
+                        GGML_ASSERT(std::all_of(data, data + offset, [](uint8_t x) { return x == 0xa5; }));
+                        GGML_ASSERT(std::all_of(data + offset + bytes, data + offset + bytes + 2*unit, [](uint8_t x) { return x == 0xa5; }));
+                    } else {
+                        GGML_ASSERT(backend.context->allocated_total() == offset + bytes + 2*unit);
+                    }
+                }
+            }
+        }
+    }
+}
+
 // Verify that attaching a range after measurement replaces cached zero-based tensor placements.
 static void test_borrowed_buffer_range_after_measure() {
     dummy_backend backend = dummy_backend_init(SIZE_MAX);
@@ -1846,6 +1919,7 @@ int main(int argc,char ** argv) {
     }
     if (argc == 2 && !std::strcmp(argv[1],"--borrowed-tail")) {
         run("test_borrowed_buffer_exhausted_tail_matches_measurement",test_borrowed_buffer_exhausted_tail_matches_measurement);
+        run("test_borrowed_buffer_smaller_input_inplace_chain",test_borrowed_buffer_smaller_input_inplace_chain);
         return 0;
     }
     run("test_max_size_too_many_tensors", test_max_size_too_many_tensors);
@@ -1890,6 +1964,7 @@ int main(int argc,char ** argv) {
     run("test_borrowed_buffer_range_detach", test_borrowed_buffer_range_detach);
     run("test_borrowed_buffer_range_after_measure", test_borrowed_buffer_range_after_measure);
     run("test_borrowed_buffer_exhausted_tail_matches_measurement",test_borrowed_buffer_exhausted_tail_matches_measurement);
+    run("test_borrowed_buffer_smaller_input_inplace_chain",test_borrowed_buffer_smaller_input_inplace_chain);
     run("test_accelerator_borrowed_buffer_range", test_accelerator_borrowed_buffer_range);
     run("test_scheduler_borrowed_buffer_range", test_scheduler_borrowed_buffer_range);
     run("test_tallocr_range_capacity", test_tallocr_range_capacity);

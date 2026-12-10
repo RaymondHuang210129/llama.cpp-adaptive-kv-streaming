@@ -1,0 +1,91 @@
+{
+  "allocator_full_suite_passed": true,
+  "target-slots1-allocator-control": {
+    "passed": true,
+    "parent": "target-slots1-small",
+    "exact_tokens": 256,
+    "draft_counts": {}
+  },
+  "mtp-slots1-allocator-control": {
+    "passed": true,
+    "parent": "pilot-normal-mtp1",
+    "exact_tokens": 256,
+    "draft_counts": {
+      "draft_n": 285,
+      "draft_n_accepted": 158
+    }
+  },
+  "target-slots2-original-failure": {
+    "passed": false,
+    "physical_oom": false,
+    "arena_mib": 2464,
+    "per_slot_history": 4096,
+    "selected_slots": 2,
+    "compute_quote_bytes": 3354752,
+    "graph_grant_bytes": 3090432,
+    "logits_bytes": 2097152,
+    "first_chunk_peak_bytes": 2075648,
+    "second_chunk_peak_bytes": 2097152,
+    "cause": "A smaller mask relocates an inplace activation chain and fragments the measured graph range."
+  },
+  "target-slots2-fixed": {
+    "passed": true,
+    "arena_mib": 2464,
+    "histories": [
+      4096,
+      4096
+    ],
+    "output_tokens_per_slot": 256,
+    "same_capacity": true,
+    "gpu_kernel_changes": false
+  },
+  "scope": "Host allocator correctness and unscored baseline profiling controls. No optimized Gemma kernel or throughput qualification yet.",
+  "native_reference": "defeec14a32b22d58c961c4f4e0b41573c104048",
+  "allocator_tests": {
+    "passed_cases": 52,
+    "skips": 0,
+    "new_parameter_combinations": 80,
+    "numeric_cpu_combinations": 40,
+    "checks": [
+      "shrinking masks",
+      "explicit inputs and scheduler-like raw copies",
+      "zero/nonzero offsets",
+      "live-tensor nonoverlap",
+      "exact CPU scale/repeat outputs",
+      "unchanged prefix/suffix guards",
+      "no extra physical buffer",
+      "original fast-path offsets",
+      "existing genuinely undersized ranges still rejected"
+    ]
+  },
+  "red": "The final new allocator test fails against the immutable native library at the borrowed-range reservation assertion.",
+  "candidate_application_sha256": {
+    "test-kv-stream-pages": "96c5fad8629fe32dbf1dbed1ae463d516502e303ecc459503671a69c75bcfd8b",
+    "libllama-common.so.0.6.0": "0924e596c1dc60abe6e291f24688afbe19e821975c681d4ed9680b8244d29684",
+    "test-kv-stream-copy-init": "ec510869c5834cbfcb7ff8225f9146e56e0ca75e78c27d1819f9ed02e3ed1b2d",
+    "test-kv-stream-tile-resume": "1928b73b2586e1fe9be76ab2f4f931d1ee2c422c38f3542c66d48c1be5397b26",
+    "libmtmd.so.0.6.0": "f974a1f43b9aeef212b1918bc56bf36f0c4e3ba9e881989b85a4c22847cfb73a",
+    "libggml-cuda.so.0.26.0": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+    "test-kv-stream-geometry": "b033d94a538466f9be598338696abae4f9ebf0ae6f608eca3a674ed99e2b9711",
+    "test-kv-stream-attention-plan": "be40927e14259af9b1d44f5e8e447019dcb7bc8ce00e2a781863cecbba0c4706",
+    "libggml.so.0.26.0": "8cd81c5d8bf5ed6c455a92917b39cac7312c9562edfbf3376d4777f15ad067e0",
+    "test-kv-stream-resume": "6cdf1f1414c96888f310a4f1de259dc027cd06ff5035f6465ac93c06791f8aab",
+    "libllama.so.0.6.0": "1a7f77343295f4d57ebd1bcc199b3ebf4f54170ad0a20740ce3fa26d5fbb250e",
+    "test-kv-stream-vector-spans": "719aeb3ee4d094826cee9332c75b76b3e0dbbe353587d6fbd26e5f67fc0b68a3",
+    "libllama-server-impl.so": "39deadbe0609e189c05e3a5778dd587f509295acbc87cba1919862d683ad484d",
+    "libggml-cpu.so.0.26.0": "004fda523f66c174961331ce2d174d197f983e8835fe1b9f8ba8206919e662fb",
+    "llama-server": "f4c523aa8290130fc9dfc721ae6cff65e5a9231e096d171966566d544680c64f",
+    "libggml-base.so.0.26.0": "8ea193a5152bb043b76402b68cddc3e9395ea784557f754822f60315d8ba09fc"
+  },
+  "source_sha256": {
+    "ggml/src/ggml-alloc.c": "b9eac7f68fe8333d0a33da49f5a5e2221c2e9e2a2a17637921d9215390eb97a2",
+    "tests/test-alloc.cpp": "d77bd826b8b4c917d0751b0157980b6aef81da412fdb5a4a928289d6c5b627b1"
+  },
+  "evidence_sha256": {
+    "allocator-final-witness-red.log": "368ebcfe9af53de948c2ec1047a43549c0a0a7114c5283d7b9bb26b831cbfe96",
+    "allocator-fallback-numeric-v4.log": "50b5fc9ef67935f207a7ba7a1f2a1d1a7c3a4b5b7196ed8691e8c47a5ba3cd48",
+    "allocator-full-suite.log": "3a5db60cc480853faaab888ae8b35d4bc1b664c04caf8e6f10b6c0b5bd055194",
+    "allocator-qualification.json": "3f109edd3777cb7a2c53764720570faeed4f941c449bdba3ca42b3ff4088027f",
+    "target-slots2-fallback-copy-inputs-trial/streams.json": "0bb2124ebc1c80bb2dc37526c03a0916a4528e59a7a6937abaad5278625cae06"
+  }
+}
