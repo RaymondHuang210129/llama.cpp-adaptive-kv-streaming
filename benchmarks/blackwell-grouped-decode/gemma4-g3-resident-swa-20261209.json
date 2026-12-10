@@ -1,0 +1,816 @@
+{
+  "phase": "G3.2a",
+  "status": "complete",
+  "scope": "Qualified Linux CUDA13.0.88 SM120a Q8V4 D256/GQA2 resident ordinary attention,32 query heads/16 KV heads,C4/C8/C16",
+  "implementation": {
+    "resident_KV_read_directly": true,
+    "temporary_FP16_KV_projection_removed": true,
+    "native_math_grid_partition_fixup_preserved": true,
+    "new_page_metadata_or_KV_bank": false,
+    "native_vector_and_C32_retained": true,
+    "continuation_columns_widened": false,
+    "operator_window_hints": [
+      0,
+      1024
+    ],
+    "mask_is_authoritative": true,
+    "six_variants_prepared_before_first_use": true
+  },
+  "reference": {
+    "scope": "Gemma D256/GQA2 native SWA at actual scale1.0: independent baseline capture, fresh replay and current byte comparison",
+    "profiles": 80,
+    "operator_window_hint": 0,
+    "scale": 1.0,
+    "results": [
+      {
+        "case": "native-capture",
+        "passed": true,
+        "returncode": 0,
+        "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f"
+      },
+      {
+        "case": "independent-native-replay",
+        "passed": true,
+        "returncode": 0,
+        "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f"
+      }
+    ],
+    "snapshot_sha256": "08db140f6459b82f4af7caf20567fa53079f38fef6a46b86f45a8fef980ea9f3",
+    "fixture_sha256": "457142c422e1f78950f888b96735150d00f89cff74cd960d418346d3409298b3",
+    "passed": true
+  },
+  "candidate": {
+    "scope": "Gemma D256/GQA2 native SWA at actual scale1.0: independent baseline capture, fresh replay and current byte comparison",
+    "profiles": 80,
+    "operator_window_hint": 0,
+    "scale": 1.0,
+    "results": [
+      {
+        "case": "normal-encoded",
+        "passed": true,
+        "returncode": 0,
+        "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a"
+      }
+    ],
+    "snapshot_sha256": "08db140f6459b82f4af7caf20567fa53079f38fef6a46b86f45a8fef980ea9f3",
+    "fixture_sha256": "457142c422e1f78950f888b96735150d00f89cff74cd960d418346d3409298b3",
+    "passed": true
+  },
+  "sanitizers": {
+    "scope": "Actual-zero-hint SWA/dense/noncausal matrix,independent native bytes,all CUDA kernels checked",
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "records": [
+      {
+        "tool": "normal-default-hint",
+        "profiles": 64,
+        "classification": "ordinary numerical regression,not a sanitizer",
+        "passed": true
+      },
+      {
+        "tool": "memcheck",
+        "profiles": 80,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "dc16563dfae9c877f4d31c5ea7f4763320fa039b04b791a9a8e7a8a7c20b2fac"
+      },
+      {
+        "tool": "racecheck",
+        "profiles": 80,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "1bbfa1900e8ac691a3ae8f3e0b60d72bcd2604feb4af9e7ac2b8e6b66a1a4661"
+      },
+      {
+        "tool": "synccheck",
+        "profiles": 80,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "dc16563dfae9c877f4d31c5ea7f4763320fa039b04b791a9a8e7a8a7c20b2fac"
+      }
+    ]
+  },
+  "preparation": {
+    "scope": "First-use preparation of all six resident SWA kernels; later geometry/layout queries add no attribute initialization",
+    "fixture_source_sha256": "c2fabc791caa1d3689e2a28158f9312388f6e03cb02dff5204749cde1993f8f9",
+    "records": [
+      {
+        "case": "observed-only-parent",
+        "expected_red": true,
+        "passed": true,
+        "returncode": 1,
+        "cuda_sha256": "d3a1d5663b61bcd33ab7852f4b4e1378484b8d05e7f63064932f3028f6b116ec"
+      },
+      {
+        "case": "whole-family-candidate",
+        "expected_red": false,
+        "passed": true,
+        "returncode": 0,
+        "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a"
+      }
+    ]
+  },
+  "kernel_resources": [
+    {
+      "columns": 16,
+      "contiguous": false,
+      "automatic_frame_bytes": 16,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "registers": 253
+    },
+    {
+      "columns": 16,
+      "contiguous": true,
+      "automatic_frame_bytes": 16,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "registers": 255
+    },
+    {
+      "columns": 8,
+      "contiguous": false,
+      "automatic_frame_bytes": 16,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "registers": 215
+    },
+    {
+      "columns": 8,
+      "contiguous": true,
+      "automatic_frame_bytes": 16,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "registers": 220
+    },
+    {
+      "columns": 4,
+      "contiguous": false,
+      "automatic_frame_bytes": 16,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "registers": 220
+    },
+    {
+      "columns": 4,
+      "contiguous": true,
+      "automatic_frame_bytes": 16,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "registers": 228
+    }
+  ],
+  "normal_build_manifest": {
+    "sources": {
+      "ggml/src/ggml-cuda/fattn-gemma-swa.cu": "d3f58b4ba145ac356777c478abd7c88fb2fa0b5d859908cda631b0b97b20cf9f",
+      "ggml/src/ggml-cuda/fattn-gemma-swa.h": "e03e771bba5a60fb0881f563a1d96843482ca46d17efdc61d73da560a6399340",
+      "ggml/src/ggml-cuda/CMakeLists.txt": "fae937f08959c36b44d17d1d2ade27f59701ac9face2144c850284283654fa93",
+      "ggml/src/ggml-cuda/fattn.cu": "898fcc280716c313229994687cb704e23cf0cbb57e83e98aadde78aa29516bd0",
+      "tests/test-cuda-fattn-native.cpp": "64a910478bd1aae29b5b48c37dda3dc5f978faba4818590bb3cb04bf8b8d00a4",
+      "tests/test-kv-stream-kernel-gates.cu": "90db70bd16ede917da17398510df7b2a700b964a0f46658310030b27efe29797"
+    },
+    "artifacts": {
+      "test-kv-stream-pages": "54f78bacc787fb05c16d28f691a4c8124cb6a91ece7226c3956752de4f3bc2de",
+      "libllama-common.so.0.6.0": "0924e596c1dc60abe6e291f24688afbe19e821975c681d4ed9680b8244d29684",
+      "test-kv-stream-copy-init": "b34d89b78a0416fbde271e2aba3ce844384677ea70883ce9c7eb214121296b01",
+      "test-kv-stream-tile-resume": "1928b73b2586e1fe9be76ab2f4f931d1ee2c422c38f3542c66d48c1be5397b26",
+      "libmtmd.so.0.6.0": "f974a1f43b9aeef212b1918bc56bf36f0c4e3ba9e881989b85a4c22847cfb73a",
+      "libggml-cuda.so.0.26.0": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+      "test-kv-stream-geometry": "b033d94a538466f9be598338696abae4f9ebf0ae6f608eca3a674ed99e2b9711",
+      "test-kv-stream-attention-plan": "be40927e14259af9b1d44f5e8e447019dcb7bc8ce00e2a781863cecbba0c4706",
+      "libggml.so.0.26.0": "8cd81c5d8bf5ed6c455a92917b39cac7312c9562edfbf3376d4777f15ad067e0",
+      "test-kv-stream-resume": "6cdf1f1414c96888f310a4f1de259dc027cd06ff5035f6465ac93c06791f8aab",
+      "libllama.so.0.6.0": "c3d0fd408994fa3b3eb5850d7c52de973c9605dac18db5b65807b7ff9255c524",
+      "test-kv-stream-kernel-gates": "ba8ef104b22ea45245e3354f067e7d6474425b4004e349d6e4b3922db24c33fc",
+      "test-kv-stream-vector-spans": "56b85d72b648eb1408c63d17e0d434b1af6f883ff90680f6ee596f5a6ccb35fb",
+      "test-cuda-fattn-native": "457142c422e1f78950f888b96735150d00f89cff74cd960d418346d3409298b3",
+      "libllama-server-impl.so": "39deadbe0609e189c05e3a5778dd587f509295acbc87cba1919862d683ad484d",
+      "libggml-cpu.so.0.26.0": "004fda523f66c174961331ce2d174d197f983e8835fe1b9f8ba8206919e662fb",
+      "test-alloc": "d5a7b69473e5591ccf0aee585cc2a5e10975497cffc1874dab3744a701ac5f81",
+      "llama-server": "f4c523aa8290130fc9dfc721ae6cff65e5a9231e096d171966566d544680c64f",
+      "libggml-base.so.0.26.0": "8ea193a5152bb043b76402b68cddc3e9395ea784557f754822f60315d8ba09fc"
+    }
+  },
+  "cpu_default_fixture": {
+    "scope": "CUDA-off Release build and existing CPU native attention default matrix",
+    "passed": true,
+    "returncode": 0,
+    "footer": "native attention control: 70 cases passed"
+  },
+  "disabled_builds": {
+    "pair_disabled_assertions": 42,
+    "FA_disabled_assertions": 42,
+    "no_device_initialization": true,
+    "records": [
+      {
+        "profile": "pair-disabled",
+        "returncode": 0,
+        "object_sha256": {
+          "pair-disabled-role.o": "1b7d7844efc2341714b588b85cf3c29a71ee34340568de67fb50211de5d75837",
+          "pair-disabled-page.o": "2c976af93ebbfe009f5220ae4a698b0cfb3f7dded9ef7e00d00a14d226360d53",
+          "pair-disabled-swa.o": "8b31b7b9a4d0da7ccda62313bad03a7e341f6ff1174298cd6c4abe41c55fa571",
+          "pair-disabled-typed1.o": "d3a9155cd1382ecf429e418cf5c130de22471a66469c091cf7088ccfdf415909",
+          "pair-disabled-typed4.o": "0db8688841719a23eb9f98040293f3800412815c74737348c9789acdd0c59e8e"
+        }
+      },
+      {
+        "profile": "fa-disabled",
+        "returncode": 0,
+        "object_sha256": {
+          "fa-disabled-role.o": "db8c28fde912e32c83fa7c3394239e4fa62fa632c8fd349ba10b2098f12d2045",
+          "fa-disabled-page.o": "6f028ac41c52a48ffd7626a39a98ecc47355cf58a22e6792bc28f7de1781d6a3",
+          "fa-disabled-swa.o": "211a3017fdac4b8943684819db201a0067de96adc979a961975bfd9eac6be487",
+          "fa-disabled-typed1.o": "e6fc9b5ab32c09664452acd17612f1eeedd6d7dd80c5c6b86826724e34e7e9d7",
+          "fa-disabled-typed4.o": "7b7ed04318a86ed4d0a723f7e8b0fe4cdfa7b3aee26077d5dd7b5da4a169f785"
+        }
+      }
+    ]
+  },
+  "unchanged_machine_code": {
+    "scope": "Existing D512 page/role and selected native/fallback machine code; no timing claim",
+    "records": [
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi1ELi8EL9ggml_type8ELS0_2ELb1ELb0EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 181920,
+              "sha256": "11c30b0bd8b5119308ad67058b95be54faeaa108170987a4e033497bd4e2b0cb"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 181920,
+              "sha256": "11c30b0bd8b5119308ad67058b95be54faeaa108170987a4e033497bd4e2b0cb"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi1ELi8EL9ggml_type8ELS0_2ELb1ELb1EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 82112,
+              "sha256": "27a452a1d5a26272811a554f32b9cc08a98e23d1e36dcd0848fa33f13e370e99"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 82112,
+              "sha256": "27a452a1d5a26272811a554f32b9cc08a98e23d1e36dcd0848fa33f13e370e99"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi2ELi8EL9ggml_type8ELS0_2ELb1ELb0EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 91856,
+              "sha256": "57f8c7755355c8a8bb4a08112b3ad758012040a6b9a820f1397e1262592f626e"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 91856,
+              "sha256": "57f8c7755355c8a8bb4a08112b3ad758012040a6b9a820f1397e1262592f626e"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi2ELi8EL9ggml_type8ELS0_2ELb1ELb1EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 48144,
+              "sha256": "595cada2398616624c465b95d681427313dd9a8991a37ae30c8776445a8aafd3"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 48144,
+              "sha256": "595cada2398616624c465b95d681427313dd9a8991a37ae30c8776445a8aafd3"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi4ELi8EL9ggml_type8ELS0_2ELb1ELb0EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 52256,
+              "sha256": "69be732ade1bafd3861c4bc8edfb8bc0a3716f6f453890fb558a06999ff5a9e2"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 52256,
+              "sha256": "69be732ade1bafd3861c4bc8edfb8bc0a3716f6f453890fb558a06999ff5a9e2"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi4ELi8EL9ggml_type8ELS0_2ELb1ELb1EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 30640,
+              "sha256": "7497489a303ee1cf92cfb93506527c6c2d083b29c3ba34a34b2497b10287c4de"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 30640,
+              "sha256": "7497489a303ee1cf92cfb93506527c6c2d083b29c3ba34a34b2497b10287c4de"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z29ggml_cuda_fattn_mma_role_spanILb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 66144,
+              "sha256": "ec6a0331f4da7c63b7838a2e1fdb83b225ee0f062eec990d4e74c5444e9cd77b"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 66144,
+              "sha256": "ec6a0331f4da7c63b7838a2e1fdb83b225ee0f062eec990d4e74c5444e9cd77b"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z29ggml_cuda_fattn_mma_role_spanILb1EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 46256,
+              "sha256": "9fd5261494fee1c4c7822e61ea00b87ff8fad0141b8008feca2b6ea7046d404c"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 46256,
+              "sha256": "9fd5261494fee1c4c7822e61ea00b87ff8fad0141b8008feca2b6ea7046d404c"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z30ggml_cuda_fattn_mma_role_pagesILb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 64336,
+              "sha256": "c898a9cc994d014d3cd8af3bfff7db9e47e06edaaacacd43423b8829208957bd"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 64336,
+              "sha256": "c898a9cc994d014d3cd8af3bfff7db9e47e06edaaacacd43423b8829208957bd"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z30ggml_cuda_fattn_mma_role_pagesILb1EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 39152,
+              "sha256": "d7a30521b30512efd568a61e60fe34e4e0f728b319639b5c5d1383dc1886076d"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 39152,
+              "sha256": "d7a30521b30512efd568a61e60fe34e4e0f728b319639b5c5d1383dc1886076d"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z18flash_attn_ext_f16ILi256ELi256ELi4ELi8ELb0ELb0ELb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiil",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 11104,
+              "sha256": "37b8a0e891e45f45be859e8c3b245f183cb8a85b2039756f29a75ccb8197213b"
+            },
+            {
+              "lines": 11104,
+              "sha256": "37b8a0e891e45f45be859e8c3b245f183cb8a85b2039756f29a75ccb8197213b"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 11104,
+              "sha256": "37b8a0e891e45f45be859e8c3b245f183cb8a85b2039756f29a75ccb8197213b"
+            },
+            {
+              "lines": 11104,
+              "sha256": "37b8a0e891e45f45be859e8c3b245f183cb8a85b2039756f29a75ccb8197213b"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z18flash_attn_ext_f16ILi256ELi256ELi16ELi2ELb0ELb0ELb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiil",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 11120,
+              "sha256": "578a346b28f071448f61325cd7ff0f8f68bd53d0eb3fa6150dc1cce60cdc4ef8"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 11120,
+              "sha256": "578a346b28f071448f61325cd7ff0f8f68bd53d0eb3fa6150dc1cce60cdc4ef8"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z18flash_attn_ext_f16ILi512ELi512ELi8ELi8ELb0ELb0ELb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiil",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 16512,
+              "sha256": "8eb3761b708999ea53424ade7be600d7b41bd44e94821c50717912223da041fa"
+            },
+            {
+              "lines": 16512,
+              "sha256": "8eb3761b708999ea53424ade7be600d7b41bd44e94821c50717912223da041fa"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 16512,
+              "sha256": "8eb3761b708999ea53424ade7be600d7b41bd44e94821c50717912223da041fa"
+            },
+            {
+              "lines": 16512,
+              "sha256": "8eb3761b708999ea53424ade7be600d7b41bd44e94821c50717912223da041fa"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z27ggml_cuda_fattn_mma_runtimeILb0ELb1ELb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 60176,
+              "sha256": "8a94ebf27f90431607a10912607572c51e40d18982712e70e78af8063c357bfd"
+            },
+            {
+              "lines": 38256,
+              "sha256": "25411fe87d15a03a45e61f3e6e7700e9e1c4499a68859b1e182a914ffd3982f1"
+            },
+            {
+              "lines": 28096,
+              "sha256": "ba1d23861a7d05cbbe860b9808ec56d46472a2115a24316c05feb0fa09d6fc92"
+            },
+            {
+              "lines": 35040,
+              "sha256": "7dae3e89964aeccaae1b4559495edd75e34718355fde11215f944abf6347bebe"
+            },
+            {
+              "lines": 59744,
+              "sha256": "e757872c296361103db29c05e9afc14445e614f0f79f52695da5b379b8dc3536"
+            },
+            {
+              "lines": 38304,
+              "sha256": "415ead4c7bb8ab1c1f987309caf918db9d163da78ff209313434cdf56b1fdea0"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 60176,
+              "sha256": "8a94ebf27f90431607a10912607572c51e40d18982712e70e78af8063c357bfd"
+            },
+            {
+              "lines": 38256,
+              "sha256": "25411fe87d15a03a45e61f3e6e7700e9e1c4499a68859b1e182a914ffd3982f1"
+            },
+            {
+              "lines": 28096,
+              "sha256": "ba1d23861a7d05cbbe860b9808ec56d46472a2115a24316c05feb0fa09d6fc92"
+            },
+            {
+              "lines": 35040,
+              "sha256": "7dae3e89964aeccaae1b4559495edd75e34718355fde11215f944abf6347bebe"
+            },
+            {
+              "lines": 59744,
+              "sha256": "e757872c296361103db29c05e9afc14445e614f0f79f52695da5b379b8dc3536"
+            },
+            {
+              "lines": 38304,
+              "sha256": "415ead4c7bb8ab1c1f987309caf918db9d163da78ff209313434cdf56b1fdea0"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z27ggml_cuda_fattn_mma_runtimeILb1ELb1ELb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 660560,
+              "sha256": "b23dfc4077b919c627a962d23c26ddb72c97e2d88621eca56d34231812ed919c"
+            },
+            {
+              "lines": 433088,
+              "sha256": "268725f9a96ad6ef4fb7d8513187367ef4996e33374889d2c9afbe3e97247d8b"
+            },
+            {
+              "lines": 222624,
+              "sha256": "8dc41c84debb14f48d9293fa3ebf2ee064949fc830dcdfd661d17eae6053f035"
+            },
+            {
+              "lines": 236176,
+              "sha256": "7c15c20e5ac96b523e33a3aa9c610c18aa024b5a19ad83f9c6ccb1c06685f195"
+            },
+            {
+              "lines": 659376,
+              "sha256": "6020962b862255f439f8eacee01a888b2e02fff8fa6675d009368333e0c33132"
+            },
+            {
+              "lines": 433088,
+              "sha256": "2eef2808be350e3473fc851c92454c6d18e6224eb89556aabb51f033480eb3dd"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 660560,
+              "sha256": "b23dfc4077b919c627a962d23c26ddb72c97e2d88621eca56d34231812ed919c"
+            },
+            {
+              "lines": 433088,
+              "sha256": "268725f9a96ad6ef4fb7d8513187367ef4996e33374889d2c9afbe3e97247d8b"
+            },
+            {
+              "lines": 222624,
+              "sha256": "8dc41c84debb14f48d9293fa3ebf2ee064949fc830dcdfd661d17eae6053f035"
+            },
+            {
+              "lines": 236176,
+              "sha256": "7c15c20e5ac96b523e33a3aa9c610c18aa024b5a19ad83f9c6ccb1c06685f195"
+            },
+            {
+              "lines": 659376,
+              "sha256": "6020962b862255f439f8eacee01a888b2e02fff8fa6675d009368333e0c33132"
+            },
+            {
+              "lines": 433088,
+              "sha256": "2eef2808be350e3473fc851c92454c6d18e6224eb89556aabb51f033480eb3dd"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z27ggml_cuda_fattn_mma_runtimeILb1ELb1ELb1EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_instructions_and_encodings": true,
+        "blocks": {
+          "g4-reference": [
+            {
+              "lines": 568032,
+              "sha256": "c57b8f64fdcf9eaa87b20da4d7a8830c17899921ad0e49939e3a968812212e84"
+            },
+            {
+              "lines": 373984,
+              "sha256": "f4004fe227dfaf40f8cadec75523992e2fbe07439f67ff1d1bd9ee8dfc2e077c"
+            },
+            {
+              "lines": 193968,
+              "sha256": "285bf5c0ac560053f0570e39b295a180942c9af62e99198251a684b3ceefff9c"
+            },
+            {
+              "lines": 203968,
+              "sha256": "f12cf8e3fb25c8f0bde647334e23c7f678bc59f604a3744e92372041195ec911"
+            },
+            {
+              "lines": 568208,
+              "sha256": "c7c61014438a7085f9ad8d0c43cc201455b23ada2d99fd0e377f8338a7f49a35"
+            },
+            {
+              "lines": 374032,
+              "sha256": "c22d08937758d1e627acbd6bef836076af34d9803fba4ec149f3498a09429330"
+            }
+          ],
+          "g3-candidate": [
+            {
+              "lines": 568032,
+              "sha256": "c57b8f64fdcf9eaa87b20da4d7a8830c17899921ad0e49939e3a968812212e84"
+            },
+            {
+              "lines": 373984,
+              "sha256": "f4004fe227dfaf40f8cadec75523992e2fbe07439f67ff1d1bd9ee8dfc2e077c"
+            },
+            {
+              "lines": 193968,
+              "sha256": "285bf5c0ac560053f0570e39b295a180942c9af62e99198251a684b3ceefff9c"
+            },
+            {
+              "lines": 203968,
+              "sha256": "f12cf8e3fb25c8f0bde647334e23c7f678bc59f604a3744e92372041195ec911"
+            },
+            {
+              "lines": 568208,
+              "sha256": "c7c61014438a7085f9ad8d0c43cc201455b23ada2d99fd0e377f8338a7f49a35"
+            },
+            {
+              "lines": 374032,
+              "sha256": "c22d08937758d1e627acbd6bef836076af34d9803fba4ec149f3498a09429330"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "model_dispatch": {
+    "scope": "Unscored full-process graph-disabled real-model dispatch witness,not throughput measurement",
+    "histories": [
+      4096,
+      4096
+    ],
+    "operator_window_hint": 0,
+    "exact_output_tokens": 1024,
+    "exact_draft_counts": true,
+    "kernel_columns": [
+      "symbol",
+      "calls",
+      "ms",
+      "minimum_blocks",
+      "maximum_blocks",
+      "threads",
+      "registers",
+      "dynamic_shared_bytes"
+    ],
+    "swa_encoded_kernels": [
+      [
+        "void <unnamed>::ggml_cuda_fattn_swa_encoded<(int)8, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+        1400,
+        58.021755,
+        70,
+        70,
+        256,
+        220,
+        67584
+      ]
+    ],
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "passed": true,
+    "sampled_runtime_allocation_calls": {
+      "cudaMalloc_and_cudaFree": 0,
+      "scope": "CUPTI runtime APIs in the sampled decode interval; driver API table not collected"
+    }
+  },
+  "performance": {
+    "stage": "complete",
+    "runs": [
+      {
+        "case": "two32k",
+        "histories": [
+          32768,
+          32768
+        ],
+        "baseline_tokens_per_second": 72.68215617882903,
+        "tokens_per_second": 74.71579981537447,
+        "change_percent": 2.7979957440197545,
+        "exact_tokens": true,
+        "exact_draft_counts": true,
+        "retention_pass": true
+      },
+      {
+        "case": "triple21k",
+        "histories": [
+          21845,
+          21845,
+          21845
+        ],
+        "baseline_tokens_per_second": 100.52886530408105,
+        "tokens_per_second": 106.11287119509574,
+        "change_percent": 5.5546293834354055,
+        "exact_tokens": true,
+        "exact_draft_counts": true,
+        "retention_pass": true
+      },
+      {
+        "case": "four16k",
+        "histories": [
+          16384,
+          16384,
+          16384,
+          16384
+        ],
+        "baseline_tokens_per_second": 139.94325363275746,
+        "tokens_per_second": 151.53371334444208,
+        "change_percent": 8.282256851123805,
+        "exact_tokens": true,
+        "exact_draft_counts": true,
+        "retention_pass": true
+      },
+      {
+        "case": "single8k",
+        "histories": [
+          8192
+        ],
+        "baseline_tokens_per_second": 69.68300773958498,
+        "tokens_per_second": 70.41337446689965,
+        "change_percent": 1.0481274431266785,
+        "exact_tokens": true,
+        "exact_draft_counts": true,
+        "retention_pass": true
+      },
+      {
+        "case": "single64k",
+        "histories": [
+          65536
+        ],
+        "baseline_tokens_per_second": 38.867680516943544,
+        "tokens_per_second": 39.2816425625372,
+        "change_percent": 1.0650546677546169,
+        "exact_tokens": true,
+        "exact_draft_counts": true,
+        "retention_pass": true
+      }
+    ],
+    "minimum_retention": 0.97,
+    "baseline": "Frozen successful G4 graphs-on controls; no successful timing retries",
+    "scope": "Same512-token/temp1/common32..480/arena2464/configured4 protocol; normal zero-spill resident SWA encoded loads",
+    "current": "single64k"
+  },
+  "prototype_component_limits": "Native/page/direct bounded-window32-profile means include first-of32 executions and graphs-OFF host work. They guide the choice; they are not production throughput scores.",
+  "prototype_artifacts": [
+    "g3-bounded-page-experiment",
+    "g3-bounded-raw-experiment",
+    "g3-raw-loading-oracle"
+  ],
+  "observed_RED": [
+    "Old G4 native allocation retains FP16 projection storage for q3.",
+    "First narrow implementation rejects actual production n_kv_max=0.",
+    "Observed-only preparation misses other query/layout kernels before first use."
+  ],
+  "discarded_acceleration_claim": {
+    "artifact": "g3-performance-state.json",
+    "classification": "native-fallback control,not an accelerated result",
+    "reason": "First gate expected1024; real model operators carry zero. The partial next cohort was deliberately interrupted; no GPU crash or numeric failure."
+  },
+  "protocol": {
+    "configured_slots": 4,
+    "combined_context_budget": 262144,
+    "arena_mib": 2464,
+    "outputs_per_request": 512,
+    "temperature": 1,
+    "seed": 1234,
+    "top_k": 20,
+    "top_p": 0.95,
+    "measurement_window": [
+      32,
+      480
+    ],
+    "warmups": 0,
+    "successful_timing_retries": 0,
+    "cohort_scaling_claim": false
+  },
+  "reproduction": [
+    "test-cuda-fattn-native --backend CUDA0 --gemma-swa --swa-hint 0 --write native0.bin",
+    "test-cuda-fattn-native --backend CUDA0 --gemma-swa-encoded --swa-hint 0 --compare native0.bin",
+    "test-kv-stream-copy-init --gemma-swa-prepare-qualification"
+  ],
+  "limits": [
+    "G3.2a closes the measured resident-load implementation. Broader G3 visibility/alias and asymmetric controls remain open.",
+    "G4.1-G6 capacity/lifecycle,configured-one parity,formats/architectures and complete SWE sweeps remain open.",
+    "These are before/after matched cohorts,not serial cohort-average or all-context scaling proof."
+  ]
+}

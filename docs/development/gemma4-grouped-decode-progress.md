@@ -20,7 +20,8 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G2.3c - Model/performance acceptance | Complete on SM120a/Q8V4 | All 16 graphs-on controls pass exactness/retention; separate valid operator profiles identify remaining read-only waves |
 | G4.0 - Committed read transport | Complete on SM120a/Q8V4 | Native-bit/lifetime checks, CPU/sanitizer passes, five matched controls and actual packet-to-page dispatch |
 | G3.1 - Native SWA geometry/window oracle | Complete on SM120a/Q8V4 | 64 actual-scale profiles, independent capture/replay and exact current comparisons; vector/C4/C8/C16/C32 dispatch |
-| G3.2-G3.3/G4.1-G6 | Pending | Measured SWA choice, broader lifecycle, regression sweeps and qualification remain open |
+| G3.2a - Direct resident SWA loads | Complete on SM120a/Q8V4 | Independent zero-hint/window/dense/noncausal bytes, sanitizers, preparation RED/GREEN, actual model dispatch and five matched controls |
+| Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
 
@@ -186,3 +187,21 @@ The [native SWA receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-nat
 Query boundaries cover vector and C4/C8/C16/C32 native choices, including partially filled tiles. Independent two-/three-/four-source masks, windows crossing 256-row boundaries, a 65,536-row sparse projection and token-major padding preserve native coordinates. An earlier supplementary scale-1/16 trace proves actual dispatch geometry, including native C16/C32 at 140 blocks; it is not the scale-1.0 numerical reference or a throughput score.
 
 The valid post-G4 two-slot model diagnostic spends 34.97 ms in 1,500 native SWA C8 launches and 56.50 ms in their Q8/Q4 conversions. Small-query vector execution remains native. SWA uses separate bounded storage; the synthetic logical projections do not justify allocating full-context SWA histories. Continuation admission still ends at C8, so wider page factories cannot be added without matching layout, quote and checkpoint work. G3.2/G3.3 remain open while a complete-cost loading experiment determines whether further SWA admission is worthwhile.
+
+## G3.2a completed
+
+The [resident SWA record](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.json) selects direct encoded reads from the existing bounded GPU allocation. This avoids both page-map overhead and the temporary full FP16 K/V projections. The native MMA body, query tiles, grid, partition order and fixup remain; C4/C8/C16 variants compile with zero spill loads/stores and a 16-byte automatic frame. Queries 1/2 retain native vector execution, and C32 retains its original native implementation. No continuation-layout widening or new KV bank is introduced.
+
+The first narrow gate required a 1K operator hint, but production graphs carry zero. A failing actual-metadata test caught that missing admission; the initial native-fallback timing is explicitly excluded from acceleration claims. The retained build passes 80 zero-hint window/dense/noncausal profiles against independent native capture/replay, 64 bound-hint regressions, all three CUDA sanitizers and unsupported-allocation guards. A separate initialization RED/GREEN proves all six query/layout variants prepare before first use. Sixteen existing kernel functions retain identical instructions and encodings; disabled-pair/FA and CPU controls pass.
+
+A valid graph-disabled two 4K model trace proves 1,400 real SWA encoded launches, zero remaining SWA FP16 conversion kernels in the sampled interval, and exact 1,024 output tokens/draft counters. It records no CUDA runtime allocation/free calls in that interval; driver allocation APIs were not collected. This diagnostic is separate from throughput scoring.
+
+| Matched workload | G4 tokens/s | With direct SWA reads | Change |
+| --- | ---: | ---: | ---: |
+| Two x 32K | 72.68 | 74.72 | +2.80% |
+| Three x 21,845 | 100.53 | 106.11 | +5.55% |
+| Four x 16K | 139.94 | 151.53 | +8.28% |
+| Single 8K | 69.68 | 70.41 | +1.05% |
+| Single 64K | 38.87 | 39.28 | +1.07% |
+
+All five use the frozen 512-token, temperature-1, common 32-480 window, 2,464 MiB arena and four-configured-slot protocol. Every output ID and draft counter matches its cohort's successful G4 reference; every point passes the 97% floor without warmups or successful timing retries. These pairs isolate the change within each workload. They do not close matched serial cohort averages, all-context scaling, broader G3 visibility/asymmetry or G4.1-G6 qualification.

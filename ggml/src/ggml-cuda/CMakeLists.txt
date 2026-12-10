@@ -190,6 +190,10 @@ if (CUDAToolkit_FOUND)
             CMAKE_CUDA_COMPILER_VERSION VERSION_EQUAL "13.0.88" AND
             CMAKE_CUDA_FLAGS STREQUAL "" AND CMAKE_CUDA_FLAGS_RELEASE STREQUAL "-O3 -DNDEBUG" AND
             "${CMAKE_CUDA_ARCHITECTURES}" MATCHES "^120a(-real)?$")
+        set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/fattn-gemma-swa.cu"
+            APPEND PROPERTY COMPILE_DEFINITIONS GGML_CUDA_FATTN_GEMMA_SWA_SM120)
+        set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/fattn-gemma-swa.cu"
+            APPEND PROPERTY COMPILE_OPTIONS --resource-usage)
         set_property(SOURCE
             "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-1-8.cu"
             "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-4-8.cu"

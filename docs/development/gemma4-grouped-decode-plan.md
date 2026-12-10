@@ -247,12 +247,22 @@ G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-
 - [x] Audit native selection for wider GQA2 query tiles, including C16/C32 if selected. Existing continuation-layout admission accepts only C1/C2/C4/C8; do not widen the factory while leaving layout, quote or checkpoint validation inconsistent.
 - [x] Separate resident-only SWA operations from streamed/aggregated ones. Measure whether gathers, page-map construction, zero-filled projection or native math dominates at the actual 1,024-token window. The archived three-slot capture already shows ordinary D256 C16/G2 SWA with a full 140-block grid; reprofile after D512 integration before extending streaming admission to this path.
 
-#### G3.2 - Implement only justified page paths
+#### G3.2 - Implement only justified load paths
 
-- [ ] Add G2 page loads for the admitted native MMA geometry, with its own quote/readiness tests. Do not pad GQA2 to eight heads or change tile/reduction order to reuse D512/Qwen kernels.
-- [ ] Retain native vector execution for small-query SWA unless a separate vector-page kernel has independent numerical and performance evidence.
+- [x] Reuse native-compatible encoded loads for admitted MMA geometry, with allocation/preparation tests. Use pages when physical layout requires them; read an existing bounded device allocation directly when that is cheaper. Do not pad GQA2 to eight heads or change tile/reduction order to reuse D512/Qwen kernels.
+- [x] Retain native vector execution for small-query SWA unless a separate vector-page kernel has independent numerical and performance evidence.
 - [ ] Preserve window positions/masks across wrap and pruning, pending appended rows, shared-KV aliases and read-only draft access. Validate image/text and noncausal visibility where already supported.
-- [ ] Keep host canonical history and bounded SWA storage rules intact. Count visible encoded bytes and legitimate padding/tails; never allocate a full-context SWA KV layer from its logical extent.
+- [x] Keep host canonical history and bounded SWA storage rules intact. Count visible encoded bytes and legitimate padding/tails; never allocate a full-context SWA KV layer from its logical extent.
+
+#### G3.2a - Read the existing resident allocation directly
+
+- [x] Compare native conversion, pages and direct encoded reads at actual 32/16 heads and 1K windows. Preserve independent native bytes before admission; retain C32 native execution when new C32 variants miss the spill requirement.
+- [x] Test actual production metadata (`n_kv_max=0`) as well as an explicit1K bound. The mask remains authoritative. Require a real-model positive dispatch witness rather than treating native fallback as acceleration.
+- [x] Remove FP16 projection allocation only for the admitted operator. Cover 64 bounded-hint and 80 zero-hint window/dense/noncausal profiles,unsupported allocation guards and all three device sanitizers.
+- [x] Prepare all six C4/C8/C16 and conversion-policy variants before first use. The observed-only parent must fail; subsequent query/layout changes must not repeat initialization.
+- [x] Retain exact model IDs/draft counts and 97% throughput floors at all five matched controls. Preserve existing native/page machine code and disabled-build/CPU controls.
+
+Evidence: [resident SWA receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.csv). Direct bounded reads avoid unnecessary page metadata and whole-FP16 projections. Queries 1/2 and wider C32 remain native; no continuation quote/checkpoint geometry is widened. Broader G3.2 visibility/alias and G3.3 asymmetric qualification remain open.
 
 #### G3.3 - Measure the complete cost
 
@@ -387,7 +397,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G0 production references/tests | Complete | Reference/operator/workspace/profile manifests |
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
-| G3 SWA qualification/decision | G3.1 complete | Native geometry/window oracle; G3.2-G3.3 pending |
+| G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0 complete | Committed-read record; broader G4.1-G4.3 pending |
 | G5 performance/regression gates | Pending | G5.1-G5.3 |
 | G6 product qualification | Pending | G6.1-G6.4 |

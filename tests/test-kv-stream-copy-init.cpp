@@ -4,6 +4,8 @@
 #include "../src/llama-kv-stream-model.h"
 #include "../src/llama-kv-stream-logical-cache.h"
 #include "../src/llama-kv-stream-writer.h"
+#include "../ggml/src/ggml-cuda/fattn-gemma-swa.h"
+#include "../ggml/src/ggml-backend-operator-workspace.h"
 #include <cuda_runtime_api.h>
 #include <dlfcn.h>
 #include <set>
@@ -128,6 +130,46 @@ int main(int argc, char ** argv) {
     ggml_backend_buffer_ptr host(ggml_backend_buft_alloc_buffer(llama_kv_stream_host_buffer_type(dev), layout.bytes));
     GGML_ASSERT(device && host);
     testing t;
+    if (argc==2 && !std::strcmp(argv[1],"--gemma-swa-prepare-qualification")) {
+        t.test("resident_SWA_prepares_all_query_tiles_and_layouts_before_first_use",[&](testing & t) {
+            auto * registry=ggml_backend_dev_backend_reg(dev);
+            const auto prepare=reinterpret_cast<ggml_backend_operator_workspace_prepare_t>(
+                ggml_backend_reg_get_proc_address(registry,"ggml_backend_operator_workspace_prepare"));
+            const auto query=reinterpret_cast<ggml_backend_operator_workspace_query_t>(
+                ggml_backend_reg_get_proc_address(registry,"ggml_backend_operator_workspace_query"));
+            using status=ggml_backend_operator_workspace_status;
+            if (!t.assert_true(prepare && query && prepare(backend.get())==status::success)) return;
+            std::set<const void *> expected;
+            for (uint32_t columns : {4u,8u,16u}) for (bool contiguous : {false,true}) {
+                const auto kernel=ggml_cuda_fattn_gemma_swa_kernel(columns,contiguous);
+                if (!t.assert_true(kernel!=nullptr)) return;
+                expected.insert(kernel);
+            }
+            t.assert_equal(size_t(6),expected.size());
+            failure_probe probe(SIZE_MAX,false);
+            size_t prepared=0;
+            for (int queries : {3,4,8,12,16}) for (bool padded : {false,true}) {
+                ggml_context_ptr metadata(ggml_init({1<<20,nullptr,true}));
+                auto * q=ggml_new_tensor_3d(metadata.get(),GGML_TYPE_F32,256,queries,32);
+                auto * kb=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_Q8_0,256*(16+int(padded)),4096);
+                auto * vb=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_Q4_0,256*(16+int(padded)),4096);
+                auto * k=ggml_view_3d(metadata.get(),kb,256,4096,16,kb->nb[1],ggml_row_size(kb->type,256),0);
+                auto * v=ggml_view_3d(metadata.get(),vb,256,4096,16,vb->nb[1],ggml_row_size(vb->type,256),0);
+                auto * mask=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_F16,4096,queries);
+                auto * op=ggml_flash_attn_ext(metadata.get(),q,k,v,mask,1.0f,0.0f,0.0f);
+                ggml_backend_operator_workspace workspace;
+                if (!t.assert_true(query(backend.get(),op,&workspace)==status::success)) return;
+                if (!prepared) {
+                    if (!t.assert_true("first query loads every future SWA geometry and conversion policy",
+                            std::all_of(expected.begin(),expected.end(),[&](const void * kernel) {
+                                return probe.attribute_functions.count(kernel)==1;
+                            }))) return;
+                    prepared=probe.attributes;
+                } else t.assert_equal(prepared,probe.attributes);
+            }
+        });
+        return t.summary();
+    }
 #ifdef KV_COPY_INIT_MODEL_TEST
     t.test("page_kernel_formats_are_prepared_independently_and_retry_after_failure", [&](testing & t) {
         const auto * pages = ggml_kv_stream_page_ops_query(backend.get());

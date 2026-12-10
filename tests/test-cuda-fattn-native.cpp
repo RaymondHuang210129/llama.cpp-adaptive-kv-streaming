@@ -34,7 +34,8 @@ static void fill_tensor(ggml_tensor * tensor, uint32_t seed) {
 // Exercise stock allocation and dispatch, including conversion extras beside the output.
 static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, ggml_type value,
         int queries, int tokens, bool strided, int window = 0, int heads = 24, int kv_heads = 4,
-        bool token_major = false, int slots = 1, int tail = 0, float scale = 1.0f/16.0f) {
+        bool token_major = false, int slots = 1, int tail = 0, float scale = 1.0f/16.0f,
+        bool require_encoded_swa = false, int window_hint = -1, bool noncausal = false) {
     constexpr int dim = 256;
     ggml_context_ptr context(ggml_init({2*1024*1024, nullptr, true}));
     if (!context) throw std::runtime_error("failed to create fixture context");
@@ -51,10 +52,51 @@ static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, 
         strided ? ggml_view_3d(context.get(), v_base, dim, tokens, kv_heads, v_base->nb[1], v_base->nb[2], 0) : v_base;
     auto * mask = ggml_new_tensor_2d(context.get(), GGML_TYPE_F16, tokens, queries);
     auto * output = ggml_flash_attn_ext(context.get(), q, k, v, mask, scale, 0.0f, 0.0f);
-    ggml_flash_attn_ext_set_n_kv_max(output, window);
+    ggml_flash_attn_ext_set_n_kv_max(output, window_hint < 0 ? window : window_hint);
     ggml_set_name(output, "stock_attention_output");
     ggml_set_output(output);
     if (!ggml_backend_supports_op(backend, output)) throw std::runtime_error("required attention fixture is unsupported");
+    if (require_encoded_swa) {
+        const auto buft = ggml_backend_get_default_buffer_type(backend);
+        const size_t allocation = ggml_backend_buft_get_alloc_size(buft, output);
+        if ((allocation == ggml_nbytes(output)) != (queries <= 16)) {
+            throw std::runtime_error("SWA encoded admission must remove conversion storage only for qualified query tiles");
+        }
+        if (queries == 4 && slots == 1 && !strided) {
+            for (int variant = 0; variant < 14; ++variant) {
+                auto candidate = *output, changed_k = *k, changed_v = *v;
+                candidate.src[1] = &changed_k;
+                candidate.src[2] = &changed_v;
+                float parameter = 1.0f;
+                switch (variant) {
+                    case 0: changed_k.type = GGML_TYPE_Q4_0; break;
+                    case 1: changed_v.type = GGML_TYPE_Q8_0; break;
+                    case 2: changed_k.ne[2] = changed_v.ne[2] = 8; break;
+                    case 3: changed_k.nb[1] += 16; break; // Only one plane has padding.
+                    case 4: changed_k.nb[1] += 2; break;
+                    case 5: changed_v.nb[2] += 2; break;
+                    case 6: changed_k.view_offs = 2; break;
+                    case 7: ggml_flash_attn_ext_set_n_kv_max(&candidate, 512); break;
+                    case 8: candidate.src[3] = nullptr; break;
+                    case 9: candidate.src[4] = q; break;
+                    case 10: candidate.src[5] = mask; break;
+                    case 11:
+                        parameter = 1.0f/16.0f;
+                        std::memcpy(candidate.op_params, &parameter, sizeof(parameter));
+                        break;
+                    case 12:
+                        std::memcpy(reinterpret_cast<char *>(candidate.op_params)+sizeof(float), &parameter, sizeof(parameter));
+                        break;
+                    case 13:
+                        std::memcpy(reinterpret_cast<char *>(candidate.op_params)+2*sizeof(float), &parameter, sizeof(parameter));
+                        break;
+                }
+                if (ggml_backend_buft_get_alloc_size(buft, &candidate) <= ggml_nbytes(&candidate)) {
+                    throw std::runtime_error("unsupported SWA geometry must retain native conversion storage");
+                }
+            }
+        }
+    }
     auto * graph = ggml_new_graph(context.get());
     ggml_build_forward_expand(graph, output);
     ggml_backend_buffer_ptr buffer(ggml_backend_alloc_ctx_tensors(context.get(), backend));
@@ -78,7 +120,7 @@ static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, 
             const int owner = query*slots/queries;
             const int first = owner*tokens/slots, stop = (owner+1)*tokens/slots;
             const int query_first = owner*queries/slots, query_stop = (owner+1)*queries/slots;
-            const int end = stop-(query_stop-query_first)+(query-query_first)-tail;
+            const int end = noncausal ? stop-1-tail : stop-(query_stop-query_first)+(query-query_first)-tail;
             masks[size_t(query)*tokens+row] = ggml_fp32_to_fp16(
                 row >= first && row <= end && (!window || row > end-window) ? 0.0f : -INFINITY);
         }
@@ -139,14 +181,21 @@ int main(int argc, char ** argv) {
     const char * path = nullptr;
     bool writing = false;
     bool gemma_swa = false;
+    bool require_encoded_swa = false;
+    int swa_hint = 1024;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--backend") && i+1 < argc) name = argv[++i];
         else if (!std::strcmp(argv[i], "--gemma-swa")) gemma_swa = true;
+        else if (!std::strcmp(argv[i], "--gemma-swa-encoded")) gemma_swa = require_encoded_swa = true;
+        else if (!std::strcmp(argv[i], "--swa-hint") && i+1 < argc &&
+                (!std::strcmp(argv[i+1], "0") || !std::strcmp(argv[i+1], "1024"))) {
+            swa_hint = !std::strcmp(argv[++i], "0") ? 0 : 1024;
+        }
         else if ((!std::strcmp(argv[i], "--write") || !std::strcmp(argv[i], "--compare")) && i+1 < argc && !path) {
             writing = !std::strcmp(argv[i], "--write");
             path = argv[++i];
         } else {
-            std::fprintf(stderr, "usage: %s [--backend NAME] [--gemma-swa] [--write FILE | --compare FILE]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [--backend NAME] [--gemma-swa | --gemma-swa-encoded] [--swa-hint 0|1024] [--write FILE | --compare FILE]\n", argv[0]);
             return 1;
         }
     }
@@ -161,15 +210,23 @@ int main(int argc, char ** argv) {
     size_t cases = 0;
     try {
         if (gemma_swa) {
-            const auto run = [&](int queries, int tokens, bool strided, int slots, int tail) {
+            const auto run = [&](int queries, int tokens, bool strided, int slots, int tail,
+                    int window = 1024, bool noncausal = false) {
                 const uint32_t shape[] = {256, GGML_TYPE_Q8_0, GGML_TYPE_Q4_0, uint32_t(queries), uint32_t(tokens),
-                    uint32_t(strided), 1024, 32, 16, uint32_t(slots), uint32_t(tail), 0x3f800000};
+                    uint32_t(strided), uint32_t(window), 32, 16, uint32_t(slots), uint32_t(tail), 0x3f800000};
                 const auto output = attention_case(backend.get(), GGML_TYPE_Q8_0, GGML_TYPE_Q4_0,
-                    queries, tokens, strided, 1024, 32, 16, true, slots, tail, 1.0f);
-                if (path) snapshot_case(snapshot, writing, shape, output);
+                    queries, tokens, strided, window, 32, 16, true, slots, tail, 1.0f, require_encoded_swa, swa_hint, noncausal);
+                if (path) {
+                    if (swa_hint == 1024) snapshot_case(snapshot, writing, shape, output);
+                    else {
+                        uint32_t unbounded_hint_shape[13] = {noncausal ? 0x5357414eu : 0x53574130u};
+                        std::memcpy(unbounded_hint_shape+1, shape, sizeof(shape));
+                        snapshot_case(snapshot, writing, unbounded_hint_shape, output);
+                    }
+                }
                 ++cases;
-                std::printf("Gemma SWA %zu: queries=%d KV=%d sources=%d tail=%d token_padding=%d PASS\n",
-                    cases, queries, tokens, slots, tail, int(strided));
+                std::printf("Gemma SWA %zu: queries=%d KV=%d sources=%d tail=%d token_padding=%d window=%d hint=%d noncausal=%d PASS\n",
+                    cases, queries, tokens, slots, tail, int(strided), window, swa_hint, int(noncausal));
             };
             for (bool strided : {false, true}) {
                 for (int queries : {1, 2, 3, 4, 7, 8, 9, 12, 15, 16, 17, 32}) run(queries, 4096, strided, 1, 0);
@@ -177,7 +234,9 @@ int main(int argc, char ** argv) {
                     for (int tail : {1025, 769, 0}) run(queries, 8192*slots, strided, slots, tail);
                 for (int tail : {257, 0}) run(12, 65536, strided, 3, tail);
             }
-            if (cases != 64) throw std::runtime_error("incomplete Gemma SWA profile matrix");
+            if (!swa_hint) for (bool strided : {false, true}) for (int queries : {3, 8, 12, 16})
+                for (bool noncausal : {false, true}) run(queries, 4096, strided, 1, 0, 0, noncausal);
+            if (cases != (swa_hint ? 64 : 80)) throw std::runtime_error("incomplete Gemma SWA profile matrix");
         } else {
         for (bool quantized : {false, true}) for (bool strided : {false, true}) {
             for (int queries : {1, 2, 3, 4}) for (int tokens : {256, 512, 1024, 8192}) {

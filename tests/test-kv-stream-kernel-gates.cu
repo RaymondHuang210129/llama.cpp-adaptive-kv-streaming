@@ -1,6 +1,7 @@
 #include "../ggml/src/ggml-cuda/kv-stream-runtime.cuh"
 #include "../ggml/src/ggml-cuda/kv-stream-pages-dispatch.cuh"
 #include "testing.h"
+#include "../ggml/src/ggml-cuda/fattn-gemma-swa.h"
 
 #include <cstring>
 
@@ -15,6 +16,12 @@ int main(int argc, char ** argv) {
 #if defined(GGML_CUDA_NO_FA) || !GGML_CUDA_FA_Q8_0_Q4_0
         t.assert_true("disabled attention or storage pairs leave no Gemma fast-path factories", !available);
 #endif
+        for (bool contiguous : {false,true}) {
+            for (uint32_t columns : {4u,8u,16u})
+                t.assert_true((ggml_cuda_fattn_gemma_swa_kernel(columns,contiguous)!=nullptr)==available);
+            for (uint32_t columns : {0u,1u,2u,3u,32u,UINT32_MAX})
+                t.assert_true(ggml_cuda_fattn_gemma_swa_kernel(columns,contiguous)==nullptr);
+        }
         for (bool dense : {false, true}) {
             t.assert_true((ggml_cuda_kv_stream_mma_role_kernel(dense) != nullptr) == available);
             t.assert_true((ggml_cuda_kv_stream_mma_typed_kernel_1_8(dense) != nullptr) == available);

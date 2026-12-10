@@ -4,6 +4,7 @@
 #include "fattn-tile.cuh"
 #include "fattn-vec.cuh"
 #include "fattn.cuh"
+#include "fattn-gemma-swa.h"
 #include "kv-stream-attention-dispatch.h"
 #include "kv-stream-dispatch.cuh"
 #include "kv-stream-pages-dispatch.cuh"
@@ -401,6 +402,7 @@ static void ggml_cuda_flash_attn_ext_mma_f16_switch_ncols2(ggml_backend_cuda_con
 }
 
 static void ggml_cuda_flash_attn_ext_mma_f16(ggml_backend_cuda_context & ctx, ggml_tensor * dst) {
+    if (ggml_cuda_fattn_gemma_swa(ctx,dst)) return;
     const int cc = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
     const ggml_tensor * KQV  = dst;
     const ggml_tensor * Q    = dst->src[0];
@@ -1553,7 +1555,7 @@ ggml_cuda_kv_stream_kernel_family ggml_cuda_flash_attn_ext_kernel_family(int dev
     return family::none;
 }
 
-size_t ggml_cuda_flash_attn_ext_selected_alloc_size(ggml_cuda_kv_stream_kernel_family kernel, const ggml_tensor * dst) {
+static size_t selected_alloc_size(int device, ggml_cuda_kv_stream_kernel_family kernel, const ggml_tensor * dst) {
     GGML_ASSERT(dst->op == GGML_OP_FLASH_ATTN_EXT);
 
     const ggml_tensor * Q = dst->src[0];
@@ -1581,14 +1583,21 @@ size_t ggml_cuda_flash_attn_ext_selected_alloc_size(ggml_cuda_kv_stream_kernel_f
             break;
     }
 
+    if (kernel==ggml_cuda_kv_stream_kernel_family::mma && ggml_cuda_fattn_gemma_swa_columns(device,dst))
+        need_f16_K=need_f16_V=false;
+
     const ggml_cuda_flash_attn_ext_f16_extra_data f16_extra =
         ggml_cuda_flash_attn_ext_get_f16_extra_data(dst, need_f16_K, need_f16_V);
 
     return f16_extra.end - (uintptr_t) dst->data;
 }
 
+size_t ggml_cuda_flash_attn_ext_selected_alloc_size(ggml_cuda_kv_stream_kernel_family kernel, const ggml_tensor * dst) {
+    return selected_alloc_size(ggml_cuda_get_device(),kernel,dst);
+}
+
 size_t ggml_cuda_flash_attn_ext_get_alloc_size(int device, const ggml_tensor * dst) {
-    return ggml_cuda_flash_attn_ext_selected_alloc_size(ggml_cuda_flash_attn_ext_kernel_family(device, dst), dst);
+    return selected_alloc_size(device,ggml_cuda_flash_attn_ext_kernel_family(device,dst),dst);
 }
 
 void ggml_cuda_flash_attn_ext_selected(ggml_backend_cuda_context & ctx, ggml_tensor * dst, ggml_cuda_kv_stream_kernel_family family) {
