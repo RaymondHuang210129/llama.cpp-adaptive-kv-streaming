@@ -26,6 +26,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.2a - Fresh single-active parity controls | Complete at 8K/64K | All configured-one/two/three/four output/counter pairs exact; largest throughput gap 1.42% |
 | G4.1b - Single-source/C1 capacity boundary | Complete on SM120a/Q8V4 | Native contiguous path and sparse exact-fit/short fallback; 36 profiles and all device tools |
 | G5.3a - Qwen mode/operator regression controls | Complete at measured points | Eight matched pairs, 8,704 exact tokens per variant, four modes and all-KV-pair operator controls |
+| G6.1a - Unqualified-target SWA compilation | Complete, compile-only | Five targets retain host fallback stubs and emit no new SWA kernel or initialization |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -258,3 +259,9 @@ The [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g
 All points pass the 97% floor without warmups or successful timing retries. K4V accepts 171 copied tokens in the single-request case and 614 across the four-request case; neural prediction also executes, and both route-counter sets match the baseline. Current-build D256 GQA6/GQA8 page/native/checkpoint and sparse single/group-reader controls pass for Q8V4, Q8V8 and Q4V4.
 
 The baseline is this fork's current-V3 implementation, not upstream stock llama.cpp. The real-model pairs use Q8V4 and fresh text requests; vision execution, cached/post-parallel sparse model continuations, own fitted maxima and the complete context/format matrix remain open.
+
+## G6.1a completed
+
+The [fallback compilation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swa-fallback-compilation-20261209.json) covers SM75/80/89/90/120 using CUDA13.0.88 and the actual optimized, all-FA-pair build definitions. With the qualified SWA macro absent, all five objects retain their host fallback entry points without emitting the new resident SWA kernel or referencing its operator attribute initialization. Production code and the qualified SM120a device build are unchanged.
+
+These are compiler-only checks. They establish neither numerical correctness nor zero spilling or performance on physical older GPUs. CUDA13 cannot target P100/V100; another toolchain, Windows checks and broader format/device qualification remain open.

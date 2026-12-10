@@ -395,6 +395,14 @@ Evidence: [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/ge
 - [ ] Cover Linux/Windows builds and builds with Flash Attention or CUDA disabled. Preserve current CPU/other-backend behavior without introducing unconditional CUDA dependencies.
 - [ ] Label compiler/PTX-on-SM120 checks separately from physical older-GPU correctness/performance. Unsupported/unmeasured acceleration stays on qualified native fallback.
 
+#### G6.1a - Compile the direct-resident SWA fallback targets
+
+- [x] Compile the unqualified SWA translation unit on SM75/80/89/90/120 with the installed CUDA13 toolchain and real all-pair build definitions.
+- [x] Verify that host fallback getters remain defined while no new SWA device kernel or operator attribute initialization is emitted.
+- [x] Keep compile-only evidence separate from older physical-GPU, Windows and older-toolchain qualification; retain those outstanding items above.
+
+The [five-target compilation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swa-fallback-compilation-20261209.json) completes this narrow subphase without changing production code or broadening acceleration admission.
+
 #### G6.2 - Define the workload and feature matrix
 
 | Dimension | Required coverage | Evidence |
@@ -445,6 +453,6 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.3a complete | Committed reads,all D512 query-capacity boundaries and short many-source records; broader producer/lifecycle qualification pending |
 | G5 performance/regression gates | G5.2a/G5.3a complete | Fresh 8K/64K parity and Qwen four-mode controls; broader attribution/parity/lifecycle matrix pending |
-| G6 product qualification | Pending | G6.1-G6.4 |
+| G6 product qualification | G6.1a complete | Unqualified SWA compiler stubs; remaining format/platform/sweep/release gates open |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.

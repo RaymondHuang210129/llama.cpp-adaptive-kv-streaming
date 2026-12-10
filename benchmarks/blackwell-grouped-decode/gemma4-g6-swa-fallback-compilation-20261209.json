@@ -1,0 +1,63 @@
+{
+  "phase": "G6.1a",
+  "status": "complete",
+  "scope": "Compile-only unqualified-target SWA stubs; no GPU process,device correctness or performance qualification",
+  "source": "ggml/src/ggml-cuda/fattn-gemma-swa.cu",
+  "source_sha256": "d3f58b4ba145ac356777c478abd7c88fb2fa0b5d859908cda631b0b97b20cf9f",
+  "compiler": "NVIDIA CUDA13.0.88 / GNU13.3.0 host",
+  "build": "Linux,Release -O3 -DNDEBUG,all FA pairs enabled,qualified Gemma SWA macro absent",
+  "records": [
+    {
+      "architecture": "sm75",
+      "compile_passed": true,
+      "qualifier_present": false,
+      "new_SWA_kernel_emitted": false,
+      "new_operator_initialization_referenced": false,
+      "object_sha256": "97c0ece4361f0634b92296295330e7e4c9f4419c290d78b86f2eaff7a7a6cd1b"
+    },
+    {
+      "architecture": "sm80",
+      "compile_passed": true,
+      "qualifier_present": false,
+      "new_SWA_kernel_emitted": false,
+      "new_operator_initialization_referenced": false,
+      "object_sha256": "c61d86da9314e529208782615b8cca84ab9b7dcf0dc07c0f6ea73bbdf53932dc"
+    },
+    {
+      "architecture": "sm89",
+      "compile_passed": true,
+      "qualifier_present": false,
+      "new_SWA_kernel_emitted": false,
+      "new_operator_initialization_referenced": false,
+      "object_sha256": "037189e3993f707ee115c5171ae4fc4852e13fc4295c65d770cf28a52879b193"
+    },
+    {
+      "architecture": "sm90",
+      "compile_passed": true,
+      "qualifier_present": false,
+      "new_SWA_kernel_emitted": false,
+      "new_operator_initialization_referenced": false,
+      "object_sha256": "a268e89be1fc2cf1011ca98cd09288710216b68a78670c0a42c59e61fe8c3726"
+    },
+    {
+      "architecture": "sm120",
+      "compile_passed": true,
+      "qualifier_present": false,
+      "new_SWA_kernel_emitted": false,
+      "new_operator_initialization_referenced": false,
+      "object_sha256": "33500115d3e1d48a9f77c3505f865666aaf0f05bc049827263036292e502e92d"
+    }
+  ],
+  "fallback_contract": "Each target emits the three host fallback getters/launch stubs and neither the direct-resident SWA device symbol nor new operator attribute initialization references.",
+  "reproduction": {
+    "configuration": "cmake -S . -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=ARCH-real -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA_FA_QUANTS=all -DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+    "procedure": "For ARCH=75,80,89,90,120, execute the exported fattn-gemma-swa.cu compile command, then inspect its object with cuobjdump --dump-resource-usage and nm -u / nm -C --defined-only. No GPU process is needed.",
+    "expected": "No ggml_cuda_fattn_swa_encoded resource; no undefined cudaFuncGetAttributes, cudaFuncSetAttribute or ggml_cuda_info; defined ggml_cuda_fattn_gemma_swa_kernel, ggml_cuda_fattn_gemma_swa_columns and ggml_cuda_fattn_gemma_swa."
+  },
+  "limits": [
+    "Only installed CUDA13 is used. P100/V100 need another compiler; older physical GPUs and Windows are not device-qualified here.",
+    "Compilation does not qualify device execution,numerical equivalence,spilling or performance on another GPU.",
+    "Older-toolchain,Windows,CUDA-off and complete format qualification remain separate requirements.",
+    "Previously qualified SM120a Q8V4 execution/resource evidence is unchanged."
+  ]
+}
