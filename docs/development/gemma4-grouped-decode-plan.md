@@ -111,7 +111,7 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | Phase | Result | Prerequisite | Current status |
 | --- | --- | --- | --- |
 | G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Complete: frozen references, independent RED oracles and fresh layer profiles |
-| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | G1.1/G1.2 numerical, safety and resource gates complete; speed controls pending |
+| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Complete: normal dispatch, exact state/output, sanitizer/resource checks and matched speed retention |
 | G2 | D512/GQA8 direct pages, including small query counts | G1 | Private whole-layer prototype only |
 | G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Generic infrastructure exists; Gemma qualification pending |
@@ -192,9 +192,11 @@ G1.2 evidence: [resource admission qualification](../../benchmarks/blackwell-gro
 
 - [x] Repeat the frozen native output/checkpoint matrix through ordinary repository dispatch, including encoded and prepared delivery and bounded continuation waves.
 - [x] Pass memcheck, racecheck and synccheck for dense/general policies, short tails, long repeated handoffs and multiple native output tiles.
-- [ ] Repeat the single 8K/64K and three/four-slot controls at unchanged arena/settings. Verify actual optimized dispatch and exact output IDs/draft counters.
+- [x] Repeat the single 8K/64K and three/four-slot controls at unchanged arena/settings. Verify actual optimized dispatch and exact output IDs/draft counters.
 
 **Exit:** no private header macros, `LD_PRELOAD` or launch interception is required for this path; both C8 policies retain zero compiler spills; all state and sanitizer checks pass. At the frozen points, target retention within 3% of the matched selected prototype and investigate any miss. Keep an explicit native fallback for every unsupported case.
+
+G1.3 evidence: [matched controls](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-performance-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-performance-20261209.csv). All four points retain at least 97% of both references with exact 512-token outputs and draft counters. Normal throughput is 69.43/37.56 tokens/s for single 8K/64K, 31.76 aggregate for three 21,845-token histories and 48.35 for four 16K histories. The multi-slot improvements are 19.57%/19.21% over native and 2.58%/2.53% over the retained prototype. These are span-only attribution controls with temperature 1; complete aggregate-scaling claims remain G2-G6.
 
 ### G2 - Integrate D512/GQA8 direct-page attention
 

@@ -12,7 +12,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G0.3 - Layer-role profile | Complete | Fourteen fresh decode captures; exact representative gather bytes; sparse and constrained-arena controls |
 | G1.1 - Native role dispatch | Complete | 92 exact profiles, 22 positive sanitizer processes,normal model controls and actual 512-thread dispatch |
 | G1.2 - Resource preparation/admission | Complete | Normal exact/one-byte-short quota, no-write rejection and identical retry; 15 assertions |
-| G1.3 - Matched span performance | In progress | Numerical and sanitizer gates pass; 512-token native/prototype/normal comparisons pending |
+| G1.3 - Matched span performance | Complete | Four matched 512-token points pass exactness and both 97% retention floors |
 | G2-G6 | Pending | Direct pages, SWA, reader lifecycle, regression sweeps and broader qualification remain open |
 
 ## G0 preparation
@@ -93,3 +93,16 @@ Four-slot target, three-slot MTP and cached single-source model controls preserv
 ## G1.2 completed
 
 The [resource admission record](../../benchmarks/blackwell-grouped-decode/gemma4-g1-resources-20261209.json) adds a self-contained encoded-span test through normal dispatch. The required shared-memory total is 100,136 bytes: 83,752 dynamic bytes including descriptors plus the 16,384-byte static bank. A limit one byte smaller rejects the request without changing caller requirements, output or scratch. Retrying at the exact total reproduces every output/state byte and restores the original device limit. All 15 assertions pass; the independent native parent fails the intended missing-bank assertion. The kernel library remains identical to G1.1, and performance qualification remains open.
+
+## G1.3 completed
+
+The [performance receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-performance-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-performance-20261209.csv) repeat the original matched protocol: Gemma Q3_K_S, Q8 assistant MTP3, Q8V4, projector loaded, compact rollback, four configured slots, 256K combined budget and 2,464 MiB arena. Each fresh native/prototype/normal process generates 512 tokens per slot at temperature 1, seed 1234, top-k 20 and top-p 0.95. The common decode window is 32-480. There are no warmups, reverse-order runs, successful timing retries, GPU co-tenants or native toolchain jobs during scoring.
+
+| Workload | Native aggregate tokens/s | Retained prototype | Normal implementation | Normal vs native |
+| --- | ---: | ---: | ---: | ---: |
+| Single 8K | 69.53 | 69.43 | 69.43 | -0.15% |
+| Single 64K | 37.26 | 37.59 | 37.56 | +0.81% |
+| Three x 21,845 | 26.56 | 30.96 | 31.76 | +19.57% |
+| Four x 16K | 40.55 | 47.15 | 48.35 | +19.21% |
+
+Every point preserves all output IDs and draft counts, passes the 97% native floor and retains at least 97% of the selected prototype. The normal multi-slot path improves the prototype by 2.58% and 2.53%. This closes G1, including its normal-dispatch and resource gates. These controls attribute the span change within identical workloads; they do not establish a complete cross-cohort scaling curve. G2-G6 remain open.
