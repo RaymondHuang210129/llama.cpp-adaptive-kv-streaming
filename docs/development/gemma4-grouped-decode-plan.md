@@ -354,6 +354,15 @@ Evidence: [long-history decision](../../benchmarks/blackwell-grouped-decode/gemm
 
 Evidence: [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-many-sources-20261209.json). All 2,292 normal assertions pass; the original native grid handles up to 72 query rows without treating the 512 physical role threads as a logical slot limit.
 
+#### G4.3b - Qualify a cached nonzero-slot model continuation
+
+- [x] Run three distinct 8K SWE prompts with 512 outputs each, then continue the returned A slot using its prompt plus generated tokens.
+- [x] Require an actual one-selected-slot continuation in nonzero slot 3 and at least 8,703 cached tokens of the 8,704-token prompt.
+- [x] Match all 2,048 output IDs, draft/integer counts and prompt hashes against an independent current-V3 execution,with CUDA graphs enabled.
+- [x] Keep configured-one parity,cancellation and broader lifecycle coverage separate from this unscored qualification.
+
+Evidence: [cached model receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-cached-model-20261209.json). The retained CUDA backend is unchanged.
+
 **Exit:** no stale read, early ring reuse, duplicate visibility or public mutation on rejection; adaptive capacity handles actual per-layer aggregate demand. Whole-ready and capacity-constrained paths both have numerical/lifetime receipts. No extra scheduler, authoritative host-history relocation or slot-specific ring policy is introduced.
 
 ### G5 - Attribute gains and enforce regression limits
@@ -370,7 +379,7 @@ Evidence: [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 #### G5.1a - Complete the two-slot kernel attribution table
 
 - [x] Fill the missing span-only/page-only target and MTP3 controls at two 32K histories and the common 2,464 MiB arena. Reuse completed native/combined results without retiming.
-- [x] Retain every output ID,draft counter,integer count and prompt identity across variants. Require the retained build to pass the 97% combined-kernel floor.
+- [x] Retain every output ID, draft counter,integer count and prompt identity across variants. Require the retained build to pass the 97% combined-kernel floor.
 - [x] Report the G4 committed-reader and final G3 SWA additions separately from the four-way kernel ablation.
 - [x] Publish the source-only page ablation against its exact G2 base,with no private overlay or production toggle. Keep asymmetric/cohort scaling and the full attribution captures open.
 
