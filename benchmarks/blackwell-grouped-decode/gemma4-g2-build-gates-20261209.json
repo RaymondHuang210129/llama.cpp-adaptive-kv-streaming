@@ -1,0 +1,382 @@
+{
+  "phase": "G2.3a",
+  "scope": "Build capability regression: inactive Gemma fast-path factories and enabled-kernel preservation. Remaining page/model performance acceptance is G2.3.",
+  "base_commit": "c1286d1ff",
+  "problem": "CMake defines disabled FA pairs as0; defined(GGML_CUDA_FA_Q8_0_Q4_0) wrongly admitted their kernels and ignored GGML_CUDA_NO_FA.",
+  "change": "Require the selected pair value and enabled FA in all role/typed/D512-page guards. The host-only factory test receives the real backend compile definitions, checks both policies and every admitted/invalid column geometry, and needs no CUDA device.",
+  "build": {
+    "compiler": "NVIDIA CUDA13.0.88 / GNU13.3.0 host",
+    "target": "120a-real",
+    "flags": "Release -O3 -DNDEBUG",
+    "source_sha256": {
+      "ggml/src/ggml-cuda/kv-stream-mma-role.cu": "adbf8cd5951c40dded22e5df7bd9d8496c0c4e7cba8252c7ff63b8b5d587e96e",
+      "ggml/src/ggml-cuda/kv-stream-mma-typed-instance.cu.in": "2fee194470cf5177301e31c89449634d5259b7b8a95d7cff7aedacec15dcea03",
+      "ggml/src/ggml-cuda/kv-stream-pages-d512.cu": "f2285fde307e0bf6bc839c2277d8e773de9d51cc278a4a2239f808c9bc449d61",
+      "tests/test-kv-stream-kernel-gates.cu": "e2595942203304dc1d2898a8ec217313d4070c19b2c4f949304b4f0d04fddc34",
+      "tests/CMakeLists.txt": "073956d123ecc1d628c597ab4cb5f8ba786f09e4d7717498998f835ef6c07dea"
+    },
+    "artifacts": {
+      "libggml-cuda.so.0.26.0": {
+        "bytes": 145030192,
+        "sha256": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740"
+      },
+      "test-kv-stream-kernel-gates": {
+        "bytes": 133152,
+        "sha256": "f24e34ca38c2c99cd936fdd8da4ec41ace919a7b4c83164302af9772a4ed4be8"
+      }
+    }
+  },
+  "regressions": [
+    {
+      "case": "pair-disabled-parent-default",
+      "expected_red": true,
+      "returncode": 1,
+      "passed": true,
+      "assertions": 23,
+      "failures": 1,
+      "exceptions": 0,
+      "skipped": 0,
+      "log_sha256": "bebc00a830c245ea8ea9768dde09ab3f685a2b06342e9a34aa5b9dce0be56323"
+    },
+    {
+      "case": "pair-disabled-parent-explicit",
+      "expected_red": true,
+      "returncode": 1,
+      "passed": true,
+      "assertions": 24,
+      "failures": 2,
+      "exceptions": 0,
+      "skipped": 0,
+      "log_sha256": "59da24dd44e73693a69e09bdb7310ddfa34862f0bd4db0697f800eca4847db1c"
+    },
+    {
+      "case": "pair-disabled-green-default",
+      "expected_red": false,
+      "returncode": 0,
+      "passed": true,
+      "assertions": 23,
+      "failures": 0,
+      "exceptions": 0,
+      "skipped": 0,
+      "log_sha256": "2ac3cafe2d1e0c66dc6ef3aff50c27c707ee5f036f896d54ad817ef143be7e67"
+    },
+    {
+      "case": "pair-disabled-green-explicit",
+      "expected_red": false,
+      "returncode": 0,
+      "passed": true,
+      "assertions": 24,
+      "failures": 0,
+      "exceptions": 0,
+      "skipped": 0,
+      "log_sha256": "d2789e8d716a14968802b05283655a78e624e2ba8f26d41d8b8e2a80fa3d27bc"
+    },
+    {
+      "case": "fa-disabled-parent-default",
+      "expected_red": true,
+      "returncode": 1,
+      "passed": true,
+      "assertions": 23,
+      "failures": 1,
+      "exceptions": 0,
+      "skipped": 0,
+      "log_sha256": "bebc00a830c245ea8ea9768dde09ab3f685a2b06342e9a34aa5b9dce0be56323"
+    },
+    {
+      "case": "fa-disabled-parent-explicit",
+      "expected_red": true,
+      "returncode": 1,
+      "passed": true,
+      "assertions": 24,
+      "failures": 2,
+      "exceptions": 0,
+      "skipped": 0,
+      "log_sha256": "59da24dd44e73693a69e09bdb7310ddfa34862f0bd4db0697f800eca4847db1c"
+    },
+    {
+      "case": "fa-disabled-green-default",
+      "expected_red": false,
+      "returncode": 0,
+      "passed": true,
+      "assertions": 23,
+      "failures": 0,
+      "exceptions": 0,
+      "skipped": 0,
+      "log_sha256": "2ac3cafe2d1e0c66dc6ef3aff50c27c707ee5f036f896d54ad817ef143be7e67"
+    },
+    {
+      "case": "fa-disabled-green-explicit",
+      "expected_red": false,
+      "returncode": 0,
+      "passed": true,
+      "assertions": 24,
+      "failures": 0,
+      "exceptions": 0,
+      "skipped": 0,
+      "log_sha256": "d2789e8d716a14968802b05283655a78e624e2ba8f26d41d8b8e2a80fa3d27bc"
+    }
+  ],
+  "positive_qualified_configuration": {
+    "explicit_available_assertions": 23,
+    "failures": 0,
+    "skipped": 0,
+    "device_visibility": "CUDA_VISIBLE_DEVICES empty",
+    "default_ctest": "test-kv-stream-kernel-gates passes"
+  },
+  "real_cmake_no_fa": {
+    "configure_and_test_object_pass": true,
+    "actual_definitions": [
+      "GGML_CUDA_NO_FA",
+      "GGML_CUDA_FA_Q8_0_Q4_0=1"
+    ],
+    "scope": "Actual generated commands and the test object; the full no-FA server is not built here."
+  },
+  "enabled_machine_code": {
+    "scope": "All14 newly compiled page/span/typed kernels retain identical machine instructions and encodings with enabled FA/Q8V4; binary/module identities can differ",
+    "cuda_sha256": {
+      "qualified": "e6663d5f91c944593f4077069661b351b6b70cbeec1a92d8d0791a25a0951bdc",
+      "gated": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740"
+    },
+    "records": [
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi1ELi8EL9ggml_type8ELS0_2ELb1ELb0EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 181920,
+              "sha256": "a4a29a180dbcfc8e17d73ad5a4dad14aaf8dcc06376b1a94a0bbde1312a94706"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 181920,
+              "sha256": "a4a29a180dbcfc8e17d73ad5a4dad14aaf8dcc06376b1a94a0bbde1312a94706"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi1ELi8EL9ggml_type8ELS0_2ELb1ELb1EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 82112,
+              "sha256": "234951e48e7496462ea2956ec209605e3358acd58e3232a330d5dee43387ea8b"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 82112,
+              "sha256": "234951e48e7496462ea2956ec209605e3358acd58e3232a330d5dee43387ea8b"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi2ELi8EL9ggml_type8ELS0_2ELb1ELb0EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 91856,
+              "sha256": "17d8a3599850b71d4df3e29f6961564d3c9bc8444c6c7cfa59e13c4ca787e20a"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 91856,
+              "sha256": "17d8a3599850b71d4df3e29f6961564d3c9bc8444c6c7cfa59e13c4ca787e20a"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi2ELi8EL9ggml_type8ELS0_2ELb1ELb1EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 48144,
+              "sha256": "f5ec6b84ca644c03f33c7cd61778b5d0aefbb7c03a65eeb1ed5fafac90312f58"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 48144,
+              "sha256": "f5ec6b84ca644c03f33c7cd61778b5d0aefbb7c03a65eeb1ed5fafac90312f58"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi4ELi8EL9ggml_type8ELS0_2ELb1ELb0EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 52256,
+              "sha256": "a44f5cbc98cef4d0103f4d910037db19ff9981d6f119200d9d642f8f95f59f74"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 52256,
+              "sha256": "a44f5cbc98cef4d0103f4d910037db19ff9981d6f119200d9d642f8f95f59f74"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z25ggml_cuda_fattn_mma_pagesILi512ELi4ELi8EL9ggml_type8ELS0_2ELb1ELb1EEvPKcS2_S2_S2_S2_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 30640,
+              "sha256": "c42df314d2105d41f21526e12e29badfed4e63b3412b30e5f6df7c71e1d67b47"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 30640,
+              "sha256": "c42df314d2105d41f21526e12e29badfed4e63b3412b30e5f6df7c71e1d67b47"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z29ggml_cuda_fattn_mma_role_spanILb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 66144,
+              "sha256": "d7f4b7b340211679223b6bfb26671db45f27e7da5ca1c21abe1966828370b676"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 66144,
+              "sha256": "d7f4b7b340211679223b6bfb26671db45f27e7da5ca1c21abe1966828370b676"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z29ggml_cuda_fattn_mma_role_spanILb1EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 46256,
+              "sha256": "a11f4b2c47ebb2baa466b1f67c952bb1111a92c4ce1de68df284c1a8d894cf59"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 46256,
+              "sha256": "a11f4b2c47ebb2baa466b1f67c952bb1111a92c4ce1de68df284c1a8d894cf59"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z30ggml_cuda_fattn_mma_role_pagesILb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 64336,
+              "sha256": "a25e35d54902ef36478c0584d3931c42c11fb91cff45823059c18cde2c499d38"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 64336,
+              "sha256": "a25e35d54902ef36478c0584d3931c42c11fb91cff45823059c18cde2c499d38"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z30ggml_cuda_fattn_mma_role_pagesILb1EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK26ggml_kv_stream_device_pagePKjj34ggml_cuda_fattn_mma_resume_control",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 39152,
+              "sha256": "7ad2d44e10d6838ff3b69e17f83e5f2b226358c3cdac30be2d92f3be4a65e701"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 39152,
+              "sha256": "7ad2d44e10d6838ff3b69e17f83e5f2b226358c3cdac30be2d92f3be4a65e701"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z30ggml_cuda_fattn_mma_typed_q8v4ILb0EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 189904,
+              "sha256": "46093df69927c62f18e7e9759cd89ae82a12e0b37418bfd06a6bd89a766a0327"
+            },
+            {
+              "lines": 57584,
+              "sha256": "a56d5e2bc682d543e3bc4d3b86cf0d7ced7aa1ca7d936224293b1c9b4afe633b"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 189904,
+              "sha256": "46093df69927c62f18e7e9759cd89ae82a12e0b37418bfd06a6bd89a766a0327"
+            },
+            {
+              "lines": 57584,
+              "sha256": "a56d5e2bc682d543e3bc4d3b86cf0d7ced7aa1ca7d936224293b1c9b4afe633b"
+            }
+          ]
+        }
+      },
+      {
+        "function": "_Z30ggml_cuda_fattn_mma_typed_q8v4ILb1EEvPKcS1_S1_S1_S1_PKiPfP6float2ffffjfi5uint3iiiiiiiiiiiliiliiiiilPK17ggml_cuda_kv_spaniij34ggml_cuda_fattn_mma_resume_control9ggml_typeSC_",
+        "exact_sass_match": true,
+        "blocks": {
+          "qualified": [
+            {
+              "lines": 185696,
+              "sha256": "495eed85102f0e724cfb2b13c6c868224f24ec798fbe0cf26481003a8090b6d0"
+            },
+            {
+              "lines": 56304,
+              "sha256": "774bd1628029d12985f7180133e46db93e0f447cc3d43be23d240f89a52a9c2f"
+            }
+          ],
+          "gated": [
+            {
+              "lines": 185696,
+              "sha256": "495eed85102f0e724cfb2b13c6c868224f24ec798fbe0cf26481003a8090b6d0"
+            },
+            {
+              "lines": 56304,
+              "sha256": "774bd1628029d12985f7180133e46db93e0f447cc3d43be23d240f89a52a9c2f"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "limits": [
+    "Exact SASS covers all14 changed page/span/typed GPU variants, not whole-binary identity or throughput.",
+    "Earlier compile-only no-FA smoke probes omitted pair definitions and cover the undefined-macro case only; the recorded0/NO_FA regression profiles use actual CMake semantics.",
+    "CUDA-off CPU controls and older-target compiler-only receipts remain separate from full older-GPU/platform qualification.",
+    "Scored model controls and the remaining reader/device checks are not closed by this build-only fix."
+  ],
+  "all_checks_pass": true
+}

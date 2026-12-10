@@ -4,7 +4,7 @@
 #include "kv-stream-pages.cuh"
 #include "kv-stream-mma-role.cuh"
 
-#if defined(GGML_CUDA_FATTN_ROLE_SM120) && defined(GGML_CUDA_FA_Q8_0_Q4_0)
+#if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA) && GGML_CUDA_FA_Q8_0_Q4_0
 template<bool dense>
 __launch_bounds__(512,1)
 static __global__ void ggml_cuda_fattn_mma_role_pages(
@@ -45,7 +45,7 @@ static ggml_kv_mma_page_kernel_t native_page_kernel(bool dense) {
 #endif
 
 ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_d512_kernel(uint32_t columns, bool dense) {
-#if defined(GGML_CUDA_FATTN_ROLE_SM120) && defined(GGML_CUDA_FA_Q8_0_Q4_0)
+#if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA) && GGML_CUDA_FA_Q8_0_Q4_0
     if (columns == 1) return native_page_kernel<1>(dense);
     if (columns == 2) return native_page_kernel<2>(dense);
     if (columns == 4) return native_page_kernel<4>(dense);

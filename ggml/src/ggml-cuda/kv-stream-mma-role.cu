@@ -4,7 +4,7 @@
 #include "kv-stream-mma-runtime.cuh"
 #include "kv-stream-mma-role.cuh"
 
-#if defined(GGML_CUDA_FATTN_ROLE_SM120) && defined(GGML_CUDA_FA_Q8_0_Q4_0)
+#if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA) && GGML_CUDA_FA_Q8_0_Q4_0
 template<bool dense>
 __launch_bounds__(512,1)
 static __global__ void ggml_cuda_fattn_mma_role_span(
@@ -47,7 +47,7 @@ static __global__ void ggml_cuda_fattn_mma_role_span(
 #endif
 
 ggml_kv_mma_runtime_kernel_t ggml_cuda_kv_stream_mma_role_kernel(bool dense) {
-#if defined(GGML_CUDA_FATTN_ROLE_SM120) && defined(GGML_CUDA_FA_Q8_0_Q4_0)
+#if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA) && GGML_CUDA_FA_Q8_0_Q4_0
     return dense ? ggml_cuda_fattn_mma_role_span<true> : ggml_cuda_fattn_mma_role_span<false>;
 #else
     GGML_UNUSED(dense);

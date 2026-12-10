@@ -15,7 +15,9 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G1.3 - Matched span performance | Complete | Four matched 512-token points pass exactness and both 97% retention floors |
 | G2.1 - D512 page factory/preparation/load policies | Complete | 120 primitive bit pairs, 92 page/fallback profiles and geometry-scoped failure/retry pass |
 | G2.2 - Reader integration and small queries | Complete | Exact reader/lifetime matrix, one-byte-short metadata rejection, actual two-slot C2 model dispatch; three-slot numerical control |
-| G2.3-G6 | Pending | Page sanitizers/performance, SWA, broader lifecycle, regression sweeps and qualification remain open |
+| G2.3a - Build capability regression | Complete | Disabled-pair/FA RED-GREEN, device-free CTest and identical enabled machine code for all 14 new variants |
+| G2.3 - Page/model acceptance | In progress | Shared-row oracles and component sanitizers pass; lifecycle checks and scored controls remain open |
+| G3-G6 | Pending | SWA, broader lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
 
@@ -124,3 +126,9 @@ The [reader qualification record](../../benchmarks/blackwell-grouped-decode/gemm
 Small-query admission preserves D256/GQA6 vector attention for one/two queries and independently admits native D512/GQA8 C1/C2 MMA. The independent G1 backend fails the intended missing-D512 admission check. All 92 page/checkpoint profiles still match the 276 frozen snapshots after adding same-generation one-byte-short metadata tests. Rejected calls preserve receipt, output, native workspace and metadata.
 
 Unscored model captures retain every 256-token output and draft count. Two-slot target-only records 539 C2 page launches with 68 blocks. Three-slot 64K MTP output/counters match, but Nsight failed during raw-event string processing; its partial trace counts and timings are discarded and recapture remains open. Cached single continuation records C4 pages, with all 768 setup tokens and counters also exact; it is not evidence of model-level C1 acceleration. Other operators in the target-only model still gather KV, so total-model gather elimination is not claimed. These are dispatch and numerical receipts; page sanitizers and scored retention remain G2.3. Production was restored to its original image/configuration after each isolated block.
+
+## G2.3a completed
+
+The [build-gate record](../../benchmarks/blackwell-grouped-decode/gemma4-g2-build-gates-20261209.json) catches a configuration regression before performance qualification. CMake defines disabled FA pairs with value 0; the new factories tested only whether the Q8V4 macro existed. Their guards now require its enabled value and enabled Flash Attention. Both disabled-pair and FA-disabled builds fail the independent parent check and pass after the fix, including default tests driven by backend compile definitions. No device is initialized.
+
+The ordinary CMake test passes with devices hidden, and a real FA-disabled configuration compiles its test object with the expected backend flags. All 14 enabled page/span/typed variants retain identical machine instructions and encodings to the previously qualified application. This does not close model throughput or broader architecture qualification; their binary/module identities and evidence remain separately pinned.

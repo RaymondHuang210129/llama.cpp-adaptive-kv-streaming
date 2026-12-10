@@ -420,9 +420,23 @@ llama_test_cmd(${CMAKE_COMMAND} NAME test-cuda-architecture-config
 llama_test_cmd(${CMAKE_COMMAND} NAME test-cuda-kv-runtime-config
     ARGS -DPROJECT_SOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/test-cuda-kv-runtime-config.cmake)
 
-if (GGML_CUDA AND GGML_CUDA_FA)
+if (GGML_CUDA)
     enable_language(CUDA)
     find_package(CUDAToolkit REQUIRED)
+    if (TARGET test-kv-stream-vector-spans AND CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
+        llama_build_and_test(test-kv-stream-kernel-gates.cu)
+        target_include_directories(test-kv-stream-kernel-gates PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src)
+        target_link_libraries(test-kv-stream-kernel-gates PRIVATE ggml-cuda CUDA::cudart)
+        target_compile_options(test-kv-stream-kernel-gates PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>)
+        target_compile_definitions(test-kv-stream-kernel-gates PRIVATE
+            $<$<COMPILE_LANGUAGE:CUDA>:$<TARGET_PROPERTY:ggml-cuda,COMPILE_DEFINITIONS>>)
+        get_target_property(KV_GATE_ARCHITECTURES ggml-cuda CUDA_ARCHITECTURES)
+        set_target_properties(test-kv-stream-kernel-gates PROPERTIES
+            CUDA_ARCHITECTURES "${KV_GATE_ARCHITECTURES}" CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+    endif()
+endif()
+
+if (GGML_CUDA AND GGML_CUDA_FA)
     if (TARGET test-memory-workspace)
         foreach(MODE IN ITEMS text scheduler native-text)
             add_test(NAME test-cuda-arena-${MODE} COMMAND ${CMAKE_COMMAND} -E env
