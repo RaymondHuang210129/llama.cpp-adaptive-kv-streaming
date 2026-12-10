@@ -9,8 +9,9 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G0.1 - Preserve references and inputs | Complete | Clean optimized build, immutable source/application, portable manifest, six passing CPU controls |
 | G0.2 - Independent RED matrix | Complete | 52 native profiles, 156 frozen byte oracles, exact independent parent replays and four observed RED witnesses |
 | G0.3a - Baseline workspace regression | Complete | Shrinking-mask RED; bounded placement retry; full allocator suite and exact target/MTP controls |
-| G0.3 - Layer-role profile | In progress | Archived three-slot capture audited; fresh target/MTP and lifecycle matrix pending |
-| G1-G6 | Pending | Optimized attention-kernel integration has not started |
+| G0.3 - Layer-role profile | Complete | Fourteen fresh decode captures; exact representative gather bytes; sparse and constrained-arena controls |
+| G1.1 - Native role dispatch | In progress | Production port compiles with zero spills; independent byte comparisons and sanitizers pending |
+| G1.2-G6 | Pending | Resource/lifecycle qualification, direct pages and matched performance controls remain open |
 
 ## G0 preparation
 
@@ -59,3 +60,20 @@ Four intended RED witnesses are observed: parent D512 page admission is unsuppor
 The [operator record](../../benchmarks/blackwell-grouped-decode/gemma4-g0-operators-20261209.json) identifies exact fixture hashes, positive/negative outcomes and oracle manifest. Raw matrices/logs remain in the local `gemma4-production-20261209/g0-operators` workspace. No model throughput is scored in this subphase. The source fixtures are in the existing page, vector/span and initialization test targets, with explicit CUDA qualification modes documented above.
 
 G0.1 is committed as `1008fcc1c`. Production was idle when inference was paused for the operator checks; its original image, environment, command, four slots and 2,292 MiB arena were restored after the block. G0.3 fresh model/layer-role profiling remains open before G1 implementation.
+
+## G0.3 completed
+
+The [fresh profile record](../../benchmarks/blackwell-grouped-decode/gemma4-g0-profiles-20261209.json) retains 14 valid Nsight captures and a separate forwarding-only gather counter. Each model process produces 256 tokens per slot; these instrumented processes are not throughput scores. The initial NVTX setup failure and the native two-slot allocation failure remain preserved. The latter is corrected by `12fb4b9ba` without expanding the arena or changing CUDA arithmetic.
+
+| Capture | Full D512 kernel time | SWA D256 kernel time | Full-attention blocks per launch |
+| --- | ---: | ---: | ---: |
+| Target, 2 x 32K | 6,028 ms | 124 ms | 4-12 |
+| MTP3, 3 x 21,845 | 6,434 ms | 78 ms | 4-14 |
+| MTP3, cached single source after parallel work | 678 ms | 12 ms | 4-20 |
+| MTP3, 2 x 64K, 1,408 MiB arena | 15,148 ms | 53 ms | 4-8 |
+
+Compare attention-family costs within each capture; window lengths and draft acceptance differ across rows. Full attention reaches 255 registers per thread while streamed waves expose few blocks on the 70-SM GPU. Short target-only captures also show material SWA cost, so G3 remains necessary after the D512 port.
+
+The ordinary 64K MTP capture has eight ring pages and 1,600 resident-capacity pages shared across ten full layers, against 258 active pages per layer. The constrained case has 17 ring pages and 720 resident-capacity pages, against 512 active pages per layer. These aggregate budgets cannot make every layer's missing set fit in the ring. Residency may be concentrated or role-prioritized, so individual layers can still be fully resident; the mean capacity is not their measured placement. The cached-source control retains a larger native coordinate extent than its live history, preserving the sparse-projection requirement.
+
+For two 4K histories, the separate decode-gated counter observes 17,723,064,320 gathered payload bytes and 20,719,861,760 cleared destination bytes between output counts 32 and 96 in both slots. All 256 tokens per slot match the independent control. Its submission window is a distinct execution from the Nsight capture. Backend IDs identify handles shared by model contexts; repeated views of target layer 59 do not establish a second authoritative KV owner.

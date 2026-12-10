@@ -110,8 +110,8 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 
 | Phase | Result | Prerequisite | Current status |
 | --- | --- | --- | --- |
-| G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Experiment references complete; repository qualification pending |
-| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Private prototype only |
+| G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Complete: frozen references, independent RED oracles and fresh layer profiles |
+| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Production port compiling; numerical qualification pending |
 | G2 | D512/GQA8 direct pages, including small query counts | G1 | Private whole-layer prototype only |
 | G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Generic infrastructure exists; Gemma qualification pending |
@@ -156,13 +156,15 @@ G0.2 evidence: [operator qualification record](../../benchmarks/blackwell-groupe
 #### G0.3 - Locate remaining work by layer role
 
 - [x] G0.3a: reproduce and fix the native two-slot target-only workspace failure before comparing kernels. Keep the measured arena capacity, native successful placements and allocation guards; qualify shrinking masks, scheduler copies, numerical output and model controls.
-- [ ] Profile native full-attention and SWA layers separately for target-only/MTP3 with one/two/three/four selected slots. Record actual native geometry, logical columns/live rows, resident/ring bytes, gather bytes, grid sizes, copy waits and host gaps.
-- [ ] Include identity and post-parallel sparse single-source projections. Distinguish shared-KV storage owners from attention consumers and read-only MTP access.
-- [ ] Record a low-memory configuration where whole-layer readiness fails, alongside the successful 64K aggregate configuration. Do not infer ring readiness from total logical context alone.
+- [x] Profile native full-attention and SWA layers separately for target-only/MTP3 with one/two/three/four selected slots. Record actual native geometry, logical columns/live rows, resident/ring bytes, gather bytes, grid sizes, copy waits and host gaps.
+- [x] Include identity and post-parallel sparse single-source projections. Distinguish shared-KV storage owners from attention consumers and read-only MTP access.
+- [x] Record a low-memory configuration where whole-layer readiness fails, alongside the successful 64K aggregate configuration. Do not infer ring readiness from total logical context alone.
 
 **Exit:** checked-in fixtures reproduce the intended parent failures, fresh native controls pass, and a role/geometry table identifies which operations each later phase can accelerate. Deliver the manifest, test registrations and a short profile report; do not score instrumented rates as model throughput.
 
 G0.3a evidence: [workspace regression qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g0-workspace-20261209.json). A smaller full-attention mask moved an inplace activation into the middle of the 3,090,432-byte graph grant, stranding the final 2,097,152-byte logits tensor. A metadata-only retry places inputs and scheduler copies from the range end; it preserves the original placement whenever it fits. The two-slot case completes at the original 2,464 MiB arena. All allocator cases pass without skips, including 80 new shape/offset/input combinations and exact CPU results with guard bytes. One-slot target/MTP controls retain all 256 output tokens and MTP counts. This host-allocation correction changes no attention kernel and is not a throughput claim.
+
+G0.3 evidence: [fresh profiling record](../../benchmarks/blackwell-grouped-decode/gemma4-g0-profiles-20261209.json). Fourteen valid decode-only Nsight captures cover target/MTP, one through four selected slots, 64K aggregate streaming, asymmetry, cached single-source continuation and a 1,408 MiB arena. Callback metadata covers the whole request; unavailable plan fields are not classified as vector kernels. CUDA copy bytes and gather launch/time measurements are distinct from a representative decode-gated gather counter, which preserves all 256 output tokens per slot. Unattributed device gaps are not automatically CPU bottlenecks, and register counts alone do not prove spilling. This completes baseline diagnosis, not optimized throughput qualification.
 
 ### G1 - Productize the selected D512 span kernel
 
