@@ -2,6 +2,8 @@
 
 Status: automatic capability-gated CUDA dispatch, with native fallback. The original SM120 implementation has independent arithmetic, reader, lifetime, CUDA sanitizer and matched-model gates. The architecture extension preserves that arithmetic and uses the native compiled architecture and resource limits. Hardware measurements cover the RTX 5070 Ti; compile checks and PTX execution for other generations are distinct from hardware qualification. The tested Qwen IQ4_XS + vision, DFlash7, Q8V4, compact rollback, three-slot configuration is deployed separately from any uncommitted architecture extension.
 
+Gemma follow-up (2026-12-08): the [Gemma4 grouped decode plan](gemma4-grouped-decode-plan.md) records the isolated zero-spill D512 prototype and the audit of Qwen strategies to reuse. Its measured parallel gain is about 16% on the stated Q8V4/MTP3 controls. Gemma D512/GQA8 and D256/GQA2 direct-page execution remain planned; the Qwen results below do not qualify those paths.
+
 ## Reproducible baseline
 
 Research starts from V3 commit `08be8d03b90f9102b0368b00322b94f97aa8e160` on an RTX 5070 Ti (70 SMs, SM120), driver 610.57.04 and CUDA 13.0.88. Independent native and candidate applications are frozen separately. The native source delta only fixes test range-loop warnings without changing runtime code or assertions.

@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "audit_date": "2026-12-08",
+  "measurement_date": "2026-12-07",
+  "base_commit": "defeec14a32b22d58c961c4f4e0b41573c104048",
+  "status": "Source audit and isolated prototype; no Gemma page kernel implemented or deployed",
+  "hardware": {
+    "name": "NVIDIA GeForce RTX 5070 Ti",
+    "sms": 70,
+    "registers_per_sm": 65536,
+    "registers_per_block": 65536,
+    "shared_per_sm": 102400,
+    "shared_per_block_optin": 101376,
+    "max_threads_per_sm": 1536,
+    "max_threads_per_block": 1024,
+    "warp_size": 32
+  },
+  "prototype": {
+    "architecture": {
+      "physical_threads": 512,
+      "producer_threads": 256,
+      "consumer_threads": 256,
+      "entry_registers": 128,
+      "producer_registers": 48,
+      "consumer_registers": 208,
+      "compiler_spill_stores": 0,
+      "compiler_spill_loads": 0,
+      "automatic_stack_bytes": 16,
+      "extra_shared_bytes": 16384,
+      "quoted_dynamic_shared_bytes": 83752,
+      "total_user_shared_bytes": 100136,
+      "arena_vram_change_bytes": 0,
+      "barriers": "producer arrive1/sync2;consumer sync1/arrive2;uniform prologue barrier0"
+    },
+    "source_sha256": {
+      "typed-8.cu": "c4432b3e2add972a489aabc8fbe6e9d025674f90c81f4a7494e9bbffac338da9",
+      "toggle.cpp": "d751a39912ef06dac40af6c409f7d2c919420a36b72473c913991ed0bdca795b",
+      "fattn-mma-f16.cuh": "7c57d6032f2868bb4c1638f25c95701c6c3d4b5e87e21b41751f8c313b48af1e",
+      "base-reader.cuh": "d2aeddeb451cf4e8fe0a5df93be78978508780e00e0204354521991b4259485a",
+      "typed-reader.cuh": "69277402e288c3c15d2abd43f17f0481d328ba23a491e9c1f83f9339accd5ac0",
+      "fattn-mma-span.cuh": "1271e8c493d2762f955eb4a3921261363463757bf401f237f1b9c59e11b59078"
+    },
+    "overlay_sha256": "d5c9aa9742d6b9d9cf22defd3e9f0f2c5dd5eaa56d8f34dfce5be3b00aa990a1",
+    "operator_exact_profiles": 32,
+    "sanitizers_general": [
+      {
+        "tool": "synccheck",
+        "returncode": 0,
+        "exact_profiles": 4,
+        "tail": [
+          "EXACT active=2049 queries=12 compact=1 prepared=0 checkpoint_bytes=20306944",
+          "EXACT active=2049 queries=12 compact=1 prepared=1 checkpoint_bytes=20306944",
+          "========= ERROR SUMMARY: 0 errors"
+        ]
+      },
+      {
+        "tool": "memcheck",
+        "returncode": 0,
+        "exact_profiles": 4,
+        "tail": [
+          "EXACT active=2049 queries=12 compact=1 prepared=0 checkpoint_bytes=20306944",
+          "EXACT active=2049 queries=12 compact=1 prepared=1 checkpoint_bytes=20306944",
+          "========= ERROR SUMMARY: 0 errors"
+        ]
+      },
+      {
+        "tool": "racecheck",
+        "returncode": 0,
+        "exact_profiles": 4,
+        "tail": [
+          "EXACT active=2049 queries=12 compact=1 prepared=0 checkpoint_bytes=20306944",
+          "EXACT active=2049 queries=12 compact=1 prepared=1 checkpoint_bytes=20306944",
+          "========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)"
+        ]
+      }
+    ],
+    "sanitizers_production_dense": [
+      {
+        "tool": "synccheck",
+        "returncode": 0,
+        "exact_profiles": 1,
+        "tail": [
+          "  Device 0: NVIDIA GeForce RTX 5070 Ti, compute capability 12.0, VMM: yes, VRAM: 15880 MiB",
+          "EXACT active=2049 queries=12 compact=0 prepared=0 checkpoint_bytes=20306944",
+          "========= ERROR SUMMARY: 0 errors"
+        ]
+      },
+      {
+        "tool": "memcheck",
+        "returncode": 0,
+        "exact_profiles": 1,
+        "tail": [
+          "  Device 0: NVIDIA GeForce RTX 5070 Ti, compute capability 12.0, VMM: yes, VRAM: 15880 MiB",
+          "EXACT active=2049 queries=12 compact=0 prepared=0 checkpoint_bytes=20306944",
+          "========= ERROR SUMMARY: 0 errors"
+        ]
+      },
+      {
+        "tool": "racecheck",
+        "returncode": 0,
+        "exact_profiles": 1,
+        "tail": [
+          "  Device 0: NVIDIA GeForce RTX 5070 Ti, compute capability 12.0, VMM: yes, VRAM: 15880 MiB",
+          "EXACT active=2049 queries=12 compact=0 prepared=0 checkpoint_bytes=20306944",
+          "========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)"
+        ]
+      }
+    ],
+    "model_comparisons": [
+      {
+        "case": "single8k",
+        "active_slots": 1,
+        "context_per_slot": 8192,
+        "aggregate_context": 8192,
+        "baseline_tps": 64.1997688873334,
+        "static_tps": null,
+        "zero_tps": 64.55151052987488,
+        "gain_v3_percent": 0.5478861507410615,
+        "gain_static_percent": null,
+        "exact_tokens": true,
+        "exact_draft_counts": true
+      },
+      {
+        "case": "triple21k",
+        "active_slots": 3,
+        "context_per_slot": 21845,
+        "aggregate_context": 65535,
+        "baseline_tps": 26.33501503621867,
+        "static_tps": 27.425802871763803,
+        "zero_tps": 30.665262049962447,
+        "gain_v3_percent": 16.442925921205532,
+        "gain_static_percent": 11.811720493090183,
+        "exact_tokens": true,
+        "exact_draft_counts": true
+      },
+      {
+        "case": "four16k",
+        "active_slots": 4,
+        "context_per_slot": 16384,
+        "aggregate_context": 65536,
+        "baseline_tps": 40.25157510088425,
+        "static_tps": null,
+        "zero_tps": 46.722130848208955,
+        "gain_v3_percent": 16.075285826970177,
+        "gain_static_percent": null,
+        "exact_tokens": true,
+        "exact_draft_counts": true
+      }
+    ],
+    "raw_receipts": "/home/raymond/LLM/gemma4-zero-spill-20261207",
+    "raw_report_sha256": "5782d1d20c4e7f79e16625c6b08458338ea1b63d95fe7722fd625e25c9a508e3"
+  },
+  "qwen_scaling_scope": {
+    "source_csv": "/home/raymond/LLM/qwen-v32-prefix-sweep-20261201/plot-data.csv",
+    "source_sha256": "d165a2ca2f6bd3ecdfc0c97f72c6ccf45c60f60b5f6cc1c89bb852f9af9d78e1",
+    "metric": "Compare exact common aggregate-context X coordinates; single curve averages A/B, parallel uses distinct histories",
+    "protocol": "Archived growing-prefix greedy SWE sweep, not the temperature-1 Gemma prototype controls",
+    "universal_all_context_claim_supported": false,
+    "counterexamples": [
+      {
+        "mode": "target",
+        "slots": 2,
+        "aggregate_context": 131072,
+        "history_per_slot": 65536,
+        "single_ab_mean_tps": 26.41396660541924,
+        "parallel_aggregate_tps": 16.070109231819963,
+        "change_percent": -39.16056050240131
+      },
+      {
+        "mode": "dflash-k4v",
+        "slots": 2,
+        "aggregate_context": 196608,
+        "history_per_slot": 98304,
+        "single_ab_mean_tps": 68.93577737613512,
+        "parallel_aggregate_tps": 55.14211026903445,
+        "change_percent": -20.00944593957086
+      }
+    ]
+  },
+  "audited_runtime_source_sha256": {
+    "ggml/src/ggml-cuda/kv-stream-partial.cu": "84cb3e51cdf90b116a747f8a032642bb95d9fd367081e960fd6247df05f04a47",
+    "ggml/src/ggml-cuda/kv-stream-pages.cu": "e21202f44a13df738c29ad2b6f066edd1d5485ade362d545ca888d21ab34e192",
+    "ggml/src/ggml-cuda/kv-stream-pages.cuh": "7f9d44bbc8b4f2c2a2bc57d769c83e14150dceb5c4f81cad67a22278b7213e88",
+    "ggml/src/ggml-cuda/fattn.cu": "ce40d7e72c0c488f7ad22d18ae71090d89e8077f836a3c543c66931d9ac144bc",
+    "src/llama-kv-stream-resident.cpp": "903870364eeed4880d614f775ef8bae9986e9b7b8a790437ff1c06391ce0a8c8",
+    "src/models/gemma4.cpp": "2293445da00084e77927c8dbc4ddb3ad155b5ed871b53d3ef8dbb6e1a2774d63"
+  },
+  "gemma_blockers": [
+    "D512/GQA8 and D256/GQA2 excluded by page_shape",
+    "Page factory/execute/plan revalidation fixed to D256 C4/C8 G8",
+    "Readiness keyed by device and KV format, not new head/group variants",
+    "Blanket query_rows>=3 omits native small-query D512 MMA candidates",
+    "Missing per-layer working set must fit or use qualified bounded-wave/native fallback",
+    "Role-aware page-addressed producers need new register/shared/synchronization evidence"
+  ],
+  "scope": "Existing generic transport, resident preservation and column/native-coordinate machinery are reused; DFlash-specific graph/cache optimizations are not inferred for Gemma MTP"
+}

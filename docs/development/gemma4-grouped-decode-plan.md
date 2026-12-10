@@ -1,0 +1,357 @@
+# Gemma4 grouped decode optimization plan
+
+Status (2026-12-09): source audit, the isolated zero-spill kernel and a combined D512 direct-page experiment are complete. Product integration and the full qualification matrix remain planned. The implementation base is V3 `defeec14a`; the native attention reference uses the frozen `78ad74bc5` application. This extends the [Blackwell grouped decode plan](blackwell-grouped-decode-plan.md), with separate kernel, reader and serving gates.
+
+## Target and comparison contract
+
+Improve Gemma4-31B aggregate decode throughput by combining the measured D512 kernel improvement with Qwen's direct resident/ring page reads and larger ready attention grids. Preserve native query/key coordinates, masks, arithmetic, reduction partitions and resumable state. Keep one selected request efficient when several slots are configured.
+
+The scaling goal is parallel aggregate throughput above the single-slot curve at every measured common aggregate-context point, with exceptions retained and investigated individually. This is a qualification target, not an existing guarantee. The archived Qwen sweeps already have exceptions: at 128K aggregate context, two-slot target-only measured 16.07 tokens/s against the single-slot A/B mean of 26.41; at 192K aggregate, two-slot DFlash7+K4V measured 55.14 against 68.94. These are different history/cohort workloads, so the curves do not isolate batching alone. Near-equal or interpolated curves are not proof of an all-context result.
+
+Distinguish three comparisons:
+
+- **Optimization attribution:** before/after must use identical prompts, slot count, model/mode/quantization, output count, sampler and arena; require exact token IDs and draft counters.
+- **Aggregate-context scaling:** plot total selected history on X and total delivered tokens/s on Y. Use serial references for the same dataset cohort and total history as each AB/ABC/ABCD parallel point; retain the existing A/B single-slot mean and annotate draft acceptance and memory traffic.
+- **Per-request-context scaling:** retain a second view using each request's history length. Parallel execution then reads more total history; it is a different comparison from aggregate-context scaling.
+
+Keep a 97% throughput floor for one active request in configured-many versus configured-one servers at each tested context. Gains elsewhere cannot compensate for a failing point. Any universal model/quant/mode claim needs its complete measured matrix.
+
+## Retained zero-spill prototype
+
+The selected prototype uses 512 physical threads: 256 loading/decoding threads and the original 256 math threads. Warp-group budgets are 48 registers per producer and 208 per consumer, totaling 65,536 register words. Both dense-strided and general D512 C8 specializations compile with zero spill stores/loads. The original 16-byte automatic local frame remains.
+
+A 16 KiB shared-memory feature buffer overlaps the next decoded K/V chunk with current MMA work. Current C8 usage is 83,752 dynamic plus 16,384 static shared bytes, within the measured block limit. No extra VRAM KV bank or arena margin is added. The feature order, native block IDs, logical math-thread coordinates and checkpoint bytes are unchanged.
+
+Forward publication uses producer arrival/consumer wait on named barrier 1; reverse reader retirement uses consumer arrival/producer wait on barrier 2. The acknowledgement prevents buffer reuse or barrier-generation lapping. Uniform CTA initialization retains barrier 0. Earlier numerically correct versions failing synchronization checks are rejected; unaligned-barrier versions that reintroduced spills are also rejected.
+
+Matched Gemma Q3_K_S + Q8 MTP3 controls use Q8V4, the loaded Q8 projector, four configured slots, 262,144 combined context, a 2,464 MiB arena and 512 temperature-1 outputs/request:
+
+| Active histories | V3 aggregate tokens/s | Zero-spill prototype | Change |
+| --- | ---: | ---: | ---: |
+| 1 x 8,192 | 64.20 | 64.55 | +0.55% |
+| 3 x 21,845 | 26.34 | 30.67 | +16.44% |
+| 4 x 16,384 | 40.25 | 46.72 | +16.08% |
+
+The fresh three-slot format-only control measured 27.43 tokens/s; the larger kernel adds 11.81% over that control. Every token and both draft counters match V3. All 32 native-output/checkpoint profiles pass; a separate production-conversion-policy profile is exact against frozen V3 with the same policy. Both policies pass CUDA memory, race and synchronization checks. These are single matched measurements, not a full context sweep.
+
+[Measured comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-zero-spill-20261207.csv) and [source/resource/audit record](../../benchmarks/blackwell-grouped-decode/gemma4-reuse-audit-20261208.json) preserve the scope. Raw prototype sources, build manifests, failures and receipts remain in `/home/raymond/LLM/gemma4-zero-spill-20261207/`. Its private header macros and CUDA launch interceptor must be replaced by ordinary backend dispatch before product use. The prototype is not a clone-and-run repository feature yet.
+
+## Completed D512 page experiment
+
+The private direct-page extension reads ready D512/GQA8 Q8V4 resident/ring pages through the existing aggregate reader. Native C1/C2/C4 variants retain small-query geometry; C8 uses the selected zero-spill producer/consumer kernel. Original positions, masks, native grids, arithmetic, fixups and checkpoint layout remain unchanged. No extra KV bank or arena allocation is added. Unready/bounded views retain native fallback. D256/GQA2 SWA is unchanged.
+
+Fresh controls use the same protocol/arena above and the common 32-to-480 output window, without timing warmups/retries:
+
+| Active histories | V3 aggregate tokens/s | Combined prototype | Change |
+| --- | ---: | ---: | ---: |
+| 1 x 8,192 | 63.97 | 64.32 | +0.55% |
+| 1 x 65,536 | 36.51 | 37.02 | +1.40% |
+| 3 x 21,845 | 26.34 | 57.11 | +116.78% |
+| 4 x 16,384 | 40.22 | 84.05 | +108.99% |
+
+The fresh three-slot four-way comparison is V3 26.34, zero-only 30.68, page-only 54.21, combined 57.11 tokens/s. The combined version adds **86.12% over the selected zero-spill kernel** and 5.35% over page-only. Do not multiply the isolated gains. All six candidate/control pairs match every output token and both draft counters. Direct-page receipts confirm 2,110 three-slot and 1,890 four-slot executions; single-active runs retain the native contiguous path.
+
+At about 64K aggregate history, three/four-slot combined throughput is 1.54x/2.27x optimized single-active throughput. SWE cohorts and per-request histories differ, including draft acceptance (43.87% single, 58.43% triple, 77.89% four). These are cross-cohort workload rates; only the matched before/after pairs isolate the optimization. This point does not establish an all-context scaling result or configured-one/configured-four parity.
+
+- [x] Preserve 18 shape/conversion profiles and 345 assertions for each page-only/combined candidate, with native final output and complete workspace bytes exact.
+- [x] Retain compiler zero-spill C8 results for both policies (16-byte automatic frame remains). Combined C8 uses 83,584 dynamic plus 16,384 static shared bytes.
+- [x] Pass memory/race/synchronization checks at 529 and 8,193 active rows with 12 queries and both conversion policies.
+- [x] Preserve Qwen D256/GQA6 Q8V4 page outputs/checkpoints/waves; compare other-format admission/fallback with the older frozen reference.
+- [x] Measure actual page dispatch and matched three/four-slot and single-active controls; restore the original healthy production configuration afterward.
+- [ ] Replace the private module/span launch interceptor with normal production dispatch and finish G1-G6 qualification.
+
+The frozen reference retains the old page opt-in and Q8V4-only page support. Its Gemma shapes were excluded regardless; the extension changes the D512 path and delegates D256 to that reference. Q8V8/Q4V4 page admission is unchanged there, and those newer main-branch paths are not numerically qualified by this experiment. The first page prototype failed full-workspace equality despite exact output; initializing the native state-ID table fixed it without weakening the oracle. The first forwarding run exposed the older reference's unsupported formats; logs are retained.
+
+[Fresh measurements](../../benchmarks/blackwell-grouped-decode/gemma4-page-combined-20261208.csv) and [qualification record](../../benchmarks/blackwell-grouped-decode/gemma4-page-combined-20261208.json) summarize the experiment. Sources, module hashes, raw failures, successful receipts and report remain in `/home/raymond/LLM/gemma4-page-combined-20261208/`. This remains a private SM120a/Q8V4/MTP3 text prototype with projector loaded; full context/feature/architecture qualification and the SWA port remain open. Production was restored using its original image/configuration; the prototype was not deployed.
+
+## Qwen strategies to reuse
+
+Qwen's largest retained gain came from removing gather/wave fragmentation while retaining its native attention arithmetic. The historical profile had 13,515 attention launches below the GPU's 70-SM grid size, often only 12-48 CTAs. Eligible page attention instead used the complete native 132/136/140-block grids and read encoded KV in place. Matched historical gains include 30.48 -> 74.27 tokens/s for 2 x 64K and 62.05 -> 136.00 for 3 x 32K. These demonstrate the mechanism; they do not predict Gemma's gain.
+
+| Retained Qwen strategy | Gemma status and intended reuse |
+| --- | --- |
+| One selected cohort shares the forward batch and matrix weights | Already generic. Preserve independent sequence masks and sampling; a new per-slot decoder loop is unnecessary. |
+| One adaptive transport handles the aggregate KV demand | Existing aggregate reader/planner is reusable. Audit Gemma's full/SWA roles and shared-KV layer aliases before changing demand or capacity calculations. |
+| Read resident/ring pages directly, avoiding a second global KV gather | Main missing Gemma fast path. Extend the load policy to D512/GQA8 and, independently, D256/GQA2 using native geometry. |
+| Make the current layer's required pages ready, then expose the full native grid | Reuse readiness, leases, events and next-layer prefetch. Admit only the actual missing per-layer working set; preserve bounded native waves when it cannot fit. |
+| Keep original KV coordinates and ordered finalization | Mandatory for Gemma too. A page map changes physical addressing, not sequence identity or floating-point reduction partitions. |
+| Preserve sparse single-request continuations after parallel prefill | Generic reader proof/admission already exists, but Gemma kernel geometry currently excludes acceleration. Extend its tests without compacting native columns. |
+| Preserve clean resident rows across adaptive repartition | Generic encoded device-copy path exists. Qualify mixed head dimensions, window advancement and shared-KV ownership; do not add another relocation subsystem. |
+| Reuse validated column snapshots and batch registered copies | Generic changes already exist. Measure remaining Gemma costs before duplicating them. |
+| Keep fixed target/draft workspace lifetimes and avoid unnecessary graph retirement | Reuse common ownership rules. Qwen's DFlash injection/prediction retention and terminal-drafter planning are specialized; audit Gemma's read-only MTP assistant separately. |
+| Large native grid plus efficient loading inside each CTA | Combine the page load policy with the measured zero-spill producer/consumer kernel. Prepare and quote their combined footprint; do not multiply their isolated speedup estimates. |
+
+## Concrete porting gaps
+
+The current code has several independent restrictions; relaxing one gate is insufficient:
+
+1. `kv-stream-partial.cu::page_shape` requires D256 and actual GQA6/8. `page_supports` additionally requires at least three query rows and the native MMA family. Gemma full attention is D512/GQA8; its SWA path is D256/GQA2. Both miss the shape gate.
+2. `kv-stream-pages.cu` instantiates only D256 C4/C8 with an eight-head group. `fattn.cu::ggml_cuda_flash_attn_ext_mma_f16_pages` also fixes D256/G8, and page execution revalidates a D256 resume plan. The factory, physical launch, resource quote and continuation checks all need dimension/group-aware admission.
+3. Page-kernel readiness is cached by device and K/V format only. It must distinguish the newly supported head/group/kernel variants so preparing Qwen does not publish readiness for an unprepared Gemma kernel. Prepare every executable variant before arena sizing; preserve explicit failure/retry and native fallback.
+4. Small target-only batches need separate treatment. Gemma D512 uses native MMA even for small query counts; C1/C2 page variants are candidates for one-/two-row workloads. Base dispatch on the native family/geometry rather than a blanket query-count cutoff. Qwen's quantized two-row target-only path uses native vector attention and misses page acceleration; this is a profiling lead for its two-slot exceptions, not proof of their sole cause. Preserve native vector execution for eligible D256 small batches unless a separate vector-page implementation wins.
+5. `attention_pages` and `start_aggregate` already provide shared ownership and readiness machinery. Whole-layer admission still depends on the missing pages fitting the shared ring and being readable. Audit the exact native column map, window-pruned demand, zero rows and shared-KV aliases; an unavailable live row cannot become an encoded-zero entry.
+6. Qwen's current page arithmetic uses the ordinary native MMA body. A D512 page port must explicitly integrate the zero-spill role-aware loader to retain its benefit. Additional page-address temporaries can change register pressure; recheck zero spills and overlap on the combined kernel.
+
+Useful boundaries are `src/llama-kv-stream-resident.cpp` (`start_aggregate`, `attention_pages`, `attention_impl`), `ggml/src/ggml-cuda/kv-stream-partial.cu` (page preparation/support/execution), `kv-stream-pages.{cu,cuh,h}`, `fattn.cu` (native plans and page launch), and the existing page/span tests.
+
+## Capacity and layout rules
+
+Use actual per-layer shapes and visible histories. The measured Gemma artifact has 50 D256/GQA2 SWA attention layers with a 1,024-token window and ten D512/GQA8 full-attention layers. Shared-KV aliases mean these are not 60 independent history stores. Preserve their existing bounded-storage and position/pruning contracts.
+
+For Q8V4 with four KV heads, a D512 full-history row is 3,328 encoded K+V bytes, twice the comparable D256 row. At 256K combined history that is 832 MiB for a complete encoded layer before resident reuse, metadata, tails or scratch. Whole-layer readiness needs only the nonresident remainder, but it cannot assume Qwen's ring ceiling. SWA demand instead follows each selected window plus legitimate padding/tails. Measure the actual host/device bytes; do not reserve a full-history SWA layer from logical context alone.
+
+When a complete missing layer does not fit, retain the valid native path. A separately qualified bounded page-wave path may eliminate gathers while keeping the original wave intervals, native block IDs, continuation records and ordered finalizer. The backend's wave-local page map support is reusable; the host reader currently attempts whole-layer pages before native waves. Do not claim whole-layer execution or a full native grid for a partial-ready wave.
+
+Canonical histories stay in host storage. Physical resident/ring placement can change through certified leases and the existing relocation path. Page addressing must not concatenate requests into one sequence, erase native holes, alter shared-prefix visibility or change absolute key positions to obtain a speedup.
+
+## Implementation roadmap
+
+G0-G6 retain their original identifiers. Completed experiment receipts above are evidence for the design; they do not complete the production phases below. A phase closes only when its repository implementation, tests, measured controls and documented limits are reviewable together.
+
+| Phase | Result | Prerequisite | Current status |
+| --- | --- | --- | --- |
+| G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Experiment references complete; repository qualification pending |
+| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Private prototype only |
+| G2 | D512/GQA8 direct pages, including small query counts | G1 | Private whole-layer prototype only |
+| G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
+| G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Generic infrastructure exists; Gemma qualification pending |
+| G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Narrow private controls complete; production matrix pending |
+| G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Pending |
+
+Implement G0 -> G1 -> G2 first and repeat the measured controls before expanding the kernel set. G3 must establish whether SWA page reads are profitable. G4 preserves a correct native fallback regardless of that result. A rejected SWA optimization can close its investigation with retained measurements; it cannot be reported as a page-acceleration pass. A missed throughput target remains open even when numerical fallback is correct.
+
+### Work and evidence contract
+
+- Begin each subphase with a failing regression against an independently frozen parent, or an explicit unsupported-capability check for a new path. Tests must fail for the intended reason; a missing model, compiler error or OOM is not the numerical RED oracle.
+- Reuse the existing native attention, page/span, reader, geometry and server fixtures. Add focused cases to them rather than another testing framework, allocator, scheduler or page-ownership system.
+- Make each completed subphase a separately reviewable change. When committing the implementation, use a title-only commit per finished subphase, preserve the tested parent, and update its checklist and evidence together. This planning update does not start implementation or authorize deployment.
+- Compare intermediate partials, ordered fixups, canonical continuation records and final output bytes against an independent native reference under the same conversion policy. Include the native state-ID table regression; matching final logits alone is insufficient.
+- Keep successful timing measurements immutable. Do not add warmups, reverse-order timing or automatic retries. Fix a failed/crashed run, preserve its logs and resume only missing/invalid measurements. Keep profiler and sanitizer processes separate from scored timing processes.
+- For each subphase record source/build/library hashes, compiler flags, device and compiled target, test commands/status, resource quotes, actual dispatch/fallback and benchmark settings. Hardware-counter restrictions remain explicit.
+- Preparation belongs before arena admission. Reuse the current workspace/gather leases and lifecycle rules; do not conceal a late allocation behind an additional arbitrary margin. The established 16 MiB CUDA-graph reserve remains a separate, once-applied fitting policy.
+
+### G0 - Freeze references and turn the prototype into repository tests
+
+**Result:** a reproducible parent/control and tests that distinguish native, zero-only, page-only and combined execution.
+
+#### G0.1 - Preserve existing evidence
+
+- [x] Record the selected zero-spill and combined-page sources, module hashes, resource reports, numerical/sanitizer logs and failed experiments.
+- [x] Preserve the fresh three-slot four-way comparison, four-slot pair, and single-active 8K/64K controls with their exact scope.
+- [x] Record the frozen backend's legacy page opt-in and Q8V4-only page support separately from current V3 capabilities.
+- [ ] Freeze a clean, optimized repository baseline at the implementation start. Verify relevant native sources against the old reference and list every difference; do not label the complete runtimes identical from an attention-only comparison.
+- [ ] Preserve SWE A/B/C/D instance/token-bank identifiers, tokenizer/model/projector/draft identities, command lines and source/build hashes in a portable experiment manifest.
+
+#### G0.2 - Add the independent RED matrix
+
+- [ ] Move the private numerical fixtures into `test-kv-stream-vector-spans.cpp` and the existing page/geometry tests. Keep native evidence independent of the candidate dispatch/factory.
+- [ ] Reproduce unsupported D512 page preparation, physical/logical thread mismatch, missing state-ID initialization and unprepared geometry/format admission as focused failures.
+- [ ] Cover D512 native C1/C2/C4/C8, query counts 1/2/3/4/8/12/16/256, dense/compact masks, both conversion policies, holes, tails, shared rows and independently strided K/V storage.
+- [ ] Add invalid shape/count/type, alignment/extent, aliased grant, stale generation and preparation-failure checks. Rejection must preserve public output, receipt and caller-owned state.
+
+#### G0.3 - Locate remaining work by layer role
+
+- [ ] Profile native full-attention and SWA layers separately for target-only/MTP3 with one/two/three/four selected slots. Record actual native geometry, logical columns/live rows, resident/ring bytes, gather bytes, grid sizes, copy waits and host gaps.
+- [ ] Include identity and post-parallel sparse single-source projections. Distinguish shared-KV storage owners from attention consumers and read-only MTP access.
+- [ ] Record a low-memory configuration where whole-layer readiness fails, alongside the successful 64K aggregate configuration. Do not infer ring readiness from total logical context alone.
+
+**Exit:** checked-in fixtures reproduce the intended parent failures, fresh native controls pass, and a role/geometry table identifies which operations each later phase can accelerate. Deliver the manifest, test registrations and a short profile report; do not score instrumented rates as model throughput.
+
+### G1 - Productize the selected D512 span kernel
+
+**Result:** the measured larger kernel runs through normal backend dispatch, with native continuation state and no private launch interception.
+
+#### G1.1 - Make physical and logical geometry explicit
+
+- [ ] Replace the private `threadIdx`/`blockDim` macros and CUDA launch interceptor with explicit producer/consumer roles and logical math-thread coordinates.
+- [ ] Keep 512 physical threads, 256 logical math threads and the measured 48/208 register budgets for qualified SM120a C8/Q8V4 execution. Preserve feature visitation, native block IDs and checkpoint indexing.
+- [ ] Preserve the measured paired publication/retirement barriers. Add a failing synchronization case for early staging reuse or barrier-generation lapping; retain the uniform initialization barrier.
+- [ ] Keep native C1/C2/C4 and unsupported C8 executions valid. Select by actual shape, conversion policy, resources and compiled capabilities, without a model-name or slot-count shortcut. Retain the selected prototype's Q8V4 C1/C4 format specializations as well as its C8 role kernel; omitting the companion changes would not reproduce the measured zero-only control.
+
+#### G1.2 - Quote and prepare the complete kernel
+
+- [ ] Account for static plus dynamic shared memory, descriptors, role register limits, entry launch bounds, fixups and original logical checkpoint storage. Physical threads must not double checkpoint or recurrent-state storage.
+- [ ] Prepare general/dense and guarded/unaligned variants, first/last speculative batch widths and fallback kernels before arena admission. Inject partial preparation failure and verify retry without publishing incomplete readiness.
+- [ ] Add resource-boundary checks, including one-byte-short shared-memory rejection. Record the remaining automatic stack separately from compiler spill stores/loads.
+- [ ] Build unsupported compiled targets through existing guards/fallbacks. Do not emit SM120a-only instructions into generic or older kernels.
+
+#### G1.3 - Reproduce the span controls
+
+- [ ] Repeat the frozen native output/checkpoint matrix through ordinary repository dispatch, including encoded and prepared delivery and bounded continuation waves.
+- [ ] Pass memcheck, racecheck and synccheck for dense/general policies, short tails, long repeated handoffs and multiple native output tiles.
+- [ ] Repeat the single 8K/64K and three/four-slot controls at unchanged arena/settings. Verify actual optimized dispatch and exact output IDs/draft counters.
+
+**Exit:** no private header macros, `LD_PRELOAD` or launch interception is required for this path; both C8 policies retain zero compiler spills; all state and sanitizer checks pass. At the frozen points, target retention within 3% of the matched selected prototype and investigate any miss. Keep an explicit native fallback for every unsupported case.
+
+### G2 - Integrate D512/GQA8 direct-page attention
+
+**Result:** ready full-attention KV is read directly from resident/ring storage using native query geometry and the G1 C8 kernel.
+
+#### G2.1 - Factory, readiness and load policies
+
+- [ ] Extend the existing page factory/launch adapter with dimension/group-aware selection. Instantiate D512/G8 C1/C2/C4/C8; retain existing D256/G8 behavior.
+- [ ] Key preparation and readiness by the effective device/compiled target, K/V pair and kernel geometry/implementation needed by execution. Preparing Qwen D256 must not admit unprepared Gemma D512, or the reverse.
+- [ ] Share the existing quote, plan and fixup helpers. Avoid a second host implementation of native scheduling/layout like the private experiment adapter used.
+- [ ] Establish independent bit oracles for both D512 feature halves, quant conversion, zero rows, page crossings and independent K/V strides before attention tests. Preserve the selected feature order.
+
+#### G2.2 - Whole-layer reader integration and small queries
+
+- [ ] Reuse `attention_pages`, aggregate ownership and existing metadata grants. Require the actual missing pages to be ready; gather eligibility from actual geometry rather than configured slot count.
+- [ ] Use native D512 C1/C2 for small admitted MMA operations. A two-slot target-only Gemma operation must have an explicit test and actual dispatch receipt; it is absent from the current real-model evidence.
+- [ ] Keep Qwen's one-/two-row D256 vector path native. Do not remove the common three-row gate globally or force Qwen into MMA to admit Gemma; any Qwen vector-page optimization is separate work.
+- [ ] Preserve original block partitions and ordered uniform/general fixups. Initialize native state-ID metadata exactly, including whole-layer calls that do not read checkpoints.
+- [ ] Reject unsupported/unready views before mutation. Prove eligible calls execute a full native grid without an intermediate global KV gather, and that invalid/oversized maps retain native execution safely.
+
+#### G2.3 - Numerical and model acceptance
+
+- [ ] Port and pass the 18-profile/345-assertion private matrix against the independent reference; extend it to compact interval masks, shared rows and resource/ownership failures.
+- [ ] Pass the component and reader sanitizer matrices. Require a positive page count for eligible tests; a successful fallback is not an acceleration pass.
+- [ ] Run the four-way native/zero/page/combined attribution case at approximately 64K total history using production dispatch.
+- [ ] Add fresh two-slot 32K+32K controls for target-only and MTP3. Repeat three/four-slot and single-active controls, with exact token IDs/draft counts and fixed arena.
+
+**Exit:** clone-built binaries reproduce the D512 page benefit with normal dispatch and the prepared resource set. Small-query Gemma and small-query Qwen follow their own native geometries. Performance retention at the recorded prototype points targets 97% or better under matched settings; a miss stays under investigation. D256 page numerical regressions remain blocking.
+
+### G3 - Qualify and optimize Gemma's SWA path
+
+**Result:** SWA uses its actual bounded visible history efficiently, with page acceleration only where it beats the qualified native choice.
+
+#### G3.1 - Derive the native GQA2 geometry
+
+- [ ] Freeze each observed D256/GQA2 vector/MMA geometry for target-only and MTP verification, including query-count boundaries and partially filled query tiles.
+- [ ] Audit native selection for wider GQA2 query tiles, including C16/C32 if selected. Existing continuation-layout admission accepts only C1/C2/C4/C8; do not widen the factory while leaving layout, quote or checkpoint validation inconsistent.
+- [ ] Separate resident-only SWA operations from streamed/aggregated ones. Measure whether gathers, page-map construction, zero-filled projection or native math dominates at the actual 1,024-token window. The archived three-slot capture already shows ordinary D256 C16/G2 SWA with a full 140-block grid; reprofile after D512 integration before extending streaming admission to this path.
+
+#### G3.2 - Implement only justified page paths
+
+- [ ] Add G2 page loads for the admitted native MMA geometry, with its own quote/readiness tests. Do not pad GQA2 to eight heads or change tile/reduction order to reuse D512/Qwen kernels.
+- [ ] Retain native vector execution for small-query SWA unless a separate vector-page kernel has independent numerical and performance evidence.
+- [ ] Preserve window positions/masks across wrap and pruning, pending appended rows, shared-KV aliases and read-only draft access. Validate image/text and noncausal visibility where already supported.
+- [ ] Keep host canonical history and bounded SWA storage rules intact. Count visible encoded bytes and legitimate padding/tails; never allocate a full-context SWA KV layer from its logical extent.
+
+#### G3.3 - Measure the complete cost
+
+- [ ] Compare native versus page loading, complete attention including metadata/fixup, and model throughput. Use real window sizes, one/two/three/four requests and symmetric/asymmetric histories.
+- [ ] Pass byte-exact output/continuation tests and all three CUDA sanitizers across window advancement and shared-source cases.
+- [ ] If page reads lose, retain native dispatch and document the measured decision. Do not force them on to claim broader page coverage.
+
+**Exit:** each observed SWA geometry has a tested native or accelerated choice and explicit visibility/storage ownership. Close the optimization only with measured benefit, or close the investigation with a documented native-retention decision. An unexplained SWA slowdown or numerical/layout mismatch remains open.
+
+### G4 - Readiness, bounded waves and request lifecycle
+
+**Result:** full/SWA readers remain correct and efficient when layers cannot all be ready at once or the selected cohort changes.
+
+#### G4.1 - Prove demand, capacity and ownership
+
+- [ ] Test exact-fit and one-page-short working sets for D512 full attention and each qualified SWA shape. Count resident rows separately from the nonresident demand that must fit the shared ring.
+- [ ] Use device-resident data directly. Preserve adaptive aggregate sizing and the original serial policy; do not add an unconditional second KV bank or fixed double-buffer minimum as a shortcut.
+- [ ] Verify producer completion before reads, all active readers before overwrite, shared-alias lifetime and next-layer prefetch. Exercise delayed host producers, multi-wrap reuse and mixed head dimensions.
+- [ ] Trace native/gather/page fallback when the complete missing layer cannot fit. An unavailable live row must never be encoded as a zero row.
+
+#### G4.2 - Add bounded pages only if needed
+
+- [ ] Record whether whole-layer rejection materially limits the long-context target. If it does, reproduce the expensive native/gather case before adding bounded page waves.
+- [ ] Preserve wave-local map bounds, global native coordinates, original block/state IDs, intermediate checkpoint bytes and one final ordered fixup. Poison unavailable rows outside each legal view.
+- [ ] Inject invalid wave ranges, revoked grants and failed acquisition. Reject before public output/state mutation and drain/release existing ownership on every exit.
+- [ ] If bounded pages are deferred, record the measured reason and native coverage. Such deferral does not waive a failing long-context performance target.
+
+#### G4.3 - Qualify changing requests and phases
+
+- [ ] Exercise append, rewind, cancellation, slot reuse, prompt-cache hit/miss, image -> prefill -> decode and prefill admission while another slot is prefilling.
+- [ ] Exercise selected cohorts 1 -> 3 -> 2 -> 1, sparse logical IDs and a single continuation after parallel prefill. Preserve sparse native coordinates instead of compacting them for speed.
+- [ ] Test more than four selected sources with short synthetic histories and larger configured capacities. Query-tile packing and physical thread count must not become a logical slot limit; unsupported shapes use valid native fallback.
+- [ ] Prove output, receipt, lease generation, arena canaries and original partial/checkpoint bytes through lifecycle tests and the existing sanitizer fixtures.
+
+**Exit:** no stale read, early ring reuse, duplicate visibility or public mutation on rejection; adaptive capacity handles actual per-layer aggregate demand. Whole-ready and capacity-constrained paths both have numerical/lifetime receipts. No extra scheduler, authoritative host-history relocation or slot-specific ring policy is introduced.
+
+### G5 - Attribute gains and enforce regression limits
+
+**Result:** production dispatch retains the prototype benefit, preserves one-active-request speed and leaves existing Qwen behavior intact.
+
+#### G5.1 - Complete the matched attribution table
+
+- [ ] At the same arena, compare V3, zero-only, page-only and combined for the approximately 64K aggregate point, now including two slots and both target-only/MTP3.
+- [ ] Add 32K+96K, 1K+128K and 32K+32K+64K workloads when their combined budget permits. Use A/B/C/D prefixes and identical inputs within each before/after pair.
+- [ ] Record full/SWA attention time, total helper/metadata/fixup time, gathers, native blocks, page calls, transfers and host waits in separate attribution captures. Scored throughput stays uninstrumented.
+- [ ] Report phase/arena activation time separately from fixed-plan decode time. Split intervals whenever selected slots, decode parallelism or the arena plan changes.
+
+#### G5.2 - Enforce single-active parity
+
+- [ ] Compare one active request in `--parallel 1` against one in configured-two/three/four servers at every qualified context. Include fresh, cached and post-parallel sparse continuations and nonzero slot IDs.
+- [ ] Use a common fitted arena for the parity test to isolate configuration overhead. Report each path's own fitted maximum separately for deployment capacity/performance.
+- [ ] Require exact output IDs/draft counters and at least 97% of configured-one throughput at every matched point. Do not compensate for a failing point with gains at another context.
+- [ ] Record cold phase activation and graph/code preparation separately; no late loader allocation or repeated preparation should enter steady decode.
+
+#### G5.3 - Protect Qwen and the memory budget
+
+- [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
+- [ ] Check Qwen two-slot target-only native-vector fallback, speculative verification pages, ordinary single requests and sparse single continuations. Keep existing DFlash/K4V graph/lifetime behavior unchanged.
+- [ ] At the final prepared kernel set, check code/module, operator/library and CUDA-graph allocation lifetimes; require a correctly fitted arena with the existing once-applied graph reserve.
+- [ ] Retain phase/task logs, actual selected counts and dispatch receipts so a serialized run, accidental fallback or allocation failure cannot be scored as a parallel kernel gain.
+
+**Exit:** all measured correctness pairs are exact; single-active parity passes point by point; Qwen has no unexplained numerical, allocation or throughput regression. Retain the measured Gemma gains through production dispatch. Any failure gets a reduced reproducer and fix before claiming G5 complete.
+
+### G6 - Formats, architectures, sweeps and release qualification
+
+**Result:** reproducible results and an explicit supported/accelerated/fallback matrix, with no reliance on private paths or an untested production toggle.
+
+#### G6.1 - Complete format and architecture admission
+
+- [ ] Qualify Gemma Q8V4, Q8V8 and Q4V4 under native column geometry. Add only useful specializations and test both feature halves, conversion modes, masks, layout and resource failure per pair.
+- [ ] Gate the 512-thread register-redistribution kernel by actual compiled features and qualified hardware, initially SM120a. Ordinary page/native fallbacks must remain valid on their existing supported targets; zero spills on one target does not establish zero spills or benefit on another.
+- [ ] Compile native-MMA page candidates on existing CUDA architecture jobs. Use synchronous copies before Ampere and `cp.async` on Ampere and later only where supported by the compiled loader; preserve older-toolchain/native fallback builds.
+- [ ] Cover Linux/Windows builds and builds with Flash Attention or CUDA disabled. Preserve current CPU/other-backend behavior without introducing unconditional CUDA dependencies.
+- [ ] Label compiler/PTX-on-SM120 checks separately from physical older-GPU correctness/performance. Unsupported/unmeasured acceleration stays on qualified native fallback.
+
+#### G6.2 - Define the workload and feature matrix
+
+| Dimension | Required coverage | Evidence |
+| --- | --- | --- |
+| Model/mode | Gemma4 target-only and matching MTP3 | Exact matched outputs/draft counts plus throughput |
+| KV format | Q8V4, Q8V8, Q4V4 where model/backend supports them | Native, page and fallback checks per pair |
+| Selected slots | 1/2/3/4; larger/sparse capacity correctness | Genuine selected count and fixed-plan intervals |
+| Vision | Projector absent/present and real image-to-text transitions | Numerical/lease/phase checks; distinguish loaded-only text controls |
+| Cache/window | Fresh, cached, post-parallel single, advancing SWA, append/rewind | Original coordinates, state bytes and visibility |
+| Rollback/assistant | Current Gemma assistant state/lease rules; Qwen rollback modes where applicable | No invented Gemma recurrence; preserve shared/read-only histories |
+| GPU/platform | SM120a hardware; other supported targets by explicit qualification level | Compiler, sanitizer and hardware receipts labeled separately |
+
+There is no advertised Gemma DFlash7 pairing in this plan. Unsupported combinations remain documented as unsupported or native fallback; they are not silently removed from the matrix or called accelerated. The initial Q3_K_S/Q8 assistant/projector artifacts are pinned reproduction controls, not a restriction on accepted target weight quantization.
+
+#### G6.3 - Run reproducible SWE sweeps
+
+- [ ] Extend the existing `benchmarks/run-swe-context-sweep.py` workflow and its plotting/output support; retain dataset download and deterministic A/B/C/D selection for a clean clone. Runtime commands must not depend on a private overlay or `/dev/shm` experiment application.
+- [ ] Fit at the 256K combined limit once per final mode/slot/quant/feature configuration. Use the complete prepared kernel set and subtract the current 16 MiB graph reserve once. Launch one persistent server for that fitted configuration.
+- [ ] Grow each prompt by keeping its beginning and appending a suffix. Reuse cached prefill rather than selecting changing trailing windows or fitting/restarting for every context point.
+- [ ] Sweep 8K increments per request: single through near 256K, two through near 128K each, three through 80K each and four through near 64K each. Leave room for 512 outputs per request and mode-specific verification; record actual endpoint/native extents and genuine selected counts.
+- [ ] Run serial A/B/C/D references. For AB/ABC/ABCD parallel histories of H per request, use mean(A,B), mean(A,B,C) or mean(A,B,C,D) at total history N*H for the aggregate-context view, and at H for the per-request-context view. Retain individual serial curves and the established A/B mean; do not use an A-only reference for every cohort.
+- [ ] Validate natural token availability for every cohort reference before scheduling endpoints. The frozen Gemma D bank has 259,670 tokens, below a nominal 256 Ki-token serial prompt. Cap the final common endpoint by the shortest bank, generation boundaries and output/verification budget, or version an explicit natural trajectory extension. Do not pad, repeat or silently replace frozen prompts to fill the endpoint.
+- [ ] For each parallel context, finish the matching serial references and publish that comparison before moving to the next point. Preserve completed points, fix crashes and resume missing/invalid points without repeating successful timings.
+- [ ] Plot aggregate throughput versus aggregate history and per-request history, with aligned draft-acceptance panels and raw CSV/JSON. Include actual prompts/output lengths, sampler, arena, selected count, native/page status and failure reasons.
+- [ ] Reproduce greedy SWE figures and temperature-1 controls separately. Annotate acceptance differences; do not attribute a cross-cohort rate difference entirely to batching or compare interpolated points as measured evidence.
+
+#### G6.4 - Close the phase and prepare release
+
+- [ ] Check the single-active 97% floor and the parallel-above-single target at each directly comparable measured point. List and investigate each miss; a correct fallback or an overall average does not close a performance failure.
+- [ ] Keep historical runtime, current native baseline and final candidate results separately identified. Record maximum fitted and chosen launch arenas so capacity changes are not mistaken for kernel gains.
+- [ ] Run the required repository/CI checks and final numerical/lifecycle/initialization sentinels on the exact release build. Retain qualification limits for hardware/model combinations that cannot be tested.
+- [ ] Update README/feature tables with the actual accelerated shapes/formats and fallback behavior, reproduction commands and measured plots. Remove temporary hot-path logging/private toggles; retain optional diagnostics with negligible disabled cost.
+- [ ] Close only completed checklist items and retain deferred work with its measured reason. A later production rollout uses the qualified commit/configuration and explicit deployment instruction; it is separate from completing this plan.
+
+**Exit:** a clean clone can reproduce the benchmark protocol and plots; the support matrix and point-by-point numerical, allocation and performance outcomes are explicit. No all-context, all-format or cross-architecture claim exceeds the recorded evidence.
+
+## Phase acceptance record
+
+For each subphase, add a row with its implementation commit, independent parent/reference, intended RED failure, GREEN tests/sanitizers, build/resource manifest and scored measurements. Use `not run`, `unsupported` or `deferred with evidence` where appropriate; missing evidence is never a pass.
+
+| Record | Status | Evidence |
+| --- | --- | --- |
+| Zero-spill experiment | Complete, private SM120a/Q8V4 prototype | `gemma4-zero-spill-20261207.csv` and reuse audit linked above |
+| Combined D512-page experiment | Complete, private whole-layer prototype | `gemma4-page-combined-20261208.csv/.json` linked above |
+| G0 production references/tests | Pending | G0.1-G0.3 |
+| G1 production span kernel | Pending | G1.1-G1.3 |
+| G2 production D512 pages | Pending | G2.1-G2.3 |
+| G3 SWA qualification/decision | Pending | G3.1-G3.3 |
+| G4 reader/lifecycle qualification | Pending | G4.1-G4.3 |
+| G5 performance/regression gates | Pending | G5.1-G5.3 |
+| G6 product qualification | Pending | G6.1-G6.4 |
+
+The measured experiments establish the checked prototype receipts only. They do not close production integration, two-slot Gemma model qualification, configured-one parity, the SWA investigation or the full context/feature/architecture matrix. The next implementation step is G0.1-G0.2, followed by G1 through ordinary repository dispatch.
