@@ -16,7 +16,8 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G2.1 - D512 page factory/preparation/load policies | Complete | 120 primitive bit pairs, 92 page/fallback profiles and geometry-scoped failure/retry pass |
 | G2.2 - Reader integration and small queries | Complete | Exact reader/lifetime matrix, one-byte-short metadata rejection, actual two-slot C2 model dispatch; three-slot numerical control |
 | G2.3a - Build capability regression | Complete | Disabled-pair/FA RED-GREEN, device-free CTest and identical enabled machine code for all 14 new variants |
-| G2.3 - Page/model acceptance | In progress | Shared-row oracles and component sanitizers pass; lifecycle checks and scored controls remain open |
+| G2.3b - Shared-row/device qualification | Complete | Independent unoptimized replay, 50 positive sanitizer processes and an actual page-bank race witness |
+| G2.3c - Model/performance acceptance | In progress | Valid complete attribution and matched 512-token controls remain open |
 | G3-G6 | Pending | SWA, broader lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -132,3 +133,11 @@ Unscored model captures retain every 256-token output and draft count. Two-slot 
 The [build-gate record](../../benchmarks/blackwell-grouped-decode/gemma4-g2-build-gates-20261209.json) catches a configuration regression before performance qualification. CMake defines disabled FA pairs with value 0; the new factories tested only whether the Q8V4 macro existed. Their guards now require its enabled value and enabled Flash Attention. Both disabled-pair and FA-disabled builds fail the independent parent check and pass after the fix, including default tests driven by backend compile definitions. No device is initialized.
 
 The ordinary CMake test passes with devices hidden, and a real FA-disabled configuration compiles its test object with the expected backend flags. All 14 enabled page/span/typed variants retain identical machine instructions and encodings to the previously qualified application. This does not close model throughput or broader architecture qualification; their binary/module identities and evidence remain separately pinned.
+
+## G2.3b completed
+
+The [device qualification record](../../benchmarks/blackwell-grouped-decode/gemma4-g2-device-qualification-20261209.json) adds four shared-row profiles and 12 frozen output/checkpoint snapshots. Separate processes using the unoptimized native CUDA backend match every new snapshot. Logical positions and masks stay unchanged when multiple positions refer to the same physical data. The 120 primitive bit pairs now include repeated physical rows alongside page crossings, holes, tails and independent K/V strides.
+
+All 50 positive sanitizer processes pass, including C1/C2, wide queries, long waves, both mask/conversion policies, two through four sources, sparse single requests and lifecycle transitions. Lifecycle race/sync instrumentation targets attention and gather kernels while the unchanged artificial producer-delay GEMMs execute normally; memory checking covers all kernels. A deliberately reused shared bank produces actual `role_pages` race reports under the same filters, proving the check observes the changed kernel. The interrupted unfiltered delay-heavy run and the first fault module's separate-runtime preparation failure remain excluded setup/instrumentation attempts.
+
+The final guarded build preserves all 14 optimized kernel instruction streams, and its positive resource/admission/frozen controls pass. The full-process model profile hit a CUDA-graph instantiation OOM at the fixed arena; this is retained as an unresolved instrumented-model failure. G2.3c will compare unprofiled native/span/page/combined controls with the arena unchanged before accepting throughput or complete attribution. Production was restored after the isolated qualification blocks.

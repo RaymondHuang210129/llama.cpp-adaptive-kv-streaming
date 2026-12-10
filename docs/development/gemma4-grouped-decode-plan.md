@@ -224,12 +224,14 @@ G2.2 evidence: [reader/admission and real-model dispatch](../../benchmarks/black
 #### G2.3 - Numerical and model acceptance
 
 - [x] G2.3a: reject disabled compiled-pair and FA configurations before preparing Gemma factories. Use actual backend definitions in the device-free regression test and preserve all enabled kernel instructions.
-- [x] Port and pass the 18-profile/345-assertion private matrix against the independent reference; extend it to compact interval masks, shared rows and resource/ownership failures.
-- [ ] Pass the component and reader sanitizer matrices. Require a positive page count for eligible tests; a successful fallback is not an acceleration pass.
-- [ ] Run the four-way native/zero/page/combined attribution case at approximately 64K total history using production dispatch.
+- [x] G2.3b: port and pass the 18-profile/345-assertion private matrix against the independent reference; extend it to compact interval masks, shared rows and resource/ownership failures.
+- [x] Pass the component and reader sanitizer matrices. Require a positive page count for eligible tests; a successful fallback is not an acceleration pass.
+- [ ] G2.3c: run the four-way native/zero/page/combined attribution case at approximately 64K total history using production dispatch.
 - [ ] Add fresh two-slot 32K+32K controls for target-only and MTP3. Repeat three/four-slot and single-active controls, with exact token IDs/draft counts and fixed arena.
 
 G2.3a evidence: [build capability regression](../../benchmarks/blackwell-grouped-decode/gemma4-g2-build-gates-20261209.json). Disabled-pair value 0 and FA-disabled profiles reproduce the parent failure and pass with corrected guards. The default CTest uses backend compile definitions and runs without a CUDA device. All 14 enabled variants preserve their exact SASS instructions/encodings. This build-only subphase does not complete G2.3 sanitizer/model/performance acceptance.
+
+G2.3b evidence: [shared-row and device qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g2-device-qualification-20261209.json). Four new shared-row profiles produce 12 snapshots independently replayed by the unoptimized native backend. All 50 positive sanitizer processes pass. Lifecycle race/sync checks target attention and gather kernels while the deliberate producer-delay GEMMs run normally; unfiltered lifecycle memcheck and full numerical checks remain. A same-bank fault produces actual page-kernel race reports with those filters. The full-process instrumented model profile hit a graph-instantiation OOM; unprofiled fixed-arena controls and complete attribution remain G2.3c rather than being counted as a pass.
 
 **Exit:** clone-built binaries reproduce the D512 page benefit with normal dispatch and the prepared resource set. Small-query Gemma and small-query Qwen follow their own native geometries. Performance retention at the recorded prototype points targets 97% or better under matched settings; a miss stays under investigation. D256 page numerical regressions remain blocking.
 

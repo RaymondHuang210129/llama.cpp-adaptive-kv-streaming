@@ -2363,7 +2363,7 @@ static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t
     return result;
 }
 
-static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24, uint32_t dimension = 256, bool compact = false, bool compare_native = false) {
+static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24, uint32_t dimension = 256, bool compact = false, bool compare_native = false, bool shared_rows = false) {
     ggml_backend_load_all();
     auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device != nullptr)) return;
@@ -2388,6 +2388,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     for (const auto & test : cases) for (bool stock_conversion : {false,true}) {
         const bool prepared=dimension == 512 && pair.first == GGML_TYPE_F16;
         if (prepared && test.second != 256) continue;
+        if (shared_rows && (prepared || test.first != 529 || test.second != 12)) continue;
         if (const auto * rows=std::getenv("GGML_TEST_KV_PAGE_ROWS")) if (test.first != std::stoul(rows)) continue;
         if (const auto * queries=std::getenv("GGML_TEST_KV_PAGE_QUERIES")) if (test.second != std::stoul(queries)) continue;
         ++profiles;
@@ -2401,6 +2402,13 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
         for (size_t row=0;row<padded;++row) if (row >= active || (!compact && row%97 == 17)) {
             std::memset(static_cast<uint8_t *>(host.k)+row*encoded.k_token_bytes,0,encoded.k_token_bytes);
             std::memset(static_cast<uint8_t *>(host.v)+row*encoded.v_token_bytes,0,encoded.v_token_bytes);
+        }
+        const auto physical_row=[&](size_t row) {return shared_rows && row >= 256 && row%13 == 9 ? row*7%256 : row;};
+        if (shared_rows) for (size_t row=256;row<active;++row) if ((compact || row%97 != 17) && physical_row(row) != row) {
+            std::memcpy(static_cast<uint8_t *>(host.k)+row*encoded.k_token_bytes,
+                static_cast<const uint8_t *>(host.k)+physical_row(row)*encoded.k_token_bytes,encoded.k_token_bytes);
+            std::memcpy(static_cast<uint8_t *>(host.v)+row*encoded.v_token_bytes,
+                static_cast<const uint8_t *>(host.v)+physical_row(row)*encoded.v_token_bytes,encoded.v_token_bytes);
         }
         block_inputs input(f,active,queries,false,heads);
         std::vector<ggml_fp16_t> masks(padded*queries);
@@ -2480,7 +2488,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
         }
         std::vector<uint32_t> rows(padded,GGML_KV_STREAM_ZERO_ROW);
         for (size_t row=0;row<active;++row) if (compact || row%97 != 17)
-            rows[row]=uint32_t(((count-1-row/256)<<8)|(row%256));
+            rows[row]=uint32_t(((count-1-physical_row(row)/256)<<8)|(physical_row(row)%256));
         auto * native_buffer=ggml_backend_memory_lease_buffer(reference.get());
         auto * page_buffer=ggml_backend_memory_lease_buffer(candidate.get());
         const std::vector<float> sentinel(size_t(ggml_nelements(input.output)),-77.f);
@@ -2512,7 +2520,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                 const std::string key=std::string(ggml_type_name(pair.first))+"-"+ggml_type_name(pair.second)+"-"+
                     std::to_string(active)+"-"+std::to_string(queries)+"-"+std::to_string(stock_conversion)+"-"+
                     std::to_string(waves)+"-"+std::to_string(wave)+
-                    (dimension == 512 ? "-d512-"+std::to_string(compact) : "")+".bin";
+                    (dimension == 512 ? "-d512-"+std::to_string(compact) : "")+(shared_rows ? "-shared" : "")+".bin";
                 if (evidence) {
                     const std::string path=std::string(evidence)+"/"+key;
                     if (native_only && !compare_native) {
@@ -2688,6 +2696,9 @@ int main(int argc, char ** argv) {
             const size_t boundary[]={255,256,511,512,767};
             for (size_t row=0;row<32;++row) {
                 physical[row]=row<5 ? boundary[row] : (row*73+255)%768;
+                if (row == 6) physical[row]=physical[0];
+                if (row == 18) physical[row]=physical[3];
+                if (row == 27) physical[row]=physical[1];
                 if ((row>=9 && row<12) || (row>=21 && row<23)) continue;
                 const size_t page=(physical[row]/256+1)%3;
                 if (!t.assert_true(ggml_cuda_kv_page_reference(page,physical[row]%256,map[first+row]))) return;
@@ -2890,13 +2901,16 @@ int main(int argc, char ** argv) {
     }
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-gemma-pages") || !std::strcmp(argv[1],"--cuda-gemma-pages-native") ||
             !std::strcmp(argv[1],"--cuda-gemma-pages-compact") || !std::strcmp(argv[1],"--cuda-gemma-pages-native-compact") ||
+            !std::strcmp(argv[1],"--cuda-gemma-pages-shared") || !std::strcmp(argv[1],"--cuda-gemma-pages-native-shared") ||
+            !std::strcmp(argv[1],"--cuda-gemma-pages-shared-compact") || !std::strcmp(argv[1],"--cuda-gemma-pages-native-shared-compact") ||
+            !std::strcmp(argv[1],"--cuda-gemma-spans-frozen-shared") || !std::strcmp(argv[1],"--cuda-gemma-spans-frozen-shared-compact") ||
             !std::strcmp(argv[1],"--cuda-gemma-spans-frozen") || !std::strcmp(argv[1],"--cuda-gemma-spans-frozen-compact"))) {
         testing t;
         const bool compare_native=std::strstr(argv[1],"spans-frozen") != nullptr;
         t.test("head512_pages_preserve_native_partials_checkpoints_and_fallback",[&](testing & t) {
             if (compare_native && !t.assert_true("frozen native evidence directory is required",argc>2)) return;
             check_page_backend(t,compare_native || std::strstr(argv[1],"native") != nullptr,argc>2 ? argv[2] : nullptr,32,512,
-                std::strstr(argv[1],"compact") != nullptr,compare_native);
+                std::strstr(argv[1],"compact") != nullptr,compare_native,std::strstr(argv[1],"shared") != nullptr);
         });
         return t.summary();
     }
