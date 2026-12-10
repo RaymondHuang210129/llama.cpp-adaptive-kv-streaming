@@ -2572,6 +2572,72 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-gemma-role-admission")) {
+#ifdef KV_STREAM_PASCAL_CUDA_TEST
+        testing t;
+        t.test("encoded_roles_quote_total_shared_memory_and_retry_after_rejection",[](testing & t) {
+            ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
+            if (!t.assert_true(device != nullptr)) return;
+            ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
+            if (kv_stream_test_compiled_cc(backend.get()) != 1200) {t.skip("SM120a role qualification required");return;}
+            auto * registry=ggml_backend_dev_backend_reg(device);
+            using status=ggml_cuda_kv_stream_plan_status;
+            using style=ggml_cuda_kv_stream_execution_style;
+            using query_t=status (*)(ggml_backend_t,const ggml_tensor *,const ggml_kv_stream_span_plan_view *,style,ggml_cuda_kv_stream_attention_plan &);
+            auto query=reinterpret_cast<query_t>(ggml_backend_reg_get_proc_address(registry,"ggml_backend_cuda_kv_stream_attention_plan"));
+            auto get=reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(registry,"ggml_backend_kv_stream_partial_ops"));
+            if (!t.assert_true(query && get && get())) return;
+            fixture f(backend.get(),true,GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,768,false,2,4,0,512,512);
+            block_inputs input(f,529,12,false,32);
+            auto storage=span_storage::create(f,0,input.padded,input.queries,{0,input.padded});
+            ggml_kv_stream_span_plan_view view;
+            if (!t.assert_true(storage && ggml_kv_stream_span_plan_get_view(storage->plan,view))) return;
+            const auto & encoded=f.host->layout();
+            ggml_context_ptr context(ggml_init({65536,nullptr,true}));
+            auto * k=ggml_new_tensor_3d(context.get(),GGML_TYPE_Q8_0,512,input.padded,4);
+            auto * v=ggml_new_tensor_3d(context.get(),GGML_TYPE_Q4_0,512,input.padded,4);
+            k->nb[1]=encoded.k_token_bytes;k->nb[2]=encoded.k_row_bytes;
+            v->nb[1]=encoded.v_token_bytes;v->nb[2]=encoded.v_row_bytes;
+            auto * op=ggml_flash_attn_ext(context.get(),input.q,k,v,input.mask,1.0f/std::sqrt(512.f),0,0);
+            ggml_prec_set_acc(op,GGML_PREC_F32);ggml_backend_execution_set_stock_conversion(op,true);
+            op->buffer=input.output->buffer;op->data=input.output->data;
+            ggml_cuda_kv_stream_attention_plan quoted;
+            if (!t.assert_true(query(backend.get(),op,&view,style::resumable,quoted)==status::success)) return;
+            const size_t total=quoted.requirements.shared_bytes;
+            if (!t.assert_true("encoded C8 quote includes both static banks and native dynamic storage",total==100136)) return;
+            const ggml_kv_stream_attention_request request{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,512,512,4,256,128},32,12,input.padded};
+            ggml_kv_stream_resume_plan plan;
+            if (!t.assert_true(ggml_kv_stream_resume_plan_query(get(),backend.get(),request,plan))) return;
+            block_workspace workspace(f,plan.bytes);
+            auto * scratch=ggml_backend_memory_lease_buffer(workspace.lease.get());
+            ggml_backend_buffer_clear(scratch,0xa5);
+            if (!t.assert_true(get()->resume_spans(backend.get(),op,scratch,plan,view,0,input.padded))) return;
+            ggml_backend_synchronize(backend.get());
+            const auto expected=input.read();
+            const auto expected_workspace=page_test_bytes(scratch);
+            const auto saved=quoted;
+            const size_t previous=kv_stream_test_shared_limit(backend.get(),total-1);
+            struct restore {ggml_backend_t backend;size_t limit;~restore(){kv_stream_test_shared_limit(backend,limit);}} restore_limit{backend.get(),previous};
+            const std::vector<float> sentinel(size_t(ggml_nelements(input.output)),-77.f);
+            ggml_backend_tensor_set(input.output,sentinel.data(),0,ggml_nbytes(input.output));
+            ggml_backend_buffer_clear(scratch,0xa5);const auto untouched=page_test_bytes(scratch);
+            t.assert_true(query(backend.get(),op,&view,style::resumable,quoted)==status::unsupported_launch_resources);
+            t.assert_equal(saved.requirements.shared_bytes,quoted.requirements.shared_bytes);
+            t.assert_equal(saved.requirements.scratch_bytes,quoted.requirements.scratch_bytes);
+            t.assert_true(!get()->resume_spans(backend.get(),op,scratch,plan,view,0,input.padded));
+            t.assert_true("short shared quota leaves output and all scratch bytes unchanged",same_float_bits(sentinel,input.read()) && untouched==page_test_bytes(scratch));
+            kv_stream_test_shared_limit(backend.get(),total);
+            if (!t.assert_true(query(backend.get(),op,&view,style::resumable,quoted)==status::success)) return;
+            if (!t.assert_true(get()->resume_spans(backend.get(),op,scratch,plan,view,0,input.padded))) return;
+            ggml_backend_synchronize(backend.get());
+            t.assert_true("exact quota retries with identical output and canonical state",same_float_bits(expected,input.read()) && expected_workspace==page_test_bytes(scratch));
+        });
+        return t.summary();
+#else
+        return 77;
+#endif
+    }
+
     if (argc>1 && !std::strcmp(argv[1],"--cuda-native-prefetch-headroom")) {
         testing t;native_prefetch_headroom=native_whole_wave=native_column_prefix=
             page_reader_single=page_reader_qualification=gather_smoke=true;

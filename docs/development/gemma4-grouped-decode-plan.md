@@ -111,7 +111,7 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | Phase | Result | Prerequisite | Current status |
 | --- | --- | --- | --- |
 | G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Complete: frozen references, independent RED oracles and fresh layer profiles |
-| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | G1.1 numerical/safety qualification complete; resource closure and speed controls pending |
+| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | G1.1/G1.2 numerical, safety and resource gates complete; speed controls pending |
 | G2 | D512/GQA8 direct pages, including small query counts | G1 | Private whole-layer prototype only |
 | G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Generic infrastructure exists; Gemma qualification pending |
@@ -181,15 +181,17 @@ G1.1 evidence: [normal span qualification](../../benchmarks/blackwell-grouped-de
 
 #### G1.2 - Quote and prepare the complete kernel
 
-- [ ] Account for static plus dynamic shared memory, descriptors, role register limits, entry launch bounds, fixups and original logical checkpoint storage. Physical threads must not double checkpoint or recurrent-state storage.
-- [ ] Prepare general/dense and guarded/unaligned variants, first/last speculative batch widths and fallback kernels before arena admission. Inject partial preparation failure and verify retry without publishing incomplete readiness.
-- [ ] Add resource-boundary checks, including one-byte-short shared-memory rejection. Record the remaining automatic stack separately from compiler spill stores/loads.
+- [x] Account for static plus dynamic shared memory, descriptors, role register limits, entry launch bounds, fixups and original logical checkpoint storage. Physical threads must not double checkpoint or recurrent-state storage.
+- [x] Prepare general/dense and guarded/unaligned variants, first/last speculative batch widths and fallback kernels before arena admission. Inject partial preparation failure and verify retry without publishing incomplete readiness.
+- [x] Add resource-boundary checks, including one-byte-short shared-memory rejection. Record the remaining automatic stack separately from compiler spill stores/loads.
+
+G1.2 evidence: [resource admission qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g1-resources-20261209.json). The normal application quotes 100,136 total shared bytes for encoded C8 spans. A 100,135-byte limit rejects preparation/execution without changing requirements, output or scratch; restoring exactly 100,136 permits an identical output/state replay. All 15 assertions pass without skips. The independent native parent fails the named missing-bank quote assertion. G1.1's complete variant preparation, logical-state proof and zero-spill resource reports remain applicable; the kernel library is unchanged.
 - [ ] Build unsupported compiled targets through existing guards/fallbacks. Do not emit SM120a-only instructions into generic or older kernels.
 
 #### G1.3 - Reproduce the span controls
 
-- [ ] Repeat the frozen native output/checkpoint matrix through ordinary repository dispatch, including encoded and prepared delivery and bounded continuation waves.
-- [ ] Pass memcheck, racecheck and synccheck for dense/general policies, short tails, long repeated handoffs and multiple native output tiles.
+- [x] Repeat the frozen native output/checkpoint matrix through ordinary repository dispatch, including encoded and prepared delivery and bounded continuation waves.
+- [x] Pass memcheck, racecheck and synccheck for dense/general policies, short tails, long repeated handoffs and multiple native output tiles.
 - [ ] Repeat the single 8K/64K and three/four-slot controls at unchanged arena/settings. Verify actual optimized dispatch and exact output IDs/draft counters.
 
 **Exit:** no private header macros, `LD_PRELOAD` or launch interception is required for this path; both C8 policies retain zero compiler spills; all state and sanitizer checks pass. At the frozen points, target retention within 3% of the matched selected prototype and investigate any miss. Keep an explicit native fallback for every unsupported case.

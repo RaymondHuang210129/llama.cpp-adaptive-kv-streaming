@@ -11,7 +11,9 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G0.3a - Baseline workspace regression | Complete | Shrinking-mask RED; bounded placement retry; full allocator suite and exact target/MTP controls |
 | G0.3 - Layer-role profile | Complete | Fourteen fresh decode captures; exact representative gather bytes; sparse and constrained-arena controls |
 | G1.1 - Native role dispatch | Complete | 92 exact profiles, 22 positive sanitizer processes,normal model controls and actual 512-thread dispatch |
-| G1.2-G6 | Pending | Resource/lifecycle qualification, direct pages and matched performance controls remain open |
+| G1.2 - Resource preparation/admission | Complete | Normal exact/one-byte-short quota, no-write rejection and identical retry; 15 assertions |
+| G1.3 - Matched span performance | In progress | Numerical and sanitizer gates pass; 512-token native/prototype/normal comparisons pending |
+| G2-G6 | Pending | Direct pages, SWA, reader lifecycle, regression sweeps and broader qualification remain open |
 
 ## G0 preparation
 
@@ -87,3 +89,7 @@ Qualified Linux CUDA 13.0.88/SM120a C8 Q8V4 kernels split 512 physical threads i
 All 92 independent profiles match 276 frozen snapshots, including complete canonical state-ID maps and output. Both conversion policies and mask forms cover short tails, long waves and wide queries; prepared-F16 controls use256 queries. All 22 positive device-sanitizer processes pass. Deliberately reusing one shared bank too early produces actual racecheck errors, proving the synchronization check detects its intended defect.
 
 Four-slot target, three-slot MTP and cached single-source model controls preserve all 256 output IDs per slot and draft counters; the cached three-slot setup also matches all 768 tokens. Existing D256 GQA6/GQA8 page tests, compiled-format/shared-instance checks and prepared-pipeline admission pass. Seven sampled native/fallback kernels have identical machine instructions and encodings to the frozen reference. An unscored Nsight capture confirms 400 normal role launches with 512 threads. Throughput retention is still pending; no speed claim follows from these correctness checks.
+
+## G1.2 completed
+
+The [resource admission record](../../benchmarks/blackwell-grouped-decode/gemma4-g1-resources-20261209.json) adds a self-contained encoded-span test through normal dispatch. The required shared-memory total is 100,136 bytes: 83,752 dynamic bytes including descriptors plus the 16,384-byte static bank. A limit one byte smaller rejects the request without changing caller requirements, output or scratch. Retrying at the exact total reproduces every output/state byte and restores the original device limit. All 15 assertions pass; the independent native parent fails the intended missing-bank assertion. The kernel library remains identical to G1.1, and performance qualification remains open.

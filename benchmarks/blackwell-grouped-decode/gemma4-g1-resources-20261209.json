@@ -1,0 +1,54 @@
+{
+  "phase": "G1.2",
+  "scope": "Normal encoded C8 span resource admission, rejected preparation and exact-quota retry. Throughput controls remain G1.3.",
+  "implementation_commit": "4c3abb468",
+  "normal_result": {
+    "scope": "Normal native dispatch, no LD_PRELOAD; total static/dynamic shared quote and failed-preparation retry",
+    "passed": true,
+    "required_shared_bytes": 100136,
+    "rejected_shared_bytes": 100135,
+    "automatic_frame_bytes": 16,
+    "compiler_spill_bytes": 0,
+    "kernel_library_sha256": "b8488f360925e5d237790b9023ade48414bcc758a10d903d2e8f2a226288b3b9",
+    "test_binary_sha256": "9b248a716e6f3a17859f3c0d297911ac5d0c60602b8c1b8c6202db0624328db9"
+  },
+  "parent_red": {
+    "observed": true,
+    "reason": "The frozen native parent lacks the 16 KiB role bank and fails the named total-shared quote assertion. This is a capability/resource RED, not a setup failure."
+  },
+  "assertions": 15,
+  "failures": 0,
+  "skipped": 0,
+  "geometry": {
+    "key": "q8_0",
+    "value": "q4_0",
+    "key_width": 512,
+    "value_width": 512,
+    "query_heads": 32,
+    "kv_heads": 4,
+    "queries": 12,
+    "tokens": 768,
+    "physical_threads": 512,
+    "logical_checkpoint_threads": 256,
+    "static_shared_bytes": 16384,
+    "dynamic_shared_bytes": 83752,
+    "total_shared_bytes": 100136,
+    "rejected_limit_bytes": 100135
+  },
+  "checks": [
+    "Total quote includes native dynamic storage, three span descriptors and the static second bank.",
+    "One-byte-short resource query leaves caller requirements unchanged.",
+    "Rejected execution preserves public output and every scratch byte.",
+    "Exact quota after failed preparation reproduces all output and canonical-state bytes.",
+    "Original device limit is restored by a scope guard.",
+    "C1/C4/C8 policies, native fallback instances, masks, widths and conversion branches were prepared/qualified in G1.1.",
+    "Automatic16-byte frame is separate from zero compiler spill stores/loads."
+  ],
+  "test_source_sha256": "7539c5822fb7b5dabf2281cbe793d377626136e519d42ed7467c5f77b9c0806f",
+  "evidence_sha256": {
+    "g1-resource-fixture/native-red.log": "47dd662d46f02eb4a3180fd0ce12989c7db3396848e5c61d5995c57dda004022",
+    "g1-resource-normal/admission.log": "15b0a64144e55c56f4e50d93490d3e84d31896548d79963f79bc9fd2e94a6696",
+    "g1-resource-normal/result.json": "9ebdea9f1039b8d241c1321f372287522c4db190a4c03ba602403a37ce0b976f",
+    "g1-resource-normal-build.log": "e92fd025a5ea655fa5a3f6ecbbb90ce8309823c5c46eb61a69923be8689e320c"
+  }
+}
