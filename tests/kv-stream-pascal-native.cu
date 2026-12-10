@@ -65,8 +65,9 @@ bool kv_stream_test_dimension_resources(ggml_backend_t backend, ggml_type key, g
         size_t & shared_bytes, size_t & local_bytes, int & registers) {
     auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
     ggml_cuda_set_device(ctx.device);
-    const void * kernel=width == 512 ? reinterpret_cast<const void *>(ggml_cuda_kv_stream_mma_runtime_kernel(
-        key,value,columns,groups,resume,dense)) : reinterpret_cast<const void *>(ggml_cuda_kv_stream_mma_kernel(
+    const auto & device=ggml_cuda_info().devices[ctx.device];
+    const void * kernel=width == 512 ? reinterpret_cast<const void *>(ggml_cuda_kv_stream_mma_runtime_select(
+        key,value,columns,groups,groups,resume,dense,device.cc,ggml_cuda_highest_compiled_arch(device.cc)).kernel) : reinterpret_cast<const void *>(ggml_cuda_kv_stream_mma_kernel(
         key,value,columns,groups,resume,dense,width,width));
     if (!kernel) return false;
     cudaFuncAttributes attributes{};
@@ -77,6 +78,38 @@ bool kv_stream_test_dimension_resources(ggml_backend_t backend, ggml_type key, g
     shared_bytes=attributes.sharedSizeBytes;
     local_bytes=attributes.localSizeBytes;
     registers=attributes.numRegs;
+    return true;
+}
+
+bool kv_stream_test_runtime_role_admission(ggml_backend_t backend) {
+    const auto & ctx = *static_cast<ggml_backend_cuda_context *>(backend->context);
+    const auto & device = ggml_cuda_info().devices[ctx.device];
+    const int cc = device.cc;
+    const int compiled = ggml_cuda_highest_compiled_arch(cc);
+    for (bool dense : {false, true}) {
+        const auto fallback = [=](ggml_type key, ggml_type value, uint32_t columns, uint32_t groups,
+                uint32_t gqa, bool resume, int selected_cc, int selected_arch) {
+            const auto native = ggml_cuda_kv_stream_mma_runtime_kernel(key,value,columns,groups,resume,dense);
+            const auto selected = ggml_cuda_kv_stream_mma_runtime_select(
+                key,value,columns,groups,gqa,resume,dense,selected_cc,selected_arch);
+            return selected.kernel == native && selected.physical_threads == 0;
+        };
+        if (!fallback(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,8,8,6,true,cc,compiled) ||
+                !fallback(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,8,8,8,false,cc,compiled) ||
+                !fallback(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,2,8,8,true,cc,compiled) ||
+                !fallback(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,8,2,2,true,cc,compiled) ||
+                !fallback(GGML_TYPE_Q8_0,GGML_TYPE_Q8_0,8,8,8,true,cc,compiled) ||
+                !fallback(GGML_TYPE_Q4_0,GGML_TYPE_Q4_0,8,8,8,true,cc,compiled) ||
+                !fallback(GGML_TYPE_F16,GGML_TYPE_F16,8,8,8,true,cc,compiled) ||
+                !fallback(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,8,8,8,true,GGML_CUDA_CC_AMPERE,compiled) ||
+                !fallback(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,8,8,8,true,cc,GGML_CUDA_CC_AMPERE)) return false;
+        for (uint32_t columns : {1u,4u,8u}) {
+            const auto native = ggml_cuda_kv_stream_mma_runtime_kernel(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,columns,8,true,dense);
+            const auto selected = ggml_cuda_kv_stream_mma_runtime_select(
+                GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,columns,8,8,true,dense,cc,compiled);
+            if (!selected.kernel || selected.kernel == native || selected.physical_threads != (columns == 8 ? 512u : 0u)) return false;
+        }
+    }
     return true;
 }
 

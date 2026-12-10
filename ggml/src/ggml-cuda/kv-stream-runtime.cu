@@ -16,4 +16,22 @@ ggml_kv_mma_runtime_kernel_t ggml_cuda_kv_stream_mma_runtime_kernel(
 #undef RUNTIME_SELECT
     return nullptr;
 }
+
+ggml_cuda_kv_mma_runtime_selection ggml_cuda_kv_stream_mma_runtime_select(
+        ggml_type key, ggml_type value, uint32_t columns, uint32_t groups, uint32_t gqa,
+        bool resume, bool dense, int cc, int compiled_arch) {
+    ggml_cuda_kv_mma_runtime_selection result;
+    result.kernel = ggml_cuda_kv_stream_mma_runtime_kernel(key, value, columns, groups, resume, dense);
+    if (!result.kernel || cc != GGML_CUDA_CC_BLACKWELL || compiled_arch != GGML_CUDA_CC_BLACKWELL ||
+            key != GGML_TYPE_Q8_0 || value != GGML_TYPE_Q4_0 || !resume || gqa != 8 || groups != 8) return result;
+    ggml_kv_mma_runtime_kernel_t selected = nullptr;
+    if (columns == 1) selected = ggml_cuda_kv_stream_mma_typed_kernel_1_8(dense);
+    if (columns == 4) selected = ggml_cuda_kv_stream_mma_typed_kernel_4_8(dense);
+    if (columns == 8) selected = ggml_cuda_kv_stream_mma_role_kernel(dense);
+    if (selected) {
+        result.kernel = selected;
+        result.physical_threads = columns == 8 ? 512 : 0;
+    }
+    return result;
+}
 #endif

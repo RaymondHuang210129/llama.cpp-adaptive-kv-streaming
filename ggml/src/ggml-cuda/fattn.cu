@@ -641,6 +641,7 @@ struct mma_span_launch {
     int ntiles_kv = 0;
     int gqa_ratio = 0;
     int native_blocks_limit = 0;
+    int physical_threads = 0;
     size_t shared_bytes = 0;
     size_t static_shared_bytes = 0;
     size_t span_shared_offset = 0;
@@ -806,10 +807,17 @@ static bool mma_span_launch_make_dimension(
             flash_attn_ext_f16<DKQ,DV,4,2,false,false,false>) :
         ncols2 == 8 ? flash_attn_ext_f16<DKQ,DV,8,8,false,false,false> :
             flash_attn_ext_f16<DKQ,DV,8,2,false,false,false>;
-    const void * spanned = DKQ == 512 ? reinterpret_cast<const void *>(ggml_cuda_kv_stream_mma_runtime_kernel(
-        k->type,v->type,uint32_t(ncols1),uint32_t(ncols2),resumable,next.dense_strided)) :
-        reinterpret_cast<const void *>(ggml_cuda_kv_stream_mma_kernel(k->type,v->type,
+    const void * spanned = nullptr;
+    next.physical_threads = nthreads;
+    if constexpr (DKQ == 512) {
+        const auto selected = ggml_cuda_kv_stream_mma_runtime_select(k->type, v->type, ncols1, ncols2,
+            gqa_ratio, resumable, next.dense_strided, cc, compiled_arch);
+        spanned = reinterpret_cast<const void *>(selected.kernel);
+        if (selected.physical_threads) next.physical_threads = int(selected.physical_threads);
+    } else {
+        spanned = reinterpret_cast<const void *>(ggml_cuda_kv_stream_mma_kernel(k->type,v->type,
             uint32_t(ncols1),uint32_t(ncols2),resumable,next.dense_strided));
+    }
     if (!spanned) {
         if (failure) *failure=status::missing_streamed_implementation;
         return false;
@@ -824,7 +832,7 @@ static bool mma_span_launch_make_dimension(
     const auto limit=ggml_cuda_info().devices[ctx.device].smpbo;
     next.static_shared_bytes=attributes.sharedSizeBytes;
     if (next.static_shared_bytes > limit || next.shared_bytes > limit-next.static_shared_bytes ||
-            nthreads > attributes.maxThreadsPerBlock) {
+            next.physical_threads > attributes.maxThreadsPerBlock) {
         if (failure) *failure=status::unsupported_launch_resources;
         return false;
     }
@@ -833,7 +841,7 @@ static bool mma_span_launch_make_dimension(
         (void) cudaGetLastError(); return false;
     }
     int span_occupancy=0;
-    if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&span_occupancy,spanned,nthreads,next.shared_bytes) != cudaSuccess || !span_occupancy) {
+    if (cudaOccupancyMaxActiveBlocksPerMultiprocessor(&span_occupancy,spanned,next.physical_threads,next.shared_bytes) != cudaSuccess || !span_occupancy) {
         if (failure) *failure=status::unsupported_launch_resources;
         (void) cudaGetLastError(); return false;
     }
@@ -1020,9 +1028,13 @@ static bool ggml_cuda_flash_attn_ext_mma_f16_spans_case(
             (void) cudaGetLastError(); return false;
         }
     } else if constexpr (DKQ == 512) {
-        runtime=ggml_cuda_kv_stream_mma_runtime_kernel(dst->src[1]->type,dst->src[2]->type,
-            ncols1,ncols2,plan.resumable,plan.dense_strided);
-        if (!runtime) return false;
+        const auto & device = ggml_cuda_info().devices[ctx.device];
+        const auto selected = ggml_cuda_kv_stream_mma_runtime_select(dst->src[1]->type,dst->src[2]->type,
+            ncols1,ncols2,plan.gqa_ratio,plan.resumable,plan.dense_strided,device.cc,ggml_cuda_highest_compiled_arch(device.cc));
+        runtime = selected.kernel;
+        const int threads = selected.physical_threads ? int(selected.physical_threads) :
+            ggml_cuda_fattn_mma_get_nthreads(DKQ,DV,ncols1*ncols2,device.cc);
+        if (!runtime || threads != plan.physical_threads) return false;
     } else {
         kernel=ggml_cuda_kv_stream_mma_kernel(dst->src[1]->type,dst->src[2]->type,ncols1,ncols2,plan.resumable,plan.dense_strided);
         if (!kernel) return false;
@@ -1039,7 +1051,7 @@ static bool ggml_cuda_flash_attn_ext_mma_f16_spans_case(
     float scale;
     memcpy(&scale,dst->op_params,sizeof(scale));
     const uint3 ne01 = init_fastdiv_values(q->ne[1]);
-    const int nthreads = ggml_cuda_fattn_mma_get_nthreads(DKQ,DV,ncols1*ncols2,ggml_cuda_info().devices[ctx.device].cc);
+    const int nthreads = plan.physical_threads;
     const int warp_size = ggml_cuda_info().devices[ctx.device].warp_size;
     const size_t shared_bytes=paged ? plan.span_shared_offset : plan.shared_bytes;
     const ggml_cuda_kernel_launch_params launch(

@@ -69,6 +69,7 @@ int kv_stream_test_compiled_cc(ggml_backend_t backend);
 bool kv_stream_test_dimension_instance(ggml_backend_t backend,ggml_type key,ggml_type value,
         uint32_t width,uint32_t columns,uint32_t groups,bool mma,bool resume,bool dense,bool report=false);
 bool kv_stream_test_runtime_shared_instances();
+bool kv_stream_test_runtime_role_admission(ggml_backend_t backend);
 bool kv_stream_test_dimension_resources(ggml_backend_t backend, ggml_type key, ggml_type value,
         uint32_t width, uint32_t columns, uint32_t groups, bool resume, bool dense,
         size_t & shared_bytes, size_t & local_bytes, int & registers);
@@ -2367,7 +2368,8 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     if (!t.assert_true(native && native->resume_spans)) return;
     const std::vector<std::pair<size_t,uint32_t>> cases=dimension == 512 ?
         std::vector<std::pair<size_t,uint32_t>>{{529,1},{529,2},{529,3},{529,4},{529,8},{529,12},{529,16},
-            {529,20},{529,32},{529,256},{8193,12},{65537,12}} :
+            {529,20},{529,32},{529,256},{8193,1},{8193,2},{8193,4},{8193,12},{8193,256},
+            {65537,1},{65537,2},{65537,4},{65537,12},{65537,256}} :
         std::vector<std::pair<size_t,uint32_t>>{{529,3},{529,4},{8192,16},{8192,32},{16641,24}};
     const std::vector<std::pair<ggml_type,ggml_type>> formats=dimension == 512 ?
         std::vector<std::pair<ggml_type,ggml_type>>{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_F16,GGML_TYPE_F16}} :
@@ -2665,6 +2667,8 @@ int main(int argc, char ** argv) {
             if (!t.assert_true(dev != nullptr)) return;
             ggml_backend_ptr backend(ggml_backend_dev_init(dev,nullptr));
             if (kv_stream_test_compiled_cc(backend.get()) != 1200) {t.skip("SM120a role qualification required");return;}
+            t.assert_true("role selection retains native kernels for other ratios, formats, widths and architectures",
+                kv_stream_test_runtime_role_admission(backend.get()));
             for (bool dense:{false,true}) {
                 size_t shared=0,local=0;int registers=0;
                 if (!t.assert_true(kv_stream_test_dimension_resources(backend.get(),GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,

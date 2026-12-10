@@ -111,7 +111,7 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | Phase | Result | Prerequisite | Current status |
 | --- | --- | --- | --- |
 | G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Complete: frozen references, independent RED oracles and fresh layer profiles |
-| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Production port compiling; numerical qualification pending |
+| G1 | Native-dispatch D512 producer/consumer span kernel | G0 | G1.1 numerical/safety qualification complete; resource closure and speed controls pending |
 | G2 | D512/GQA8 direct pages, including small query counts | G1 | Private whole-layer prototype only |
 | G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Generic infrastructure exists; Gemma qualification pending |
@@ -172,10 +172,12 @@ G0.3 evidence: [fresh profiling record](../../benchmarks/blackwell-grouped-decod
 
 #### G1.1 - Make physical and logical geometry explicit
 
-- [ ] Replace the private `threadIdx`/`blockDim` macros and CUDA launch interceptor with explicit producer/consumer roles and logical math-thread coordinates.
-- [ ] Keep 512 physical threads, 256 logical math threads and the measured 48/208 register budgets for qualified SM120a C8/Q8V4 execution. Preserve feature visitation, native block IDs and checkpoint indexing.
-- [ ] Preserve the measured paired publication/retirement barriers. Add a failing synchronization case for early staging reuse or barrier-generation lapping; retain the uniform initialization barrier.
-- [ ] Keep native C1/C2/C4 and unsupported C8 executions valid. Select by actual shape, conversion policy, resources and compiled capabilities, without a model-name or slot-count shortcut. Retain the selected prototype's Q8V4 C1/C4 format specializations as well as its C8 role kernel; omitting the companion changes would not reproduce the measured zero-only control.
+- [x] Replace the private `threadIdx`/`blockDim` macros and CUDA launch interceptor with explicit producer/consumer roles and logical math-thread coordinates.
+- [x] Keep 512 physical threads, 256 logical math threads and the measured 48/208 register budgets for qualified SM120a C8/Q8V4 execution. Preserve feature visitation, native block IDs and checkpoint indexing.
+- [x] Preserve the measured paired publication/retirement barriers. Add a failing synchronization case for early staging reuse or barrier-generation lapping; retain the uniform initialization barrier.
+- [x] Keep native C1/C2/C4 and unsupported C8 executions valid. Select by actual shape, conversion policy, resources and compiled capabilities, without a model-name or slot-count shortcut. Retain the selected prototype's Q8V4 C1/C4 format specializations as well as its C8 role kernel; omitting the companion changes would not reproduce the measured zero-only control.
+
+G1.1 evidence: [normal span qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-qualification-20261209.json). The complete dependency-tracked build needs no private header macros, kernel overlay or launch interception. All six new specializations have zero compiler spills; the 16-byte automatic frame remains. All 92 native-byte profiles, 22 positive sanitizer processes, model controls and existing D256/page/resource regressions pass. An isolated shared-bank reuse defect produces explicit racecheck errors through normal dispatch. Standard Nsight observes 400 production role launches with 512 threads, 128 entry registers and 16 KiB static shared storage. Speed retention remains open in G1.3.
 
 #### G1.2 - Quote and prepare the complete kernel
 

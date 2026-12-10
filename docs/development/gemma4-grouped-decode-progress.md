@@ -10,7 +10,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G0.2 - Independent RED matrix | Complete | 52 native profiles, 156 frozen byte oracles, exact independent parent replays and four observed RED witnesses |
 | G0.3a - Baseline workspace regression | Complete | Shrinking-mask RED; bounded placement retry; full allocator suite and exact target/MTP controls |
 | G0.3 - Layer-role profile | Complete | Fourteen fresh decode captures; exact representative gather bytes; sparse and constrained-arena controls |
-| G1.1 - Native role dispatch | In progress | Production port compiles with zero spills; independent byte comparisons and sanitizers pending |
+| G1.1 - Native role dispatch | Complete | 92 exact profiles, 22 positive sanitizer processes,normal model controls and actual 512-thread dispatch |
 | G1.2-G6 | Pending | Resource/lifecycle qualification, direct pages and matched performance controls remain open |
 
 ## G0 preparation
@@ -77,3 +77,13 @@ Compare attention-family costs within each capture; window lengths and draft acc
 The ordinary 64K MTP capture has eight ring pages and 1,600 resident-capacity pages shared across ten full layers, against 258 active pages per layer. The constrained case has 17 ring pages and 720 resident-capacity pages, against 512 active pages per layer. These aggregate budgets cannot make every layer's missing set fit in the ring. Residency may be concentrated or role-prioritized, so individual layers can still be fully resident; the mean capacity is not their measured placement. The cached-source control retains a larger native coordinate extent than its live history, preserving the sparse-projection requirement.
 
 For two 4K histories, the separate decode-gated counter observes 17,723,064,320 gathered payload bytes and 20,719,861,760 cleared destination bytes between output counts 32 and 96 in both slots. All 256 tokens per slot match the independent control. Its submission window is a distinct execution from the Nsight capture. Backend IDs identify handles shared by model contexts; repeated views of target layer 59 do not establish a second authoritative KV owner.
+
+## G1.1 completed
+
+The [normal-dispatch qualification record](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-qualification-20261209.json) covers the complete native application. Temporary device-unit bridges were used only for early checks during compilation; normal qualification uses the repository's own factory, resource planner and launch path.
+
+Qualified Linux CUDA 13.0.88/SM120a C8 Q8V4 kernels split 512 physical threads into 256 loading threads and the original 256 math threads. Publication/retirement barriers protect two shared tiles. Producer/consumer register budgets are 48/208, with 128 entry registers, 16 KiB static shared memory, a 16-byte automatic frame and zero compiler spill loads/stores. Native block IDs, reductions, checkpoints and final fixups retain their original geometry. C1/C4 keep the selected prototype's typed loads; C2, other formats/ratios/nonresumed paths and unqualified builds retain the original factory. New source files preserve HIP/MUSA exclusions.
+
+All 92 independent profiles match 276 frozen snapshots, including complete canonical state-ID maps and output. Both conversion policies and mask forms cover short tails, long waves and wide queries; prepared-F16 controls use256 queries. All 22 positive device-sanitizer processes pass. Deliberately reusing one shared bank too early produces actual racecheck errors, proving the synchronization check detects its intended defect.
+
+Four-slot target, three-slot MTP and cached single-source model controls preserve all 256 output IDs per slot and draft counters; the cached three-slot setup also matches all 768 tokens. Existing D256 GQA6/GQA8 page tests, compiled-format/shared-instance checks and prepared-pipeline admission pass. Seven sampled native/fallback kernels have identical machine instructions and encodings to the frozen reference. An unscored Nsight capture confirms 400 normal role launches with 512 threads. Throughput retention is still pending; no speed claim follows from these correctness checks.
