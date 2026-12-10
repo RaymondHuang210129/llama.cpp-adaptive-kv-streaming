@@ -243,9 +243,9 @@ G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-
 
 #### G3.1 - Derive the native GQA2 geometry
 
-- [ ] Freeze each observed D256/GQA2 vector/MMA geometry for target-only and MTP verification, including query-count boundaries and partially filled query tiles.
-- [ ] Audit native selection for wider GQA2 query tiles, including C16/C32 if selected. Existing continuation-layout admission accepts only C1/C2/C4/C8; do not widen the factory while leaving layout, quote or checkpoint validation inconsistent.
-- [ ] Separate resident-only SWA operations from streamed/aggregated ones. Measure whether gathers, page-map construction, zero-filled projection or native math dominates at the actual 1,024-token window. The archived three-slot capture already shows ordinary D256 C16/G2 SWA with a full 140-block grid; reprofile after D512 integration before extending streaming admission to this path.
+- [x] Freeze each observed D256/GQA2 vector/MMA geometry for target-only and MTP verification, including query-count boundaries and partially filled query tiles.
+- [x] Audit native selection for wider GQA2 query tiles, including C16/C32 if selected. Existing continuation-layout admission accepts only C1/C2/C4/C8; do not widen the factory while leaving layout, quote or checkpoint validation inconsistent.
+- [x] Separate resident-only SWA operations from streamed/aggregated ones. Measure whether gathers, page-map construction, zero-filled projection or native math dominates at the actual 1,024-token window. The archived three-slot capture already shows ordinary D256 C16/G2 SWA with a full 140-block grid; reprofile after D512 integration before extending streaming admission to this path.
 
 #### G3.2 - Implement only justified page paths
 
@@ -387,7 +387,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G0 production references/tests | Complete | Reference/operator/workspace/profile manifests |
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
-| G3 SWA qualification/decision | Pending | G3.1-G3.3 |
+| G3 SWA qualification/decision | G3.1 complete | Native geometry/window oracle; G3.2-G3.3 pending |
 | G4 reader/lifecycle qualification | G4.0 complete | Committed-read record; broader G4.1-G4.3 pending |
 | G5 performance/regression gates | Pending | G5.1-G5.3 |
 | G6 product qualification | Pending | G6.1-G6.4 |

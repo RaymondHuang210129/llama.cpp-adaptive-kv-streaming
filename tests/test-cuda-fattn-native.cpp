@@ -33,17 +33,24 @@ static void fill_tensor(ggml_tensor * tensor, uint32_t seed) {
 
 // Exercise stock allocation and dispatch, including conversion extras beside the output.
 static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, ggml_type value,
-        int queries, int tokens, bool strided, int window = 0) {
-    constexpr int dim = 256, heads = 24, kv_heads = 4;
+        int queries, int tokens, bool strided, int window = 0, int heads = 24, int kv_heads = 4,
+        bool token_major = false, int slots = 1, int tail = 0, float scale = 1.0f/16.0f) {
+    constexpr int dim = 256;
     ggml_context_ptr context(ggml_init({2*1024*1024, nullptr, true}));
     if (!context) throw std::runtime_error("failed to create fixture context");
     auto * q = ggml_new_tensor_3d(context.get(), GGML_TYPE_F32, dim, queries, heads);
-    auto * k_base = ggml_new_tensor_3d(context.get(), key, dim, tokens*(strided ? 2 : 1), kv_heads);
-    auto * v_base = ggml_new_tensor_3d(context.get(), value, dim, tokens*(strided ? 2 : 1), kv_heads);
-    auto * k = strided ? ggml_view_3d(context.get(), k_base, dim, tokens, kv_heads, k_base->nb[1], k_base->nb[2], 0) : k_base;
-    auto * v = strided ? ggml_view_3d(context.get(), v_base, dim, tokens, kv_heads, v_base->nb[1], v_base->nb[2], 0) : v_base;
+    auto * k_base = token_major ? ggml_new_tensor_2d(context.get(), key, dim*(kv_heads+int(strided)), tokens) :
+        ggml_new_tensor_3d(context.get(), key, dim, tokens*(strided ? 2 : 1), kv_heads);
+    auto * v_base = token_major ? ggml_new_tensor_2d(context.get(), value, dim*(kv_heads+int(strided)), tokens) :
+        ggml_new_tensor_3d(context.get(), value, dim, tokens*(strided ? 2 : 1), kv_heads);
+    auto * k = token_major ? ggml_view_3d(context.get(), k_base, dim, tokens, kv_heads,
+        k_base->nb[1], ggml_row_size(key, dim), 0) :
+        strided ? ggml_view_3d(context.get(), k_base, dim, tokens, kv_heads, k_base->nb[1], k_base->nb[2], 0) : k_base;
+    auto * v = token_major ? ggml_view_3d(context.get(), v_base, dim, tokens, kv_heads,
+        v_base->nb[1], ggml_row_size(value, dim), 0) :
+        strided ? ggml_view_3d(context.get(), v_base, dim, tokens, kv_heads, v_base->nb[1], v_base->nb[2], 0) : v_base;
     auto * mask = ggml_new_tensor_2d(context.get(), GGML_TYPE_F16, tokens, queries);
-    auto * output = ggml_flash_attn_ext(context.get(), q, k, v, mask, 1.0f/16.0f, 0.0f, 0.0f);
+    auto * output = ggml_flash_attn_ext(context.get(), q, k, v, mask, scale, 0.0f, 0.0f);
     ggml_flash_attn_ext_set_n_kv_max(output, window);
     ggml_set_name(output, "stock_attention_output");
     ggml_set_output(output);
@@ -52,6 +59,15 @@ static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, 
     ggml_build_forward_expand(graph, output);
     ggml_backend_buffer_ptr buffer(ggml_backend_alloc_ctx_tensors(context.get(), backend));
     if (!buffer) throw std::runtime_error("failed to allocate fixture tensors");
+    using release_fn = void (*)(ggml_backend_t, const void *);
+    auto * registry = ggml_backend_dev_backend_reg(ggml_backend_get_device(backend));
+    auto release = reinterpret_cast<release_fn>(ggml_backend_reg_get_proc_address(registry, "ggml_backend_cuda_graph_release"));
+    struct retirement {
+        ggml_backend_t backend;
+        const void * key;
+        release_fn release;
+        ~retirement() { if (release) { ggml_backend_synchronize(backend); release(backend, key); } }
+    } captured{backend, ggml_graph_node(graph, 0), release};
     ggml_backend_buffer_clear(buffer.get(), 0);
     fill_tensor(q, 1);
     fill_tensor(k_base, 2);
@@ -59,9 +75,12 @@ static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, 
     std::vector<ggml_fp16_t> masks(size_t(tokens)*queries);
     for (int query = 0; query < queries; ++query) {
         for (int row = 0; row < tokens; ++row) {
-            const int end = tokens-queries+query;
+            const int owner = query*slots/queries;
+            const int first = owner*tokens/slots, stop = (owner+1)*tokens/slots;
+            const int query_first = owner*queries/slots, query_stop = (owner+1)*queries/slots;
+            const int end = stop-(query_stop-query_first)+(query-query_first)-tail;
             masks[size_t(query)*tokens+row] = ggml_fp32_to_fp16(
-                row <= end && (!window || row > end-window) ? 0.0f : -INFINITY);
+                row >= first && row <= end && (!window || row > end-window) ? 0.0f : -INFINITY);
         }
     }
     ggml_backend_tensor_set(mask, masks.data(), 0, masks.size()*sizeof(ggml_fp16_t));
@@ -83,7 +102,8 @@ static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, 
 }
 
 // Snapshot files are local test artifacts; reject incompatible or truncated records.
-static void snapshot_case(std::fstream & file, bool writing, const uint32_t (&shape)[7], const std::vector<float> & output) {
+template<size_t dimensions>
+static void snapshot_case(std::fstream & file, bool writing, const uint32_t (&shape)[dimensions], const std::vector<float> & output) {
     const size_t bytes = output.size()*sizeof(float);
     if (writing) {
         file.write(reinterpret_cast<const char *>(shape), sizeof(shape));
@@ -91,7 +111,7 @@ static void snapshot_case(std::fstream & file, bool writing, const uint32_t (&sh
         if (!file) throw std::runtime_error("failed to write fixture snapshot");
         return;
     }
-    uint32_t expected_shape[7];
+    uint32_t expected_shape[dimensions];
     file.read(reinterpret_cast<char *>(expected_shape), sizeof(expected_shape));
     if (!file || std::memcmp(shape, expected_shape, sizeof(shape))) throw std::runtime_error("snapshot shape mismatch or truncation");
     std::vector<float> expected(output.size());
@@ -118,13 +138,15 @@ int main(int argc, char ** argv) {
     const char * name = "CUDA0";
     const char * path = nullptr;
     bool writing = false;
+    bool gemma_swa = false;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--backend") && i+1 < argc) name = argv[++i];
+        else if (!std::strcmp(argv[i], "--gemma-swa")) gemma_swa = true;
         else if ((!std::strcmp(argv[i], "--write") || !std::strcmp(argv[i], "--compare")) && i+1 < argc && !path) {
             writing = !std::strcmp(argv[i], "--write");
             path = argv[++i];
         } else {
-            std::fprintf(stderr, "usage: %s [--backend NAME] [--write FILE | --compare FILE]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [--backend NAME] [--gemma-swa] [--write FILE | --compare FILE]\n", argv[0]);
             return 1;
         }
     }
@@ -138,6 +160,25 @@ int main(int argc, char ** argv) {
     }
     size_t cases = 0;
     try {
+        if (gemma_swa) {
+            const auto run = [&](int queries, int tokens, bool strided, int slots, int tail) {
+                const uint32_t shape[] = {256, GGML_TYPE_Q8_0, GGML_TYPE_Q4_0, uint32_t(queries), uint32_t(tokens),
+                    uint32_t(strided), 1024, 32, 16, uint32_t(slots), uint32_t(tail), 0x3f800000};
+                const auto output = attention_case(backend.get(), GGML_TYPE_Q8_0, GGML_TYPE_Q4_0,
+                    queries, tokens, strided, 1024, 32, 16, true, slots, tail, 1.0f);
+                if (path) snapshot_case(snapshot, writing, shape, output);
+                ++cases;
+                std::printf("Gemma SWA %zu: queries=%d KV=%d sources=%d tail=%d token_padding=%d PASS\n",
+                    cases, queries, tokens, slots, tail, int(strided));
+            };
+            for (bool strided : {false, true}) {
+                for (int queries : {1, 2, 3, 4, 7, 8, 9, 12, 15, 16, 17, 32}) run(queries, 4096, strided, 1, 0);
+                for (int slots : {2, 3, 4}) for (int queries : {slots, 4*slots})
+                    for (int tail : {1025, 769, 0}) run(queries, 8192*slots, strided, slots, tail);
+                for (int tail : {257, 0}) run(12, 65536, strided, 3, tail);
+            }
+            if (cases != 64) throw std::runtime_error("incomplete Gemma SWA profile matrix");
+        } else {
         for (bool quantized : {false, true}) for (bool strided : {false, true}) {
             for (int queries : {1, 2, 3, 4}) for (int tokens : {256, 512, 1024, 8192}) {
                 const auto key = quantized ? GGML_TYPE_Q8_0 : GGML_TYPE_F16;
@@ -156,6 +197,7 @@ int main(int argc, char ** argv) {
             if (path) snapshot_case(snapshot, writing, shape, output);
             ++cases;
             std::printf("native attention %zu: TG%d KV=4096 sparse_window=512 strided=%d PASS\n", cases, queries, int(strided));
+        }
         }
         if (path && !writing && snapshot.peek() != std::char_traits<char>::eof()) throw std::runtime_error("extra snapshot records");
     } catch (const std::exception & error) {

@@ -19,7 +19,8 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G2.3b - Shared-row/device qualification | Complete | Independent unoptimized replay, 50 positive sanitizer processes and an actual page-bank race witness |
 | G2.3c - Model/performance acceptance | Complete on SM120a/Q8V4 | All 16 graphs-on controls pass exactness/retention; separate valid operator profiles identify remaining read-only waves |
 | G4.0 - Committed read transport | Complete on SM120a/Q8V4 | Native-bit/lifetime checks, CPU/sanitizer passes, five matched controls and actual packet-to-page dispatch |
-| G3/G4.1-G6 | Pending | SWA, broader lifecycle, regression sweeps and qualification remain open |
+| G3.1 - Native SWA geometry/window oracle | Complete on SM120a/Q8V4 | 64 actual-scale profiles, independent capture/replay and exact current comparisons; vector/C4/C8/C16/C32 dispatch |
+| G3.2-G3.3/G4.1-G6 | Pending | Measured SWA choice, broader lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
 
@@ -177,3 +178,11 @@ The focused parent test fails on valid committed layer 1 because no page grid ex
 | Single 64K | 37.46 | 38.87 | +3.76% |
 
 These five fresh candidate measurements reuse the frozen successful G2 baselines at the same 2,464 MiB arena, sampler and 512-output protocol. Every point preserves all IDs/draft counts and passes the 97% floor. A separate graph-disabled trace confirms 23,130 small D512 waves become 90 C2 page launches with the original 68-block grid; summed committed-read kernel time drops from 1,851 to 102 ms in that diagnostic interval. Those instrumented times are distinct from the graphs-on throughput above. Broader G3/G4.1-G6 qualification remains open, and production was restored using its original image/configuration.
+
+## G3.1 completed
+
+The [native SWA receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-native-swa-20261209.json) freezes 64 profiles at Gemma's actual attention scale of 1.0, D256, 32 query heads, 16 KV heads and a 1,024-token visible window. A clean native capture, independent fresh-process replay and current-build comparison preserve every output byte. Each profile also runs twice to catch graph/buffer-lifetime errors. The existing non-Gemma fixture keeps its original scale and layout.
+
+Query boundaries cover vector and C4/C8/C16/C32 native choices, including partially filled tiles. Independent two-/three-/four-source masks, windows crossing 256-row boundaries, a 65,536-row sparse projection and token-major padding preserve native coordinates. An earlier supplementary scale-1/16 trace proves actual dispatch geometry, including native C16/C32 at 140 blocks; it is not the scale-1.0 numerical reference or a throughput score.
+
+The valid post-G4 two-slot model diagnostic spends 34.97 ms in 1,500 native SWA C8 launches and 56.50 ms in their Q8/Q4 conversions. Small-query vector execution remains native. SWA uses separate bounded storage; the synthetic logical projections do not justify allocating full-context SWA histories. Continuation admission still ends at C8, so wider page factories cannot be added without matching layout, quote and checkpoint work. G3.2/G3.3 remain open while a complete-cost loading experiment determines whether further SWA admission is worthwhile.

@@ -1,0 +1,192 @@
+{
+  "phase": "G3.1",
+  "status": "complete",
+  "scope": "Linux CUDA13.0.88 SM120a, Q8V4 D256,32 query heads/16 KV heads,GQA2,window1024",
+  "reference_source": "defeec14a32b22d58c961c4f4e0b41573c104048 plus allocator-only12fb4b9ba",
+  "test_source_sha256": "c8d04a619be651c54538f0af57a61eddfccbf945046fda1cad1f877e9e309ab1",
+  "qualification": {
+    "scope": "Gemma D256/GQA2 native SWA at actual scale1.0: independent baseline capture, fresh replay and current byte comparison",
+    "profiles": 64,
+    "scale": 1.0,
+    "results": [
+      {
+        "case": "native-capture",
+        "passed": true,
+        "returncode": 0,
+        "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f"
+      },
+      {
+        "case": "independent-native-replay",
+        "passed": true,
+        "returncode": 0,
+        "cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f"
+      },
+      {
+        "case": "current-native",
+        "passed": true,
+        "returncode": 0,
+        "cuda_sha256": "309298468bcb23483fdc7d068b8beba53716347615e92637a449394b99bb9740"
+      }
+    ],
+    "snapshot_sha256": "2f60c078560c8796dbd70a7c26628579b9da8e10b5f82b9d06e0e650ed3bb321",
+    "fixture_sha256": "b14b18b206214cf38817167c4f516fad0b9f9688114f2a2b4a32d6486f809a94",
+    "passed": true
+  },
+  "matrix": {
+    "query_boundaries": [
+      1,
+      2,
+      3,
+      4,
+      7,
+      8,
+      9,
+      12,
+      15,
+      16,
+      17,
+      32
+    ],
+    "layouts": [
+      "token-major",
+      "token-major with one padded KV head per token"
+    ],
+    "slots": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "slot_window_tails": [
+      0,
+      769,
+      1025
+    ],
+    "sparse_extent": 65536,
+    "sparse_tails": [
+      0,
+      257
+    ],
+    "independent_masks": true,
+    "repeat_count": 2
+  },
+  "geometry_trace": {
+    "valid": true,
+    "scale": 0.0625,
+    "limit": "Earlier supplementary generic-scale corpus; geometry witness only. The actual-scale1.0 byte matrix is independently captured and replayed above.",
+    "kernel_columns": [
+      "symbol",
+      "calls",
+      "total_ms",
+      "minimum_blocks",
+      "maximum_blocks",
+      "threads",
+      "registers",
+      "dynamic_shared_bytes"
+    ],
+    "kernels": [
+      [
+        "void flash_attn_ext_f16<(int)256, (int)256, (int)16, (int)2, (bool)0, (bool)0, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+        48,
+        25.267418,
+        140,
+        140,
+        128,
+        254,
+        34048
+      ],
+      [
+        "void flash_attn_ext_f16<(int)256, (int)256, (int)32, (int)2, (bool)0, (bool)0, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+        8,
+        0.683432,
+        140,
+        140,
+        128,
+        254,
+        35328
+      ],
+      [
+        "void flash_attn_ext_f16<(int)256, (int)256, (int)4, (int)2, (bool)0, (bool)0, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+        32,
+        14.104589,
+        70,
+        70,
+        128,
+        240,
+        66112
+      ],
+      [
+        "void flash_attn_ext_f16<(int)256, (int)256, (int)8, (int)2, (bool)0, (bool)0, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+        20,
+        4.407884,
+        70,
+        70,
+        256,
+        204,
+        67584
+      ],
+      [
+        "void flash_attn_ext_vec<(int)256, (int)1, (ggml_type)8, (ggml_type)2, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+        4,
+        0.17485,
+        416,
+        416,
+        128,
+        255,
+        0
+      ],
+      [
+        "void flash_attn_ext_vec<(int)256, (int)2, (ggml_type)8, (ggml_type)2, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+        16,
+        2.830749,
+        416,
+        416,
+        128,
+        254,
+        0
+      ]
+    ]
+  },
+  "current_model_diagnostic": {
+    "source": "g4-operator-profile/results.json, valid full-process graphs-OFF trace, two32K MTP3",
+    "exact_outputs_per_slot": 512,
+    "SWA_MMA_calls": 1500,
+    "SWA_MMA_ms": 34.967164,
+    "SWA_vector_calls": 270,
+    "SWA_vector_ms": 10.698821,
+    "Q8_conversion_ms": 23.027374,
+    "Q4_conversion_ms": 33.470769,
+    "C8_native_blocks": 70,
+    "C8_native_threads": 256,
+    "conversion_includes_non_SWA": false,
+    "limits": "Diagnostic GPU times do not represent graphs-on model throughput. Conversion symbols shown are observed native SWA conversions; total window storage/projection is audited separately."
+  },
+  "audit": {
+    "continuation_columns": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "C16_C32_continuation_admitted": false,
+    "native_vector_retained": true,
+    "production_C16_C32_changed": false,
+    "SWA_separate_bounded_store": true,
+    "full_context_SWA_canonical_allocation_added": false,
+    "G3_2_3": "pending measured candidate/retention choice"
+  },
+  "reproduction": [
+    "test-cuda-fattn-native --backend CUDA0 --gemma-swa --write native.bin",
+    "test-cuda-fattn-native --backend CUDA0 --gemma-swa --compare native.bin"
+  ],
+  "private_artifacts": [
+    "g3-native-swa-fixture-v3",
+    "g3-native-swa-qualification-v2",
+    "g3-native-swa-dispatch"
+  ],
+  "limits": [
+    "Characterization and regression oracle, not a new accelerated SWA admission.",
+    "The64 materialized synthetic projections do not claim that production allocates logical full-context SWA history.",
+    "No throughput or cross-architecture qualification follows from this fixture."
+  ]
+}
