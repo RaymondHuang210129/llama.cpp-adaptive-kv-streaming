@@ -18,7 +18,8 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G2.3a - Build capability regression | Complete | Disabled-pair/FA RED-GREEN, device-free CTest and identical enabled machine code for all 14 new variants |
 | G2.3b - Shared-row/device qualification | Complete | Independent unoptimized replay, 50 positive sanitizer processes and an actual page-bank race witness |
 | G2.3c - Model/performance acceptance | Complete on SM120a/Q8V4 | All 16 graphs-on controls pass exactness/retention; separate valid operator profiles identify remaining read-only waves |
-| G3-G6 | Pending | SWA, broader lifecycle, regression sweeps and qualification remain open |
+| G4.0 - Committed read transport | Complete on SM120a/Q8V4 | Native-bit/lifetime checks, CPU/sanitizer passes, five matched controls and actual packet-to-page dispatch |
+| G3/G4.1-G6 | Pending | SWA, broader lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
 
@@ -160,3 +161,19 @@ The three-slot four-way comparison is native 26.56, span-only 31.70, page-only 5
 The same page-only/combined workloads finish unprofiled at the unchanged arena, separating their successful runtime controls from the failed full-process Nsight graph capture. Two new [operator-focused profiles](../../benchmarks/blackwell-grouped-decode/gemma4-g2-operator-profile-20261209.json) disable graphs explicitly, preserve all 512 IDs/draft counts against graphs-on native controls, and contain 129,738/114,971 kernel executions without processing errors. Their timings are diagnostic rather than production throughput.
 
 The two-slot trace contains 23,130 D512 runtime waves, using 4-8 blocks and 1,851 ms, against 300 role-page launches using 68 blocks and 344 ms. Native SWA plus conversions is secondary in this sample. Code inspection finds committed-read admission bypassing enqueue attention and sequence initialization restricted to layer 0. G4 already depends on G2 and is prioritized next for a frozen-layer read path with existing ownership/readiness checks. G3 coverage remains open; these samples do not justify forcing a SWA kernel. Production's original image/configuration was restored after both benchmark and profiling blocks.
+
+## G4.0 completed
+
+The [committed-read record](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.csv) reuse the existing read-only frame intent. A committed read preserves its admitted placement, prepares only its owning layer and uses aggregate page execution. It cannot publish tentative rows or train target-copy feedback. Consumer/source waits and the source ticket remain until reader retirement; no CUDA math kernel, KV bank or host-history layout changes.
+
+The focused parent test fails on valid committed layer 1 because no page grid executes. The implementation passes C1/C2/C4/C8, compact/sparse/shared-layout, revoked-after-priming, unready native fallback and changed-mirror-epoch checks. Six focused CUDA sanitizer processes and six CPU ownership/session/group controls pass. Graphs-on real-model output preserves all IDs/draft counts, including repeated target/read-only/target transitions.
+
+| Workload, MTP3 | G2 aggregate tokens/s | Committed-read transport | Change |
+| --- | ---: | ---: | ---: |
+| Two x 32K | 35.46 | 72.68 | +104.97% |
+| Three x 21,845 | 58.51 | 100.53 | +71.83% |
+| Four x 16K | 86.10 | 139.94 | +62.54% |
+| Single 8K | 69.09 | 69.68 | +0.86% |
+| Single 64K | 37.46 | 38.87 | +3.76% |
+
+These five fresh candidate measurements reuse the frozen successful G2 baselines at the same 2,464 MiB arena, sampler and 512-output protocol. Every point preserves all IDs/draft counts and passes the 97% floor. A separate graph-disabled trace confirms 23,130 small D512 waves become 90 C2 page launches with the original 68-block grid; summed committed-read kernel time drops from 1,851 to 102 ms in that diagnostic interval. Those instrumented times are distinct from the graphs-on throughput above. Broader G3/G4.1-G6 qualification remains open, and production was restored using its original image/configuration.

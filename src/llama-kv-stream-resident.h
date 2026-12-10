@@ -188,7 +188,7 @@ public:
         ggml_backend_memory_lease_t staging, std::function<bool(uint32_t)> source_current,
         std::function<bool()> storage_current);
     ~llama_kv_stream_group_reader();
-    // Replan only before a producer starts publishing a new frame.
+    // Replan writer frames before publication. Committed reads reuse the current placement without policy training.
     bool prepare_frame(const std::vector<llama_kv_stream_group_frontier> & sources,
         llama_kv_stream_feedback_context context={1,true,false});
     // Update live rows while idle. Aggregate bindings need prepare_frame before adding a new page.

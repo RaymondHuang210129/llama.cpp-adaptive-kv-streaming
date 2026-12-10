@@ -2255,6 +2255,7 @@ struct llama_kv_stream_group_reader::implementation {
         std::vector<std::vector<llama_kv_stream_prefetch_segment>> fragments(layers);
         bool nonresident=false;
         for (size_t layer=0;layer<layers;++layer) {
+            if (frame_context.read_only && layer!=this->layer) continue;
             size_t needed=0;
             for (const auto & owner:sources) {
                 const size_t end=owner.virtual_first+(owner.config.tokens+255)/256*256;
@@ -2278,15 +2279,18 @@ struct llama_kv_stream_group_reader::implementation {
         stream.ring_started=nonresident;stream.frame_feedback=0;
         if (nonresident) {
             // One selected history uses the original serial sampling policy.
-            const bool sample=frame_context.decode && layers>1 && (sources.size()>1 || frame_context.query_tokens==1);
+            const bool sample=!frame_context.read_only && frame_context.decode && layers>1 &&
+                (sources.size()>1 || frame_context.query_tokens==1);
             if (!copies->begin_with_feedback(stream.queue.get(),sample)) return false;
             stream.frame_feedback=copies->feedback_id(stream.queue.get());
         }
-        this->columns.assign(columns.begin(),columns.begin()+count);sequence=pipeline=true;next_layer=0;return true;
+        this->columns.assign(columns.begin(),columns.begin()+count);sequence=pipeline=true;
+        next_layer=frame_context.read_only ? this->layer : 0;return true;
     }
 
     bool start_sequence(const std::vector<ggml_kv_stream_gather_row> & columns,size_t count,bool identity) {
         if (aggregate) return start_aggregate(columns,count,identity);
+        if (frame_context.read_only) return false;
         for (auto & source : sources) {
             if (!source.config.buffering || !source.config.content || !adopt_policy(source)) return false;
             const size_t pages=(source.config.tokens+255)/256;
@@ -2816,9 +2820,12 @@ llama_kv_stream_group_reader::~llama_kv_stream_group_reader() {
 
 bool llama_kv_stream_group_reader::prepare_frame(const std::vector<llama_kv_stream_group_frontier> & frontiers,
         llama_kv_stream_feedback_context context) {
+    if (context.read_only && (!context.decode || !context.query_tokens ||
+            std::any_of(frontiers.begin(),frontiers.end(),[](const auto & value) {return value.tokens!=value.stable_tokens;}))) return false;
     if (!finish() || !update_frontiers(frontiers)) return false;
     try {
         auto & s=*impl;s.frame_context=context;
+        if (context.read_only) return s.placement_current();
         if (s.aggregate) {
             s.poll_feedback(s.shared);
             for (const auto & source:s.sources) s.aggregate->impl->extents[source.policy_owner]=source.config.tokens;
@@ -2909,7 +2916,7 @@ bool llama_kv_stream_group_reader::begin_prefix(uint32_t layer,const std::vector
             }
         }
         s.layer=layer;s.next=0;s.resident_bytes=0;s.active=true;s.wide_prefill=false;
-        if (s.request_pipeline && !s.sequence && layer==0) {
+        if (s.request_pipeline && !s.sequence && (layer==0 || s.frame_context.read_only)) {
             if (!s.start_sequence(columns,count,identity) && (s.aggregate ? s.shared.ring_started :
                     std::any_of(s.sources.begin(),s.sources.end(),[](const auto & source) {return source.ring_started;}))) {
                 finish();return false;

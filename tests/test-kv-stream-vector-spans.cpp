@@ -1183,6 +1183,7 @@ struct group_pipeline_probe {
     size_t native_span_calls=0,checkpoint_span_calls=0;
     size_t feedback_runs=0;
     bool feedback_eligible=false;
+    std::function<void()> after_probe;
     int fail_kind=-1;
     bool fail_fired=false;
     bool force_deadlines=false;
@@ -1252,7 +1253,10 @@ struct group_pipeline_probe {
         };
         copy_probe.probe_layer=[](void * queue,const ggml_kv_stream_copy_range * ranges,size_t count) {
             const bool okay=active->copy->probe_layer(queue,ranges,count);
-            if (okay) active->events.push_back('P');
+            if (okay) {
+                active->events.push_back('P');
+                if (active->after_probe) active->after_probe();
+            }
             return okay;
         };
         registered_probe.enqueue=[](void * queue,size_t slot,const ggml_kv_stream_registered_copy_fragment * k,size_t nk,
@@ -1616,6 +1620,8 @@ static bool page_reader_proof_failure=false;
 static bool page_reader_single=false;
 static bool page_reader_gemma=false;
 static bool page_reader_two=false;
+static bool page_reader_committed=false;
+static bool page_reader_committed_fallback=false;
 static bool native_whole_wave=false;
 static bool native_column_prefix=false;
 static bool native_admission=false;
@@ -1673,6 +1679,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             if (workspace_gather && gather_smoke) widths={{1,3}};
             if (page_reader_single) widths={{1,1},{4,4},{8,8}};
             if (page_reader_two) widths={{1,1},{4,4}};
+            if (page_reader_committed && !page_reader_single) widths={{1,1},{1,3},{4,4}};
             if (native_whole_wave) widths={{8,8}};
             for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 4u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
             for (bool compact : {false,true}) {
@@ -1769,17 +1776,17 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                         buffer_states.push_back(grants[slot].buffering);
                     }
                     reader=llama_kv_stream_group_reader::create(backend.get(),grants,staging.get(),
-                        [&](uint32_t) {
+                        [&](uint32_t reading) {
                             ++source_checks;
                             if (invalidate_after_prime && source_checks==3) source_current=false;
                             if (source_throws) throw std::runtime_error("source proof fault");
-                            return source_current;
-                        });
+                            return source_current && (!page_reader_committed || reading+1==owning_layers);
+                        },page_reader_committed ? std::function<bool()>([&] {return source_current;}) : std::function<bool()>{});
                     if (!t.assert_true("native group reader constructed with content and prepared feedback events",reader!=nullptr)) return;
                     if (aggregate) {
                         std::vector<llama_kv_stream_group_frontier> frontiers;
                         for (size_t slot=0;slot<selected;++slot) frontiers.push_back({lengths[slot],owning_layers>2 || delayed_producer ? lengths[slot]-own_queries[slot] : lengths[slot]});
-                        if (!t.assert_true(reader->prepare_frame(frontiers,{queries,!prefill_queries,false}))) return;
+                        if (!t.assert_true(reader->prepare_frame(frontiers,{queries,!prefill_queries,page_reader_committed_fallback}))) return;
                         t.assert_equal(owning_layers,buffer_states.front()->snapshot().budget.layers);
                         t.assert_true(!buffer_states.front()->snapshot().budget.double_buffer);
                         if (native_prefetch_headroom && !t.assert_true("the native fixture exercises restored prefetch headroom",
@@ -1843,6 +1850,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                 size_t max_sources=0;bool appended=false,compact_active=compact,rewound=false;
                 if (pipeline) pipeline->uploads.clear();
                 for (uint32_t layer=0;layer<owning_layers;++layer) {
+                    if (page_reader_committed && layer+1!=owning_layers) continue;
                     std::vector<llama_kv_stream_host_layer> origin(selected);llama_kv_stream_host_layer native;
                     for (size_t slot=0;slot<selected;++slot) if (!t.assert_true(sources[slot]->host->layer(layer,origin[slot]))) return;
                     if (!t.assert_true(reference.host->layer(layer,native))) return;
@@ -2008,10 +2016,19 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                             if (owning_layers>2) t.out<<"multi-layer ring read layer="<<layer<<std::endl;
                             if (pending_producer && !t.assert_true(pending_producer->publish(origin.data(),lengths.data(),tile))) return;
                             if (page_reader_proof_failure) {
-                                const auto before=input.read();source_checks=0;invalidate_after_prime=true;
+                                if (page_reader_committed) {
+                                    std::vector<llama_kv_stream_group_frontier> committed;
+                                    for (size_t slot=0;slot<selected;++slot) committed.push_back({lengths[slot],lengths[slot]});
+                                    if (!t.assert_true(reader->prepare_frame(committed,{queries,true,true}))) return;
+                                    pipeline->after_probe=[&] {source_current=false;};
+                                }
+                                ggml_backend_synchronize(backend.get());
+                                const auto before=input.read();source_checks=0;invalidate_after_prime=!page_reader_committed;
                                 const bool rejected=!reader->enqueue_attention(layer,columns,&op,scratch.get(),true);
                                 if (!t.assert_true("ownership revoked after priming rejects the page attention wave",rejected)) return;
-                                t.assert_true(source_checks==3 && pipeline->page_receipts.empty());
+                                t.assert_true((page_reader_committed ? !source_current &&
+                                    std::find(pipeline->events.begin(),pipeline->events.end(),'P')!=pipeline->events.end() : source_checks==3) &&
+                                    pipeline->page_receipts.empty());
                                 t.assert_true("revoked ownership preserves public output",same_float_bits(before,input.read()));
                                 for (const auto & entry:pipeline->held) t.assert_true(entry.second==0);
                                 return;
@@ -2023,6 +2040,17 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                                 std::fill(extended_columns.begin(),extended_columns.end(),ggml_kv_stream_gather_row{UINT32_MAX-1,SIZE_MAX});
                             const auto & input_columns=native_column_prefix ? extended_columns : columns;
                             const auto read_attention=[&] {
+                                if (page_reader_committed) {
+                                    const auto policy_before=buffer_states.front()->snapshot();
+                                    std::vector<llama_kv_stream_group_frontier> committed;
+                                    for (size_t slot=0;slot<selected;++slot) committed.push_back({lengths[slot],lengths[slot]});
+                                    if (!reader->prepare_frame(committed,{queries,true,true})) return false;
+                                    const auto policy_after=buffer_states.front()->snapshot();
+                                    if (!t.assert_true("committed reads preserve the admitted target policy",
+                                            policy_before.ring_slots==policy_after.ring_slots &&
+                                            policy_before.resident_pages_per_layer==policy_after.resident_pages_per_layer &&
+                                            policy_before.samples==policy_after.samples && policy_before.misses==policy_after.misses)) return false;
+                                }
                                 if (native_continuation && layer && (!replay || reader->can_continue(layer,padded)))
                                     return reader->enqueue_continuation(layer,&op,scratch.get());
                                 return (enqueue || double_buffer || workspace_gather) ? reader->enqueue_attention(layer,input_columns,&op,scratch.get(),!prefill_queries) :
@@ -2045,14 +2073,18 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
 #endif
                             if (!t.assert_true(read)) return;
                             if (page_reader_single && !replay && plan.span_resume && plan.kernel_config[0]==2) {
-                                if (!t.assert_true(layer ? "continuation reuses its validated column snapshot" : "first layer owns its column snapshot",
-                                        layer ? column_allocations==0 : column_allocations>0)) return;
+                                const bool continuation=layer && !page_reader_committed;
+                                if (!t.assert_true(continuation ? "continuation reuses its validated column snapshot" : "first read owns its column snapshot",
+                                        continuation ? column_allocations==0 : column_allocations>0)) return;
                             }
                             if (page_reader_native_fallback && !t.assert_true("unavailable extension retains native wave execution",
                                     pipeline && pipeline->page_receipts.empty())) return;
-                            if (page_reader_single && (layout==0 || !plan.span_resume || plan.kernel_config[0]!=2)) {
+                            if (page_reader_committed_fallback) {
+                                if (!t.assert_true("an unready committed layer retains bounded native waves",pipeline &&
+                                        pipeline->page_receipts.empty() && pipeline->checkpoint_span_calls>0)) return;
+                            } else if (page_reader_single && (layout==0 || !plan.span_resume || plan.kernel_config[0]!=2)) {
                                 if (!t.assert_true("contiguous or unsupported single-source decode retains its native path",pipeline && pipeline->page_receipts.empty())) return;
-                            } else if (page_reader_qualification && (layer==0 || !replay)) {
+                            } else if (page_reader_qualification && (page_reader_committed || layer==0 || !replay)) {
                                 if (!t.assert_true("eligible grouped reader uses one page attention compute grid",pipeline && pipeline->page_receipts.size()==1)) return;
                                 const auto & receipt=pipeline->page_receipts.front();
                                 if (!t.assert_true("whole-layer page grid retains all original native block IDs",
@@ -2060,8 +2092,29 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                                 if (!t.assert_true("direct page attention does not materialize a gather",
                                         std::find(pipeline->events.begin(),pipeline->events.end(),'G')==pipeline->events.end())) return;
                             }
-                            if (page_reader_qualification && layer && replay && !t.assert_true(
+                            if (page_reader_qualification && !page_reader_committed && layer && replay && !t.assert_true(
                                     "a replay starting inside the layer sequence retains native fallback",pipeline->page_receipts.empty())) return;
+                            if (page_reader_committed) {
+                                if (!t.assert_true("committed reads do not train target copy feedback",!pipeline->feedback_eligible)) return;
+                                ggml_backend_synchronize(backend.get());
+                                const auto completed=input.read();
+                                std::vector<llama_kv_stream_group_frontier> committed;
+                                for (size_t slot=0;slot<selected;++slot) committed.push_back({lengths[slot],lengths[slot]});
+                                auto tentative=committed;--tentative.front().stable_tokens;
+                                if (!t.assert_true("committed reads reject unpublished rows",!reader->prepare_frame(tentative,{queries,true,true}))) return;
+                                if (!t.assert_true("committed reads require decode geometry",!reader->prepare_frame(committed,{queries,false,true}))) return;
+                                if (!t.assert_true("committed reads require a live query",!reader->prepare_frame(committed,{0,true,true}))) return;
+                                if (!t.assert_true("rejected committed frames preserve output",same_float_bits(completed,input.read()))) return;
+                                for (size_t index=upload_start;index<pipeline->uploads.size();++index) {
+                                    bool declared=false;
+                                    for (const auto & origin_layer:origin) {
+                                        const auto first=uintptr_t(origin_layer.k);
+                                        declared=declared || (pipeline->uploads[index].address>=first &&
+                                            pipeline->uploads[index].address-first<sources.front()->host->layout().k_bytes);
+                                    }
+                                    if (!t.assert_true("committed reads upload only their declared layer",declared)) return;
+                                }
+                            }
                             if (workspace_gather && layout==5) for (size_t slot=0;slot<selected;++slot) {
                                 const auto base=uintptr_t(origin[slot].k);
                                 std::vector<size_t> pages;
@@ -2259,7 +2312,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                             if (plan.kernel_config[0]==2 && !t.assert_true("a complete MMA layer uses the stock spanned entry without checkpoints",
                                     pipeline->native_span_calls==1 && pipeline->checkpoint_span_calls==0)) return;
                         }
-                        if (workspace_gather && layout>=4 && !t.assert_true("interleaved rows use charged scratch for a multi-tile native wave",pipeline->maximum_attention_span>256)) return;
+                        if (workspace_gather && layout>=4 && !page_reader_committed_fallback && !t.assert_true("interleaved rows use charged scratch for a multi-tile native wave",pipeline->maximum_attention_span>256)) return;
                         if (device_publication && publishing && !t.assert_true("device-published append needs no host refresh",reader->resident_upload_bytes()==0)) return;
                         if (pipeline_probe && !double_buffer && !t.assert_true("next-wave copies are queued before the current attention dispatch",
                                 pipeline->copy_between_gather_and_attention())) return;
@@ -2340,6 +2393,15 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                     t.assert_true("a different physical mirror epoch cannot reuse this reader",!reader->update_frontiers(
                         {{lengths[0]-17,lengths[0]-17},{lengths[1],lengths[1]}}));
                 }
+                if (page_reader_committed) {
+                    ggml_backend_synchronize(backend.get());
+                    const auto completed=input.read();
+                    std::vector<llama_kv_stream_group_frontier> committed;
+                    for (size_t slot=0;slot<selected;++slot) committed.push_back({lengths[slot],lengths[slot]});
+                    if (!t.assert_true(sources[0]->content->reset_mirror())) return;
+                    if (!t.assert_true("a changed mirror epoch revokes the committed reader",!reader->prepare_frame(committed,{queries,true,true}))) return;
+                    if (!t.assert_true("a revoked mirror preserves output",same_float_bits(completed,input.read()))) return;
+                }
                 ++profiles;
                 t.out << "slot joint D="<<width<<" K="<<ggml_type_name(key)<<" V="<<ggml_type_name(value)<<" selected="<<selected
                       <<" queries="<<own_queries[0]<<'+'<<(selected==2 ? own_queries[1] : 0)<<" layout="<<layout<<" compact="<<compact
@@ -2347,7 +2409,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
-    const size_t expected=size_t(native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? 8 : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
+    const size_t expected=size_t(native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? (page_reader_committed ? 12 : 8) : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
     t.assert_equal(expected*(page_formats && !page_reader_gemma ? 3 : 1),profiles);
 }
 
@@ -2860,6 +2922,9 @@ int main(int argc, char ** argv) {
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-page-reader") || !std::strcmp(argv[1],"--cuda-page-reader-continuation") || !std::strcmp(argv[1],"--cuda-page-reader-single") || !std::strcmp(argv[1],"--cuda-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-page-reader-fallback") ||
             !std::strcmp(argv[1],"--cuda-page-reader-proof") || !std::strcmp(argv[1],"--cuda-gemma-page-reader") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-two") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-single") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-single") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-proof") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-fallback") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-fallback") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-proof"))) {
         testing t;
@@ -2872,10 +2937,12 @@ int main(int argc, char ** argv) {
         native_column_prefix=native_continuation;
         page_reader_qualification=!selected_mode("-fallback");
         page_reader_native_fallback=!page_reader_qualification;
-        page_reader_proof_failure=selected_mode("-proof");
-        page_reader_single=selected_mode("-single");
+        page_reader_proof_failure=selected_mode("-proof") || selected_mode("-committed-proof");
+        page_reader_single=selected_mode("-single") || selected_mode("-committed-single");
         page_reader_lifecycle=selected_mode("-lifecycle");
-        page_reader_two=selected_mode("-two");
+        page_reader_committed_fallback=selected_mode("-committed-fallback");
+        page_reader_committed=selected_mode("-committed") || selected_mode("-committed-single") || selected_mode("-committed-proof") || page_reader_committed_fallback;
+        page_reader_two=selected_mode("-two") || (page_reader_committed && !page_reader_single);
         if (page_reader_lifecycle) {
             if (argc>2 && !std::strcmp(argv[2],"--expect-native")) {
                 page_reader_qualification=false;page_reader_native_fallback=true;

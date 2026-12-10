@@ -114,7 +114,7 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Complete: normal dispatch, exact state/output, sanitizer/resource checks and matched speed retention |
 | G2 | D512/GQA8 direct pages, including small query counts | G1 | Complete on qualified SM120a/Q8V4: factory, reader, device checks and matched model retention |
 | G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
-| G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Prioritized next: measured committed-read packet fragmentation; generic machinery exists |
+| G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | G4.0 committed-read transport complete; broader G4.1-G4.3 pending |
 | G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Narrow private controls complete; production matrix pending |
 | G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Pending |
 
@@ -268,13 +268,15 @@ G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-
 
 #### G4.0 - Remove measured committed-read fragmentation
 
-- [ ] Reproduce the current admitted Gemma assistant read on a nonzero owning layer as a focused failure: valid committed data still takes page-sized native waves. Preserve independent native output/state bytes and actual source admission.
-- [ ] Allow an explicitly frozen committed-layer range to reuse aggregate readiness/page execution. Prepare only declared layers; retain source generations, mirror epochs, lease ranges, producer completion and reader retirement. Do not impersonate a layer-0 writer frame or schedule unrelated layers.
-- [ ] Keep committed reads outside target policy training, preserve the original serial policy and avoid an extra KV bank. Retain bounded native fallback when the missing working set cannot fit or a proof is unavailable.
-- [ ] Require positive full-grid/page receipts for eligible C1/C2/C4 reads, plus no intermediate gather. Test short capacity, gaps/shared rows, revoked admission, early release, stale generation and repeated target/read-only/target transitions.
-- [ ] Pass focused numerical/lifetime/sanitizer checks and matched two-/three-/four-slot MTP3 controls, with exact IDs/draft counters. Preserve single-active 8K/64K retention and measure actual kernel-count reduction.
+- [x] Reproduce the current admitted Gemma assistant read on a nonzero owning layer as a focused failure: valid committed data still takes page-sized native waves. Preserve independent native output/state bytes and actual source admission.
+- [x] Allow an explicitly frozen committed-layer range to reuse aggregate readiness/page execution. Prepare only declared layers; retain source generations, mirror epochs, lease ranges, producer completion and reader retirement. Do not impersonate a layer-0 writer frame or schedule unrelated layers.
+- [x] Keep committed reads outside target policy training, preserve the original serial policy and avoid an extra KV bank. Retain bounded native fallback when the missing working set cannot fit or a proof is unavailable.
+- [x] Require positive full-grid/page receipts for eligible C1/C2/C4 reads, plus no intermediate gather. Cover unready capacity, gaps/shared rows, revoked admission and mirror epoch, reader retirement and repeated target/read-only/target transitions; exact capacity and broader epoch/cohort stress remain G4.1/G4.3.
+- [x] Pass focused numerical/lifetime/sanitizer checks and matched two-/three-/four-slot MTP3 controls, with exact IDs/draft counters. Preserve single-active 8K/64K retention and measure actual kernel-count reduction.
 
-The G2 diagnostic two-slot interval contains 23,130 D512 runtime launches at 4-8 blocks, versus 300 full-grid target page launches. `reader_admission` currently selects synchronous attention, and pipeline initialization begins only at layer 0. These source leads explain the experiment to run; they are not a qualified fix. G4's existing prerequisite permits this work before completing the lower-cost SWA investigation. G3's remaining numerical/window/format coverage is retained.
+The G2 diagnostic two-slot interval contained 23,130 D512 runtime launches at 4-8 blocks, versus 300 full-grid target page launches. At that baseline, `reader_admission` selected synchronous attention and pipeline initialization began only at layer 0. This measured issue justified G4.0 before completing the lower-cost SWA investigation. G3's remaining numerical/window/format coverage is retained.
+
+G4.0 evidence: [qualification/performance record](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.csv). The existing committed-read frame reuses placement and prepares only its owning layer. All focused source/lifetime/epoch/native-bit controls, six CUDA sanitizer processes and six CPU suites pass. Matched MTP3 throughput rises 35.46->72.68, 58.51->100.53 and 86.10->139.94 for two/three/four requests; single-active 8K/64K retains its floor. A valid separate operator trace replaces the 23,130 small waves with 90 original-grid C2 page launches. All outputs/draft counters remain exact; no new CUDA kernel or KV bank is introduced. Broader G4.1-G6 requirements remain open.
 
 #### G4.1 - Prove demand, capacity and ownership
 
@@ -386,8 +388,8 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | Pending | G3.1-G3.3 |
-| G4 reader/lifecycle qualification | Pending | G4.1-G4.3 |
+| G4 reader/lifecycle qualification | G4.0 complete | Committed-read record; broader G4.1-G4.3 pending |
 | G5 performance/regression gates | Pending | G5.1-G5.3 |
 | G6 product qualification | Pending | G6.1-G6.4 |
 
-The production G1/G2 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. The next measured priority is G4.0 committed-read transport, followed by the remaining G3-G6 coverage and gates.
+The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.

@@ -8172,7 +8172,8 @@ struct group_execution_resources {
         }
         if (!reader) {LLAMA_LOG_ERROR("%s: grouped reader creation failed for role %u\n",__func__,projection->role);return false;}
         reader_sources=std::move(selected_sources);
-        if (!(prepare ? reader->prepare_frame(frontiers,{rows,decode_transport(rows),false}) : reader->update_frontiers(frontiers))) {LLAMA_LOG_ERROR("%s: grouped reader frontier update failed\n",__func__);return false;}
+        if (!(prepare ? reader->prepare_frame(frontiers,{rows,bool(reader_admission) || decode_transport(rows),bool(reader_admission)}) :
+                reader->update_frontiers(frontiers))) {LLAMA_LOG_ERROR("%s: grouped reader frontier update failed\n",__func__);return false;}
         return true;
     }
     bool attention(uint32_t layer,ggml_tensor * op,ggml_backend_memory_lease_t staging,
@@ -8181,7 +8182,7 @@ struct group_execution_resources {
                 size_t(op->src[1]->ne[1])>projection->columns.size() ||
                 projection->cells->used_max_p1()>uint32_t(op->src[1]->ne[1]) ||
                 !layer_ready(layer)) return false;
-        if (!ensure_reader(staging,false)) return false;
+        if (!ensure_reader(staging,bool(reader_admission),uint32_t(op->src[0]->ne[1]))) return false;
         const bool decode_mode=reader_admission || decode_transport(size_t(op->src[0]->ne[1]));
         bool okay=false;
         // Admission fixes columns before the first layer; publication only updates their data.
@@ -8201,7 +8202,7 @@ struct group_execution_resources {
                     column.source=remap[column.source];
                 }
             }
-            okay=decode_mode && !reader_admission ? reader->enqueue_attention(layer,*columns,op,workspace,true) :
+            okay=decode_mode ? reader->enqueue_attention(layer,*columns,op,workspace,true) :
                 reader->attention(layer,*columns,op,workspace,decode_mode);
         }
         if (okay && profile) profile_resident_bytes+=reader->resident_upload_bytes();
@@ -8586,6 +8587,7 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
                     auto retained=weak.lock();if (!retained) return false;
                     auto * source=kv_resources.full->get_group_model();
                     if (source->shared_read_active() && !(success ? source->finish_shared_read() : source->abort())) return false;
+                    if (retained->reader && !retained->reader->finish()) return false;
                     retained->reader_admission={};auxiliary->kv_resources.bounded->release_shared_bounded_reader();return true;
                 };
             }
