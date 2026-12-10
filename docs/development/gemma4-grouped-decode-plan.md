@@ -367,6 +367,15 @@ Evidence: [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [ ] Record full/SWA attention time, total helper/metadata/fixup time, gathers, native blocks, page calls, transfers and host waits in separate attribution captures. Scored throughput stays uninstrumented.
 - [ ] Report phase/arena activation time separately from fixed-plan decode time. Split intervals whenever selected slots, decode parallelism or the arena plan changes.
 
+#### G5.1a - Complete the two-slot kernel attribution table
+
+- [x] Fill the missing span-only/page-only target and MTP3 controls at two 32K histories and the common 2,464 MiB arena. Reuse completed native/combined results without retiming.
+- [x] Retain every output ID,draft counter,integer count and prompt identity across variants. Require the retained build to pass the 97% combined-kernel floor.
+- [x] Report the G4 committed-reader and final G3 SWA additions separately from the four-way kernel ablation.
+- [x] Publish the source-only page ablation against its exact G2 base,with no private overlay or production toggle. Keep asymmetric/cohort scaling and the full attribution captures open.
+
+Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.csv) and [benchmark-only source ablation](../../benchmarks/blackwell-grouped-decode/gemma4-g2-page-only-ablation.patch).
+
 #### G5.2 - Enforce single-active parity
 
 - [ ] Compare one active request in `--parallel 1` against one in configured-two/three/four servers at every qualified context. Include fresh, cached and post-parallel sparse continuations and nonzero slot IDs.

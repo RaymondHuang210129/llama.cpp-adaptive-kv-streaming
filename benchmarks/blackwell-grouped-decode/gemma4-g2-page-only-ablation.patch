@@ -1,0 +1,42 @@
+--- a/ggml/src/ggml-cuda/kv-stream-runtime.cu
++++ b/ggml/src/ggml-cuda/kv-stream-runtime.cu
+@@ -22,16 +22,7 @@
+         bool resume, bool dense, int cc, int compiled_arch) {
+     ggml_cuda_kv_mma_runtime_selection result;
+     result.kernel = ggml_cuda_kv_stream_mma_runtime_kernel(key, value, columns, groups, resume, dense);
+-    if (!result.kernel || cc != GGML_CUDA_CC_BLACKWELL || compiled_arch != GGML_CUDA_CC_BLACKWELL ||
+-            key != GGML_TYPE_Q8_0 || value != GGML_TYPE_Q4_0 || !resume || gqa != 8 || groups != 8) return result;
+-    ggml_kv_mma_runtime_kernel_t selected = nullptr;
+-    if (columns == 1) selected = ggml_cuda_kv_stream_mma_typed_kernel_1_8(dense);
+-    if (columns == 4) selected = ggml_cuda_kv_stream_mma_typed_kernel_4_8(dense);
+-    if (columns == 8) selected = ggml_cuda_kv_stream_mma_role_kernel(dense);
+-    if (selected) {
+-        result.kernel = selected;
+-        result.physical_threads = columns == 8 ? 512 : 0;
+-    }
++    GGML_UNUSED(gqa);GGML_UNUSED(cc);GGML_UNUSED(compiled_arch);
+     return result;
+ }
+ #endif
+--- a/ggml/src/ggml-cuda/kv-stream-pages.cu
++++ b/ggml/src/ggml-cuda/kv-stream-pages.cu
+@@ -31,7 +31,7 @@
+     } else if (dimension == 512 && gqa == 8 && key == GGML_TYPE_Q8_0 && value == GGML_TYPE_Q4_0 &&
+             cc == GGML_CUDA_CC_BLACKWELL && compiled == GGML_CUDA_CC_BLACKWELL) {
+         result.kernel = ggml_cuda_kv_stream_page_d512_kernel(columns,dense);
+-        if (result.kernel && columns == 8) result.physical_threads = 512;
++        if (result.kernel && columns == 8) result.physical_threads = 256;
+     }
+     return result;
+ }
+--- a/ggml/src/ggml-cuda/kv-stream-pages-d512.cu
++++ b/ggml/src/ggml-cuda/kv-stream-pages-d512.cu
+@@ -49,7 +49,7 @@
+     if (columns == 1) return native_page_kernel<1>(dense);
+     if (columns == 2) return native_page_kernel<2>(dense);
+     if (columns == 4) return native_page_kernel<4>(dense);
+-    if (columns == 8) return dense ? ggml_cuda_fattn_mma_role_pages<true> : ggml_cuda_fattn_mma_role_pages<false>;
++    if (columns == 8) return native_page_kernel<8>(dense);
+ #else
+     GGML_UNUSED(columns);GGML_UNUSED(dense);
+ #endif

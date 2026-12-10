@@ -31,6 +31,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G4.2a - Long-history bounded-wave decision | Complete,unscored host census | All 2,048 tokens exact; later 16-query calls use one full-grid page submission; new bounded pages deferred |
 | G6.3b - Aligned cohort figures/acceptance | Complete,CPU/layout tests | Aggregate/per-request figures,count-weighted acceptance and clean-clone four-mode rendering |
 | G3.2b - Bounded SWA storage/shared reads | Complete on SM120a/Q8V4 | 32 profiles,384 exact reader outputs across 192 states,and all three device tools |
+| G5.1a - Two-slot kernel attribution | Complete at 32K each | Target/MTP3 four-way table,exact outputs/counters and separate final host/SWA column |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -297,3 +298,14 @@ The [storage/shared-read receipt](../../benchmarks/blackwell-grouped-decode/gemm
 All 384 reader outputs match independent native capture/replay bytes. Repeated execution is exact, poisoning invisible rows leaves output unchanged, and mutating a visible value changes it. All 32 profiles pass memcheck, racecheck and synccheck with no kernel filters or hazards. The CUDA backend is unchanged, so this adds numerical/lifetime qualification without retiming successful performance controls.
 
 The fixture orders host updates before readers. It does not replace real host-cache pruning,vision or changing-server-cohort qualification, and it introduces no wider GQA2 continuation geometry.
+
+## G5.1a completed
+
+The [two-slot attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json) fills the missing span/page controls while reusing successful native/combined references. All rates use the common 2,464 MiB arena, two 32K natural prefixes, 512 outputs each and the temperature-1 common middle window. Every output ID,draft counter and integer timing count matches.
+
+| Mode | Native | Span only | Page only | Combined kernels | Committed transport | Retained build |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Target | 14.32 | 14.33 | 51.64 | 51.83 | Not measured | 51.61 |
+| MTP3 | 16.96 | 19.68 | 34.61 | 35.46 | 72.68 | 74.72 |
+
+The target-only C2 span change stays near native throughput; pages supply its measured gain. MTP3 benefits from both kernel changes,with additional gains from committed-read transport and resident SWA. The latter additions are kept separate from the kernel ablation. Both retained points pass the 97% floor. These are matched implementation comparisons,not complete serial/cohort scaling curves; asymmetric and all-context gates remain open.
