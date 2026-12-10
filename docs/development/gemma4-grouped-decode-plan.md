@@ -233,7 +233,7 @@ G2.3a evidence: [build capability regression](../../benchmarks/blackwell-grouped
 
 G2.3b evidence: [shared-row and device qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g2-device-qualification-20261209.json). Four new shared-row profiles produce 12 snapshots independently replayed by the unoptimized native backend. All 50 positive sanitizer processes pass. Lifecycle race/sync checks target attention and gather kernels while the deliberate producer-delay GEMMs run normally; unfiltered lifecycle memcheck and full numerical checks remain. A same-bank fault produces actual page-kernel race reports with those filters. The full-process instrumented model profile hit a graph-instantiation OOM; unprofiled fixed-arena controls and complete attribution remain G2.3c rather than being counted as a pass.
 
-G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.csv), and separate [operator profiles](../../benchmarks/blackwell-grouped-decode/gemma4-g2-operator-profile-20261209.json). All 16 runs preserve every output ID/draft counter and pass the 97% floors. Three/four-slot throughput rises 26.56->58.51 and 40.59->86.10; two-slot target/MTP rises 14.32->51.83 and 16.96->35.46. Single 8K/64K stays within 1%. The original arena and CUDA graphs remain enabled for scoring. Graph-disabled diagnostic traces avoid the instrumentation OOM and preserve the graphs-on outputs, but do not establish graphs-on timing shares. They identify thousands of small D512 committed-read waves; G4 is prioritized within its existing G2 prerequisite. Complete context/cohort scaling remains G5/G6.
+G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.csv), and separate [operator profiles](../../benchmarks/blackwell-grouped-decode/gemma4-g2-operator-profile-20261209.json). All 16 runs preserve every output ID/draft counter and pass the 97% floors. Three/four-slot throughput rises 26.56->58.51 and 40.59->86.10; two-slot target/MTP rises 14.32->51.83 and 16.96-> 35.46. Single 8K/64K stays within 1%. The original arena and CUDA graphs remain enabled for scoring. Graph-disabled diagnostic traces avoid the instrumentation OOM and preserve the graphs-on outputs, but do not establish graphs-on timing shares. They identify thousands of small D512 committed-read waves; G4 is prioritized within its existing G2 prerequisite. Complete context/cohort scaling remains G5/G6.
 
 **Exit:** clone-built binaries reproduce the D512 page benefit with normal dispatch and the prepared resource set. Small-query Gemma and small-query Qwen follow their own native geometries. Performance retention at the recorded prototype points targets 97% or better under matched settings; a miss stays under investigation. D256 page numerical regressions remain blocking.
 
@@ -295,7 +295,7 @@ Evidence: [bounded storage/shared-read receipt](../../benchmarks/blackwell-group
 
 The G2 diagnostic two-slot interval contained 23,130 D512 runtime launches at 4-8 blocks, versus 300 full-grid target page launches. At that baseline, `reader_admission` selected synchronous attention and pipeline initialization began only at layer 0. This measured issue justified G4.0 before completing the lower-cost SWA investigation. G3's remaining numerical/window/format coverage is retained.
 
-G4.0 evidence: [qualification/performance record](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.csv). The existing committed-read frame reuses placement and prepares only its owning layer. All focused source/lifetime/epoch/native-bit controls, six CUDA sanitizer processes and six CPU suites pass. Matched MTP3 throughput rises 35.46->72.68, 58.51->100.53 and 86.10->139.94 for two/three/four requests; single-active 8K/64K retains its floor. A valid separate operator trace replaces the 23,130 small waves with 90 original-grid C2 page launches. All outputs/draft counters remain exact; no new CUDA kernel or KV bank is introduced. Broader G4.1-G6 requirements remain open.
+G4.0 evidence: [qualification/performance record](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.csv). The existing committed-read frame reuses placement and prepares only its owning layer. All focused source/lifetime/epoch/native-bit controls, six CUDA sanitizer processes and six CPU suites pass. Matched MTP3 throughput rises 35.46->72.68, 58.51-> 100.53 and 86.10-> 139.94 for two/three/four requests; single-active 8K/64K retains its floor. A valid separate operator trace replaces the 23,130 small waves with 90 original-grid C2 page launches. All outputs/draft counters remain exact; no new CUDA kernel or KV bank is introduced. Broader G4.1-G6 requirements remain open.
 
 #### G4.1 - Prove demand, capacity and ownership
 
@@ -362,6 +362,15 @@ Evidence: [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Keep configured-one parity,cancellation and broader lifecycle coverage separate from this unscored qualification.
 
 Evidence: [cached model receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-cached-model-20261209.json). The retained CUDA backend is unchanged.
+
+#### G4.3c - Qualify real vision and changing model cohorts
+
+- [x] Run text -> three actual image encodings -> text -> reused nonzero-slot requests in one server lifetime, with selected cohorts 1 -> 3 -> 2 -> 1.
+- [x] Cover target-only and MTP3 with the same greedy sampler, common arena and 512 outputs per request. Match all 7,168 logical-request token IDs and draft/integer counts between current-V3 and retained builds.
+- [x] Require positive encoder weights/tokens and all vision grants returned. The 128px source image executes as 768px/256 image tokens; a literal text placeholder or loaded-only projector cannot pass.
+- [x] Retain the tested image geometry and API protocol. Keep cancellation,prefill-admission timing,maximum image capacity and the full performance matrix open.
+
+Evidence: [vision/cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-vision-cohorts-20261209.json). Six actual encoder phases per build return their grants, and both modes finish the 1/3/2/1 sequence with exact output trajectories.
 
 **Exit:** no stale read, early ring reuse, duplicate visibility or public mutation on rejection; adaptive capacity handles actual per-layer aggregate demand. Whole-ready and capacity-constrained paths both have numerical/lifetime receipts. No extra scheduler, authoritative host-history relocation or slot-specific ring policy is introduced.
 
@@ -505,8 +514,8 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a-b complete | Native geometry,resident reads and bounded shared-reader states; broader visibility/asymmetric qualification pending |
-| G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a complete | Committed reads,capacity boundaries,long-history decision and short many-source records; broader lifecycle qualification pending |
-| G5 performance/regression gates | G5.2a/G5.3a complete | Fresh 8K/64K parity and Qwen four-mode controls; broader attribution/parity/lifecycle matrix pending |
+| G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-c complete | Committed/capacity tests,long-history decision,many-source units,cached continuation and vision/cohorts; cancellation/admission remain open |
+| G5 performance/regression gates | G5.1a/G5.2a/G5.3a complete | Two-slot attribution,fresh 8K/64K parity and Qwen four-mode controls; broader matrix pending |
 | G6 product qualification | G6.1a/G6.3a-b complete | Compiler stubs,cohort planner and figures; remaining format/platform/sweep/release gates open |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.

@@ -1,0 +1,450 @@
+{
+  "phase": "G4.3c",
+  "status": "complete",
+  "scope": "Real image encoding and selected-cohort1->3->2->1 model qualification in target-only/MTP3; no vision-speed or maximum-capacity claim",
+  "configuration": {
+    "model": "Gemma4-31B Q3_K_S",
+    "assistant": "matching Q8 MTP3 where enabled",
+    "projector": "Q8,actually executed",
+    "kv": "Q8V4",
+    "rollback": "compact",
+    "configured_slots": 4,
+    "context_budget": 262144,
+    "arena_mib": 2464,
+    "cuda_graphs_enabled": true,
+    "outputs_each": 512,
+    "temperature": 0,
+    "seed": 1234,
+    "top_k": 1,
+    "top_p": 1
+  },
+  "input_image": {
+    "source": "benchmarks/find-max-arena.py vision_png(128,128)",
+    "pixels": "Solid RGB(48,112,176),a synthetic numerical-control image",
+    "source_size": [
+      128,
+      128
+    ],
+    "actual_encoder_size": [
+      768,
+      768
+    ],
+    "actual_image_tokens": 256
+  },
+  "model_sequence": [
+    "SWE-A1024-token text prompt in slot0.",
+    "Three image prompts rendered with the native /apply-template API and one media marker each.",
+    "Two SWE-B/C4096-token text prompts after image decode.",
+    "A fresh SWE-D1024-token prompt explicitly assigned to reused slot3."
+  ],
+  "modes": [
+    {
+      "mode": "target",
+      "outputs_per_build": 3584,
+      "image_sha256": "b3720e87323b525d0c75771aec48ec25a26c82ee2e0c55f107000337ebd1414a",
+      "records": [
+        {
+          "label": "single-before-vision",
+          "requested_selected": 1,
+          "baseline_slot_ids": [
+            0
+          ],
+          "retained_slot_ids": [
+            0
+          ],
+          "actual_decode_selected_counts": [
+            1
+          ],
+          "prompt_sha256": [
+            "3d3247ee95ee32614e026d1ede6973a8d397ca54f81ecfdad33dbf17b9cbbff3"
+          ],
+          "all_output_ids_exact": true,
+          "all_draft_and_integer_timing_counts_exact": true,
+          "integer_timings": [
+            {
+              "cache_n": 0,
+              "prompt_n": 1024,
+              "predicted_n": 512
+            }
+          ],
+          "actual_encoder_phases": [],
+          "retained_streams_sha256": "18b565a73def3ef94e3ab46de6a6b61ad2c50e4363c8c3fbaa67a07742a1fcb4"
+        },
+        {
+          "label": "three-images",
+          "requested_selected": 3,
+          "baseline_slot_ids": [
+            3,
+            2,
+            1
+          ],
+          "retained_slot_ids": [
+            3,
+            2,
+            1
+          ],
+          "actual_decode_selected_counts": [
+            3
+          ],
+          "prompt_sha256": [
+            "37895bf1e5bc2be19c547f153ded7400c13b27102c93653420b47388216c3d5f",
+            "0531109bfee8fc1f6d3b2a1ae722ec599a16fa83b420f7667fc05952d6914968",
+            "db34e3350683fa057e9cf01d66949e0ce372789c3324b705a245f445ac98a86d"
+          ],
+          "all_output_ids_exact": true,
+          "all_draft_and_integer_timing_counts_exact": true,
+          "integer_timings": [
+            {
+              "cache_n": 0,
+              "prompt_n": 285,
+              "predicted_n": 512
+            },
+            {
+              "cache_n": 0,
+              "prompt_n": 285,
+              "predicted_n": 512
+            },
+            {
+              "cache_n": 0,
+              "prompt_n": 285,
+              "predicted_n": 512
+            }
+          ],
+          "actual_encoder_phases": [
+            {
+              "image_width": 768,
+              "image_height": 768,
+              "image_tokens": 256,
+              "parent": 2583691264,
+              "weights": 807838208,
+              "compute": 216639616,
+              "host_compute": 7096320,
+              "graph": 157943808,
+              "operator": 25141248,
+              "library": 33554432,
+              "padding": 128,
+              "grants_after": 0,
+              "selected_state_bytes": 0
+            },
+            {
+              "image_width": 768,
+              "image_height": 768,
+              "image_tokens": 256,
+              "parent": 2583691264,
+              "weights": 807838208,
+              "compute": 216639616,
+              "host_compute": 7096320,
+              "graph": 157943808,
+              "operator": 25141248,
+              "library": 33554432,
+              "padding": 128,
+              "grants_after": 0,
+              "selected_state_bytes": 0
+            },
+            {
+              "image_width": 768,
+              "image_height": 768,
+              "image_tokens": 256,
+              "parent": 2583691264,
+              "weights": 807838208,
+              "compute": 216639616,
+              "host_compute": 7096320,
+              "graph": 157943808,
+              "operator": 25141248,
+              "library": 33554432,
+              "padding": 128,
+              "grants_after": 0,
+              "selected_state_bytes": 0
+            }
+          ],
+          "retained_streams_sha256": "95b18cfa4d15048ee1db81ea8608bd1596d025761bb76ee204bf1a72018fc9e7"
+        },
+        {
+          "label": "two-text-after-vision",
+          "requested_selected": 2,
+          "baseline_slot_ids": [
+            0,
+            1
+          ],
+          "retained_slot_ids": [
+            0,
+            1
+          ],
+          "actual_decode_selected_counts": [
+            2
+          ],
+          "prompt_sha256": [
+            "9d729c0e06134c2faaa3f0d9831b3808f6d63ae84c617749dda949aa8e916e1a",
+            "cca73e3ceb34cf93ac32c3e3944eb12f6290bcb2ffde0f667737a3931f0c9e23"
+          ],
+          "all_output_ids_exact": true,
+          "all_draft_and_integer_timing_counts_exact": true,
+          "integer_timings": [
+            {
+              "cache_n": 0,
+              "prompt_n": 4096,
+              "predicted_n": 512
+            },
+            {
+              "cache_n": 0,
+              "prompt_n": 4096,
+              "predicted_n": 512
+            }
+          ],
+          "actual_encoder_phases": [],
+          "retained_streams_sha256": "1af1b4dc27ee1824befb487eced3540fcb4552e7543687f59b5b4202657af7db"
+        },
+        {
+          "label": "single-reused-slot",
+          "requested_selected": 1,
+          "baseline_slot_ids": [
+            3
+          ],
+          "retained_slot_ids": [
+            3
+          ],
+          "actual_decode_selected_counts": [
+            1
+          ],
+          "prompt_sha256": [
+            "b7dcac394b5a6d66da10cbd39d091d8b3bab4d37d8d067d348e68767f9115b28"
+          ],
+          "all_output_ids_exact": true,
+          "all_draft_and_integer_timing_counts_exact": true,
+          "integer_timings": [
+            {
+              "cache_n": 0,
+              "prompt_n": 1024,
+              "predicted_n": 512
+            }
+          ],
+          "actual_encoder_phases": [],
+          "retained_streams_sha256": "436ea074c5075aa60f93312a80820ee7a0b296351e8e9ea98bdd961eb0b527dd"
+        }
+      ]
+    },
+    {
+      "mode": "mtp",
+      "outputs_per_build": 3584,
+      "image_sha256": "b3720e87323b525d0c75771aec48ec25a26c82ee2e0c55f107000337ebd1414a",
+      "records": [
+        {
+          "label": "single-before-vision",
+          "requested_selected": 1,
+          "baseline_slot_ids": [
+            0
+          ],
+          "retained_slot_ids": [
+            0
+          ],
+          "actual_decode_selected_counts": [
+            1
+          ],
+          "prompt_sha256": [
+            "3d3247ee95ee32614e026d1ede6973a8d397ca54f81ecfdad33dbf17b9cbbff3"
+          ],
+          "all_output_ids_exact": true,
+          "all_draft_and_integer_timing_counts_exact": true,
+          "integer_timings": [
+            {
+              "cache_n": 0,
+              "prompt_n": 1024,
+              "predicted_n": 512,
+              "draft_n": 518,
+              "draft_n_accepted": 338
+            }
+          ],
+          "actual_encoder_phases": [],
+          "retained_streams_sha256": "f75041dd6a060d2208b7a2f5076aa9dee71234650c52966052c39041ee756a01"
+        },
+        {
+          "label": "three-images",
+          "requested_selected": 3,
+          "baseline_slot_ids": [
+            3,
+            2,
+            1
+          ],
+          "retained_slot_ids": [
+            3,
+            2,
+            1
+          ],
+          "actual_decode_selected_counts": [
+            3,
+            2,
+            1
+          ],
+          "prompt_sha256": [
+            "37895bf1e5bc2be19c547f153ded7400c13b27102c93653420b47388216c3d5f",
+            "0531109bfee8fc1f6d3b2a1ae722ec599a16fa83b420f7667fc05952d6914968",
+            "db34e3350683fa057e9cf01d66949e0ce372789c3324b705a245f445ac98a86d"
+          ],
+          "all_output_ids_exact": true,
+          "all_draft_and_integer_timing_counts_exact": true,
+          "integer_timings": [
+            {
+              "cache_n": 0,
+              "prompt_n": 285,
+              "predicted_n": 512,
+              "draft_n": 438,
+              "draft_n_accepted": 364
+            },
+            {
+              "cache_n": 0,
+              "prompt_n": 285,
+              "predicted_n": 512,
+              "draft_n": 423,
+              "draft_n_accepted": 369
+            },
+            {
+              "cache_n": 0,
+              "prompt_n": 285,
+              "predicted_n": 512,
+              "draft_n": 429,
+              "draft_n_accepted": 367
+            }
+          ],
+          "actual_encoder_phases": [
+            {
+              "image_width": 768,
+              "image_height": 768,
+              "image_tokens": 256,
+              "parent": 2583691264,
+              "weights": 807838208,
+              "compute": 216639616,
+              "host_compute": 7096320,
+              "graph": 157943808,
+              "operator": 25141248,
+              "library": 33554432,
+              "padding": 128,
+              "grants_after": 0,
+              "selected_state_bytes": 0
+            },
+            {
+              "image_width": 768,
+              "image_height": 768,
+              "image_tokens": 256,
+              "parent": 2583691264,
+              "weights": 807838208,
+              "compute": 216639616,
+              "host_compute": 7096320,
+              "graph": 157943808,
+              "operator": 25141248,
+              "library": 33554432,
+              "padding": 128,
+              "grants_after": 0,
+              "selected_state_bytes": 0
+            },
+            {
+              "image_width": 768,
+              "image_height": 768,
+              "image_tokens": 256,
+              "parent": 2583691264,
+              "weights": 807838208,
+              "compute": 216639616,
+              "host_compute": 7096320,
+              "graph": 157943808,
+              "operator": 25141248,
+              "library": 33554432,
+              "padding": 128,
+              "grants_after": 0,
+              "selected_state_bytes": 0
+            }
+          ],
+          "retained_streams_sha256": "9598e80aa02c0fa97f19279925227bb79ab56900846d7a9db788fc4172eedd2d"
+        },
+        {
+          "label": "two-text-after-vision",
+          "requested_selected": 2,
+          "baseline_slot_ids": [
+            0,
+            2
+          ],
+          "retained_slot_ids": [
+            0,
+            2
+          ],
+          "actual_decode_selected_counts": [
+            2,
+            1
+          ],
+          "prompt_sha256": [
+            "9d729c0e06134c2faaa3f0d9831b3808f6d63ae84c617749dda949aa8e916e1a",
+            "cca73e3ceb34cf93ac32c3e3944eb12f6290bcb2ffde0f667737a3931f0c9e23"
+          ],
+          "all_output_ids_exact": true,
+          "all_draft_and_integer_timing_counts_exact": true,
+          "integer_timings": [
+            {
+              "cache_n": 0,
+              "prompt_n": 4096,
+              "predicted_n": 512,
+              "draft_n": 467,
+              "draft_n_accepted": 355
+            },
+            {
+              "cache_n": 0,
+              "prompt_n": 4096,
+              "predicted_n": 512,
+              "draft_n": 547,
+              "draft_n_accepted": 328
+            }
+          ],
+          "actual_encoder_phases": [],
+          "retained_streams_sha256": "43f8f749afe850c7fb53b85b2c9832a8bb6c124f08186a037314adf1e9521442"
+        },
+        {
+          "label": "single-reused-slot",
+          "requested_selected": 1,
+          "baseline_slot_ids": [
+            3
+          ],
+          "retained_slot_ids": [
+            3
+          ],
+          "actual_decode_selected_counts": [
+            1
+          ],
+          "prompt_sha256": [
+            "b7dcac394b5a6d66da10cbd39d091d8b3bab4d37d8d067d348e68767f9115b28"
+          ],
+          "all_output_ids_exact": true,
+          "all_draft_and_integer_timing_counts_exact": true,
+          "integer_timings": [
+            {
+              "cache_n": 0,
+              "prompt_n": 1024,
+              "predicted_n": 512,
+              "draft_n": 436,
+              "draft_n_accepted": 365
+            }
+          ],
+          "actual_encoder_phases": [],
+          "retained_streams_sha256": "2cfe10402956df34e335ce38be4c9a9c03f5b50547e949504725efa41397b0b3"
+        }
+      ]
+    }
+  ],
+  "qualification": {
+    "all7168_output_ids_per_build_exact": true,
+    "all_draft_and_integer_counts_exact": true,
+    "actual_encoder_phases_per_build": 6,
+    "all_vision_grants_returned": true,
+    "selected_cohorts": [
+      1,
+      3,
+      2,
+      1
+    ],
+    "native_baseline": "Current-V3 with common allocator fix",
+    "retained_cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a"
+  },
+  "reproduction": "Use the pinned G0 Gemma/SWE inputs,the public deterministic image generator,and the native /completion API. Render each image prompt as user content: Describe the colors and shapes in image N. <__media__>; add_generation_prompt=true,enable_thinking=true. Send the three multimodal prompt dictionaries as one batch. Use cache_prompt=true,ignore_eos=true,return_tokens=true and the sampler/sequence above. Compare raw logical-request token IDs and counts between baseline and retained servers.",
+  "limits": [
+    "Output trajectory/count equality does not replace the independent operator byte/checkpoint oracles.",
+    "One image geometry is tested,not every aspect ratio or maximum image budget.",
+    "Cancellation,prefill-admission timing,larger configured servers and full context/format performance remain open.",
+    "No kernel or runtime policy change is introduced by this qualification."
+  ]
+}
