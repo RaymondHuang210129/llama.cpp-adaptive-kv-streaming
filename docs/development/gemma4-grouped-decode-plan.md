@@ -320,6 +320,15 @@ Evidence: [single-source capacity receipt](../../benchmarks/blackwell-grouped-de
 - [ ] Inject invalid wave ranges, revoked grants and failed acquisition. Reject before public output/state mutation and drain/release existing ownership on every exit.
 - [ ] If bounded pages are deferred, record the measured reason and native coverage. Such deferral does not waive a failing long-context performance target.
 
+#### G4.2a - Qualify long-history host-wave behavior
+
+- [x] Run four natural histories of 64,768 tokens with 512 outputs each; compare every output ID and draft count against the preserved independent execution.
+- [x] Validate the forwarding-only counter probe on the existing short control and separate initial input-extent callbacks from later grown histories.
+- [x] Record actual full-grid page submissions and existing bounded-native fallback coverage. Defer new bounded D512 page waves when the measured later target operations already use one page submission each.
+- [x] Keep host callback counts separate from GPU timing/phase attribution and retain the final long-context throughput gate in G5/G6.
+
+Evidence: [long-history decision](../../benchmarks/blackwell-grouped-decode/gemma4-g4-long-decision-20261209.json). All 2,048 long-run tokens and draft counts match. Once history grows beyond 259,072 input tokens, all 1,850 observed 16-query full-attention operations use one original 70-block page submission each. Initial-extent native waves must not be averaged into a claimed steady-decode fragmentation rate. No bounded-page production change is justified by this profile; revisit only if subsequent measured performance or lifecycle evidence requires it.
+
 #### G4.3 - Qualify changing requests and phases
 
 - [ ] Exercise append, rewind, cancellation, slot reuse, prompt-cache hit/miss, image -> prefill -> decode and prefill admission while another slot is prefilling.
@@ -460,7 +469,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
-| G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.3a complete | Committed reads,all D512 query-capacity boundaries and short many-source records; broader producer/lifecycle qualification pending |
+| G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a complete | Committed reads,capacity boundaries,long-history decision and short many-source records; broader lifecycle qualification pending |
 | G5 performance/regression gates | G5.2a/G5.3a complete | Fresh 8K/64K parity and Qwen four-mode controls; broader attribution/parity/lifecycle matrix pending |
 | G6 product qualification | G6.1a/G6.3a complete | Compiler stubs and cohort planner; remaining format/platform/sweep/release gates open |
 

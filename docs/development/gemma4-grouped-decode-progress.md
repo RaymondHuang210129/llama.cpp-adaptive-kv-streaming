@@ -28,6 +28,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.3a - Qwen mode/operator regression controls | Complete at measured points | Eight matched pairs, 8,704 exact tokens per variant, four modes and all-KV-pair operator controls |
 | G6.1a - Unqualified-target SWA compilation | Complete, compile-only | Five targets retain host fallback stubs and emit no new SWA kernel or initialization |
 | G6.3a - Complete cohort-reference planner | Complete, CPU tests | Natural endpoints,all matching serial C/D references and exact comparison records; defaults preserved |
+| G4.2a - Long-history bounded-wave decision | Complete,unscored host census | All 2,048 tokens exact; later 16-query calls use one full-grid page submission; new bounded pages deferred |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -272,3 +273,11 @@ These are compiler-only checks. They establish neither numerical correctness nor
 The [cohort planner receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plan-20261209.json) adds `--cohort-references` to the reproducible sweep. It schedules each parallel cohort's serial members at both per-request and aggregate history, including C/D runs that the previous planner referenced without scheduling. Natural token availability caps the common aggregate endpoint after native tokenization; histories are never padded or repeated.
 
 All 29 sweep/prefix tests pass, including the parent RED cases, missing-data rejection, correct arithmetic means, finite-bank endpoints, unchanged default grid/identity and a tracked-only checkout. Comparisons retain exact input case IDs in JSON/CSV and are reported only when complete. This is planner qualification; real GPU sweeps and the remaining G6 figures/release matrix are open.
+
+## G4.2a completed
+
+The [long-history decision receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-long-decision-20261209.json) covers four 64,768-token histories and 512 outputs each at the common 2,464 MiB arena. A forwarding-only callback probe preserves every one of the2,048 output IDs and all draft counters. Its short validation control also preserves all 1,024 IDs.
+
+All fragmented 16-query full-attention operations occur at the initial 259,072-token extent. Once histories grow, all 1,850 observed 16-query operations use one page submission each with the original 70-block grid. The mixed initial/later 6.44-wave average therefore does not represent steady-decode fragmentation. Query count alone is not a phase marker; the record makes no exact phase-boundary or GPU-time claim.
+
+The large Nsight trace could not be imported within available memory and is excluded. The validated host receipts support retaining the existing whole-page/native-continuation policy rather than adding bounded D512 pages now. Existing independent native checkpoint and constrained-capacity tests retain fallback coverage. Final long-context serial/parallel throughput and broader lifecycle gates remain open.
