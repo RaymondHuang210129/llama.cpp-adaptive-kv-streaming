@@ -27,6 +27,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G4.1b - Single-source/C1 capacity boundary | Complete on SM120a/Q8V4 | Native contiguous path and sparse exact-fit/short fallback; 36 profiles and all device tools |
 | G5.3a - Qwen mode/operator regression controls | Complete at measured points | Eight matched pairs, 8,704 exact tokens per variant, four modes and all-KV-pair operator controls |
 | G6.1a - Unqualified-target SWA compilation | Complete, compile-only | Five targets retain host fallback stubs and emit no new SWA kernel or initialization |
+| G6.3a - Complete cohort-reference planner | Complete, CPU tests | Natural endpoints,all matching serial C/D references and exact comparison records; defaults preserved |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -265,3 +266,9 @@ The baseline is this fork's current-V3 implementation, not upstream stock llama.
 The [fallback compilation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swa-fallback-compilation-20261209.json) covers SM75/80/89/90/120 using CUDA13.0.88 and the actual optimized, all-FA-pair build definitions. With the qualified SWA macro absent, all five objects retain their host fallback entry points without emitting the new resident SWA kernel or referencing its operator attribute initialization. Production code and the qualified SM120a device build are unchanged.
 
 These are compiler-only checks. They establish neither numerical correctness nor zero spilling or performance on physical older GPUs. CUDA13 cannot target P100/V100; another toolchain, Windows checks and broader format/device qualification remain open.
+
+## G6.3a completed
+
+The [cohort planner receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plan-20261209.json) adds `--cohort-references` to the reproducible sweep. It schedules each parallel cohort's serial members at both per-request and aggregate history, including C/D runs that the previous planner referenced without scheduling. Natural token availability caps the common aggregate endpoint after native tokenization; histories are never padded or repeated.
+
+All 29 sweep/prefix tests pass, including the parent RED cases, missing-data rejection, correct arithmetic means, finite-bank endpoints, unchanged default grid/identity and a tracked-only checkout. Comparisons retain exact input case IDs in JSON/CSV and are reported only when complete. This is planner qualification; real GPU sweeps and the remaining G6 figures/release matrix are open.

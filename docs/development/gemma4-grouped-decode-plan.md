@@ -429,6 +429,15 @@ There is no advertised Gemma DFlash7 pairing in this plan. Unsupported combinati
 - [ ] Plot aggregate throughput versus aggregate history and per-request history, with aligned draft-acceptance panels and raw CSV/JSON. Include actual prompts/output lengths, sampler, arena, selected count, native/page status and failure reasons.
 - [ ] Reproduce greedy SWE figures and temperature-1 controls separately. Annotate acceptance differences; do not attribute a cross-cohort rate difference entirely to batching or compare interpolated points as measured evidence.
 
+#### G6.3a - Plan complete cohort references and natural endpoints
+
+- [x] Add an optional clean-clone cohort protocol that schedules A/B/C/D serial references at both H and N*H for N parallel requests, including C/D references and serial paths absent from the selected plot curves.
+- [x] Cap actual aggregate endpoints by native token availability and output headroom. Preserve natural prefixes, unique ascending reference histories and the earlier benchmark defaults/identity.
+- [x] Publish exact case IDs and arithmetic means only after all required measurements exist; retain the original A/B single curve.
+- [x] Pass parent RED/new GREEN tests and the tracked-only checkout/prefix/fitting regressions. Keep real sweeps, additional figures and release qualification open.
+
+Evidence: [cohort planner receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plan-20261209.json) and [usage](../../benchmarks/SWE-CONTEXT-SWEEP.md#compare-matching-serial-cohorts). This subphase does not claim a new GPU performance result.
+
 #### G6.4 - Close the phase and prepare release
 
 - [ ] Check the single-active 97% floor and the parallel-above-single target at each directly comparable measured point. List and investigate each miss; a correct fallback or an overall average does not close a performance failure.
@@ -453,6 +462,6 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.3a complete | Committed reads,all D512 query-capacity boundaries and short many-source records; broader producer/lifecycle qualification pending |
 | G5 performance/regression gates | G5.2a/G5.3a complete | Fresh 8K/64K parity and Qwen four-mode controls; broader attribution/parity/lifecycle matrix pending |
-| G6 product qualification | G6.1a complete | Unqualified SWA compiler stubs; remaining format/platform/sweep/release gates open |
+| G6 product qualification | G6.1a/G6.3a complete | Compiler stubs and cohort planner; remaining format/platform/sweep/release gates open |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.

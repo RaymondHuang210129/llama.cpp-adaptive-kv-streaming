@@ -37,6 +37,14 @@ Before trusting a ceiling for prefix reuse, the script also qualifies native SWE
 
 Restarting the same command reuses completed samples. Each restarted server prefills its first missing point once, then resumes incremental reuse. It does not replay completed decode requests to rebuild a cache. Session logs, case log slices, raw streams, fit provenance, and native prompt-boundary hashes are retained in the output directory.
 
+### Compare matching serial cohorts
+
+Append `--cohort-references` to measure serial A/B/C/D references for the selected parallel cohorts. For N parallel histories of H tokens each, the script measures that cohort's individual serial requests at both H and N*H tokens and reports their arithmetic means. This distinguishes matching per-request history from matching aggregate history. The original single-slot chart remains the A/B mean.
+
+This option adds the required C/D and endpoint reference runs, even when `--slots` omits one. After native tokenization, it caps the common aggregate endpoint by the shortest required natural history and the output budget; it never pads or repeats data. The nominal 8K grid is retained below that endpoint, and `plan.json` records actual histories and every reference ID. `--plan-only` shows the preliminary grid because native token lengths are not available until preparation.
+
+`cohort-comparisons.json` and `.csv` record both serial means, parallel throughput, relative gains and the exact case IDs. A comparison is published only when all of its required measurements have finished. Use a new output directory for this expanded protocol. Omitting the option retains the earlier experiment's case selection and identity.
+
 ## Run the earlier cold-suffix protocol
 
 Omit `--reuse-prefill` to reproduce the earlier method: each context point uses the last N tokens of its SWE history and starts a fresh server. Its workload slices and server lifetime differ from the persistent-prefix protocol, so the two protocols have distinct run identities and should be labeled separately.

@@ -84,7 +84,7 @@ def identity_arguments(args):
     excluded = {'prepare_only', 'plan_only', 'dataset_cache', 'startup_timeout', 'request_timeout',
                 'follow_logs', 'log_lines', 'arena_fits_from'}
     return {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
-            if key not in excluded and not key.startswith('_') and not (key == 'reuse_prefill' and not value)}
+            if key not in excluded and not key.startswith('_') and not (key in ('reuse_prefill', 'cohort_references') and not value)}
 
 
 def write_json(path, value):
@@ -137,6 +137,7 @@ def arguments(argv=None):
     parser.add_argument('--arena-reserve-mib', type=int, default=16, help='VRAM left for CUDA graphs after the final fitted maximum (default: 16 MiB; 0 reproduces earlier sweeps)')
     parser.add_argument('--arena-fits-from', type=Path, help='reuse compatible fits from an earlier sweep directory')
     parser.add_argument('--reuse-prefill', action='store_true', help='grow SWE prefixes with one persistent server per mode/slot count')
+    parser.add_argument('--cohort-references', action='store_true', help='measure A/B/C/D serial references at matching per-request and aggregate histories; cap endpoints to natural token availability')
     parser.add_argument('--dataset-cache', type=Path, default=Path('swe-dataset-cache'))
     parser.add_argument('--output', type=Path, default=Path('swe-context-sweep'))
     parser.add_argument('--prepare-only', action='store_true', help='download/select/render histories, without fitting or measured requests')
@@ -180,47 +181,76 @@ def arguments(argv=None):
     return args
 
 
-def make_plan(args):
+def make_plan(args, banks=None):
     cases, points = {}, []
     reserve = args.decode_tokens + 16
+    cohort_references = args.cohort_references
+    labels_needed = list('ABCD'[:max(2, max(args.slots))])
+    natural_limit = min(len(banks.get(label, [])) for label in labels_needed) if cohort_references and banks is not None else None
+    if natural_limit is not None and natural_limit < max(args.slots)*args.context_step:
+        raise ValueError('insufficient natural history for the first cohort context point')
+
+    def cohort_serial(mode, labels, history):
+        refs = []
+        for label in labels:
+            key = f'{mode}-ref-h{history}-{label}'
+            cases.setdefault(key, {'id': key, 'mode': mode, 'slots': 1, 'point_tokens': history,
+                                   'labels': [label], 'history_tokens': history})
+            refs.append(key)
+        return refs
+
     for n in sorted(args.slots):
-        grid = range(args.context_step, min(args.max_history, args.context_size // n) + 1, args.context_step)
+        last = min(args.max_history, args.context_size // n)
+        if natural_limit is not None:
+            last = min(last, ((natural_limit//n+args.context_step-1)//args.context_step)*args.context_step)
+        grid = range(args.context_step, last + 1, args.context_step)
         if not grid:
             raise ValueError(f'no context points for {n} slots; reduce --context-step or select fewer slots')
         for point in grid:
             history = min(point, args.context_size // n - reserve)
+            if natural_limit is not None:
+                history = min(history, natural_limit // n)
             if history < 1:
                 raise ValueError('context budget leaves no history for the requested outputs')
             for mode in args.modes:
                 labels = list('ABCD'[:max(2, n)])
-                refs = []
-                for label in labels:
-                    suffix = '' if history == min(point, args.context_size - reserve) else '-h' + str(history)
-                    key = f'{mode}-h{point}-{label}' + suffix
-                    cases.setdefault(key, {'id': key, 'mode': mode, 'slots': 1, 'point_tokens': point,
-                                           'labels': [label], 'history_tokens': history})
-                    refs.append(key)
+                if cohort_references:
+                    refs = cohort_serial(mode, labels, history)
+                    aggregate_refs = cohort_serial(mode, labels, n*history)
+                else:
+                    refs = []
+                    for label in labels:
+                        suffix = '' if history == min(point, args.context_size - reserve) else '-h' + str(history)
+                        key = f'{mode}-h{point}-{label}' + suffix
+                        cases.setdefault(key, {'id': key, 'mode': mode, 'slots': 1, 'point_tokens': point,
+                                               'labels': [label], 'history_tokens': history})
+                        refs.append(key)
                 key = f'{mode}-h{point}-' + ''.join(labels)
                 if n > 1:
                     cases[key] = {'id': key, 'mode': mode, 'slots': n, 'point_tokens': point,
                                   'labels': labels, 'history_tokens': history}
                 points.append({'id': f'{mode}-{point}-n{n}', 'mode': mode, 'slots': n, 'point_tokens': point,
                                'history_tokens': history, 'serial': refs, 'parallel': key if n > 1 else None})
+                if cohort_references:
+                    points[-1]['aggregate_serial'] = aggregate_refs
     singles = {key for point in points if point['slots'] == 1 for key in point['serial']}
     endpoints = [point for point in points if point['point_tokens'] == max(
         value['point_tokens'] for value in points if value['slots'] == point['slots'])]
     order, seen = [], set()
     for point in endpoints + sorted(points, key=lambda value: (value['point_tokens'], args.modes.index(value['mode']), value['slots'])):
-        for key in point['serial'] + ([point['parallel']] if point['parallel'] else []):
-            if key not in seen and (cases[key]['slots'] > 1 or key in singles):
+        for key in point['serial'] + point.get('aggregate_serial', []) + ([point['parallel']] if point['parallel'] else []):
+            if key not in seen and (cohort_references or cases[key]['slots'] > 1 or key in singles):
                 seen.add(key)
                 order.append(cases[key])
     if not order:
         raise ValueError('context grid contains no cases')
     if args.reuse_prefill:
         order.sort(key=lambda case: (args.modes.index(case['mode']), case['slots'], tuple(case['labels']), case['history_tokens']))
-    return {'cases': order, 'points': points, 'context_size': args.context_size,
-            'context_step_per_slot': args.context_step, 'outputs': args.decode_tokens, 'reserve_per_slot': reserve}
+    result = {'cases': order, 'points': points, 'context_size': args.context_size,
+              'context_step_per_slot': args.context_step, 'outputs': args.decode_tokens, 'reserve_per_slot': reserve}
+    if cohort_references:
+        result['natural_history_limit'] = natural_limit
+    return result
 
 
 def validate_banks(plan, banks):
@@ -1010,6 +1040,31 @@ def measure_records(args, plan, banks, inputs, identity, arenas):
                 yield run_case(args, case, banks, arena, case_identity, session)
 
 
+def cohort_comparisons(plan, records):
+    by_id = {record['score']['case']['id']: record['score'] for record in records}
+    result = []
+    for point in plan['points']:
+        if 'aggregate_serial' not in point:
+            continue
+        measured = [point['parallel']] if point['parallel'] else point['serial']
+        needed = point['serial'] + point['aggregate_serial'] + measured
+        if not all(key in by_id for key in needed):
+            continue
+        mean = lambda ids: sum(by_id[key]['decode_tps'] for key in ids)/len(ids)
+        parallel = mean(measured)
+        per_request, aggregate = mean(point['serial']), mean(point['aggregate_serial'])
+        result.append({'id': point['id'], 'mode': point['mode'], 'slots': point['slots'],
+                       'history_tokens_each': point['history_tokens'],
+                       'aggregate_context_tokens': point['slots']*point['history_tokens'],
+                       'aggregate_decode_tps': parallel, 'serial_per_request_tps': per_request,
+                       'serial_aggregate_tps': aggregate,
+                       'gain_at_per_request_history': parallel/per_request-1,
+                       'gain_at_aggregate_history': parallel/aggregate-1,
+                       'serial_per_request_cases': point['serial'], 'serial_aggregate_cases': point['aggregate_serial'],
+                       'measured_cases': measured})
+    return result
+
+
 def plot_results(args, plan, records, arenas):
     import csv
     import matplotlib
@@ -1017,6 +1072,14 @@ def plot_results(args, plan, records, arenas):
     import matplotlib.pyplot as plt
     from matplotlib.ticker import MultipleLocator
 
+    if args.cohort_references:
+        comparisons = cohort_comparisons(plan, records)
+        write_json(args.output / 'cohort-comparisons.json', comparisons)
+        if comparisons:
+            with (args.output / 'cohort-comparisons.csv').open('w', encoding='utf-8', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=list(comparisons[0]), lineterminator='\n')
+                writer.writeheader()
+                writer.writerows(comparisons)
     by_id = {record['score']['case']['id']: record for record in records}
     points: list[dict[str, Any]] = []
     for point in plan['points']:
@@ -1135,6 +1198,9 @@ def main(argv=None):
         args._gpu_caption = devices[0].split(',')[0] if len(devices) == 1 else 'CUDA_VISIBLE_DEVICES=' + str(args.gpu)
         write_json(args.output / 'plan.json', plan)
         banks, inputs = prepare_inputs(args, identity)
+        if args.cohort_references:
+            plan = make_plan(args, banks)
+            write_json(args.output / 'plan.json', plan)
         validate_banks(plan, banks)
         args._fit_banks, args._fit_inputs = banks, inputs
         if args.prepare_only:
@@ -1144,10 +1210,12 @@ def main(argv=None):
         if os.name == 'nt' and args.arena_mib is None:
             log('Windows: configure this server executable to Prefer No Sysmem Fallback before arena fitting.')
         log('The caller must provide an idle GPU. This script does not stop production services.')
+        planned_slots = sorted({case['slots'] for case in plan['cases']})
         arenas = ({mode: {} for mode in args.modes} if args.reuse_prefill else
-                  {mode: {str(n): fit_arena(args, mode, n) for n in sorted(args.slots)} for mode in args.modes})
+                  {mode: {str(n): fit_arena(args, mode, n) for n in planned_slots} for mode in args.modes})
         write_json(args.output / 'arenas.json', arenas)
         records = []
+        reported_comparisons = set()
         if (args.output / 'failure.json').exists():
             saved = args.output / ('failure-' + str(time.time_ns()) + '.json')
             (args.output / 'failure.json').replace(saved)
@@ -1155,6 +1223,11 @@ def main(argv=None):
             for record in measure_records(args, plan, banks, inputs, identity, arenas):
                 records.append(record)
                 plot_results(args, plan, records, arenas)
+                if args.cohort_references:
+                    for comparison in cohort_comparisons(plan, records):
+                        if comparison['id'] not in reported_comparisons:
+                            reported_comparisons.add(comparison['id'])
+                            log('Cohort comparison: ' + json.dumps(comparison))
                 score = record['score']
                 log(f"Complete {score['case']['id']}: {score['decode_tps']:.3f} aggregate tokens/s ({len(records)}/{len(plan['cases'])})")
             write_json(args.output / 'status.json', {'stage': 'complete', 'executions': len(records),

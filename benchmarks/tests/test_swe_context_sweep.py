@@ -107,6 +107,12 @@ class SweepTests(unittest.TestCase):
             result = subprocess.run([sys.executable, '-I', '-c', probe, str(entry), *command[3:]],
                                     cwd=root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
+            expanded = subprocess.run([*command, '--cohort-references', '--plan-only'], cwd=root,
+                                      check=True, capture_output=True, text=True)
+            expanded_plan = json.loads(expanded.stdout)
+            ids = {case['id'] for case in expanded_plan['cases']}
+            self.assertTrue(all(key in ids for point in expanded_plan['points']
+                                for key in point['serial'] + point['aggregate_serial']))
 
     def test_context_modes_and_slot_capacity_are_configurable(self):
         args = self.args('--modes', 'target', 'mtp', 'dflash', '--context-size', '65536')
@@ -117,6 +123,51 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(SWEEP.make_plan(self.args('--slots', '2', '--max-history', '16384'))['points'][0]['slots'], 2)
         odd = SWEEP.make_plan(self.args('--slots', '1', '--context-step', '1000', '--max-history', '3000'))
         self.assertEqual(len({case['id'] for case in odd['cases']}), 6)
+
+    def test_cohort_references_include_every_matching_serial_workload(self):
+        args = self.args('--modes', 'target', '--slots', '3', '4', '--max-history', '16384',
+                         '--cohort-references', '--reuse-prefill')
+        plan = SWEEP.make_plan(args)
+        cases = {case['id']: case for case in plan['cases']}
+        for point in plan['points']:
+            for field, history in [('serial', point['history_tokens']),
+                                   ('aggregate_serial', point['slots']*point['history_tokens'])]:
+                refs = [cases[key] for key in point[field]]
+                self.assertEqual([case['labels'][0] for case in refs], list('ABCD'[:point['slots']]))
+                self.assertTrue(all(case['slots'] == 1 and case['history_tokens'] == history for case in refs))
+        self.assertEqual({case['slots'] for case in cases.values()}, {1, 3, 4})
+        for label in 'ABCD':
+            histories = [case['history_tokens'] for case in plan['cases'] if case['labels'] == [label]]
+            self.assertEqual(histories, sorted(set(histories)))
+
+    def test_cohort_endpoints_use_the_shortest_natural_bank_without_padding(self):
+        args = self.args('--modes', 'target', '--context-size', '65536', '--cohort-references')
+        banks = {label: [0]*length for label, length in zip('ABCD', [90000, 80000, 70000, 52000])}
+        plan = SWEEP.make_plan(args, banks)
+        SWEEP.validate_banks(plan, banks)
+        self.assertEqual(plan['natural_history_limit'], 52000)
+        for case in plan['cases']:
+            self.assertLessEqual(case['slots']*case['history_tokens'], 52000)
+            self.assertLessEqual(case['slots']*(case['history_tokens']+528), args.context_size)
+        self.assertEqual(max(p['history_tokens'] for p in plan['points'] if p['slots'] == 4), 13000)
+        only_two = SWEEP.make_plan(self.args('--modes', 'target', '--slots', '2', '--cohort-references'), banks)
+        self.assertEqual(only_two['natural_history_limit'], 80000)
+
+    def test_cohort_comparison_uses_matching_means_and_never_invents_missing_runs(self):
+        args = self.args('--modes', 'target', '--slots', '4', '--max-history', '8192', '--cohort-references')
+        plan = SWEEP.make_plan(args)
+        point = plan['points'][0]
+        records = [{'score': {'case': case, 'decode_tps': case['history_tokens']/8192 + 'ABCD'.index(case['labels'][0]),
+                              'draft_generated': 0, 'draft_accepted': 0}} for case in plan['cases']]
+        comparison, = SWEEP.cohort_comparisons(plan, records)
+        self.assertEqual(comparison['serial_per_request_tps'], 2.5)
+        self.assertEqual(comparison['serial_aggregate_tps'], 5.5)
+        self.assertEqual(comparison['aggregate_context_tokens'], 32768)
+        without_d = [record for record in records if record['score']['case']['id'] != point['aggregate_serial'][-1]]
+        self.assertEqual(SWEEP.cohort_comparisons(plan, without_d), [])
+        self.assertEqual(len({p['history_tokens'] for p in SWEEP.make_plan(
+            self.args('--modes', 'target', '--slots', '1', '--cohort-references'),
+            {'A': [0]*17000, 'B': [0]*17000})['points']}), 3)
 
     def test_mode_commands_do_not_mix_draft_models_or_k4v(self):
         args = self.args('--mtp-model-draft', 'assistant.gguf', '--cache-type-k', 'q4_0', '--cache-type-v', 'q4_0')
