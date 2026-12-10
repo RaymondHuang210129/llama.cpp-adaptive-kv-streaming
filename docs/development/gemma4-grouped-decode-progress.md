@@ -23,6 +23,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G3.2a - Direct resident SWA loads | Complete on SM120a/Q8V4 | Independent zero-hint/window/dense/noncausal bytes, sanitizers, preparation RED/GREEN, actual model dispatch and five matched controls |
 | G4.1a - Committed-reader capacity boundary | Complete on SM120a/Q8V4 | Exact-fit page grid and one-page-short native fallback; 24 profiles, 4,899 assertions and all device tools |
 | G4.3a - Short source sets beyond four | Complete on SM120a/Q8V4 | Five/nine sources, 20-72 query rows, 16 exact profiles and all device tools |
+| G5.2a - Fresh single-active parity controls | Complete at 8K/64K | All configured-one/two/three/four output/counter pairs exact; largest throughput gap 1.42% |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -219,3 +220,14 @@ Both histories run with C2/C4/C8 queries, dense/compact masks and interleaved or
 The [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-many-sources-20261209.json) qualifies five and nine independent short histories, with 20, 36, 40 and 72 query rows. Page execution preserves the original native block grid and output bytes; replay inside a layer sequence retains valid native fallback. Compact masks and interleaved/holey coordinates preserve source identity and visibility.
 
 All 16 profiles pass 2,292 assertions and all three CUDA sanitizers. The backend remains identical to G3.2a. This verifies the reader/kernel source-count handling independently of physical thread count; it does not establish that nine loaded-model requests fit the card. Many-source streaming, changing cohorts/phases and larger configured-server qualification remain open.
+
+## G5.2a completed
+
+The [seed parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.json) compares a fresh SWE-A request across configured-one/two/three/four servers at the same 2,464 MiB arena. Six new configured-one/two/three runs reuse the two successful configured-four controls. Every prompt hash, all 512 output tokens and draft counters match. There are no warmups or successful timing retries.
+
+| Context | Configured 1 | Configured 2 | Configured 3 | Configured 4 | Largest gap |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 8K | 70.79 | 70.58 | 70.51 | 70.41 | 0.53% |
+| 64K | 39.79 | 39.30 | 39.23 | 39.28 | 1.42% |
+
+All six comparisons pass the 97% floor. The backend is unchanged. This closes the two fresh-context controls only; the full context grid, cached/post-parallel sparse continuations, other modes/formats/models and own fitted maxima remain open.

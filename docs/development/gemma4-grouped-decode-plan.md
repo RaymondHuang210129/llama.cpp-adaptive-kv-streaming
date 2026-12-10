@@ -347,6 +347,15 @@ Evidence: [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [ ] Require exact output IDs/draft counters and at least 97% of configured-one throughput at every matched point. Do not compensate for a failing point with gains at another context.
 - [ ] Record cold phase activation and graph/code preparation separately; no late loader allocation or repeated preparation should enter steady decode.
 
+#### G5.2a - Establish fresh single-active parity controls
+
+- [x] Compare configured-one/two/three/four servers at 8K and 64K using one active SWE-A request and a common 2,464 MiB arena.
+- [x] Match prompt hashes, all 512 output IDs and draft counters under the pinned temperature-1/common-window protocol. Reuse successful configured-four references without retiming.
+- [x] Require each configured-two/three/four rate to retain at least 97% of configured-one. All six comparisons pass; the largest gap is 1.42%.
+- [x] Keep the remaining contexts, cached/sparse continuations, other feature/model combinations and each path's fitted maximum explicitly open.
+
+Evidence: [seed parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.csv). These are initial pointwise gates, not completion of G5.2's full matrix.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
@@ -417,7 +426,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0/G4.1a/G4.3a complete | Committed reads,capacity boundaries and short many-source records; broader G4.1-G4.3 pending |
-| G5 performance/regression gates | Pending | G5.1-G5.3 |
+| G5 performance/regression gates | G5.2a complete | Fresh 8K/64K single-active parity; remaining attribution/parity/Qwen matrix pending |
 | G6 product qualification | Pending | G6.1-G6.4 |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.
