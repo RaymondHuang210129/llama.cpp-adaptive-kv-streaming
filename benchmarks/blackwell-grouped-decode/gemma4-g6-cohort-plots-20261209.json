@@ -1,0 +1,39 @@
+{
+  "phase": "G6.3b",
+  "status": "complete",
+  "scope": "Reproducible matched-cohort figures and aligned draft-acceptance output; synthetic layout/CPU qualification only,no new model performance claims",
+  "production_backend_changed": false,
+  "option": "--cohort-references",
+  "views": [
+    "aggregate context",
+    "per-request context"
+  ],
+  "curves": "Selected-slot throughput in solid slot colors; the same cohort serial mean in lighter dashed colors; original single-slot A/B mean retained.",
+  "acceptance": "Sum of accepted drafts divided by sum of proposed drafts across each measured/reference cohort. No proposal is missing data,target-only is explicitly labeled.",
+  "outputs": [
+    "MODE-cohort-aggregate-context.png",
+    "MODE-cohort-aggregate-context.svg",
+    "MODE-cohort-per-request-context.png",
+    "MODE-cohort-per-request-context.svg",
+    "cohort-comparisons.json",
+    "cohort-comparisons.csv"
+  ],
+  "red": "Acceptance fields are absent before implementation; the new independent count-weighting/figure test fails.",
+  "green": {
+    "tests": 30,
+    "command": ".venv/bin/python -m unittest benchmarks.tests.test_swe_context_sweep benchmarks.tests.test_swe_prefix_reuse",
+    "coverage": [
+      "Independent draft-count weighting example: parallel75%,serial26%,instead of averaging request percentages.",
+      "Exact matching context and reference case IDs.",
+      "Both figure views and acceptance labels.",
+      "Tracked-only checkout generates original plus expanded figures for all four modes.",
+      "Original grid,identity,fitting,prefix reuse and crash-resume controls."
+    ],
+    "log_sha256": "90b1b16e3efa4ba5af585855e3b2c6689c812b915b4eba76eb92eab71d75288d"
+  },
+  "visual_review": "Four-slot-count synthetic preview inspected; legend,matched serial styles,shared context axis,acceptance scale and measurement footer reviewed. Synthetic rates are not published as benchmark results.",
+  "limits": [
+    "Real measured sweeps and final pointwise serial/parallel,parity,format and lifecycle gates remain open.",
+    "The optional mode preserves original default figure/protocol behavior."
+  ]
+}

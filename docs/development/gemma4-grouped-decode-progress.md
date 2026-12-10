@@ -29,6 +29,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G6.1a - Unqualified-target SWA compilation | Complete, compile-only | Five targets retain host fallback stubs and emit no new SWA kernel or initialization |
 | G6.3a - Complete cohort-reference planner | Complete, CPU tests | Natural endpoints,all matching serial C/D references and exact comparison records; defaults preserved |
 | G4.2a - Long-history bounded-wave decision | Complete,unscored host census | All 2,048 tokens exact; later 16-query calls use one full-grid page submission; new bounded pages deferred |
+| G6.3b - Aligned cohort figures/acceptance | Complete,CPU/layout tests | Aggregate/per-request figures,count-weighted acceptance and clean-clone four-mode rendering |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -281,3 +282,9 @@ The [long-history decision receipt](../../benchmarks/blackwell-grouped-decode/ge
 All fragmented 16-query full-attention operations occur at the initial 259,072-token extent. Once histories grow, all 1,850 observed 16-query operations use one page submission each with the original 70-block grid. The mixed initial/later 6.44-wave average therefore does not represent steady-decode fragmentation. Query count alone is not a phase marker; the record makes no exact phase-boundary or GPU-time claim.
 
 The large Nsight trace could not be imported within available memory and is excluded. The validated host receipts support retaining the existing whole-page/native-continuation policy rather than adding bounded D512 pages now. Existing independent native checkpoint and constrained-capacity tests retain fallback coverage. Final long-context serial/parallel throughput and broader lifecycle gates remain open.
+
+## G6.3b completed
+
+The [figure/output receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plots-20261209.json) adds both matched context views with aligned draft-acceptance panels. Solid curves show the selected-slot rate; lighter dashed curves show that cohort's serial mean at the same aggregate or per-request history. Acceptance uses summed accepted/proposed counts rather than averaging request percentages, and target-only has no fabricated acceptance value.
+
+The new RED case and all 30 sweep/prefix tests pass. A tracked-only checkout renders both extra views for all four modes, and a labeled synthetic layout was visually inspected. JSON/CSV retain acceptance and exact reference IDs; missing comparisons stay absent and incomplete figures are labeled. Real GPU sweeps and the remaining pointwise performance/lifecycle/release gates remain open.

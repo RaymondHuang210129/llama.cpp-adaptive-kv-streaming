@@ -102,6 +102,9 @@ class SweepTests(unittest.TestCase):
                 for mode in args.modes:
                     for extension in ('png', 'svg'):
                         assert (args.output / (mode + '-slots.' + extension)).stat().st_size > 1000
+                        if args.cohort_references:
+                            for view in ('aggregate', 'per-request'):
+                                assert (args.output / (mode + '-cohort-' + view + '-context.' + extension)).stat().st_size > 1000
                 assert (args.output / 'plot-data.csv').is_file()
             ''')
             result = subprocess.run([sys.executable, '-I', '-c', probe, str(entry), *command[3:]],
@@ -113,6 +116,11 @@ class SweepTests(unittest.TestCase):
             ids = {case['id'] for case in expanded_plan['cases']}
             self.assertTrue(all(key in ids for point in expanded_plan['points']
                                 for key in point['serial'] + point['aggregate_serial']))
+            cohort_arguments = [*command[3:], '--cohort-references']
+            cohort_arguments[cohort_arguments.index('--output')+1] = str(root / 'cohort-results')
+            result = subprocess.run([sys.executable, '-I', '-c', probe, str(entry), *cohort_arguments],
+                                    cwd=root, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_context_modes_and_slot_capacity_are_configurable(self):
         args = self.args('--modes', 'target', 'mtp', 'dflash', '--context-size', '65536')
@@ -168,6 +176,30 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(len({p['history_tokens'] for p in SWEEP.make_plan(
             self.args('--modes', 'target', '--slots', '1', '--cohort-references'),
             {'A': [0]*17000, 'B': [0]*17000})['points']}), 3)
+
+    def test_cohort_acceptance_uses_draft_counts_and_aligned_contexts(self):
+        args = self.args('--modes', 'mtp', '--slots', '4', '--max-history', '8192', '--cohort-references')
+        plan = SWEEP.make_plan(args)
+        records = []
+        for case in plan['cases']:
+            label = 'ABCD'.index(case['labels'][0])
+            generated = 100 if case['slots'] == 4 else 10*(label+1)
+            accepted = 75 if case['slots'] == 4 else [1, 2, 3, 20][label]
+            records.append({'score': {'case': case, 'decode_tps': 20, 'draft_generated': generated,
+                                      'draft_accepted': accepted}})
+        comparison, = SWEEP.cohort_comparisons(plan, records)
+        self.assertEqual(comparison['draft_acceptance'], .75)
+        self.assertEqual(comparison['serial_per_request_draft_acceptance'], .26)
+        self.assertEqual(comparison['serial_aggregate_draft_acceptance'], .26)
+        with tempfile.TemporaryDirectory() as temporary:
+            args.output = Path(temporary)
+            SWEEP.plot_results(args, plan, records, {'mtp': {'1': 1024, '4': 1024}})
+            for view in ('aggregate', 'per-request'):
+                svg = args.output / f'mtp-cohort-{view}-context.svg'
+                self.assertGreater(svg.stat().st_size, 1000)
+                text = svg.read_text()
+                self.assertIn('Draft acceptance', text)
+                self.assertIn('Serial A+B+C+D mean', text)
 
     def test_mode_commands_do_not_mix_draft_models_or_k4v(self):
         args = self.args('--mtp-model-draft', 'assistant.gguf', '--cache-type-k', 'q4_0', '--cache-type-v', 'q4_0')

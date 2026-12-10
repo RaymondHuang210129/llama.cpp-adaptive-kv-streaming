@@ -45,6 +45,8 @@ This option adds the required C/D and endpoint reference runs, even when `--slot
 
 `cohort-comparisons.json` and `.csv` record both serial means, parallel throughput, relative gains and the exact case IDs. A comparison is published only when all of its required measurements have finished. Use a new output directory for this expanded protocol. Omitting the option retains the earlier experiment's case selection and identity.
 
+Each mode also writes `MODE-cohort-aggregate-context.png/.svg` and `MODE-cohort-per-request-context.png/.svg`. Solid curves show selected-slot throughput; lighter dashed curves show the same cohort's serial mean at the matching context. The lower panel aligns draft acceptance to the same X values and uses total accepted/proposed counts. Target-only runs are labeled as having no draft proposals. JSON/CSV retain these acceptance values and all reference IDs; incomplete comparisons are omitted and incomplete figures are labeled.
+
 ## Run the earlier cold-suffix protocol
 
 Omit `--reuse-prefill` to reproduce the earlier method: each context point uses the last N tokens of its SWE history and starts a fresh server. Its workload slices and server lifetime differ from the persistent-prefix protocol, so the two protocols have distinct run identities and should be labeled separately.
