@@ -1,0 +1,95 @@
+{
+  "phase": "G4.1a",
+  "status": "complete",
+  "scope": "Committed D512/Q8V4 two-source ring-capacity boundary on qualified SM120a",
+  "production_backend_changed": false,
+  "application": {
+    "source_sha256": "d243dc5b02becae2dc713ae4083385926bf624235d00745eb301fed25497fe04",
+    "binary_sha256": "e8bd094633c4562cec9734284bcfd6910494d1f4e474dc7c0f5dce8e903f0ff9",
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a"
+  },
+  "profiles": 24,
+  "tests": 2,
+  "normal_assertions": 4899,
+  "cases": [
+    {
+      "histories": [
+        8192,
+        3840
+      ],
+      "physical_live_pages": 47,
+      "resident_pages_per_layer": 39,
+      "ring_pages": 8,
+      "nonresident_demand": 8,
+      "whole_page_compute_grids": 1,
+      "gathers": 0
+    },
+    {
+      "histories": [
+        8192,
+        4096
+      ],
+      "physical_live_pages": 48,
+      "resident_pages_per_layer": 39,
+      "ring_pages": 8,
+      "nonresident_demand": 9,
+      "whole_page_compute_grids": 0,
+      "native_checkpoint_continuation_observed": true
+    }
+  ],
+  "query_rows": [
+    2,
+    4,
+    8
+  ],
+  "coverage": [
+    "Dense and compact masks",
+    "Interleaved and hole-bearing native column layouts",
+    "Independent native final output bytes",
+    "Original full-grid block receipts",
+    "Read-only placement/feedback invariants",
+    "Held-reader retirement,canaries and mirror revocation"
+  ],
+  "normal": {
+    "scope": "Exact-fit versus one-page-short committed D512 demand; independent native output/state and page/native dispatch receipts",
+    "passed": true,
+    "returncode": 0,
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a"
+  },
+  "sanitizers": {
+    "scope": "Committed D512 exact-fit/one-page-short native byte and dispatch matrix,all CUDA kernels checked",
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "records": [
+      {
+        "tool": "memcheck",
+        "profiles": 24,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "a36d3a59e92649ab68a994a9983702b947f61dac1537f4f50054255bd3aa4ed8"
+      },
+      {
+        "tool": "racecheck",
+        "profiles": 24,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "9b2ac748c9689a658923d33bf27ae0ed95d7fec6077bc7c42c6664120e586eed"
+      },
+      {
+        "tool": "synccheck",
+        "profiles": 24,
+        "all_kernels_checked": true,
+        "passed": true,
+        "returncode": 0,
+        "log_sha256": "a36d3a59e92649ab68a994a9983702b947f61dac1537f4f50054255bd3aa4ed8"
+      }
+    ]
+  },
+  "reproduction": "test-kv-stream-vector-spans --cuda-gemma-page-reader-committed-capacity",
+  "limits": [
+    "Qualification of existing behavior; no kernel or production policy change.",
+    "No new intermediate-checkpoint golden corpus is claimed.",
+    "Resident-only SWA has no streamed tail in this optimization; broader producer,wrap,mixed-layer and request-lifecycle qualification remains open."
+  ]
+}

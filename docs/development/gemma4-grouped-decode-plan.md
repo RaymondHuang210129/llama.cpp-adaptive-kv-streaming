@@ -295,6 +295,15 @@ G4.0 evidence: [qualification/performance record](../../benchmarks/blackwell-gro
 - [ ] Verify producer completion before reads, all active readers before overwrite, shared-alias lifetime and next-layer prefetch. Exercise delayed host producers, multi-wrap reuse and mixed head dimensions.
 - [ ] Trace native/gather/page fallback when the complete missing layer cannot fit. An unavailable live row must never be encoded as a zero row.
 
+#### G4.1a - Qualify the committed-reader capacity boundary
+
+- [x] Preserve the admitted read-only placement and test 47/48 physical live pages against 39 resident pages and an eight-page ring. Charge only the nonresident tail, independently of holes in the native projection.
+- [x] Require one original full-grid page call and no gather at exact fit. One page short must retain native continuation and match the independent final output bytes.
+- [x] Cover C2/C4/C8, ordinary/compact masks, interleaved/holey columns, policy invariants, retirement, canaries and mirror revocation.
+- [x] Pass normal execution and all three CUDA sanitizers on all 24 profiles. Keep the production backend unchanged and leave broader G4.1 requirements open.
+
+Evidence: [capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-capacity-20261209.json). Both boundaries pass 4,899 normal assertions and every device tool. This is qualification of existing behavior; no new intermediate-checkpoint golden corpus or performance gain is claimed.
+
 #### G4.2 - Add bounded pages only if needed
 
 - [ ] Record whether whole-layer rejection materially limits the long-context target. If it does, reproduce the expensive native/gather case before adding bounded page waves.
@@ -398,7 +407,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a complete | Native geometry and direct resident reads; broader visibility/asymmetric qualification pending |
-| G4 reader/lifecycle qualification | G4.0 complete | Committed-read record; broader G4.1-G4.3 pending |
+| G4 reader/lifecycle qualification | G4.0/G4.1a complete | Committed-read and exact-fit boundary records; broader G4.1-G4.3 pending |
 | G5 performance/regression gates | Pending | G5.1-G5.3 |
 | G6 product qualification | Pending | G6.1-G6.4 |
 

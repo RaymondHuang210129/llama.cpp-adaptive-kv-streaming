@@ -1622,6 +1622,7 @@ static bool page_reader_gemma=false;
 static bool page_reader_two=false;
 static bool page_reader_committed=false;
 static bool page_reader_committed_fallback=false;
+static int page_reader_capacity=-1;
 static bool native_whole_wave=false;
 static bool native_column_prefix=false;
 static bool native_admission=false;
@@ -1786,9 +1787,20 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                     if (aggregate) {
                         std::vector<llama_kv_stream_group_frontier> frontiers;
                         for (size_t slot=0;slot<selected;++slot) frontiers.push_back({lengths[slot],owning_layers>2 || delayed_producer ? lengths[slot]-own_queries[slot] : lengths[slot]});
-                        if (!t.assert_true(reader->prepare_frame(frontiers,{queries,!prefill_queries,page_reader_committed_fallback}))) return;
+                        if (!t.assert_true(reader->prepare_frame(frontiers,
+                                {queries,!prefill_queries,page_reader_committed_fallback || page_reader_capacity>=0}))) return;
                         t.assert_equal(owning_layers,buffer_states.front()->snapshot().budget.layers);
                         t.assert_true(!buffer_states.front()->snapshot().budget.double_buffer);
+                        if (page_reader_capacity>=0) {
+                            const auto state=buffer_states.front()->snapshot();
+                            size_t live_pages=0;
+                            for (size_t slot=0;slot<selected;++slot) live_pages+=(lengths[slot]+255)/256;
+                            if (!t.assert_true(live_pages>state.resident_pages_per_layer)) return;
+                            t.assert_equal(uint32_t(8),state.ring_slots);
+                            if (!t.assert_equal("count only nonresident physical demand against the shared ring",
+                                    size_t(state.ring_slots)+size_t(page_reader_capacity),
+                                    live_pages-state.resident_pages_per_layer)) return;
+                        }
                         if (native_prefetch_headroom && !t.assert_true("the native fixture exercises restored prefetch headroom",
                                 buffer_states.front()->snapshot().spread_streaming)) return;
                     }
@@ -2925,6 +2937,7 @@ int main(int argc, char ** argv) {
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-single") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-proof") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-fallback") ||
+            !std::strcmp(argv[1],"--cuda-gemma-page-reader-committed-capacity") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-lifecycle") || !std::strcmp(argv[1],"--cuda-gemma-page-reader-fallback") ||
             !std::strcmp(argv[1],"--cuda-gemma-page-reader-proof"))) {
         testing t;
@@ -2943,6 +2956,19 @@ int main(int argc, char ** argv) {
         page_reader_committed_fallback=selected_mode("-committed-fallback");
         page_reader_committed=selected_mode("-committed") || selected_mode("-committed-single") || selected_mode("-committed-proof") || page_reader_committed_fallback;
         page_reader_two=selected_mode("-two") || (page_reader_committed && !page_reader_single);
+        if (selected_mode("-committed-capacity")) {
+            page_reader_committed=page_reader_two=true;
+            for (int short_pages : {0,1}) {
+                page_reader_capacity=short_pages;
+                page_reader_committed_fallback=short_pages!=0;
+                t.test(short_pages ? "one_page_short_committed_demand_uses_native_fallback" :
+                        "exact_fit_committed_demand_uses_the_whole_page_grid",[&](testing & t) {
+                    check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,dimension,true,false,
+                        false,false,false,false,false,false,false,2,false,true,8192,short_pages ? 4096 : 3840,2,true);
+                });
+            }
+            return t.summary();
+        }
         if (page_reader_lifecycle) {
             if (argc>2 && !std::strcmp(argv[2],"--expect-native")) {
                 page_reader_qualification=false;page_reader_native_fallback=true;

@@ -21,6 +21,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G4.0 - Committed read transport | Complete on SM120a/Q8V4 | Native-bit/lifetime checks, CPU/sanitizer passes, five matched controls and actual packet-to-page dispatch |
 | G3.1 - Native SWA geometry/window oracle | Complete on SM120a/Q8V4 | 64 actual-scale profiles, independent capture/replay and exact current comparisons; vector/C4/C8/C16/C32 dispatch |
 | G3.2a - Direct resident SWA loads | Complete on SM120a/Q8V4 | Independent zero-hint/window/dense/noncausal bytes, sanitizers, preparation RED/GREEN, actual model dispatch and five matched controls |
+| G4.1a - Committed-reader capacity boundary | Complete on SM120a/Q8V4 | Exact-fit page grid and one-page-short native fallback; 24 profiles, 4,899 assertions and all device tools |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -205,3 +206,9 @@ A valid graph-disabled two 4K model trace proves 1,400 real SWA encoded launches
 | Single 64K | 38.87 | 39.28 | +1.07% |
 
 All five use the frozen 512-token, temperature-1, common 32-480 window, 2,464 MiB arena and four-configured-slot protocol. Every output ID and draft counter matches its cohort's successful G4 reference; every point passes the 97% floor without warmups or successful timing retries. These pairs isolate the change within each workload. They do not close matched serial cohort averages, all-context scaling, broader G3 visibility/asymmetry or G4.1-G6 qualification.
+
+## G4.1a completed
+
+The [capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-capacity-20261209.json) confirms the existing boundary without changing production code. An eight-page nonresident tail fits the shared ring exactly and uses one original page-attention grid without gathering. A nine-page tail falls back to native continuation. The resident 39 pages are counted separately from that demand.
+
+Both histories run with C2/C4/C8 queries, dense/compact masks and interleaved or hole-bearing columns. All 24 profiles preserve independent native final-output bytes, original-grid receipts, placement/feedback invariants, canaries, reader retirement and mirror revocation. Normal execution passes 4,899 assertions; memory, race and synchronization checks pass without errors or hazards. The backend binary is identical to G3.2a. Broader producer, wrap, mixed-layer, lifecycle and long-context qualification remains open.
