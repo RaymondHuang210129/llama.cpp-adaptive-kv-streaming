@@ -528,6 +528,15 @@ Evidence: [figure/output receipt](../../benchmarks/blackwell-grouped-decode/gemm
 - [ ] Update README/feature tables with the actual accelerated shapes/formats and fallback behavior, reproduction commands and measured plots. Remove temporary hot-path logging/private toggles; retain optional diagnostics with negligible disabled cost.
 - [ ] Close only completed checklist items and retain deferred work with its measured reason. A later production rollout uses the qualified commit/configuration and explicit deployment instruction; it is separate from completing this plan.
 
+#### G6.4a - Document the qualified implementation and controls
+
+- [x] Describe native-geometry full-attention pages, register redistribution and direct bounded local-KV loads in the README.
+- [x] Publish matched target/MTP3 controls with temperature-1 sampling, arena/input identity and attribution limits. Keep the original Qwen charts clearly identified.
+- [x] State the Linux/CUDA13.0.88/SM120a/Q8V4 acceleration scope and native fallback for other pairs/shapes/builds. Link numerical, device, model and format evidence.
+- [x] Keep full-sweep plots, complete parity/lifecycle/platform gates and final release closure open.
+
+The README update describes the currently qualified code and measured controls; it does not claim completion of the remaining release matrix.
+
 **Exit:** a clean clone can reproduce the benchmark protocol and plots; the support matrix and point-by-point numerical, allocation and performance outcomes are explicit. No all-context, all-format or cross-architecture claim exceeds the recorded evidence.
 
 ## Phase acceptance record

@@ -10,7 +10,7 @@ Oceanus, a fork of llama.cpp, streams KV data through a reusable ring buffer. Fu
 
 **Contents**
 
-1. [What's new in V3](#whats-new-in-v3), including [V3.2](#v32-direct-page-decode)
+1. [What's new in V3](#whats-new-in-v3), including [V3.2](#v32-direct-page-decode) and [Gemma 4 on Blackwell](#gemma-4-decode-on-blackwell)
 2. [Development history](#development-history)
 3. [Supported Features](#supported-features)
 4. [Quick Starts](#quick-starts)
@@ -48,6 +48,23 @@ The earlier Q8V4 pairs use a 2314 MiB arena with the vision projector loaded. Th
 A separate Q8V4 cached single-slot continuation after parallel prefill improved from 43.39 to 94.08 tokens/s. These are individual matched measurements, not universal speedups or measurements of other GPUs. Native-bit comparisons, CUDA sanitizer checks, architecture compilation, and model-output comparisons are recorded in the [qualification results](docs/development/blackwell-grouped-decode-progress.md).
 
 </details>
+
+### Gemma 4 decode on Blackwell
+
+Gemma 4's full-attention layers can read resident/ring pages directly with their native 512-element-head attention geometry. Its bounded local-attention layers read encoded KV directly from the existing device buffer, avoiding temporary FP16 K/V copies. For the large full-attention tile, one CUDA block separates loading from computation and gives the compute group more registers, keeping its attention state on chip without register spills.
+
+The accelerated path is qualified for **Q8V4 on Linux, CUDA 13.0.88 and SM120a**, measured on an **RTX 5070 Ti (16 GB)**. Gemma Q8V8/Q4V4 retain native execution, with independent operator/reader byte checks and sanitizer coverage. Unsupported query tiles, builds and devices retain native execution. These are operator-specific choices; KV-cache precision and target-model weight precision remain separate settings.
+
+These matched **temperature-1** measurements use Gemma 4 31B Q3_K_S, Q8V4 KV and 512 outputs per request:
+
+| Mode | Selected histories | Native baseline (tokens/s) | Retained implementation (tokens/s) |
+| --- | --- | ---: | ---: |
+| Target only | 32K + 32K | 14.32 | 51.61 |
+| MTP3 | 32K + 32K | 16.96 | 74.72 |
+| MTP3 | 3 x 21,845 tokens | 26.56 | 106.11 |
+| MTP3 | 4 x 16K | 40.59 | 151.53 |
+
+Each row uses the same inputs, sampler and 2,464 MiB arena before and after, with exact output tokens and draft counts. The native baseline is this fork's V3 implementation with the common allocator fix. The retained rates include page attention, committed-read transport and direct local-KV loads; they do not isolate register redistribution alone. [Kernel attribution](benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [asymmetric histories](benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) and the [Gemma qualification ledger](docs/development/gemma4-grouped-decode-progress.md) record the settings and remaining limits. Full-context sweeps are separate from these matched controls.
 
 Both charts below were measured on one **RTX 5070 Ti (16 GB)** with **Qwen3.8-27B UD-IQ4_XS and Q8V4 KV**. Their horizontal axes show combined context across active slots; their vertical axes show aggregate decode throughput.
 
@@ -166,6 +183,7 @@ Oceanus runs on one CUDA GPU. Model weights and KV-cache quantization are separa
 | Qwen recurrent rollback | Explicitly select `--recurrent-rollback ram`, `vram` (full state), or `compact` (qualified FP32 checkpoint/log storage in VRAM). No default; refit the arena after selecting a mode. |
 | Parallel requests | Configurable logical slots, one shared GPU arena, independent histories, and jointly executed selections that fit the context and memory budgets. |
 | Direct page attention | Automatic for compatible Q8V8, Q8V4, and Q4V4, 256-element-head CUDA attention on Turing and newer. Reads resident/ring KV directly, including fragmented single-slot continuations. Other layouts keep the native path. |
+| Gemma decode kernels | Qualified Linux/CUDA13.0.88 SM120a Q8V4 path: native-geometry page attention for 512-element heads and direct encoded local-attention loads. Q8V8/Q4V4 keep native execution; see the [operator/format qualification](benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json). |
 
 All three KV formats have full-model reference checks for the measured Qwen DFlash2 configurations. Q4V4's broader model/drafter/image qualification remains narrower; availability is not evidence that every combination has been qualified. GPU execution evidence covers selected one- to four-slot profiles. Larger configured counts and other GPUs need their own qualification; see the [qualification ledger](MULTI_SLOT_PHASE_ARENA_ROADMAP.md).
 
@@ -898,6 +916,14 @@ Native streaming fallback, for the same attention operation:
 The original positions, per-request masks, attention arithmetic and reduction order stay intact. A query from slot A still reads only A's history. Historical KV still streams from RAM when needed; this optimization removes intermediate GPU copies and launch fragmentation.
 
 The path supports Q8V8, Q8V4, and Q4V4 with compatible 256-element-head CUDA attention. Each format's kernels are prepared before arena sizing, and the lookup map reuses existing arena staging space. If the required pages cannot all be held ready or the kernel is incompatible, the reader uses bounded native execution. A cached single-slot continuation can also benefit when earlier parallel work left its attention layout fragmented; a contiguous single-slot history keeps its normal path.
+
+#### Gemma full and local attention
+
+The qualified Gemma Q8V4 path follows each layer's native geometry. Full-attention layers use 512-element K/V heads with eight query heads per KV head. Their page kernel handles the original query tiles and block partitions, including small-query MMA tiles. A large tile uses 512 physical threads: one 256-thread group loads data, while another computes attention with a larger register budget. The original accumulation order and logical continuation state remain intact.
+
+Local-attention layers use 256-element heads and bounded device storage. Compatible three- to sixteen-query operations load encoded KV directly from that allocation and keep the native mask and MMA geometry. This removes the intermediate FP16 projections without constructing a page map for an already bounded buffer. Small vector queries, wider C32 tiles and incompatible formats keep their native path.
+
+Gemma's MTP assistant reads committed target-owned KV. The transport prepares that declared layer as a frozen read, preserving source generations, producer fences and reader retirement. It uses the existing resident/ring arena and does not add an assistant history or a second KV bank. [Native byte, lifetime, model and sanitizer evidence](docs/development/gemma4-grouped-decode-progress.md) distinguishes qualified acceleration from native fallback and unmeasured configurations.
 
 #### Context budgets and reselection
 
