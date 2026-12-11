@@ -1631,6 +1631,7 @@ static bool native_prefetch_headroom=false;
 static bool native_continuation=false,native_continuation_proof=false;
 static int native_column_mutation=-1;
 static bool page_reader_lifecycle=false;
+static bool gemma_reader_formats=false;
 
 static void check_slot_joint_attention(testing & t,bool small,bool wide_only=false,bool managed=false,bool reader_errors=false,bool reader_grid=false,bool attention_adapter=false,size_t resident_pool_pages=0,bool pending_append=false,bool pipeline_probe=false,uint32_t prefill_queries=0,uint32_t pipeline_dimension=0,bool resident_direct=false,bool require_resident_wave=true,bool resident_rewind=false,bool stream_direct=false,bool large_stream_wave=false,bool device_publication=false,bool require_batched_gather=false,bool enqueue=false,bool double_buffer=false,uint32_t owning_layers=2,bool delayed_producer=false,bool aggregate=false,size_t history0=2049,size_t history1=0,uint32_t selected_maximum=2,bool workspace_gather=false) {
     ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
@@ -1651,7 +1652,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
         const bool extended=(key==GGML_TYPE_Q8_0 && (value==GGML_TYPE_Q4_0 || value==GGML_TYPE_Q8_0)) ||
             (key==GGML_TYPE_Q5_1 && value==GGML_TYPE_Q5_1) ||
             (page_formats && ggml_cuda_kv_page_format_supported(key,value));
-        const bool selected_format=page_formats && !page_reader_gemma ? ggml_cuda_kv_page_format_supported(key,value) :
+        const bool selected_format=page_formats && (!page_reader_gemma || gemma_reader_formats) ? ggml_cuda_kv_page_format_supported(key,value) :
             key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0;
         if (small && !extended && !(selected_maximum>2 && key==GGML_TYPE_F16 && value==GGML_TYPE_F16)) continue;
         if (selected_maximum>2 && resident_direct && ((workspace_gather ? width!=(pipeline_dimension ? pipeline_dimension : 256) : width!=256) || !selected_format)) continue;
@@ -1687,7 +1688,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 4u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
             for (bool compact : {false,true}) {
                 if (owning_layers>2 && !native_prefetch_headroom && layout!=1) continue;
-                if (workspace_gather && gather_smoke && layout<4 && !page_reader_single && !((page_reader_qualification || page_reader_lifecycle) && layout==0)) continue;
+                if (workspace_gather && gather_smoke && layout<4 && !page_reader_single && !((page_reader_qualification || page_reader_lifecycle || gemma_reader_formats) && layout==0)) continue;
                 if (compact && layout!=0 && !(page_reader_single && layout==1)) continue;
                 if (native_whole_wave && (layout || compact)) continue;
                 if (wide_only && layout!=4) continue;
@@ -2093,6 +2094,8 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                             }
                             if (page_reader_native_fallback && !t.assert_true("unavailable extension retains native wave execution",
                                     pipeline && pipeline->page_receipts.empty())) return;
+                            if (gemma_reader_formats && !t.assert_true("every fallback format executes native continuation",
+                                    pipeline && pipeline->checkpoint_span_calls>0)) return;
                             if (page_reader_committed_fallback) {
                                 if (!t.assert_true("an unready committed layer retains bounded native waves",pipeline &&
                                         pipeline->page_receipts.empty() && pipeline->checkpoint_span_calls>0)) return;
@@ -2423,7 +2426,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
-    const size_t expected=size_t(native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? (page_reader_many ? 16 : page_reader_committed ? 12 : 8) : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
+    const size_t expected=size_t(gemma_reader_formats ? 36 : native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? (page_reader_many ? 16 : page_reader_committed ? 12 : 8) : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
     t.assert_equal(expected*(page_formats && !page_reader_gemma ? 3 : 1),profiles);
 }
 
@@ -2439,7 +2442,7 @@ static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t
     return result;
 }
 
-static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24, uint32_t dimension = 256, bool compact = false, bool compare_native = false, bool shared_rows = false) {
+static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24, uint32_t dimension = 256, bool compact = false, bool compare_native = false, bool shared_rows = false, bool all_gemma_formats = false, bool require_format_admission = false) {
     ggml_backend_load_all();
     auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device != nullptr)) return;
@@ -2447,27 +2450,33 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     auto get=reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(
         ggml_backend_dev_backend_reg(device),"ggml_backend_kv_stream_partial_ops"));
     const auto * native=get ? get() : nullptr;
-    const auto * paged=native_only ? nullptr : ggml_kv_stream_page_ops_query(backend.get());
-    if (!t.assert_true("page extension is available automatically",native_only || paged)) return;
+    const auto * page_extension=native_only ? nullptr : ggml_kv_stream_page_ops_query(backend.get());
+    if (!t.assert_true("page extension is available automatically",native_only || page_extension)) return;
     if (!t.assert_true(native && native->resume_spans)) return;
-    const std::vector<std::pair<size_t,uint32_t>> cases=dimension == 512 ?
+    const std::vector<std::pair<size_t,uint32_t>> cases=all_gemma_formats ?
+        std::vector<std::pair<size_t,uint32_t>>{{529,1},{529,2},{529,3},{529,4},{529,8},{529,12},{529,16},
+            {8193,1},{8193,2},{8193,4},{8193,12},{65537,1},{65537,2},{65537,4},{65537,12}} : dimension == 512 ?
         std::vector<std::pair<size_t,uint32_t>>{{529,1},{529,2},{529,3},{529,4},{529,8},{529,12},{529,16},
             {529,20},{529,32},{529,256},{8193,1},{8193,2},{8193,4},{8193,12},{8193,256},
             {65537,1},{65537,2},{65537,4},{65537,12},{65537,256}} :
         std::vector<std::pair<size_t,uint32_t>>{{529,3},{529,4},{8192,16},{8192,32},{16641,24}};
-    const std::vector<std::pair<ggml_type,ggml_type>> formats=dimension == 512 ?
+    const std::vector<std::pair<ggml_type,ggml_type>> formats=all_gemma_formats ?
+        std::vector<std::pair<ggml_type,ggml_type>>{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},
+            {GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}} : dimension == 512 ?
         std::vector<std::pair<ggml_type,ggml_type>>{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_F16,GGML_TYPE_F16}} :
         std::vector<std::pair<ggml_type,ggml_type>>{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},
             {GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}};
-    size_t profiles=0;
+    size_t profiles=0,page_calls=0,page_profiles=0;
     for (auto pair : formats)
     for (const auto & test : cases) for (bool stock_conversion : {false,true}) {
+        const auto * paged=all_gemma_formats && (pair.first!=GGML_TYPE_Q8_0 || pair.second!=GGML_TYPE_Q4_0) ? nullptr : page_extension;
         const bool prepared=dimension == 512 && pair.first == GGML_TYPE_F16;
         if (prepared && test.second != 256) continue;
         if (shared_rows && (prepared || test.first != 529 || test.second != 12)) continue;
         if (const auto * rows=std::getenv("GGML_TEST_KV_PAGE_ROWS")) if (test.first != std::stoul(rows)) continue;
         if (const auto * queries=std::getenv("GGML_TEST_KV_PAGE_QUERIES")) if (test.second != std::stoul(queries)) continue;
         ++profiles;
+        if (all_gemma_formats && paged) ++page_profiles;
         const size_t active=test.first,padded=(active+255)/256*256;
         const uint32_t queries=test.second;
         const uint32_t slots=dimension == 512 ? (queries <= 4 ? queries : queries/4) : (queries < 8 ? queries : queries/8);
@@ -2511,7 +2520,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
         auto * v=ggml_new_tensor_3d(context.get(),pair.second,dimension,int64_t(padded),4);
         k->nb[1]=encoded.k_token_bytes;k->nb[2]=encoded.k_row_bytes;
         v->nb[1]=encoded.v_token_bytes;v->nb[2]=encoded.v_row_bytes;
-        auto * op=ggml_flash_attn_ext(context.get(),input.q,k,v,input.mask,1.0f/std::sqrt(float(dimension)),0,0);
+        auto * op=ggml_flash_attn_ext(context.get(),input.q,k,v,input.mask,all_gemma_formats ? 1.0f : 1.0f/std::sqrt(float(dimension)),0,0);
         ggml_prec_set_acc(op,GGML_PREC_F32);
         ggml_backend_execution_set_stock_conversion(op,stock_conversion);
         op->buffer=input.output->buffer;op->data=input.output->data;
@@ -2527,6 +2536,15 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
             if (!t.assert_true(ggml_backend_execution_set_mask_bounds(op,bounds))) return;
         }
         ggml_kv_stream_attention_request request{f.policy.shape,heads,queries,padded,3};
+        if (require_format_admission) {
+            const auto * extension=ggml_kv_stream_page_ops_query(backend.get());
+            const bool accelerated=pair.first==GGML_TYPE_Q8_0 && pair.second==GGML_TYPE_Q4_0;
+            if (!t.assert_true("Gemma format qualification has the optional page registry",extension!=nullptr)) return;
+            const auto before=input.read();
+            if (!t.assert_true("only qualified Gemma formats prepare and admit page kernels",
+                    extension->prepare(backend.get(),request)==accelerated && extension->supports(backend.get(),op)==accelerated)) return;
+            if (!t.assert_true("format preparation preserves public output",same_float_bits(before,input.read()))) return;
+        }
         if (paged) {
             const bool ready=paged->prepare(backend.get(),request),supported=paged->supports(backend.get(),op);
             if (!t.assert_true("page preparation preserves encoded geometry and prepared-F16 fallback",
@@ -2596,7 +2614,8 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                 const std::string key=std::string(ggml_type_name(pair.first))+"-"+ggml_type_name(pair.second)+"-"+
                     std::to_string(active)+"-"+std::to_string(queries)+"-"+std::to_string(stock_conversion)+"-"+
                     std::to_string(waves)+"-"+std::to_string(wave)+
-                    (dimension == 512 ? "-d512-"+std::to_string(compact) : "")+(shared_rows ? "-shared" : "")+".bin";
+                    (dimension == 512 ? "-d512-"+std::to_string(compact) : "")+(shared_rows ? "-shared" : "")+
+                    (all_gemma_formats ? "-scale1" : "")+".bin";
                 if (evidence) {
                     const std::string path=std::string(evidence)+"/"+key;
                     if (native_only && !compare_native) {
@@ -2608,7 +2627,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                         if (!t.assert_true("fresh native fragments match independent frozen backend",frozen == expected)) return;
                     }
                 }
-                if (!native_only) {
+                if (paged) {
                     ggml_kv_stream_page_plan_t raw=nullptr;
                     if (!t.assert_true(ggml_kv_stream_page_plan_make(f.policy.shape,pages.data(),pages.size(),rows.data()+first,end-first,
                             first,padded,queries,generation,raw).status == ggml_kv_stream_status::success)) return;
@@ -2655,6 +2674,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                     const bool bounded=first != 0 || end != padded;
                     const auto untouched=dimension == 512 && (bounded || prepared) ? page_test_bytes(page_buffer) : std::vector<uint8_t>{};
                     const bool handled=paged->execute(backend.get(),op,candidate.get(),metadata.get(),plan,raw,receipt);
+                    page_calls+=handled;
                     if (!handled && dimension == 512 && (bounded || prepared)) {
                         if (!t.assert_true("native page fallback preserves receipt and complete workspace",
                                 receipt.first == 73 && receipt.end == 79 && page_test_bytes(page_buffer) == untouched)) return;
@@ -2679,9 +2699,39 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
               << " context=" << active << " queries=" << queries << " stock_conversion=" << stock_conversion << '\n';
     }
     t.assert_true("requested page profiles execute",profiles > 0);
+    if (all_gemma_formats && !std::getenv("GGML_TEST_KV_PAGE_ROWS") && !std::getenv("GGML_TEST_KV_PAGE_QUERIES"))
+        t.assert_equal(size_t(90),profiles);
+    if (all_gemma_formats && !native_only) {
+        t.assert_equal("qualified actual-scale page profiles must execute",page_profiles,page_calls);
+    }
 }
 
 int main(int argc, char ** argv) {
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-gemma-native-reader-formats")) {
+        gemma_reader_formats=page_reader_gemma=page_reader_committed=page_reader_two=page_reader_native_fallback=true;
+        gather_smoke=true;
+        testing t;
+        t.test("Gemma_all_KV_formats_preserve_native_reader_bits_and_retirement",[](testing & t) {
+            check_slot_joint_attention(t,true,false,true,false,false,true,43,false,false,0,512,true,false,
+                false,false,false,false,false,false,false,2,false,true,8193,4097,2,true);
+        });
+        return t.summary();
+    }
+    if (argc>1 && std::string(argv[1]).find("--cuda-gemma-native-formats")==0) {
+        const std::string mode=argv[1];
+        if (mode!="--cuda-gemma-native-formats" && mode!="--cuda-gemma-native-formats-compact" &&
+                mode!="--cuda-gemma-native-formats-replay" && mode!="--cuda-gemma-native-formats-replay-compact" &&
+                mode!="--cuda-gemma-native-formats-candidate" && mode!="--cuda-gemma-native-formats-candidate-compact" &&
+                mode!="--cuda-gemma-native-formats-candidate-pages" && mode!="--cuda-gemma-native-formats-candidate-pages-compact") return 1;
+        testing t;
+        t.test("Gemma_all_KV_formats_retain_native_output_checkpoints_and_admission",[&](testing & t) {
+            if (!t.assert_true("independent format evidence directory is required",argc>2)) return;
+            check_page_backend(t,mode.find("candidate-pages")==std::string::npos,argv[2],32,512,mode.find("compact")!=std::string::npos,
+                mode.find("replay")!=std::string::npos || mode.find("candidate")!=std::string::npos,false,true,
+                mode.find("candidate")!=std::string::npos);
+        });
+        return t.summary();
+    }
     if (argc>1 && !std::strcmp(argv[1],"--cuda-page-small-query-admission")) {
         testing t;
         t.test("small_queries_keep_Qwen_vector_geometry_and_admit_Gemma_native_MMA_pages",[](testing & t) {

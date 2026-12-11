@@ -35,7 +35,7 @@ static void fill_tensor(ggml_tensor * tensor, uint32_t seed) {
 static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, ggml_type value,
         int queries, int tokens, bool strided, int window = 0, int heads = 24, int kv_heads = 4,
         bool token_major = false, int slots = 1, int tail = 0, float scale = 1.0f/16.0f,
-        bool require_encoded_swa = false, int window_hint = -1, bool noncausal = false) {
+        bool require_encoded_swa = false, int window_hint = -1, bool noncausal = false, size_t * allocation_bytes = nullptr) {
     constexpr int dim = 256;
     ggml_context_ptr context(ggml_init({2*1024*1024, nullptr, true}));
     if (!context) throw std::runtime_error("failed to create fixture context");
@@ -56,7 +56,8 @@ static std::vector<float> attention_case(ggml_backend_t backend, ggml_type key, 
     ggml_set_name(output, "stock_attention_output");
     ggml_set_output(output);
     if (!ggml_backend_supports_op(backend, output)) throw std::runtime_error("required attention fixture is unsupported");
-    if (require_encoded_swa) {
+    if (allocation_bytes) *allocation_bytes = ggml_backend_buft_get_alloc_size(ggml_backend_get_default_buffer_type(backend), output);
+    if (require_encoded_swa && key == GGML_TYPE_Q8_0 && value == GGML_TYPE_Q4_0) {
         const auto buft = ggml_backend_get_default_buffer_type(backend);
         const size_t allocation = ggml_backend_buft_get_alloc_size(buft, output);
         if ((allocation == ggml_nbytes(output)) != (queries <= 16)) {
@@ -302,12 +303,14 @@ int main(int argc, char ** argv) {
     bool gemma_swa = false;
     bool require_encoded_swa = false;
     bool swa_lifecycle = false;
+    bool swa_formats = false;
     int swa_hint = 1024;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--backend") && i+1 < argc) name = argv[++i];
         else if (!std::strcmp(argv[i], "--gemma-swa")) gemma_swa = true;
         else if (!std::strcmp(argv[i], "--gemma-swa-encoded")) gemma_swa = require_encoded_swa = true;
         else if (!std::strcmp(argv[i], "--gemma-swa-lifecycle")) swa_lifecycle = true;
+        else if (!std::strcmp(argv[i], "--gemma-swa-native-formats")) swa_formats = true;
         else if (!std::strcmp(argv[i], "--swa-hint") && i+1 < argc &&
                 (!std::strcmp(argv[i+1], "0") || !std::strcmp(argv[i+1], "1024"))) {
             swa_hint = !std::strcmp(argv[++i], "0") ? 0 : 1024;
@@ -316,7 +319,7 @@ int main(int argc, char ** argv) {
             writing = !std::strcmp(argv[i], "--write");
             path = argv[++i];
         } else {
-            std::fprintf(stderr, "usage: %s [--backend NAME] [--gemma-swa | --gemma-swa-encoded] [--gemma-swa-lifecycle] [--swa-hint 0|1024] [--write FILE | --compare FILE]\n", argv[0]);
+            std::fprintf(stderr, "usage: %s [--backend NAME] [--gemma-swa | --gemma-swa-encoded] [--gemma-swa-lifecycle | --gemma-swa-native-formats] [--swa-hint 0|1024] [--write FILE | --compare FILE]\n", argv[0]);
             return 1;
         }
     }
@@ -330,7 +333,27 @@ int main(int argc, char ** argv) {
     }
     size_t cases = 0;
     try {
-        if (swa_lifecycle) {
+        if (swa_formats) {
+            for (const auto & pair : {std::make_pair(GGML_TYPE_Q8_0, GGML_TYPE_Q4_0),
+                    std::make_pair(GGML_TYPE_Q8_0, GGML_TYPE_Q8_0), std::make_pair(GGML_TYPE_Q4_0, GGML_TYPE_Q4_0)})
+                for (bool strided : {false, true}) {
+                    const auto run = [&](int queries, int tokens, int slots, int tail) {
+                        size_t allocation = 0;
+                        const auto output = attention_case(backend.get(), pair.first, pair.second, queries, tokens,
+                                strided, 1024, 32, 16, true, slots, tail, 1.0f, require_encoded_swa, 0, false, &allocation);
+                        const uint64_t native_allocation = pair.first == GGML_TYPE_Q8_0 && pair.second == GGML_TYPE_Q4_0 ? 0 : allocation;
+                        const uint32_t shape[] = {0x53574630, uint32_t(pair.first), uint32_t(pair.second), uint32_t(queries),
+                            uint32_t(tokens), uint32_t(strided), uint32_t(slots), uint32_t(tail), 32, 16, 0x3f800000,
+                            uint32_t(native_allocation), uint32_t(native_allocation>>32)};
+                        if (path) snapshot_case(snapshot, writing, shape, output);
+                        std::printf("Gemma SWA formats %zu: K=%s V=%s queries=%d KV=%d slots=%d tail=%d padded=%d PASS\n",
+                            ++cases, ggml_type_name(pair.first), ggml_type_name(pair.second), queries, tokens, slots, tail, int(strided));
+                    };
+                    for (int queries : {1, 3, 8, 12, 16, 32}) for (int tokens : {512, 4096}) run(queries, tokens, 1, 0);
+                    for (int queries : {3, 12}) for (int tail : {1025, 0}) run(queries, 24576, 3, tail);
+                }
+            if (cases != 96) throw std::runtime_error("incomplete SWA format matrix");
+        } else if (swa_lifecycle) {
             for (bool padded : {false, true}) for (bool noncausal : {false, true})
                 for (int queries : {4, 8, 12, 16}) for (int alias_queries : {1, 3}) {
                     const auto output = swa_lifecycle_case(backend.get(), queries, alias_queries, padded, noncausal, require_encoded_swa);

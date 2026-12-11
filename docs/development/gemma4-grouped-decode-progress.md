@@ -35,6 +35,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G4.3b - Cached nonzero-slot model continuation | Complete on SM120a/Q8V4 | Three 8K setup requests then slot 3 continuation; all 2,048 IDs/counts exact and 8,703 cached tokens |
 | G4.3c - Vision and changing model cohorts | Complete on SM120a/Q8V4 | Target/MTP3 actual encoders and 1/3/2/1 cohorts; all 7,168 IDs/counts exact per build |
 | G5.1b - Asymmetric target/MTP3 histories | Complete at measured points | All six pairs preserve output/counter identities and pass the 97% floor |
+| G6.1b - KV-format operator/reader qualification | Complete on SM120a | 180 full-attention/96 SWA/36 reader profiles, actual-scale pages and all three device tools |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -341,3 +342,11 @@ The [asymmetric receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-asy
 | 32K+32K+64K | MTP3 | 16.84 | 51.52 | +205.96% |
 
 All six pairs pass the 97% floor without warmups or successful timing retries. The target-only layout effect cannot be explained by draft acceptance; the improvement is consistent with removing gathers for interleaved native histories. MTP comparisons across different histories retain their whole-response acceptance counters and should not be interpreted as a slot-count-only experiment. Full-grid serial/cohort and parity qualification remains open.
+
+## G6.1b completed
+
+The [format qualification receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json) covers Q8V4, Q8V8 and Q4V4 with Gemma's actual attention scale. All 180 full-attention profiles match independent native capture/replay across 540 checkpoint/output snapshots. All 96 SWA profiles and 36 committed reader profiles pass, including unchanged allocation sizes for the native fallback formats.
+
+The actual-scale extension requires 60 positive Q8V4 page executions across dense/compact masks; complete native grids, intermediate state IDs/partials and final output remain exact. Unsupported pairs reject page admission without output mutation. All memcheck, racecheck and synccheck processes pass, including the full reader/SWA matrices and explicit full-attention/page subsets.
+
+Q8V4 retains the measured acceleration. Q8V8/Q4V4 retain native execution; these operator passes do not establish their full-model performance or every feature combination. The receipt includes a public-source compile/link recipe for independent replay without new CUDA unit-helper imports. No production backend code changes, retiming of successful controls or cross-platform device claims are introduced.

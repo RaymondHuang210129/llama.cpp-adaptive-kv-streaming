@@ -457,6 +457,16 @@ Evidence: [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/ge
 
 The [five-target compilation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swa-fallback-compilation-20261209.json) completes this narrow subphase without changing production code or broadening acceleration admission.
 
+#### G6.1b - Qualify all three KV-format operator paths
+
+- [x] Freeze and independently replay 180 actual-scale D512 profiles for Q8V4, Q8V8, Q4V4 before current comparison; retain all 540 intermediate/final byte snapshots.
+- [x] Require actual Q8V4 page execution at scale 1 with both masks, original native grids and exact checkpoint/output bytes. Other pairs retain native execution and reject unsupported page preparation/admission without publication.
+- [x] Qualify 96 SWA profiles and unchanged fallback allocation sizes, and 36 committed native-reader layout/lifetime profiles. Keep vectors/C32 and unsupported pairs on their native choices.
+- [x] Pass all three sanitizers,with explicit full-attention subsets,all reader/SWA profiles and actual-scale page witnesses. Publish a helper-free independent-reference compile/link recipe.
+- [x] Retain full-model format, platform, context and release limits; operator passes alone do not qualify those dimensions.
+
+Evidence: [format/operator receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json). No production CUDA or policy code changes are introduced by this qualification.
+
 #### G6.2 - Define the workload and feature matrix
 
 | Dimension | Required coverage | Evidence |
@@ -525,6 +535,6 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G3 SWA qualification/decision | G3.1/G3.2a-b complete | Native geometry,resident reads and bounded shared-reader states; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-c complete | Committed/capacity tests,long-history decision,many-source units,cached continuation and vision/cohorts; cancellation/admission remain open |
 | G5 performance/regression gates | G5.1a-b/G5.2a/G5.3a complete | Two-slot attribution,fresh 8K/64K parity and Qwen four-mode controls; broader matrix pending |
-| G6 product qualification | G6.1a/G6.3a-b complete | Compiler stubs,cohort planner and figures; remaining format/platform/sweep/release gates open |
+| G6 product qualification | G6.1a-b/G6.3a-b complete | Compiler stubs,cohort planner and figures; remaining format/platform/sweep/release gates open |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.
