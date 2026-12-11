@@ -47,6 +47,12 @@ This option adds the required C/D and endpoint reference runs, even when `--slot
 
 Each mode also writes `MODE-cohort-aggregate-context.png/.svg` and `MODE-cohort-per-request-context.png/.svg`. Solid curves show selected-slot throughput; lighter dashed curves show the same cohort's serial mean at the matching context. The lower panel aligns draft acceptance to the same X values and uses total accepted/proposed counts. Target-only runs are labeled as having no draft proposals. JSON/CSV retain these acceptance values and all reference IDs; incomplete comparisons are omitted and incomplete figures are labeled.
 
+### Check one active request in a larger server
+
+`--slots` selects the number of simultaneous benchmark requests. Optional `--configured-slots` fixes the server's capacity independently. For example, `--slots 1 --configured-slots 4` runs one request at a time in a four-slot server; `--parallel 4` and unified KV remain enabled. The plan and curves still represent one selected request, and the figure footer records the configured capacity. Omitting the option preserves the earlier protocol.
+
+For a configuration-parity comparison, run the same single-request grid with `--configured-slots 1` and `--configured-slots 4` in separate output directories. Supply the same explicit `--arena-mib` within both fitted limits, and keep model, modes, KV types, inputs and other settings identical. Compare each raw A/B case at the same context before averaging. Automatic fitting, when used, probes the selected count inside the configured server; it does not claim that the untested larger selection fits. Fitted and prefix-proof identities distinguish the configurations, and incompatible actual decode selections are rejected.
+
 ## Run the earlier cold-suffix protocol
 
 Omit `--reuse-prefill` to reproduce the earlier method: each context point uses the last N tokens of its SWE history and starts a fresh server. Its workload slices and server lifetime differ from the persistent-prefix protocol, so the two protocols have distinct run identities and should be labeled separately.

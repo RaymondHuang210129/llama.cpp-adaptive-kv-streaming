@@ -419,6 +419,15 @@ Evidence: [asymmetric receipt](../../benchmarks/blackwell-grouped-decode/gemma4-
 
 Evidence: [seed parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.csv). These are initial pointwise gates, not completion of G5.2's full matrix.
 
+#### G5.2b - Reproduce selected/configured capacity independently
+
+- [x] Add optional `--configured-slots` to the public sweep while preserving the existing default case grid and run identity.
+- [x] Keep actual selected request counts separate from server capacity in commands, props, fitting, prefix fingerprints and measurement validation. Require a genuine single-selected decode when benchmarking one active request in a larger server.
+- [x] Document common-arena parity runs and per-dataset/context 97% checks, with configured capacity visible in figures and selected-arena metadata.
+- [x] Pass the parent RED/new GREEN tests and all 33 sweep/prefix tests. Keep actual full-grid GPU parity open.
+
+Evidence: [parity reproduction receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-reproduction-20261209.json) and [caller instructions](../../benchmarks/SWE-CONTEXT-SWEEP.md#check-one-active-request-in-a-larger-server).
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

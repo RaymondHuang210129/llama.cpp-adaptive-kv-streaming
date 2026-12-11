@@ -36,6 +36,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G4.3c - Vision and changing model cohorts | Complete on SM120a/Q8V4 | Target/MTP3 actual encoders and 1/3/2/1 cohorts; all 7,168 IDs/counts exact per build |
 | G5.1b - Asymmetric target/MTP3 histories | Complete at measured points | All six pairs preserve output/counter identities and pass the 97% floor |
 | G6.1b - KV-format operator/reader qualification | Complete on SM120a | 180 full-attention/96 SWA/36 reader profiles, actual-scale pages and all three device tools |
+| G5.2b - Selected/configured parity reproduction | Complete,CPU tests | Public fixed-capacity option,real props/selection validation and 33 passing sweep/prefix tests |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -350,3 +351,9 @@ The [format qualification receipt](../../benchmarks/blackwell-grouped-decode/gem
 The actual-scale extension requires 60 positive Q8V4 page executions across dense/compact masks; complete native grids, intermediate state IDs/partials and final output remain exact. Unsupported pairs reject page admission without output mutation. All memcheck, racecheck and synccheck processes pass, including the full reader/SWA matrices and explicit full-attention/page subsets.
 
 Q8V4 retains the measured acceleration. Q8V8/Q4V4 retain native execution; these operator passes do not establish their full-model performance or every feature combination. The receipt includes a public-source compile/link recipe for independent replay without new CUDA unit-helper imports. No production backend code changes, retiming of successful controls or cross-platform device claims are introduced.
+
+## G5.2b completed
+
+The [parity reproduction receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-reproduction-20261209.json) adds `--slots 1 --configured-slots N` to the public sweep. It keeps one selected request in an explicitly configured larger server, uses unified KV where needed and validates the real server capacity and actual decode selection. Fitting probes the chosen selection in that configuration; run/prefix identities and figure footers retain the distinction.
+
+All 33 sweep/prefix tests pass, including parent REDs for the missing option and incorrectly accepted selection. Omitting the option preserves the earlier grid/identity/fingerprint and the running benchmark protocol. This is tool qualification; the existing 8K/64K GPU seed gates remain separate from the full parity matrix, which is still open.

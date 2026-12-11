@@ -84,7 +84,8 @@ def identity_arguments(args):
     excluded = {'prepare_only', 'plan_only', 'dataset_cache', 'startup_timeout', 'request_timeout',
                 'follow_logs', 'log_lines', 'arena_fits_from'}
     return {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
-            if key not in excluded and not key.startswith('_') and not (key in ('reuse_prefill', 'cohort_references') and not value)}
+            if key not in excluded and not key.startswith('_') and not (key in ('reuse_prefill', 'cohort_references') and not value)
+            and not (key == 'configured_slots' and value is None)}
 
 
 def write_json(path, value):
@@ -121,6 +122,7 @@ def arguments(argv=None):
     parser.add_argument('--cache-type-k', choices=KV_TYPES, default='q8_0')
     parser.add_argument('--cache-type-v', choices=KV_TYPES, default='q4_0')
     parser.add_argument('--slots', type=int, choices=range(1, 5), nargs='+', default=[1, 2, 3, 4])
+    parser.add_argument('--configured-slots', type=int, choices=range(1, 5), help='fixed server capacity, at least every selected --slots count; omit to configure each selected count separately')
     parser.add_argument('--context-size', type=int, default=262144, help='combined active context budget, in tokens')
     parser.add_argument('--context-step', type=int, default=8192, help='history increment per slot, not aggregate increment')
     parser.add_argument('--max-history', type=int, help='maximum nominal per-slot history; default: context-size')
@@ -158,6 +160,8 @@ def arguments(argv=None):
     args.window_end = args.window_end if args.window_end is not None else args.decode_tokens - 32
     if len(set(args.modes)) != len(args.modes) or len(set(args.slots)) != len(args.slots):
         parser.error('modes and slot counts must be distinct')
+    if args.configured_slots is not None and args.configured_slots < max(args.slots):
+        parser.error('--configured-slots must cover every selected --slots count')
     if not 512 <= args.context_size <= 262144 or not 1 <= args.context_step <= args.max_history <= args.context_size:
         parser.error('invalid context grid; supported combined budget: 512-262144 tokens')
     if not 1 <= args.window_start < args.window_end <= args.decode_tokens or args.decode_tokens + 16 >= args.context_size:
@@ -436,15 +440,19 @@ def depth(args, mode):
     return 0 if mode == 'target' else args.mtp_length if mode == 'mtp' else args.dflash_length
 
 
+def server_slots(args, selected):
+    return getattr(args, 'configured_slots', None) or selected
+
+
 def server_command(args, mode, slots, arena, port):
     command = [str(args.server), '--model', str(args.model), '--ctx-size', str(args.context_size),
-               '--batch-size', str(args.batch_size), '--ubatch-size', str(args.ubatch_size), '--parallel', str(slots),
+               '--batch-size', str(args.batch_size), '--ubatch-size', str(args.ubatch_size), '--parallel', str(server_slots(args, slots)),
                '--n-gpu-layers', '999', '--flash-attn', 'on', '--cache-type-k', args.cache_type_k,
                '--cache-type-v', args.cache_type_v, '--shared-device-memory-mib', str(arena), '--fit', 'off',
                '--spec-type', MODES[mode], '--host', '127.0.0.1', '--port', str(port), '--offline',
                '--no-context-shift', '--cache-ram', '0', '--no-warmup', '--no-webui', '--no-mmproj',
                '--threads', str(args.threads), '--threads-batch', str(args.threads), '-lv', '3']
-    if slots > 1:
+    if server_slots(args, slots) > 1:
         command.append('--kv-unified')
     if args.reuse_prefill:
         command += ['--slots', '--slot-save-path', str(args.output / 'slot-actions')]
@@ -647,7 +655,7 @@ def reused_fit(args, mode, slots):
         if previous['models'].get(model) != current['models'].get(model):
             raise ValueError('reused arena model configuration differs: ' + model)
     keys = ['context_size', 'batch_size', 'ubatch_size', 'cache_type_k', 'cache_type_v', 'recurrent_rollback',
-            'threads', 'cpu_affinity', 'gpu']
+            'threads', 'cpu_affinity', 'gpu', 'configured_slots']
     if mode == 'mtp':
         keys.append('mtp_length')
     if mode.startswith('dflash'):
@@ -676,6 +684,8 @@ def prefix_fit_fingerprint(args, mode, slots):
              'runtime': args._run_identity['runtime'], 'models': args._run_identity['models'],
              'hardware': args._run_identity['hardware'], 'environment': args._run_identity['backend_environment'],
              'inputs': args._fit_inputs}
+    if getattr(args, 'configured_slots', None) is not None:
+        value['settings']['configured_slots'] = args.configured_slots
     return hashlib.sha256(canonical(value)).hexdigest()
 
 
@@ -806,7 +816,7 @@ def fit_arena(args, mode, slots):
             log('Retained incomplete resource fit: ' + str(saved))
         directory.mkdir(parents=True)
         # Fit the raw ceiling here; subtract the reserve after prefix qualification.
-        argv = ['--server', str(args.server), '--model', str(args.model), '--parallel', str(slots),
+        argv = ['--server', str(args.server), '--model', str(args.model), '--parallel', str(server_slots(args, slots)),
                 '--probe-selected', str(slots), '--context-size', str(args.context_size), '--probe-mode', 'preflight',
                 '--decode-tokens', '16', '--batch-size', str(args.batch_size), '--ubatch-size', str(args.ubatch_size),
                 '--cache-type-k', args.cache_type_k, '--cache-type-v', args.cache_type_v, '--spec-mode',
@@ -826,20 +836,23 @@ def fit_arena(args, mode, slots):
         config = finder().arguments(argv)
         finder().fit(config)
     report = json.loads(result.read_text(encoding='utf-8'))
-    if (report['context_size'] != args.context_size or report['context_semantics']['slots'] != slots
+    if (report['context_size'] != args.context_size or report['context_semantics']['slots'] != server_slots(args, slots)
             or report['spec_mode'] != ('none' if mode == 'target' else mode)
             or report['next_mib_rejected'] != report['arena_mib'] + 1 or report['startup_warmup']):
         raise ValueError('incompatible or incomplete arena-fit report: ' + str(result))
-    if slots > 1 and report['max_observed_text_decode_selection'] != slots:
+    if server_slots(args, slots) > 1 and report['max_observed_text_decode_selection'] != slots:
         raise ValueError(f'{mode}: this hardware/runtime did not qualify {slots} simultaneous slots; select fewer --slots')
     if args.reuse_prefill:
         report = qualify_prefix_arena(args, mode, slots, report, directory)
     arena = report['arena_mib'] - args.arena_reserve_mib
     if arena <= 0:
         raise ValueError('arena reserve exceeds the fitted ceiling')
-    write_json(directory / 'selected-arena.json', {
+    selection = {
         'maximum_arena_mib': report['arena_mib'], 'reserve_mib': args.arena_reserve_mib, 'arena_mib': arena,
-    })
+    }
+    if getattr(args, 'configured_slots', None) is not None:
+        selection.update(configured_slots=args.configured_slots, tested_selected_slots=slots)
+    write_json(directory / 'selected-arena.json', selection)
     return arena
 
 
@@ -870,8 +883,8 @@ def score_case(args, case, rows, text, cache_min=0):
         match = re.search(r'stream group bind: selected=(\d+) rows=\d+ phase=decode', line)
         if match:
             selected.append(int(match[1]))
-    if n > 1 and (not selected or set(selected) != {n}):
-        raise ValueError(f"{case['id']}: decode used a smaller subset; no {n}-slot rate is published")
+    if server_slots(args, n) > 1 and (not selected or set(selected) != {n}):
+        raise ValueError(f"{case['id']}: decode used a different selection/subset; no {n}-slot rate is published")
     if re.search(r'CUDA error|CUBLAS_STATUS_ALLOC_FAILED|failed to process speculative batch|'
                  r'CUDA_ERROR_(?:OUT_OF_MEMORY|ILLEGAL_ADDRESS|MISALIGNED_ADDRESS|LAUNCH_FAILED|ASSERT)', text):
         raise ValueError('runtime error in completed server log')
@@ -977,9 +990,9 @@ def run_case(args, case, banks, arena, identity, session=None):
         else:
             url = context.enter_context(server_process(args, command, folder))
             props = request_json(url + '/props', timeout=args.request_timeout)
-        if props['total_slots'] != case['slots']:
+        if props['total_slots'] != server_slots(args, case['slots']):
             raise ValueError('server reports an incompatible slot capacity')
-        if case['slots'] > 1 and props.get('stream_context_limits', {}).get('selected_group') != args.context_size:
+        if server_slots(args, case['slots']) > 1 and props.get('stream_context_limits', {}).get('selected_group') != args.context_size:
             raise ValueError('server reports an incompatible combined context budget')
         write_json(folder / 'props.json', props)
         try:
@@ -1137,7 +1150,8 @@ def plot_results(args, plan, records, arenas):
         ax.grid(alpha=.2)
         ax.legend(loc='lower left', bbox_to_anchor=(0, 1.015), ncol=2, frameon=False)
         note = 'No speculative rollback' if mode == 'target' else 'Rollback: ' + args.recurrent_rollback
-        footer = [f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | {note} | text only",
+        capacity_note = '' if getattr(args, 'configured_slots', None) is None else f' | server capacity: {args.configured_slots} slots'
+        footer = [f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | {note} | text only" + capacity_note,
                   f'{args.decode_tokens} outputs/request; common window after all reach {args.window_start} until any reaches {args.window_end}.',
                   'Arena MiB: ' + ', '.join(f'{n} slots={arenas[mode][str(n)]}' for n in sorted(args.slots) if str(n) in arenas[mode]),
                   'X = actual combined input history. Endpoint histories shortened for output headroom.']
@@ -1199,10 +1213,10 @@ def plot_results(args, plan, records, arenas):
                     axis.grid(alpha=.2)
                 for index, text in enumerate([
                         f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | arena MiB: " +
-                        ', '.join(f'{n} slots={arena}' for n, arena in sorted(arenas[mode].items())),
-                        f'Greedy decode | {args.decode_tokens} outputs/request | common middle window {args.window_start}-{args.window_end}',
+                        ', '.join(f'{n} slots={arena}' for n, arena in sorted(arenas[mode].items())) + capacity_note,
+                        f'Greedy decode | {args.decode_tokens} outputs/request | throughput window {args.window_start}-{args.window_end}',
                         'Solid: selected-slot throughput. Dashed: the same cohort run serially at the matching history.',
-                        'Acceptance = total accepted / total proposed drafts; no proposal is represented as no data.',
+                        'Acceptance = whole-response accepted/proposed drafts; no proposals are shown as missing data.',
                         'Only complete measured comparisons are shown. Actual histories include the native generation boundary.']):
                     fig.text(.09, .145-index*.025, text, fontsize=9, color='#526171')
                 for extension in ('png', 'svg'):

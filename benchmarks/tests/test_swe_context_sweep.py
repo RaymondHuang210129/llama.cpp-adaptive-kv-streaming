@@ -1,4 +1,5 @@
 import hashlib
+from contextlib import contextmanager
 import importlib.util
 import io
 import json
@@ -131,6 +132,54 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(SWEEP.make_plan(self.args('--slots', '2', '--max-history', '16384'))['points'][0]['slots'], 2)
         odd = SWEEP.make_plan(self.args('--slots', '1', '--context-step', '1000', '--max-history', '3000'))
         self.assertEqual(len({case['id'] for case in odd['cases']}), 6)
+
+    def test_selected_and_configured_slots_are_independent(self):
+        args = self.args('--modes', 'target', '--slots', '1', '--configured-slots', '4', '--max-history', '8192')
+        plan = SWEEP.make_plan(args)
+        self.assertTrue(all(case['slots'] == 1 for case in plan['cases']))
+        command = SWEEP.server_command(args, 'target', 1, 1024, 1249)
+        self.assertEqual(command[command.index('--parallel')+1], '4')
+        self.assertIn('--kv-unified', command)
+        self.assertEqual(SWEEP.identity_arguments(args)['configured_slots'], 4)
+        self.assertNotIn('configured_slots', SWEEP.identity_arguments(self.args()))
+        with self.assertRaises(SystemExit):
+            self.args('--slots', '3', '--configured-slots', '2')
+
+    def test_parity_fit_probes_the_selected_count_in_the_configured_server(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self.args('--modes', 'target', '--slots', '1', '--configured-slots', '4', '--output', temporary)
+            module = SWEEP.finder()
+            def fit(config):
+                self.assertEqual(config.parallel, 4)
+                self.assertEqual(config.probe_selected, 1)
+                SWEEP.write_json(config.output/'result.json', {'arena_mib': 2308, 'next_mib_rejected': 2309,
+                    'context_size': args.context_size, 'context_semantics': {'slots': 4}, 'max_observed_text_decode_selection': 1,
+                    'spec_mode': 'none', 'startup_warmup': False})
+            with patch.object(module, 'fit', side_effect=fit):
+                self.assertEqual(SWEEP.fit_arena(args, 'target', 1), 2292)
+
+    def test_single_selected_sample_keeps_the_real_configured_capacity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self.args('--modes', 'target', '--slots', '1', '--configured-slots', '4',
+                             '--max-history', '8192', '--output', temporary)
+            case = SWEEP.make_plan(args)['cases'][0]
+            @contextmanager
+            def server(runtime, command, folder):
+                self.assertEqual(command[command.index('--parallel')+1], '4')
+                (folder/'server.log').write_text('stream group bind: selected=1 rows=1 phase=decode\nstop processing:\n')
+                yield 'http://local'
+            rows = [{'id_slot': 0, 'tokens': list(range(512)), 'token_times': list(range(512)),
+                     'timings': {'predicted_n': 512, 'prompt_n': 8192, 'cache_n': 0},
+                     'generation_settings': {'speculative.types': 'none'}}]
+            props = {'total_slots': 4, 'stream_context_limits': {'selected_group': args.context_size}}
+            with patch.object(SWEEP, 'server_process', side_effect=server), \
+                    patch.object(SWEEP, 'request_json', return_value=props), \
+                    patch.object(SWEEP, 'stream_completions', return_value=rows):
+                result = SWEEP.run_case(args, case, {'A': list(range(8192))}, 1024, {'test': 'configured-four'})
+            self.assertEqual(result['score']['case']['slots'], 1)
+            self.assertEqual(result['score']['decode_tps'], 1)
+            with self.assertRaisesRegex(ValueError, 'subset|selection'):
+                SWEEP.score_case(args, case, rows, 'stream group bind: selected=2 rows=2 phase=decode\nstop processing:\n')
 
     def test_cohort_references_include_every_matching_serial_workload(self):
         args = self.args('--modes', 'target', '--slots', '3', '4', '--max-history', '16384',
