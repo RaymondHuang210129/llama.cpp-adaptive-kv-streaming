@@ -38,6 +38,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G6.1b - KV-format operator/reader qualification | Complete on SM120a | 180 full-attention/96 SWA/36 reader profiles, actual-scale pages and all three device tools |
 | G5.2b - Selected/configured parity reproduction | Complete,CPU tests | Public fixed-capacity option,real props/selection validation and 33 passing sweep/prefix tests |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
+| G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
 
 ## G0 preparation
@@ -364,3 +365,9 @@ All 33 sweep/prefix tests pass, including parent REDs for the missing option and
 The README now describes Gemma full-attention page reads, register redistribution and direct bounded local-KV loads. Its four matched target/MTP3 rows explicitly use temperature 1 and the common 2,464 MiB arena, with token/draft equality and separate attribution for kernel, transport and SWA improvements.
 
 The text limits acceleration to qualified Linux/CUDA13.0.88/SM120a/Q8V4 builds and keeps Q8V8/Q4V4 native fallback and broader qualification limits explicit. It links numerical/device/model receipts and leaves the existing Qwen charts identified as Qwen measurements. Full-sweep figures, complete parity/lifecycle/platform checks and release closure remain open.
+
+## G6.2 completed
+
+The [qualification matrix](gemma4-grouped-decode-qualification.md) consolidates the build, format, operator, model, cache, vision, slot and regression scope. It separates native support from accelerated selection and from actual model/device/performance evidence, with direct links to receipts and explicit remaining gaps.
+
+The matrix defines distinct matched temperature-1 controls, greedy cached-prefix cohort sweeps and common-arena configured-capacity parity checks. Completing this definition does not close unmeasured execution dimensions or the release gate. The README now links the concise matrix alongside the detailed progress ledger.

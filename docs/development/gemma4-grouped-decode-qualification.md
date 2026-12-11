@@ -1,0 +1,58 @@
+# Gemma4 grouped decode qualification
+
+This ledger describes the retained implementation on `feature/gemma4-grouped-decode`. The [roadmap](gemma4-grouped-decode-plan.md) defines the remaining work; [progress](gemma4-grouped-decode-progress.md) records each completed subphase. A supported native fallback, a byte-exact operator check and a measured model speedup are different qualification levels.
+
+## Implementation and build scope
+
+| Path | Accelerated scope | Other configurations |
+| --- | --- | --- |
+| Full-attention native spans | Q8V4, 512-element K/V heads, GQA8; typed C1/C4 and the C8 load/compute role block | Original native selection |
+| Full-attention pages | Q8V4, native D512/GQA8 C1/C2/C4/C8 geometry; complete missing working set ready in resident/ring storage | Bounded native continuation when incompatible or unready |
+| Local attention | Q8V4, D256/GQA2, 32 query/16 KV heads, scale 1, compatible masks/layouts, 3-16 query rows | Native vectors, C32 and other formats/layouts |
+| KV formats Q8V8/Q4V4 | No new Gemma acceleration | Native paths retain their allocation and arithmetic |
+
+Physical execution evidence is from Linux, CUDA 13.0.88/GNU 13.3.0, `120a-real`, Release `-O3 -DNDEBUG`, Flash Attention and all compiled KV pairs, on an RTX 5070 Ti (16 GB, 70 SMs). The selected new kernels have independent resource/spill and native-byte receipts; that does not establish spilling or performance on another compiler/GPU.
+
+The [five-target compiler receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swa-fallback-compilation-20261209.json) covers unqualified SM75/80/89/90/120 SWA stubs. Those objects retain native fallback entry points without the new SWA kernel or its operator initialization. Older physical GPUs, Windows and older-toolchain execution remain unqualified here. Earlier disabled-pair/FA and CPU controls are recorded in the progress ledger.
+
+The retained CUDA binary SHA-256 is `c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a`. The ordinary compiled source archive and current repository match across 2,018 checked runtime/build files; later fixture/documentation commits do not change the production backend.
+
+## Numerical and lifetime evidence
+
+| Coverage | Result | Evidence |
+| --- | --- | --- |
+| D512 native/page geometry | Independent native output, partial/checkpoint and canonical state-ID bytes; original block/reduction order | [G2 device qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g2-device-qualification-20261209.json) |
+| All three KV formats at scale 1 | 180 D512 profiles, 540 independent snapshots; 96 local-attention profiles; 36 committed native-reader profiles | [G6.1b](../../benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json) |
+| Actual-scale Q8V4 pages | 60 mandatory positive whole-page calls across dense/compact masks, plus sanitizer witnesses; bounded views retain valid native fallback | [G6.1b](../../benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json) |
+| Local-window storage reuse | 32 profiles, 192 logical states, 384 exact shared-reader outputs; wrap, older frontiers, invisible-row poisoning and live-value witnesses | [G3.2b](../../benchmarks/blackwell-grouped-decode/gemma4-g3-swa-lifecycle-20261209.json) |
+| Ring capacity | Single/two-source C1/C2/C4/C8 exact-fit and one-page-short behavior; native bytes, policy, canaries and retirement | [G4.1a](../../benchmarks/blackwell-grouped-decode/gemma4-g4-capacity-20261209.json), [G4.1b](../../benchmarks/blackwell-grouped-decode/gemma4-g4-single-capacity-20261209.json) |
+| More than four sources | Five/nine short synthetic sources, up to 72 query rows; original logical geometry | [G4.3a](../../benchmarks/blackwell-grouped-decode/gemma4-g4-many-sources-20261209.json) |
+
+Memcheck, racecheck and synccheck pass for the recorded matrices/subsets. The format receipt distinguishes full normal matrices from sanitizer subsets and records positive page execution. Native fallback alone is not counted as an accelerated-path pass. Invalid geometry, revoked identity, stale generations, overlapping/short grants and reader retirement have separate receipts.
+
+These operator checks establish exact bytes under their tested native geometry. Matching model output tokens/draft counts below adds integration evidence; it is not a claim that every full-vocabulary logit has been compared with upstream stock llama.cpp.
+
+## Model and feature matrix
+
+The pinned Gemma model controls use the Q3_K_S target, matching Q8 MTP assistant and Q8 projector. Target weight quantization and KV-cache quantization are separate settings.
+
+| Dimension | Qualified measurements/checks | Remaining limits |
+| --- | --- | --- |
+| Gemma modes | Target-only and MTP3 matched controls; exact per-request outputs/draft counts | Smaller MTP lengths have operator geometry coverage, not a new complete model matrix; Gemma DFlash/K4V pairings are unsupported |
+| KV formats | Q8V4 full-model controls; all three pairs have operator/reader/sanitizer evidence | New full-model Q8V8/Q4V4 quality/performance qualification is incomplete |
+| Selected slots | Actual one/two/three/four-slot Gemma controls | Five/nine-source units do not qualify large full-model selections on this card |
+| Single-active parity | Configured 1/2/3/4 at fresh 8K/64K, common arena; exact tokens/counts and all 97% floors pass | Complete context, cached/sparse and feature parity grid remains open |
+| Cache reuse | Three 8K requests followed by slot-3 continuation; 2,048 exact tokens/build, 8,703 cached tokens of 8,704 | Complete cache/rewind/cancellation matrix remains open |
+| Vision | Actual image encoding with target/MTP3, cohorts 1/3/2/1, 7,168 exact tokens/build; all six encoder grants returned | One image geometry: 128px input, 768px encoder, 256 image tokens; maximum budgets/aspect ratios are not covered |
+| Qwen regression | Eight matched IQ4_XS/Q8V4/compact controls across target, MTP3, DFlash7 and DFlash7+K4V; 8,704 exact tokens/build; all 97% floors pass | Additional cached/vision/rollback-mode/full-context combinations remain separately unqualified |
+| Rollback | Gemma has no recurrent rollback state here; its assistant borrows target-owned KV | Current Qwen model measurements use compact rollback; do not infer a new full RAM/full-VRAM matrix |
+
+Details: [parity seed](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.json), [cached model](../../benchmarks/blackwell-grouped-decode/gemma4-g4-cached-model-20261209.json), [vision/cohorts](../../benchmarks/blackwell-grouped-decode/gemma4-g4-vision-cohorts-20261209.json), [Qwen regression](../../benchmarks/blackwell-grouped-decode/gemma4-g5-qwen-regressions-20261209.json).
+
+## Performance protocol and closure
+
+The [two-slot attribution](../../benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [resident local-attention controls](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.json) and [asymmetric comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) use matched fresh-prefix workloads, temperature 1, 512 outputs/request, the common 32-480 window and a 2,464 MiB arena. Kernel-only, committed-transport and retained columns stay separate. Before/after pairs are not serial-cohort scaling curves.
+
+The full [public SWE protocol](../../benchmarks/SWE-CONTEXT-SWEEP.md) uses greedy sampling, ascending natural prefixes, cached prefill, 512 outputs and actual aggregate context. Each path is fitted once at the 256K budget with the 16 MiB graph reserve applied once. `--cohort-references` measures each matching serial cohort at H and N*H; acceptance panels use whole-response accepted/proposed counters. `--configured-slots` supports a separate common-arena configuration-parity grid.
+
+Full-sweep figures, pointwise parallel/serial and configuration-parity gates, cancellation/prefill-admission timing, remaining feature/platform checks and final release closure are still open. A failed point requires investigation; a native fallback or an overall average does not close a failing performance gate. Production rollout is a separate explicit action.

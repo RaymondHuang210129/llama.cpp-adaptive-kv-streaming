@@ -490,6 +490,10 @@ Evidence: [format/operator receipt](../../benchmarks/blackwell-grouped-decode/ge
 
 There is no advertised Gemma DFlash7 pairing in this plan. Unsupported combinations remain documented as unsupported or native fallback; they are not silently removed from the matrix or called accelerated. The initial Q3_K_S/Q8 assistant/projector artifacts are pinned reproduction controls, not a restriction on accepted target weight quantization.
 
+- [x] Define supported, accelerated, native-fallback and unqualified dimensions separately in the [qualification matrix](gemma4-grouped-decode-qualification.md).
+- [x] Link numerical/device/model/performance receipts at their actual qualification level; keep full-model format/platform and remaining lifecycle gaps explicit.
+- [x] Define the fresh matched-control, greedy cached-prefix cohort and common-arena parity protocols without combining their rates or acceptance counters.
+
 #### G6.3 - Run reproducible SWE sweeps
 
 - [ ] Extend the existing `benchmarks/run-swe-context-sweep.py` workflow and its plotting/output support; retain dataset download and deterministic A/B/C/D selection for a clean clone. Runtime commands must not depend on a private overlay or `/dev/shm` experiment application.
