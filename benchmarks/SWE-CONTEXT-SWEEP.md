@@ -47,6 +47,10 @@ This option adds the required C/D and endpoint reference runs, even when `--slot
 
 Each mode also writes `MODE-cohort-aggregate-context.png/.svg` and `MODE-cohort-per-request-context.png/.svg`. Solid curves show selected-slot throughput; lighter dashed curves show the same cohort's serial mean at the matching context. The lower panel aligns draft acceptance to the same X values and uses total accepted/proposed counts. Target-only runs are labeled as having no draft proposals. JSON/CSV retain these acceptance values and all reference IDs; incomplete comparisons are omitted and incomplete figures are labeled.
 
+To reduce redundant target-only serial measurements, also append `--target-serial-reference ab`. Every target-only parallel cohort then uses the measured A/B serial mean at H and N*H, while its parallel requests still use AB, ABC or ABCD. MTP and DFlash retain their matching cohort references because draft acceptance depends on the workload. Figures label the shared target reference explicitly; comparison records identify its actual measured case IDs. This is a throughput baseline, not a numerical-correctness comparison between different datasets.
+
+Reference selection is recorded in `plan.json` and does not change individual sample identities. It can be changed when resuming the same expanded sweep: completed compatible samples are retained, newly unnecessary C/D serial runs are omitted, and progress counts only cases in the current plan. The default remains cohort-matched references for every mode.
+
 ### Check one active request in a larger server
 
 `--slots` selects the number of simultaneous benchmark requests. Optional `--configured-slots` fixes the server's capacity independently. For example, `--slots 1 --configured-slots 4` runs one request at a time in a four-slot server; `--parallel 4` and unified KV remain enabled. The plan and curves still represent one selected request, and the figure footer records the configured capacity. Omitting the option preserves the earlier protocol.

@@ -30,6 +30,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G6.3a - Complete cohort-reference planner | Complete, CPU tests | Natural endpoints,all matching serial C/D references and exact comparison records; defaults preserved |
 | G4.2a - Long-history bounded-wave decision | Complete,unscored host census | All 2,048 tokens exact; later 16-query calls use one full-grid page submission; new bounded pages deferred |
 | G6.3b - Aligned cohort figures/acceptance | Complete,CPU/layout tests | Aggregate/per-request figures,count-weighted acceptance and clean-clone four-mode rendering |
+| G6.3c - Shared target-only serial baseline | Complete, CPU tests | Measured A/B mean replaces redundant target-only C/D references; speculative cohorts unchanged |
 | G3.2b - Bounded SWA storage/shared reads | Complete on SM120a/Q8V4 | 32 profiles,384 exact reader outputs across 192 states,and all three device tools |
 | G5.1a - Two-slot kernel attribution | Complete at 32K each | Target/MTP3 four-way table,exact outputs/counters and separate final host/SWA column |
 | G4.3b - Cached nonzero-slot model continuation | Complete on SM120a/Q8V4 | Three 8K setup requests then slot 3 continuation; all 2,048 IDs/counts exact and 8,703 cached tokens |
@@ -371,3 +372,9 @@ The text limits acceleration to qualified Linux/CUDA13.0.88/SM120a/Q8V4 builds a
 The [qualification matrix](gemma4-grouped-decode-qualification.md) consolidates the build, format, operator, model, cache, vision, slot and regression scope. It separates native support from accelerated selection and from actual model/device/performance evidence, with direct links to receipts and explicit remaining gaps.
 
 The matrix defines distinct matched temperature-1 controls, greedy cached-prefix cohort sweeps and common-arena configured-capacity parity checks. Completing this definition does not close unmeasured execution dimensions or the release gate. The README now links the concise matrix alongside the detailed progress ledger.
+
+## G6.3c completed
+
+At the user's request, the running sweep now uses the measured A/B mean as the target-only serial reference at each matching per-request and aggregate history. Across all 35 completed A/B context pairs, the maximum difference between datasets is 0.535% of their mean. Parallel target-only workloads remain AB/ABC/ABCD; MTP retains every matching serial cohort because draft acceptance depends on the workload. This choice reduces the complete plan from 282 to 245 executions, without claiming dataset-independent numerical outputs.
+
+The [shared-reference receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-shared-target-reference-20261209.json) records the intentional interruption and plan revision. All 103 already completed records remain unchanged; unnecessary C/D records are retained as historical data and excluded from the active plan. The public `--target-serial-reference ab` option labels the actual baseline in figures and comparison records, preserves individual sample identities, and resumes only required missing samples. Both new tests failed before implementation; all 35 sweep tests now pass. GPU implementation and previously qualified timings are unchanged; full sweep and parity gates remain open.

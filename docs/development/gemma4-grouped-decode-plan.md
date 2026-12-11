@@ -11,7 +11,7 @@ The scaling goal is parallel aggregate throughput above the single-slot curve at
 Distinguish three comparisons:
 
 - **Optimization attribution:** before/after must use identical prompts, slot count, model/mode/quantization, output count, sampler and arena; require exact token IDs and draft counters.
-- **Aggregate-context scaling:** plot total selected history on X and total delivered tokens/s on Y. Use serial references for the same dataset cohort and total history as each AB/ABC/ABCD parallel point; retain the existing A/B single-slot mean and annotate draft acceptance and memory traffic.
+- **Aggregate-context scaling:** plot total selected history on X and total delivered tokens/s on Y. Use matching serial dataset cohorts for speculative modes; target-only may share the measured A/B mean across AB/ABC/ABCD parallel points, as requested after checking that its A/B speeds are nearly identical. Match total history, retain the existing A/B single-slot mean, label shared references and annotate draft acceptance and memory traffic.
 - **Per-request-context scaling:** retain a second view using each request's history length. Parallel execution then reads more total history; it is a different comparison from aggregate-context scaling.
 
 Keep a 97% throughput floor for one active request in configured-many versus configured-one servers at each tested context. Gains elsewhere cannot compensate for a failing point. Any universal model/quant/mode claim needs its complete measured matrix.

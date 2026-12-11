@@ -81,8 +81,9 @@ def canonical(value):
 
 
 def identity_arguments(args):
+    # Reference selection changes the plan, not an individual measured request.
     excluded = {'prepare_only', 'plan_only', 'dataset_cache', 'startup_timeout', 'request_timeout',
-                'follow_logs', 'log_lines', 'arena_fits_from'}
+                'follow_logs', 'log_lines', 'arena_fits_from', 'target_serial_reference'}
     return {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
             if key not in excluded and not key.startswith('_') and not (key in ('reuse_prefill', 'cohort_references') and not value)
             and not (key == 'configured_slots' and value is None)}
@@ -140,6 +141,7 @@ def arguments(argv=None):
     parser.add_argument('--arena-fits-from', type=Path, help='reuse compatible fits from an earlier sweep directory')
     parser.add_argument('--reuse-prefill', action='store_true', help='grow SWE prefixes with one persistent server per mode/slot count')
     parser.add_argument('--cohort-references', action='store_true', help='measure A/B/C/D serial references at matching per-request and aggregate histories; cap endpoints to natural token availability')
+    parser.add_argument('--target-serial-reference', choices=('cohort', 'ab'), default='cohort', help='with --cohort-references, use ab to share the measured A/B serial mean across target-only cohorts; speculative references remain cohort-matched')
     parser.add_argument('--dataset-cache', type=Path, default=Path('swe-dataset-cache'))
     parser.add_argument('--output', type=Path, default=Path('swe-context-sweep'))
     parser.add_argument('--prepare-only', action='store_true', help='download/select/render histories, without fitting or measured requests')
@@ -162,6 +164,8 @@ def arguments(argv=None):
         parser.error('modes and slot counts must be distinct')
     if args.configured_slots is not None and args.configured_slots < max(args.slots):
         parser.error('--configured-slots must cover every selected --slots count')
+    if args.target_serial_reference != 'cohort' and not args.cohort_references:
+        parser.error('--target-serial-reference requires --cohort-references')
     if not 512 <= args.context_size <= 262144 or not 1 <= args.context_step <= args.max_history <= args.context_size:
         parser.error('invalid context grid; supported combined budget: 512-262144 tokens')
     if not 1 <= args.window_start < args.window_end <= args.decode_tokens or args.decode_tokens + 16 >= args.context_size:
@@ -219,8 +223,9 @@ def make_plan(args, banks=None):
             for mode in args.modes:
                 labels = list('ABCD'[:max(2, n)])
                 if cohort_references:
-                    refs = cohort_serial(mode, labels, history)
-                    aggregate_refs = cohort_serial(mode, labels, n*history)
+                    serial_labels = ['A', 'B'] if mode == 'target' and args.target_serial_reference == 'ab' else labels
+                    refs = cohort_serial(mode, serial_labels, history)
+                    aggregate_refs = cohort_serial(mode, serial_labels, n*history)
                 else:
                     refs = []
                     for label in labels:
@@ -254,6 +259,8 @@ def make_plan(args, banks=None):
               'context_step_per_slot': args.context_step, 'outputs': args.decode_tokens, 'reserve_per_slot': reserve}
     if cohort_references:
         result['natural_history_limit'] = natural_limit
+        if args.target_serial_reference != 'cohort':
+            result['target_serial_reference'] = args.target_serial_reference
     return result
 
 
@@ -1046,7 +1053,8 @@ def measure_records(args, plan, banks, inputs, identity, arenas):
                         boundaries = {label: record['tokens'] for label, record in inputs['generation_boundaries'].items()}
                         session = stack.enter_context(persistent_server(args, mode, slots, arena, boundaries))
                 status = {'stage': 'running', 'case': case,
-                          'completed': len(list((args.output / 'cases').glob('*/complete.json'))), 'total': len(plan['cases'])}
+                          'completed': sum((args.output / 'cases' / planned['id'] / 'complete.json').exists()
+                                           for planned in plan['cases']), 'total': len(plan['cases'])}
                 if session:
                     status['server_log'] = str(session['folder'] / 'server.log')
                 write_json(args.output / 'status.json', status)
@@ -1080,6 +1088,8 @@ def cohort_comparisons(plan, records):
                        'gain_at_per_request_history': parallel/per_request-1,
                        'gain_at_aggregate_history': parallel/aggregate-1,
                        'serial_per_request_cases': point['serial'], 'serial_aggregate_cases': point['aggregate_serial'],
+                       'serial_reference': ('shared A/B mean' if point['mode'] == 'target' and
+                                            plan.get('target_serial_reference') == 'ab' else 'matching cohort mean'),
                        'measured_cases': measured})
     return result
 
@@ -1166,6 +1176,7 @@ def plot_results(args, plan, records, arenas):
             matched = [point for point in comparisons if point['mode'] == mode]
             if not matched:
                 continue
+            shared_target = mode == 'target' and plan.get('target_serial_reference') == 'ab'
             for view, context_key, serial_key in (
                     ('aggregate', 'aggregate_context_tokens', 'serial_aggregate'),
                     ('per-request', 'history_tokens_each', 'serial_per_request')):
@@ -1191,8 +1202,9 @@ def plot_results(args, plan, records, arenas):
                                         marker=marker, linewidth=1.8)
                     if slots > 1:
                         light = tuple(.55+.45*channel for channel in matplotlib.colors.to_rgb(color))
+                        serial_label = 'Serial A+B mean (shared reference)' if shared_target else f'Serial {cohort} mean'
                         speed.plot(x, [point[serial_key+'_tps'] for point in series], color=light,
-                                   linestyle='--', linewidth=2, label=f'Serial {cohort} mean')
+                                   linestyle='--', linewidth=2, label=serial_label)
                         if mode != 'target':
                             acceptance.plot(x, [point[serial_key+'_draft_acceptance'] for point in series],
                                             color=light, linestyle='--', linewidth=1.8)
@@ -1215,7 +1227,8 @@ def plot_results(args, plan, records, arenas):
                         f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | arena MiB: " +
                         ', '.join(f'{n} slots={arena}' for n, arena in sorted(arenas[mode].items())) + capacity_note,
                         f'Greedy decode | {args.decode_tokens} outputs/request | throughput window {args.window_start}-{args.window_end}',
-                        'Solid: selected-slot throughput. Dashed: the same cohort run serially at the matching history.',
+                        ('Solid: selected-slot throughput. Dashed: measured A/B serial mean shared across target-only cohorts.'
+                         if shared_target else 'Solid: selected-slot throughput. Dashed: the same cohort run serially at the matching history.'),
                         'Acceptance = whole-response accepted/proposed drafts; no proposals are shown as missing data.',
                         'Only complete measured comparisons are shown. Actual histories include the native generation boundary.']):
                     fig.text(.09, .145-index*.025, text, fontsize=9, color='#526171')

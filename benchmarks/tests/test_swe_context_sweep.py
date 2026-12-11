@@ -197,6 +197,45 @@ class SweepTests(unittest.TestCase):
             histories = [case['history_tokens'] for case in plan['cases'] if case['labels'] == [label]]
             self.assertEqual(histories, sorted(set(histories)))
 
+    def test_shared_target_serial_reference_preserves_draft_cohorts_and_samples(self):
+        options = ['--modes', 'target', 'mtp', '--slots', '1', '3', '4', '--max-history', '16384',
+                   '--cohort-references', '--reuse-prefill']
+        original = self.args(*options)
+        shared = self.args(*options, '--target-serial-reference', 'ab')
+        before, after = SWEEP.make_plan(original), SWEEP.make_plan(shared)
+        old_cases = {case['id']: case for case in before['cases']}
+        for case in after['cases']:
+            self.assertEqual(case, old_cases[case['id']])
+            if case['mode'] == 'target' and case['slots'] == 1:
+                self.assertIn(case['labels'], [['A'], ['B']])
+        self.assertEqual([case for case in before['cases'] if case['mode'] == 'mtp'],
+                         [case for case in after['cases'] if case['mode'] == 'mtp'])
+        for point in after['points']:
+            if point['mode'] == 'target':
+                for key in ('serial', 'aggregate_serial'):
+                    self.assertEqual([old_cases[ref]['labels'][0] for ref in point[key]], ['A', 'B'])
+        self.assertEqual(SWEEP.identity_arguments(original), SWEEP.identity_arguments(shared))
+        self.assertEqual(after['target_serial_reference'], 'ab')
+        with self.assertRaises(SystemExit):
+            self.args('--target-serial-reference', 'ab')
+
+    def test_shared_target_reference_figures_identify_the_actual_serial_datasets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self.args('--modes', 'target', '--slots', '4', '--max-history', '8192',
+                             '--cohort-references', '--target-serial-reference', 'ab', '--output', temporary)
+            plan = SWEEP.make_plan(args)
+            records = [{'score': {'case': case, 'decode_tps': 20, 'draft_generated': 0,
+                                  'draft_accepted': 0}} for case in plan['cases']]
+            comparison, = SWEEP.cohort_comparisons(plan, records)
+            self.assertEqual(len(comparison['serial_per_request_cases']), 2)
+            self.assertEqual(comparison['serial_reference'], 'shared A/B mean')
+            self.assertEqual(comparison['measured_cases'], ['target-h8192-ABCD'])
+            SWEEP.plot_results(args, plan, records, {'target': {'1': 1024, '4': 1024}})
+            for view in ('aggregate', 'per-request'):
+                text = (args.output / f'target-cohort-{view}-context.svg').read_text()
+                self.assertIn('Serial A+B mean (shared reference)', text)
+                self.assertNotIn('Serial A+B+C+D mean', text)
+
     def test_cohort_endpoints_use_the_shortest_natural_bank_without_padding(self):
         args = self.args('--modes', 'target', '--context-size', '65536', '--cohort-references')
         banks = {label: [0]*length for label, length in zip('ABCD', [90000, 80000, 70000, 52000])}
