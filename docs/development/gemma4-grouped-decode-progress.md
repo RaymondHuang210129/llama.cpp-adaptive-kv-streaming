@@ -31,6 +31,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G4.2a - Long-history bounded-wave decision | Complete,unscored host census | All 2,048 tokens exact; later 16-query calls use one full-grid page submission; new bounded pages deferred |
 | G6.3b - Aligned cohort figures/acceptance | Complete,CPU/layout tests | Aggregate/per-request figures,count-weighted acceptance and clean-clone four-mode rendering |
 | G6.3c - Shared target-only serial baseline | Complete, CPU tests | Measured A/B mean replaces redundant target-only C/D references; speculative cohorts unchanged |
+| G6.3d - Q8V4 context sweep measurements | Measurements complete; parity open | 245 checked executions and 132 context points across target/MTP3, 1-4 selected slots |
 | G3.2b - Bounded SWA storage/shared reads | Complete on SM120a/Q8V4 | 32 profiles,384 exact reader outputs across 192 states,and all three device tools |
 | G5.1a - Two-slot kernel attribution | Complete at 32K each | Target/MTP3 four-way table,exact outputs/counters and separate final host/SWA column |
 | G4.3b - Cached nonzero-slot model continuation | Complete on SM120a/Q8V4 | Three 8K setup requests then slot 3 continuation; all 2,048 IDs/counts exact and 8,703 cached tokens |
@@ -378,3 +379,16 @@ The matrix defines distinct matched temperature-1 controls, greedy cached-prefix
 At the user's request, the running sweep now uses the measured A/B mean as the target-only serial reference at each matching per-request and aggregate history. Across all 35 completed A/B context pairs, the maximum difference between datasets is 0.535% of their mean. Parallel target-only workloads remain AB/ABC/ABCD; MTP retains every matching serial cohort because draft acceptance depends on the workload. This choice reduces the complete plan from 282 to 245 executions, without claiming dataset-independent numerical outputs.
 
 The [shared-reference receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-shared-target-reference-20261209.json) records the intentional interruption and plan revision. All 103 already completed records remain unchanged; unnecessary C/D records are retained as historical data and excluded from the active plan. The public `--target-serial-reference ab` option labels the actual baseline in figures and comparison records, preserves individual sample identities, and resumes only required missing samples. Both new tests failed before implementation; all 35 sweep tests now pass. GPU implementation and previously qualified timings are unchanged; full sweep and parity gates remain open.
+
+## G6.3d measurements completed; parity is not qualified
+
+The [full Q8V4 sweep receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209.json) records 245 executions and 132 chart points for Gemma4-31B Q3_K_S, with target-only and matching Q8 MTP3. The public greedy cached-prefix protocol runs 512 outputs per request and measures the common 32-480 output window. Each configured path uses its own fitted arena at a 256K budget, with the 16 MiB graph reserve applied once. Vision weights are absent. Final natural aggregate histories reach 259,670 tokens, or 259,668 for four requests, rather than padding the D bank to a nominal 256 Ki-token input.
+
+| Mode | Two-slot speedup | Three-slot speedup | Four-slot speedup |
+| --- | --- | --- | --- |
+| Target-only | 1.49-1.90x | 2.09-2.67x | 2.38-3.46x |
+| MTP3 | 1.14-2.41x | 1.41-2.71x | 1.92-2.95x |
+
+These are measured parallel rates divided by serial means at the same aggregate history, not before/after kernel gains. Target-only shares the measured A/B mean; MTP uses its matching cohort. Every raw stream checksum, all 245 scores and all 132 reference comparisons were checked again without inference reruns. [Comparison CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-comparisons.csv) retains rates, acceptance and exact reference IDs; [point CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-points.csv) retains the plot data.
+
+The separate configuration-parity grid has not passed. Its completed target-only portion found output differences in 150 of 192 matched comparisons and 41 cases below the 97% throughput floor, with worst retention 86.0%. Prompt hashes and sampling settings match. Capacities two/three/four agree with each other; capacity one restores different cached-prefix boundaries. That is a diagnostic lead, not a proven explanation or reason to waive the failures. MTP parity and original-versus-retained prefix controls remain in progress or queued. G5/G6 release closure and README promotion remain open.

@@ -500,7 +500,7 @@ There is no advertised Gemma DFlash7 pairing in this plan. Unsupported combinati
 - [ ] Fit at the 256K combined limit once per final mode/slot/quant/feature configuration. Use the complete prepared kernel set and subtract the current 16 MiB graph reserve once. Launch one persistent server for that fitted configuration.
 - [ ] Grow each prompt by keeping its beginning and appending a suffix. Reuse cached prefill rather than selecting changing trailing windows or fitting/restarting for every context point.
 - [ ] Sweep 8K increments per request: single through near 256K, two through near 128K each, three through 80K each and four through near 64K each. Leave room for 512 outputs per request and mode-specific verification; record actual endpoint/native extents and genuine selected counts.
-- [ ] Run serial A/B/C/D references. For AB/ABC/ABCD parallel histories of H per request, use mean(A,B), mean(A,B,C) or mean(A,B,C,D) at total history N*H for the aggregate-context view, and at H for the per-request-context view. Retain individual serial curves and the established A/B mean; do not use an A-only reference for every cohort.
+- [ ] Run matching serial A/B/C/D references for speculative modes. For AB/ABC/ABCD parallel histories of H per request, use mean(A,B), mean(A,B,C) or mean(A,B,C,D) at total history N*H for the aggregate-context view, and at H for the per-request-context view. Target-only shares the measured A/B mean as requested; label that reference explicitly. Retain individual serial curves and the established A/B mean.
 - [ ] Validate natural token availability for every cohort reference before scheduling endpoints. The frozen Gemma D bank has 259,670 tokens, below a nominal 256 Ki-token serial prompt. Cap the final common endpoint by the shortest bank, generation boundaries and output/verification budget, or version an explicit natural trajectory extension. Do not pad, repeat or silently replace frozen prompts to fill the endpoint.
 - [ ] For each parallel context, finish the matching serial references and publish that comparison before moving to the next point. Preserve completed points, fix crashes and resume missing/invalid points without repeating successful timings.
 - [ ] Plot aggregate throughput versus aggregate history and per-request history, with aligned draft-acceptance panels and raw CSV/JSON. Include actual prompts/output lengths, sampler, arena, selected count, native/page status and failure reasons.
@@ -523,6 +523,23 @@ Evidence: [cohort planner receipt](../../benchmarks/blackwell-grouped-decode/gem
 - [x] Pass the acceptance/figure RED-GREEN test, tracked-only four-mode figure generation and all 30 sweep/prefix tests. Inspect a clearly labeled synthetic layout; do not publish it as measured performance.
 
 Evidence: [figure/output receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plots-20261209.json). These checks qualify the reproduction script, not the remaining real GPU sweep/release matrix.
+
+#### G6.3c - Share target-only serial references
+
+- [x] Reuse the measured A/B mean for target-only references at H and N*H, while retaining AB/ABC/ABCD parallel requests and matching speculative serial cohorts.
+- [x] Record the policy and actual reference IDs in plans, figures and comparisons. Preserve individual sample identities and completed historical records when resuming.
+- [x] Pass both parent RED/new GREEN tests and all 35 sweep/prefix tests; leave GPU parity and release gates open.
+
+Evidence: [shared-reference receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-shared-target-reference-20261209.json).
+
+#### G6.3d - Record the completed Q8V4 context sweeps
+
+- [x] Finish the target-only/MTP3 public prefix protocol for 1/2/3/4 selected slots, with 8K per-request increments and natural endpoints.
+- [x] Fit each path at the 256K budget, apply the 16 MiB reserve once and retain the full 512-output requests without successful timing retries.
+- [x] Verify every raw stream checksum, recompute all 245 scores and all 132 matching-context comparisons, and publish measured points/reference IDs as CSV.
+- [x] Keep numerical equivalence, common-arena configuration parity, other KV formats/features and final README promotion separate. Current target-only parity has output differences and throughput misses; this measurement subphase does not waive them.
+
+Evidence: [sweep receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209.json), [matching comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-comparisons.csv) and [plot points](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-points.csv).
 
 #### G6.4 - Close the phase and prepare release
 
