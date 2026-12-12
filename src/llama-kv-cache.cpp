@@ -2788,6 +2788,11 @@ static constexpr uint32_t kv_state_layout_v1 = 0x4b564c31;
 
 bool llama_kv_cache::state_prefix(const std::vector<uint8_t> & saved,const llama_kv_cells & full,size_t retained,
         llama_seq_id sequence,std::vector<uint8_t> & output) {
+    return state_prefix(saved,full,retained,sequence,output,false);
+}
+
+bool llama_kv_cache::state_prefix(const std::vector<uint8_t> & saved,const llama_kv_cells & full,size_t retained,
+        llama_seq_id sequence,std::vector<uint8_t> & output,bool retain_masked) {
     if (!bounded_pending || bounded_lease || parked_bounded || other || kv_stream || group_stream || mtp_proxy ||
             !n_swa || n_stream!=1 || v_trans || hparams.n_pos_per_embd()!=1 || !selected_sequence_valid(sequence) ||
             !retained || retained>full.size() || full.is_empty(uint32_t(retained-1)) ||
@@ -2849,7 +2854,8 @@ bool llama_kv_cache::state_prefix(const std::vector<uint8_t> & saved,const llama
         input.read(&magic,sizeof(magic));input.read(&streams,sizeof(streams));input.read(&count,sizeof(count));
         if (magic!=kv_state_layout_v1 || streams!=1 || !count || count>v_cells[0].size()) return false;
         input.read(&capacity,sizeof(capacity));input.read(&head,sizeof(head));
-        if (!capacity || head>capacity) return false;
+        if (!capacity || head>capacity || count>capacity) return false;
+        if (capacity<=v_cells[0].size()) v_cells[0].resize(capacity);
         slot_info layout;layout.s0=layout.s1=0;layout.resize(1);layout.strm[0]=0;
         auto & rows=layout.idxs[0];rows.resize(count);input.read(rows.data(),rows.size()*sizeof(uint32_t));
         for (size_t i=0;i<rows.size();++i) if (rows[i]>=capacity || (i && rows[i]<=rows[i-1])) return false;
@@ -2858,7 +2864,7 @@ bool llama_kv_cache::state_prefix(const std::vector<uint8_t> & saved,const llama
                 !state_read_data(input,0,count,restored) || input.n_bytes()!=saved.size() ||
                 !bounded_prefix_available(full,retained,sequence)) return false;
         if (!seq_rm(sequence,full.pos_get(uint32_t(retained-1))+1,-1)) return false;
-        writer result(input.fragments);state_write(result,sequence,0);
+        writer result(input.fragments);state_write(result,retain_masked ? -1 : sequence,0);
         output.swap(result.bytes);return true;
     } catch (const std::exception &) {return false;}
 }

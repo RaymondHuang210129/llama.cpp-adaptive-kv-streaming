@@ -2993,7 +2993,7 @@ static void test_active_group_checkpoint(testing & t,llama_model * model,uint32_
     }
 }
 
-static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_t configured,llama_seq_id slot) {
+static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_t configured,llama_seq_id slot,bool live=false,bool cohort=false) {
     auto cp=llama_context_default_params();
     cp.n_ctx=4096;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=configured;cp.kv_unified=true;cp.swa_full=false;
     cp.type_k=test_cache_k;cp.type_v=test_cache_v;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
@@ -3008,7 +3008,7 @@ static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_
             batch.n_seq_id[row]=1;batch.seq_id[row][0]=slot;batch.logits[row]=row+1==count;
         }
     };
-    std::vector<float> expected,expected_prime;
+    std::vector<float> expected,expected_prime,expected_peer;
     {
         // Match the selected group's single-sequence SWA capacity and wrap order.
         auto native_params=cp;native_params.n_seq_max=1;
@@ -3028,9 +3028,24 @@ static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_
         std::vector<uint8_t> checkpoint(llama_state_seq_get_size(native.get(),0));
         if (!t.assert_equal(checkpoint.size(),llama_state_seq_get_data(native.get(),checkpoint.data(),checkpoint.size(),0))) return;
         native_input(history,tail);if (!t.assert_equal(0,native->decode(batch))) return;
-        if (!t.assert_equal(checkpoint.size(),llama_state_seq_set_data(native.get(),checkpoint.data(),checkpoint.size(),0)) ||
-                !t.assert_true(llama_memory_seq_rm(llama_get_memory(native.get()),0,keep,-1))) return;
+        if (!live && !t.assert_equal(checkpoint.size(),llama_state_seq_set_data(native.get(),checkpoint.data(),checkpoint.size(),0))) return;
+        if (!t.assert_true(llama_memory_seq_rm(llama_get_memory(native.get()),0,keep,-1))) return;
+        if (cohort) {
+            checkpoint.resize(llama_state_seq_get_size(native.get(),0));
+            if (!t.assert_equal(checkpoint.size(),llama_state_seq_get_data(native.get(),checkpoint.data(),checkpoint.size(),0))) return;
+            native.reset();native_params.n_seq_max=2;native=std::make_unique<llama_context>(*model,native_params);
+            if (!t.assert_equal(checkpoint.size(),llama_state_seq_set_data(native.get(),checkpoint.data(),checkpoint.size(),0))) return;
+        }
         native_input(keep,tail);if (!t.assert_equal(0,native->decode(batch))) return;
+        if (cohort) {
+            if (!t.assert_true(llama_memory_seq_rm(llama_get_memory(native.get()),0,keep,-1))) return;
+            native_input(keep,tail);batch.n_tokens=tail+1;batch.token[tail]=42;batch.pos[tail]=0;
+            batch.n_seq_id[tail]=1;batch.seq_id[tail][0]=1;batch.logits[tail]=true;
+            if (!t.assert_equal(0,native->decode(batch))) return;
+            const auto * peer=llama_get_logits_ith(native.get(),tail);
+            if (!t.assert_true(peer!=nullptr)) return;
+            expected_peer.assign(peer,peer+model->vocab.n_tokens());
+        }
         const auto * values=llama_get_logits_ith(native.get(),tail-1);
         if (!t.assert_true(values!=nullptr)) return;
         expected.assign(values,values+model->vocab.n_tokens());
@@ -3038,10 +3053,15 @@ static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_
     cp.shared_device_memory_bytes=size_t(2096)*1048576;
     auto group=llama_context_group::create(*model,cp);
     if (!t.assert_true(group!=nullptr)) return;
-    const auto activate=[&](uint32_t past,uint64_t revision) {
+    const auto peer_slot=slot==0 ? 1 : 0;
+    const auto activate=[&](uint32_t past,uint64_t revision,bool multiple=false) {
         llama_kv_stream_selection selection;
-        if (llama_kv_stream_select({cp.n_ctx,1},{{uint32_t(slot),past}},selection)!=llama_kv_stream_selection_status::success) return false;
-        return group->activate(selection,{group->source_handles()[slot]},batch,llama_memory_work_phase::target_prefill,1,revision);
+        std::vector<llama_kv_stream_selection_slot> candidates{{uint32_t(slot),past}};
+        if (multiple) candidates.push_back({uint32_t(peer_slot),0});
+        if (llama_kv_stream_select({cp.n_ctx,multiple ? 2u : 1u},candidates,selection)!=llama_kv_stream_selection_status::success) return false;
+        std::vector<llama_kv_stream_slot_handle> chosen;
+        for (const auto & member:selection.slots) chosen.push_back(group->source_handles()[member.id]);
+        return group->activate(selection,chosen,batch,llama_memory_work_phase::target_prefill,1,revision);
     };
     input(0,256);if (!t.assert_true(activate(0,1))) return;
     for (uint32_t first=0;first<history;) {
@@ -3062,7 +3082,31 @@ static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_
     std::shared_ptr<llama_kv_stream_logical_cache> cache;
     if (!t.assert_true(group->source_table()->get(handle,0,cache))) return;
     const auto before=cache->checkpoint();
-    for (int bad=0;bad<7;++bad) {
+    if (live) {
+        llama_context_group_checkpoint canonical;
+        if (!t.assert_true(group->save_request(uint32_t(slot),canonical,false))) return;
+        const size_t canonical_bytes=canonical.target.bounded.size()+canonical.target.recurrent.size()+
+            (canonical.target.full_columns.size()+canonical.target.full_rows.size())*sizeof(uint32_t);
+        t.out<<"bounded live bytes="<<group->parked_payload_bytes()<<" canonical bytes="<<canonical_bytes<<'\n';
+        t.assert_true("parking retains headroom while exported checkpoints retain native pruning",
+            !canonical.target.bounded_live && group->parked_payload_bytes()>canonical_bytes);
+        image_writer encoded;
+        if (!t.assert_true("canonical live-state export retains the existing checkpoint format",
+                group->write_checkpoint(canonical,encoded,false))) return;
+        image_reader decoder(encoded.bytes);llama_context_group_checkpoint decoded;
+        if (!t.assert_true("canonical checkpoints round trip without a live-state marker",
+                group->read_checkpoint(uint32_t(slot),decoder,encoded.bytes.size(),decoded,true) &&
+                decoder.n_bytes()==encoded.bytes.size() && !decoded.target.bounded_live &&
+                decoded.target.bounded==canonical.target.bounded &&
+                decoded.target.full_columns==canonical.target.full_columns && decoded.target.full_rows==canonical.target.full_rows)) return;
+        for (size_t invalid : {size_t(0),size_t(128),size_t(history+tail+1)})
+            if (!t.assert_true("unavailable live prefixes preserve source identity",
+                    !group->reuse_request_prefix(uint32_t(slot),invalid) && cache->tokens()==before.tokens &&
+                    cache->identity().generation==before.generation &&
+                    group->source_handles()[slot].generation==handle.generation)) return;
+        if (!t.assert_true("native live headroom permits the same safe rewind",
+                group->reuse_request_prefix(uint32_t(slot),keep))) return;
+    } else for (int bad=0;bad<7;++bad) {
         auto invalid=saved;size_t tokens=keep;
         if (!bad) tokens=0;
         if (bad==1) tokens=history+1;
@@ -3076,10 +3120,15 @@ static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_
             group->source_handles()[slot].generation==handle.generation && cache->tokens()==before.tokens &&
             cache->identity().generation==before.generation)) return;
     }
-    if (!t.assert_true("a parked checkpoint can replay its final token",group->load_request_prefix(uint32_t(slot),saved,keep))) return;
+    if (!live && !t.assert_true("a parked checkpoint can replay its final token",group->load_request_prefix(uint32_t(slot),saved,keep))) return;
     t.assert_equal(size_t(keep),cache->tokens());
     t.assert_true("prefix restoration retires the previous slot epoch",group->source_handles()[slot].generation>handle.generation);
-    input(keep,tail);if (!t.assert_true(activate(keep,3)) || !t.assert_equal(0,group->context()->decode(batch))) return;
+    input(keep,tail);
+    if (cohort) {
+        batch.n_tokens=tail+1;batch.token[tail]=42;batch.pos[tail]=0;
+        batch.n_seq_id[tail]=1;batch.seq_id[tail][0]=peer_slot;batch.logits[tail]=true;
+    }
+    if (!t.assert_true(activate(keep,3,cohort)) || !t.assert_equal(0,group->context()->decode(batch))) return;
     const auto * actual=llama_get_logits_ith(group->context(),tail-1);
     if (actual) {
         size_t different=0;float maximum=0;
@@ -3091,6 +3140,11 @@ static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_
     }
     t.assert_true("prefix replay retains every native output logit",
         actual && !std::memcmp(actual,expected.data(),expected.size()*sizeof(float)));
+    if (cohort) {
+        const auto * peer=llama_get_logits_ith(group->context(),tail);
+        t.assert_true("cohort growth preserves the new peer's native logits",
+            peer && !std::memcmp(peer,expected_peer.data(),expected_peer.size()*sizeof(float)));
+    }
     t.assert_true(group->park());
 }
 
@@ -10313,7 +10367,7 @@ int main(int argc,char ** argv) {
     }
     embedded_mtp_control |= vision_mtp_handoff;
     const bool group_n_format=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-N-format-only");});
-    const bool checkpoint_prefix_control=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-checkpoint-prefix");});
+    const bool checkpoint_prefix_control=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-checkpoint-prefix") || !std::strcmp(arg,"--gemma-live-prefix") || !std::strcmp(arg,"--gemma-live-cohort");});
     if (test_cache_explicit && !mtp_bit_exact_control && !dflash_exact_control && !dflash_mixed_switching && !vision_mtp_handoff && !dflash_vision_control && !group_n_format && !checkpoint_prefix_control) {
         std::fprintf(stderr, "test cache types require a numerical oracle or vision handoff profile\n");
         return 1;
@@ -10989,10 +11043,12 @@ int main(int argc,char ** argv) {
         return t.summary();
     }
     if (checkpoint_prefix_control) {
+        const bool cohort=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-live-cohort");});
+        const bool live=cohort || std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-live-prefix");});
         t.test("Gemma_checkpoint_prefix_preserves_native_logits_in_slot_zero",
-            [&](testing & t) {test_group_checkpoint_prefix(t,model.get(),2,0);});
+            [&](testing & t) {test_group_checkpoint_prefix(t,model.get(),2,0,live,cohort);});
         t.test("Gemma_checkpoint_prefix_preserves_native_logits_in_a_sparse_slot",
-            [&](testing & t) {test_group_checkpoint_prefix(t,model.get(),4,3);});
+            [&](testing & t) {test_group_checkpoint_prefix(t,model.get(),4,3,live,cohort);});
         return t.summary();
     }
     if (std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--gemma-phase-parent"); })) {

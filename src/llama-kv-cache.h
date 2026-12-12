@@ -259,6 +259,8 @@ public:
     // Project a native bounded checkpoint through unbound metadata, without accessing device tensors.
     bool state_prefix(const std::vector<uint8_t> & saved, const llama_kv_cells & full, size_t retained,
             llama_seq_id sequence, std::vector<uint8_t> & output);
+    bool state_prefix(const std::vector<uint8_t> & saved, const llama_kv_cells & full, size_t retained,
+            llama_seq_id sequence, std::vector<uint8_t> & output,bool retain_masked);
 
     // undo a state_read() of seq_id (-1 for the whole cache) that another memory module failed to complete
     void state_clear(llama_seq_id seq_id);

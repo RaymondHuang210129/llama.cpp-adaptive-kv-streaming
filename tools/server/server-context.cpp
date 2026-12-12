@@ -3934,13 +3934,22 @@ private:
                 reused=stream_contexts->advance_request(uint32_t(slot.id));
                 if (reused) {slot.stream_cached_tokens=cache->tokens();speculative_state=slot.prompt.speculative_state;}
             }
+            if (!reused && cache->tokens()>prefix && cache->tokens()==slot.prompt.tokens.size() &&
+                    stream_contexts->reuse_request_prefix(uint32_t(slot.id),prefix)) {
+                reused=true;slot.stream_cached_tokens=prefix;speculative_state=slot.prompt.speculative_state;
+            }
             if (!reused) for (auto it=slot.prompt.checkpoints.rbegin();it!=slot.prompt.checkpoints.rend();++it) {
                 if (it->n_tokens<=0 || !it->streamed) continue;
                 const auto tokens=uint64_t(it->n_tokens);
-                const bool restored=tokens<=prefix ? stream_contexts->load_request(uint32_t(slot.id),*it->streamed) :
-                    tokens-prefix==1 && stream_contexts->load_request_prefix(uint32_t(slot.id),*it->streamed,prefix);
+                bool restored=false;
+                auto kept=std::min<uint64_t>(tokens,prefix);
+                if (tokens>1 && tokens-1<=prefix) {
+                    restored=stream_contexts->load_request_prefix(uint32_t(slot.id),*it->streamed,size_t(tokens-1));
+                    if (restored) kept=tokens-1;
+                }
+                if (!restored && tokens<=prefix) restored=stream_contexts->load_request(uint32_t(slot.id),*it->streamed);
                 if (restored) {
-                    slot.stream_cached_tokens=size_t(std::min<uint64_t>(tokens,prefix));speculative_state=it->data_spec;reused=true;break;
+                    slot.stream_cached_tokens=size_t(kept);speculative_state=it->data_spec;reused=true;break;
                 }
             }
         }

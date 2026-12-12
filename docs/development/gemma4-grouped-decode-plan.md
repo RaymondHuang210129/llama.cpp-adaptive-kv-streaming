@@ -573,6 +573,16 @@ Evidence: [safe prefix restoration](../../benchmarks/blackwell-grouped-decode/ge
 - [ ] Compare exact output IDs/draft counts and the 97% throughput floor point by point as records finish. Preserve and investigate every miss; keep changed or invalid work separate from unchanged successful measurements.
 - [ ] Retain fresh, cached, sparse/cohort and format qualifications at their actual scopes; do not infer final lifecycle or release closure solely from the grid.
 
+#### G5.2d.12d - Preserve live bounded headroom before cache reuse
+
+- [x] Reproduce short identical-prompt retries against native live state. At 8K/16K, grouped reuses 8,188/16,380 tokens rather than native's 8,191/16,383; 16K output IDs differ.
+- [x] Preserve existing allocated local rows across single-selected-slot parking when ownership and linear coordinates permit it. Add no GPU buffer, and keep public checkpoints in their native visible-window form.
+- [x] Reuse a current authoritative prefix only after native local-window coverage validation. Preserve the native cursor and all still-live rows; retain recurrence, auxiliary-role and unsupported-coordinate fallback.
+- [x] Match native live removal/replay logits for slots 0/3 and all three KV pairs, plus retry/extension token/probability controls. Verify canonical checkpoint compatibility and changing-cohort fallback.
+- [x] Measure serialized bytes and transition cost separately from fixed-plan decode; pass host/device safety checks and mode regressions before the final parity grid.
+
+Evidence: [live bounded headroom](../../benchmarks/blackwell-grouped-decode/gemma4-g5-live-bounded-headroom-20261209.json). All 19 replay/safety profiles pass; live, checkpoint and cohort-growth logits remain native-exact for Q8V4/Q8V8/Q4V4. Short and 512-token retry controls match native cache boundaries, IDs and probabilities. All cached Gemma MTP and Qwen mode regressions pass. Q8V4's parked RAM snapshot grows by about 81.25 MiB with zero added VRAM; one observed fresh-8K park/activation total rises 443 -> 523 ms. This transition cost is explicit and separate from the pending fixed-plan throughput grid.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
