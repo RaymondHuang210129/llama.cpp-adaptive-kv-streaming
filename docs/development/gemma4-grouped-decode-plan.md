@@ -113,10 +113,10 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | G0 | Reproducible references and a failing production-port test matrix | Recorded experiments | Complete: frozen references, independent RED oracles and fresh layer profiles |
 | G1 | Native-dispatch D512 producer/consumer span kernel | G0 | Complete: normal dispatch, exact state/output, sanitizer/resource checks and matched speed retention |
 | G2 | D512/GQA8 direct pages, including small query counts | G1 | Complete on qualified SM120a/Q8V4: factory, reader, device checks and matched model retention |
-| G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Audit/profiling and implementation pending |
-| G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | G4.0 committed-read transport complete; broader G4.1-G4.3 pending |
-| G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Narrow private controls complete; production matrix pending |
-| G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Pending |
+| G3 | Qualified D256/GQA2 SWA execution and page opportunities | G2 | Native geometry, direct resident loads and bounded shared-read tests complete; broader visibility/cost matrix open |
+| G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Capacity, many-source, cached continuation and vision/cohort controls complete; cancellation/admission coverage open |
+| G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Attribution and scoped regressions complete; long-context target/MTP misses fixed at reported controls; full parity grid open |
+| G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Format operators, fallback compilation, reproducible plotting and Q8V4 sweeps complete; final qualification/release open |
 
 Implement G0 -> G1 -> G2 first and repeat the measured controls before expanding the kernel set. G3 must establish whether SWA page reads are profitable. G4 preserves a correct native fallback regardless of that result. A rejected SWA optimization can close its investigation with retained measurements; it cannot be reported as a page-acceleration pass. A missed throughput target remains open even when numerical fallback is correct.
 
@@ -537,6 +537,17 @@ Evidence: [startup feedback source fix](../../benchmarks/blackwell-grouped-decod
 
 Evidence: [MTP read-only census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-readonly-census-20261209.json). Next qualify opt-in immutable read-only reuse in the existing ring, with generation, ownership, layout, frontier and admission invalidation tests.
 
+#### G5.2d.11 - Reuse immutable borrowed history in the existing ring
+
+- [x] Enable retention only for explicitly admitted read-only frames with exclusive storage proof and one physical cache role. Support arbitrary logical source counts; add no GPU bank, kernel, stream, event or user flag.
+- [x] Capture content identity/generation, mirror epoch, token frontiers and layout revision before the read. Revalidate after drain/synchronization; retire permission on mutable, opt-out, fallback and failed paths. Preserve logical ownership and native attention for reused pages.
+- [x] Observe six intended parent failures, then pass 6,214 candidate assertions across D256/D512, one/two/three/four logical histories, fresh queries, asymmetric lengths and native column layouts. Cover generation/frontier/layer/admission/epoch invalidation and ordinary-copy fallbacks.
+- [x] Pass twelve unfiltered memcheck/racecheck/synccheck processes, CPU defaults, four no-device skip modes and CPU-only CMake configuration. Register all four cache test modes with CTest.
+- [x] Measure fresh graphs-on MTP3 at 128K without observers: 22.01 -> 24.25 tok/s (+10.18%), 98.19% of native 24.70, with exact 512 IDs and 579/317 draft counts. Preserve target-only 8K/136K throughput and exact outputs.
+- [x] Pass all eight Qwen mode regressions against the frozen startup-fix implementation: 8,704 exact output IDs/counts, minimum throughput retention 99.67%. Keep complete context/parity/lifecycle/release gates open.
+
+Evidence: [immutable ring reuse](../../benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.json), [model controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.csv). This closes the scoped source-fix stage. The CUDA binary and VRAM allocation remain unchanged; full G5/G6 qualification is not complete.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
@@ -682,7 +693,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a-b complete | Native geometry,resident reads and bounded shared-reader states; broader visibility/asymmetric qualification pending |
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-c complete | Committed/capacity tests,long-history decision,many-source units,cached continuation and vision/cohorts; cancellation/admission remain open |
-| G5 performance/regression gates | G5.1a-b/G5.2a/G5.3a complete | Two-slot attribution,fresh 8K/64K parity and Qwen four-mode controls; broader matrix pending |
-| G6 product qualification | G6.1a-b/G6.3a-b complete | Compiler stubs,cohort planner and figures; remaining format/platform/sweep/release gates open |
+| G5 performance/regression gates | G5.1a-b/G5.2a/G5.3a and scoped long-context fixes complete | Cold-feedback and immutable-read reuse pass target136K/MTP128K controls; complete context/cached parity remains open |
+| G6 product qualification | G6.1a-b/G6.2/G6.3a-d/G6.4a complete for recorded scope | Compiler stubs,format operators,cohort planner,Q8V4 measurements and figures; final format/platform/parity/release gates open |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.

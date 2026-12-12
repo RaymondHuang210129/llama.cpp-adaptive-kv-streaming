@@ -26,6 +26,9 @@ struct llama_kv_stream_feedback_context {
     uint32_t query_tokens = 0;
     bool decode = false;
     bool read_only = false;
+    // The owner preserves exclusive ring contents between admitted immutable reads.
+    // Mutable frames or opting out retire this permission.
+    bool reuse_read_only = false;
 };
 struct llama_kv_stream_capture_stamp {
     ggml_backend_buffer_t buffer = nullptr;

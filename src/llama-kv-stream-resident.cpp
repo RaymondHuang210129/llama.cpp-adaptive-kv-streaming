@@ -1886,12 +1886,35 @@ struct llama_kv_stream_group_reader::implementation {
     source shared;
     size_t aggregate_role=0;
     bool aggregate_registered=false;
+    struct readonly_source_stamp {
+        const llama_kv_stream_content * content=nullptr;
+        uint64_t generation=0,epoch=0;
+        size_t tokens=0;
+    };
+    std::vector<readonly_source_stamp> readonly_sources;
+    uint64_t readonly_revision=0;
+    bool readonly_cached=false,readonly_reuse=false,readonly_frame=false;
     const bool trace_page_attention=[] {
         const char * value=std::getenv("GGML_CUDA_KV_PAGE_TRACE");
         return value && std::strcmp(value,"1")==0;
     }();
     llama_kv_stream_feedback_context frame_context{1,true,false};
     source & transport(source & value) {return aggregate ? shared : value;}
+    void discard_readonly_cache() {
+        readonly_cached=readonly_reuse=readonly_frame=false;
+        readonly_sources.clear();
+    }
+    bool readonly_stamp_current() const {
+        if (!aggregate || readonly_revision!=aggregate->impl->revision || readonly_sources.size()!=sources.size() ||
+                !placement_current()) return false;
+        for (size_t i=0;i<sources.size();++i) {
+            const auto & value=sources[i].config;const auto & stamp=readonly_sources[i];
+            if (!value.content || value.content.get()!=stamp.content || value.content->generation()!=stamp.generation ||
+                    value.content->mirror_epoch()!=stamp.epoch || value.tokens!=stamp.tokens ||
+                    value.stable_tokens!=stamp.tokens) return false;
+        }
+        return true;
+    }
     bool placement_current() const {
         if (!aggregate) return true;
         const auto & binding=*aggregate->impl;
@@ -2192,6 +2215,19 @@ struct llama_kv_stream_group_reader::implementation {
             const size_t local_first=request.first-owner->virtual_first;
             if (request.layer>=owner->config.host->config().layers || local_first>=owner->config.tokens) return false;
             const size_t live=std::min(request.tokens,owner->config.tokens-local_first);
+            if (readonly_reuse && request.stable) {
+                if (!live || request.pages!=(live-1)/256+1) return false;
+                bool cached=true;
+                for (size_t i=0;i<request.pages;++i)
+                    cached=cached && source.pending_pages.contains(request.slot+i,uint32_t(request.layer),
+                        request.first+i*256,std::min(size_t(256),live-i*256));
+                if (cached) {
+                    if (!source.plan.mark_submitted(index,true)) return false;
+                    for (size_t i=0;i<request.pages;++i) source.queued[request.slot+i]=true;
+                    stats.reused_pages+=request.pages;stats.reused_bytes+=live*(tile.k_token_bytes+tile.v_token_bytes);
+                    return true;
+                }
+            }
             std::vector<ggml_kv_stream_registered_copy_fragment> fragments[2];
             for (bool value : {false,true}) {
                 const size_t stride=value ? tile.v_token_bytes : tile.k_token_bytes;
@@ -2273,7 +2309,19 @@ struct llama_kv_stream_group_reader::implementation {
         }
         // Skipping a pinned page fragments later tails and adds native attention launches.
         if (!stream.plan.start(std::vector<size_t>(layers,0),padded,padded,256,stream.slots,stream.slots,padded,{},nullptr,false,&fragments)) return false;
-        stats={};stream.pending_pages.clear();
+        const bool cacheable=frame_context.read_only && frame_context.reuse_read_only && nonresident &&
+            b.role_layers.size()==1 && storage_current && storage_current();
+        const bool cached=cacheable && readonly_cached && readonly_stamp_current();
+        readonly_cached=false;readonly_reuse=cached;readonly_frame=cacheable;
+        readonly_sources.clear();
+        if (cacheable) {
+            readonly_revision=b.revision;
+            for (const auto & value:sources)
+                readonly_sources.push_back({value.config.content.get(),value.config.content->generation(),
+                    value.config.content->mirror_epoch(),value.config.tokens});
+        }
+        stats={};stats.adopted=cached;
+        if (!cached) stream.pending_pages.clear();
         std::fill(stream.queued.begin(),stream.queued.end(),false);std::fill(stream.held.begin(),stream.held.end(),false);
         std::fill(stream.consumed.begin(),stream.consumed.end(),false);std::fill(stream.layer_sampled.begin(),stream.layer_sampled.end(),false);
         stream.ring_started=nonresident;stream.frame_feedback=0;stream.feedback_startup_pending=false;
@@ -2337,7 +2385,8 @@ struct llama_kv_stream_group_reader::implementation {
         std::vector<ggml_kv_stream_copy_range> ranges;
         for (size_t i=0;i<source.plan.pending();++i) {
             const auto & request=*source.plan.request(i);
-            if (request.layer==layer && request.stable && request.submitted) ranges.push_back({request.slot,request.pages});
+            if (request.layer==layer && request.stable && request.submitted && !request.reused)
+                ranges.push_back({request.slot,request.pages});
         }
         source.layer_sampled[layer]=true;
         const bool startup=source.feedback_startup_pending;
@@ -2370,7 +2419,7 @@ struct llama_kv_stream_group_reader::implementation {
             size_t end=i+1;
             // A ready event belongs to one upload even when adjacent pages are contiguous.
             while (end<count && !source.held[first+end] && first+end<upload->slot+upload->pages) ++end;
-            if (!copies->acquire_span(source.queue.get(),first+i,end-i)) return false;
+            if (!upload->reused && !copies->acquire_span(source.queue.get(),first+i,end-i)) return false;
             std::fill(source.held.begin()+first+i,source.held.begin()+first+end,true);i=end;
         }
         return true;
@@ -2398,6 +2447,7 @@ struct llama_kv_stream_group_reader::implementation {
             const size_t page=owner->first/256+slot-owner->slot;
             if (source.last_use[page]>=end_column || source.consumed[slot]) continue;
             if (!source.held[slot]) return false;
+            if (owner->reused) {source.held[slot]=false;source.consumed[slot]=true;continue;}
             released.push_back(slot);
         }
         std::sort(released.begin(),released.end());released.erase(std::unique(released.begin(),released.end()),released.end());
@@ -2417,7 +2467,7 @@ struct llama_kv_stream_group_reader::implementation {
             const bool complete=count==front->pages;
             for (size_t i=0;i<count;++i) {
                 source.queued[front->slot+i]=false;source.consumed[front->slot+i]=false;
-                source.pending_pages.invalidate(front->slot+i,1);
+                if (!readonly_frame) source.pending_pages.invalidate(front->slot+i,1);
             }
             if (!(aggregate ? source.plan.consume_at(index,count) : source.plan.consume(count))) return false;
             if (aggregate && !complete) ++index;
@@ -2831,11 +2881,13 @@ llama_kv_stream_group_reader::~llama_kv_stream_group_reader() {
 
 bool llama_kv_stream_group_reader::prepare_frame(const std::vector<llama_kv_stream_group_frontier> & frontiers,
         llama_kv_stream_feedback_context context) {
+    if (context.reuse_read_only && !context.read_only) return false;
     if (context.read_only && (!context.decode || !context.query_tokens ||
             std::any_of(frontiers.begin(),frontiers.end(),[](const auto & value) {return value.tokens!=value.stable_tokens;}))) return false;
     if (!finish() || !update_frontiers(frontiers)) return false;
     try {
         auto & s=*impl;s.frame_context=context;
+        if (!context.read_only || !context.reuse_read_only) s.discard_readonly_cache();
         if (context.read_only) return s.placement_current();
         if (s.aggregate) {
             s.poll_feedback(s.shared);
@@ -2950,6 +3002,7 @@ bool llama_kv_stream_group_reader::begin_prefix(uint32_t layer,const std::vector
             return true;
         }
         std::vector<ggml_kv_stream_gather_row> next(columns.begin(),columns.begin()+count);
+        s.discard_readonly_cache();
         s.pipeline=false;s.retain_pages=s.request_pipeline;
         if (s.aggregate) s.retain_pages=s.retain_pages && s.shared.slots>=2*s.sources.size();
         else for (const auto & source:s.sources) s.retain_pages=s.retain_pages && source.slots>=2;
@@ -3107,9 +3160,12 @@ bool llama_kv_stream_group_reader::finish() noexcept {
     if (!impl || (!impl->active && !impl->pending && !impl->sequence)) return true;
     auto & s=*impl;
     try {
+        const bool complete=s.readonly_frame && s.frame_context.read_only && s.frame_context.reuse_read_only &&
+            s.sequence && s.pipeline && !s.active && s.pending && s.next_layer==s.layer+1;
         if (s.aggregate) {if (s.shared.ring_started) s.copies->drain(s.shared.queue.get());}
         else for (auto & source:s.sources) if (source.ring_started) s.copies->drain(source.queue.get());
         ggml_backend_synchronize(s.backend);
+        const bool keep=complete && s.readonly_stamp_current();
         s.page_plans.clear();
         s.span_plans.clear();
         const auto close=[&](auto & source) {
@@ -3123,14 +3179,18 @@ bool llama_kv_stream_group_reader::finish() noexcept {
                 *free=source.frame_feedback;
             }
             s.poll_feedback(source);source.frame_feedback=0;
-            source.ring_started=false;source.feedback_startup_pending=false;source.pending_pages.clear();source.plan={};
+            source.ring_started=false;source.feedback_startup_pending=false;
+            if (!keep) source.pending_pages.clear();
+            source.plan={};
             std::fill(source.queued.begin(),source.queued.end(),false);std::fill(source.held.begin(),source.held.end(),false);
             return true;
         };
-        if (s.aggregate) {if (!close(s.shared)) return false;}
-        else for (auto & source:s.sources) if (!close(source)) return false;
+        if (s.aggregate) {if (!close(s.shared)) {s.discard_readonly_cache();return false;}}
+        else for (auto & source:s.sources) if (!close(source)) {s.discard_readonly_cache();return false;}
+        s.readonly_cached=keep;s.readonly_reuse=s.readonly_frame=false;
+        if (!keep) s.readonly_sources.clear();
         s.active=false;s.pending=false;s.sequence=false;s.pipeline=false;s.wide_prefill=false;s.columns.clear();return true;
-    } catch (...) {return false;}
+    } catch (...) {s.discard_readonly_cache();return false;}
 }
 
 size_t llama_kv_stream_group_reader::resident_upload_bytes() const noexcept {return impl ? impl->resident_bytes : 0;}

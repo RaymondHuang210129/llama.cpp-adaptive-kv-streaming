@@ -50,6 +50,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.2d.8 - Startup telemetry ablation | Diagnostic complete; source fix pending | Exact outputs; removing first telemetry probe yields 7 repartitions and observed 13.43 tok/s |
 | G5.2d.9 - Startup feedback source fix | Complete at reported controls; MTP gap open | Uninstrumented 136K target 13.44 tok/s, exact tokens; six sanitizer runs and all eight Qwen regressions pass |
 | G5.2d.10 - MTP read-only upload attribution | Diagnostic complete; cache reuse pending | Stable ring; 528 borrowed reads upload identical history three times per round |
+| G5.2d.11 - Immutable borrowed ring reuse | Scoped implementation complete; full parity grid open | 6,214 assertions, twelve sanitizer runs and eight Qwen regressions; MTP128K +10.18%, within 1.81% of native |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
 | G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
@@ -500,3 +501,19 @@ MTP3 at 128K has stable native/grouped quotas with no relocation traffic. Both p
 A forwarding-only observer attributes every registered KV upload to its reader operation. In the long window, 176 target rounds run 1,760 verification attention operations and 528 read-only draft operations. The same reader repeatedly borrows full-attention layer 9: each group of three has identical committed frontiers and uploads the same approximately 240 MiB KV range again. Read-only uploads total 124.01 GiB, with 82.67 GiB repeating payload beyond the first read.
 
 The [census receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-readonly-census-20261209.json) separates this work from target verification and records the no-GPU-work instrumentation limits. The next TDD implementation will retain eligible immutable data in the existing ring, using explicit admission and generation/layout/ownership checks. These duplicate bytes are an optimization opportunity, not a measured cache speedup; MTP parity remains open.
+
+## G5.2d.11 immutable borrowed ring reuse completed
+
+The aggregate reader retains immutable shared-KV pages in its existing exclusive ring between completed borrowed reads. Admission is explicit and requires one physical cache role, which can contain any number of logical slots. Before reusing pages, the reader checks every source's identity, generation, mirror epoch and committed frontier, plus the layout revision. It revalidates the initial stamps after draining and synchronizing; mutable frames, opt-out, invalidation, fallback or failure retire reuse permission. A cached hit skips redundant uploads and their obsolete copy-event acquisition/release while retaining logical ownership and native attention. No GPU memory, kernel, stream, event or user option is added.
+
+The frozen parent fails six intended functional checks across four test modes. The candidate passes 6,214 assertions: 426 single-source/invalidation assertions and 5,788 assertions across 72 multiple-source profiles. Those profiles include asymmetric two-slot histories, three/four histories, query counts through 16, dense/compact masks and interleaved native coordinates. Native output bits, canonical host bytes, arena canaries, invalidation and normal-copy fallback remain checked. All twelve unfiltered CUDA sanitizer processes pass, as do CPU defaults, four no-device skip modes and CPU-only configuration.
+
+| Fresh single-active control | Before reuse | After reuse | Native configured-one | After/native |
+| --- | ---: | ---: | ---: | ---: |
+| Target-only 8K | 41.31 | 41.38 | Not rerun in this stage | - |
+| Target-only 136K | 13.44 | 13.47 | 13.40 | 100.54% |
+| MTP3 128K | 22.01 | 24.25 | 24.70 | 98.19% |
+
+Rates are tokens/s, with identical common arenas, fresh SWE-A prefixes, greedy sampling, 512 outputs and the 32-480 scoring window. CUDA graphs are enabled; no observers, profilers, warmups or successful timing retries enter these measurements. All 512 output IDs/counts remain exact, including MTP's 579 generated/317 accepted drafts. MTP improves 10.18% and passes the 97% native floor at this previously failing point. Target-only remains unchanged within 0.3% of its startup-fix reference.
+
+All eight Qwen IQ4_XS + vision/Q8V4/compact controls pass across target-only, MTP3, DFlash7 and DFlash7+K4V. They preserve 8,704 output IDs and integer counts against the frozen startup-fix implementation; worst retention is 99.67%. Production was restored to its original image and configuration. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.json) pins runtime/source/test/log hashes and distinguishes these scoped checks from the still-open full parity, lifecycle, format/platform and release matrix. The [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.csv) retains all three model measurements.

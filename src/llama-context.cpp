@@ -8172,7 +8172,7 @@ struct group_execution_resources {
         }
         if (!reader) {LLAMA_LOG_ERROR("%s: grouped reader creation failed for role %u\n",__func__,projection->role);return false;}
         reader_sources=std::move(selected_sources);
-        if (!(prepare ? reader->prepare_frame(frontiers,{rows,bool(reader_admission) || decode_transport(rows),bool(reader_admission)}) :
+        if (!(prepare ? reader->prepare_frame(frontiers,{rows,bool(reader_admission) || decode_transport(rows),bool(reader_admission),bool(reader_admission)}) :
                 reader->update_frontiers(frontiers))) {LLAMA_LOG_ERROR("%s: grouped reader frontier update failed\n",__func__);return false;}
         return true;
     }

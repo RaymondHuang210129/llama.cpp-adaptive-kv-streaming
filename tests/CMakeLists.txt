@@ -461,7 +461,9 @@ if (GGML_CUDA AND GGML_CUDA_FA)
     get_target_property(FATTN_TEST_ARCHITECTURES ggml-cuda CUDA_ARCHITECTURES)
     # skipped on Windows shared builds where the kv-stream test targets are not created
     if (TARGET test-kv-stream-vector-spans)
-        foreach(MODE IN ITEMS reader-startup-feedback gemma-reader-startup-feedback)
+        foreach(MODE IN ITEMS reader-startup-feedback gemma-reader-startup-feedback
+                reader-readonly-cache gemma-reader-readonly-cache
+                reader-readonly-cache-multiple gemma-reader-readonly-cache-multiple)
             add_test(NAME test-cuda-kv-${MODE}
                 COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
             set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
