@@ -49,6 +49,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.2d.7 - Policy and relocation trace | Diagnostic complete; persistent miss pending | Group applies 112 repartitions versus native 9; relocation explains every observed D2D byte |
 | G5.2d.8 - Startup telemetry ablation | Diagnostic complete; source fix pending | Exact outputs; removing first telemetry probe yields 7 repartitions and observed 13.43 tok/s |
 | G5.2d.9 - Startup feedback source fix | Complete at reported controls; MTP gap open | Uninstrumented 136K target 13.44 tok/s, exact tokens; six sanitizer runs and all eight Qwen regressions pass |
+| G5.2d.10 - MTP read-only upload attribution | Diagnostic complete; cache reuse pending | Stable ring; 528 borrowed reads upload identical history three times per round |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
 | G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
@@ -491,3 +492,11 @@ The unchanged parent fails all twelve intended functional cases across D256/GQA6
 Without diagnostic hooks, fresh target-only 136K throughput improves from 11.52 to 13.44 tok/s, a 16.69% gain and 100.30% of the 13.40 tok/s native reference. All 512 tokens and counts match. The 8K resident canary remains within 0.8% of its prior speed. Gemma MTP3 at 128K remains 22.01 tok/s with identical 512 tokens and 579/317 draft counts; its 24.70 tok/s native parity target is still open.
 
 All eight Qwen IQ4_XS + vision regression controls pass exact IDs and integer counters across target-only, MTP3, DFlash7 and DFlash7+K4V. They preserve 8,704 output tokens and retain at least 97.82% of their matched references. These DFlash/K4V rows are Qwen controls; Gemma uses its matching Q8 MTP assistant. The [source-fix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-fix-20261209.json) pins code/runtime hashes, raw samples and qualification limits. The CUDA binary remains unchanged. Broader context/cohort qualification and the independent MTP bottleneck continue.
+
+## G5.2d.10 MTP read-only upload attribution completed
+
+MTP3 at 128K has stable native/grouped quotas with no relocation traffic. Both paths verify four target rows per round. The grouped path submits about 12% more host-to-device payload than native, while outputs and all draft counts remain exact.
+
+A forwarding-only observer attributes every registered KV upload to its reader operation. In the long window, 176 target rounds run 1,760 verification attention operations and 528 read-only draft operations. The same reader repeatedly borrows full-attention layer 9: each group of three has identical committed frontiers and uploads the same approximately 240 MiB KV range again. Read-only uploads total 124.01 GiB, with 82.67 GiB repeating payload beyond the first read.
+
+The [census receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-readonly-census-20261209.json) separates this work from target verification and records the no-GPU-work instrumentation limits. The next TDD implementation will retain eligible immutable data in the existing ring, using explicit admission and generation/layout/ownership checks. These duplicate bytes are an optimization opportunity, not a measured cache speedup; MTP parity remains open.

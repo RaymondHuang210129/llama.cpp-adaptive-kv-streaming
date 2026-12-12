@@ -528,6 +528,15 @@ Evidence: [startup-feedback ablation](../../benchmarks/blackwell-grouped-decode/
 
 Evidence: [startup feedback source fix](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-fix-20261209.json). The CUDA library is unchanged. This closes the reported source-fix controls, not broader parity, speculative-mode performance or final release qualification.
 
+#### G5.2d.10 - Attribute remaining MTP3 KV traffic
+
+- [x] Compare native/grouped MTP3 at fresh 128K and the common 2,472 MiB arena with exact 512-token/draft-count checks, then calibrate read-only versus verification attribution at 8K.
+- [x] Verify stable quotas, four-query target batches and zero repartitions/device copies. Keep this bottleneck separate from startup-driven ring growth.
+- [x] Attribute every registered upload in the long window: 528 read-only operations access layer 9 in the same reader, with three identical committed-frontier reads per target round.
+- [x] Record 124.01 GiB of read-only KV uploads, of which 82.67 GiB repeats payload beyond the first read. Add no cache speedup claim before implementation and matched measurement.
+
+Evidence: [MTP read-only census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-readonly-census-20261209.json). Next qualify opt-in immutable read-only reuse in the existing ring, with generation, ownership, layout, frontier and admission invalidation tests.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

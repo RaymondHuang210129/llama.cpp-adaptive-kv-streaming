@@ -1,0 +1,352 @@
+{
+  "phase": "G5.2d.10",
+  "status": "diagnostic_complete_repeated_immutable_borrowed_KV_uploads_confirmed",
+  "production_backend_changed": false,
+  "configuration": {
+    "model": "Gemma4-31B Q3_K_S",
+    "draft": "mtp-gemma-4-31B-it-Q8_0.gguf",
+    "mode": "MTP3",
+    "kv": "Q8V4",
+    "vision": "not loaded",
+    "context_budget": 262144,
+    "arena_mib": 2472,
+    "sampler": "SWE-A fresh natural prefix,greedy top_k1 seed1234 ignore_eos",
+    "outputs": 512,
+    "gate": [
+      32,
+      480
+    ],
+    "graphs": true,
+    "warmups": 0,
+    "successful_timing_retries": 0,
+    "instrumentation": "Forward-only CPU policy/CUDA API/reader-scope observers; no extra GPU events,allocations,kernels",
+    "source_baseline": "d87bef2b3 startup feedback fix",
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a"
+  },
+  "basic_census": [
+    {
+      "configured_slots": 2,
+      "selected_slots": 1,
+      "history_tokens": 8192,
+      "exact_all512_ids_and_draft_counts": true,
+      "draft_generated": 429,
+      "draft_accepted": 367,
+      "streams_sha256": "c9620bb934f8802de08c4b23911aeeb4828717196387a36a20e88146ebfea830",
+      "gate_begin_count": 32,
+      "gate_end_count": 480,
+      "policy_query_rows": [
+        4
+      ],
+      "full_layers": [
+        10
+      ],
+      "pool_bytes": [
+        2130771968
+      ],
+      "resident_pages": [
+        249
+      ],
+      "ring_pages": [
+        11
+      ],
+      "repartitions": 0,
+      "host_to_device_payload_bytes": 731756960,
+      "device_to_device_payload_bytes": 0,
+      "api": {
+        "h2d": {
+          "calls": 9920,
+          "bytes": 731756960,
+          "host_ns": 14389492
+        },
+        "d2h": {
+          "calls": 4102,
+          "bytes": 555303744,
+          "host_ns": 7696427
+        },
+        "d2d": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "other_memcpy": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "batch_implicit_direction": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "peer": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "graph_launch": {
+          "calls": 7033,
+          "bytes": 0,
+          "host_ns": 9387231
+        },
+        "capture_begin": {
+          "calls": 35,
+          "bytes": 0,
+          "host_ns": 15500
+        },
+        "graph_instantiate": {
+          "calls": 35,
+          "bytes": 0,
+          "host_ns": 2242626
+        },
+        "graph_update": {
+          "calls": 35,
+          "bytes": 0,
+          "host_ns": 230358
+        }
+      }
+    },
+    {
+      "configured_slots": 1,
+      "selected_slots": 1,
+      "history_tokens": 131072,
+      "exact_all512_ids_and_draft_counts": true,
+      "draft_generated": 579,
+      "draft_accepted": 317,
+      "streams_sha256": "1566f3234c7dac904740e157a934ee01ddaa49cc1614395a8269c5bfdaf7f432",
+      "gate_begin_count": 32,
+      "gate_end_count": 480,
+      "policy_query_rows": [
+        4
+      ],
+      "full_layers": [
+        10
+      ],
+      "pool_bytes": [
+        2143566080
+      ],
+      "resident_pages": [
+        219
+      ],
+      "ring_pages": [
+        326
+      ],
+      "repartitions": 0,
+      "host_to_device_payload_bytes": 515864148736,
+      "device_to_device_payload_bytes": 0,
+      "api": {
+        "h2d": {
+          "calls": 27692,
+          "bytes": 515864148736,
+          "host_ns": 40340882
+        },
+        "d2h": {
+          "calls": 5808,
+          "bytes": 788173056,
+          "host_ns": 9810308
+        },
+        "d2d": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "other_memcpy": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "batch_implicit_direction": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "peer": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "graph_launch": {
+          "calls": 9680,
+          "bytes": 0,
+          "host_ns": 14760510
+        },
+        "capture_begin": {
+          "calls": 352,
+          "bytes": 0,
+          "host_ns": 294455
+        },
+        "graph_instantiate": {
+          "calls": 352,
+          "bytes": 0,
+          "host_ns": 3379048
+        },
+        "graph_update": {
+          "calls": 352,
+          "bytes": 0,
+          "host_ns": 367160
+        }
+      }
+    },
+    {
+      "configured_slots": 2,
+      "selected_slots": 1,
+      "history_tokens": 131072,
+      "exact_all512_ids_and_draft_counts": true,
+      "draft_generated": 579,
+      "draft_accepted": 317,
+      "streams_sha256": "b884d59f2af7803aa4b9e86be947ff479faf362056d479d789d1ce5c46286507",
+      "gate_begin_count": 32,
+      "gate_end_count": 480,
+      "policy_query_rows": [
+        4
+      ],
+      "full_layers": [
+        10
+      ],
+      "pool_bytes": [
+        2130771968
+      ],
+      "resident_pages": [
+        217
+      ],
+      "ring_pages": [
+        331
+      ],
+      "repartitions": 0,
+      "host_to_device_payload_bytes": 578373843072,
+      "device_to_device_payload_bytes": 0,
+      "api": {
+        "h2d": {
+          "calls": 17674,
+          "bytes": 2180350080,
+          "host_ns": 29313429
+        },
+        "d2h": {
+          "calls": 5818,
+          "bytes": 788173056,
+          "host_ns": 12095854
+        },
+        "d2d": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "other_memcpy": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "batch_implicit_direction": {
+          "calls": 14970,
+          "bytes": 576193492992,
+          "host_ns": 297229972
+        },
+        "peer": {
+          "calls": 0,
+          "bytes": 0,
+          "host_ns": 0
+        },
+        "graph_launch": {
+          "calls": 9997,
+          "bytes": 0,
+          "host_ns": 17473265
+        },
+        "capture_begin": {
+          "calls": 35,
+          "bytes": 0,
+          "host_ns": 20130
+        },
+        "graph_instantiate": {
+          "calls": 35,
+          "bytes": 0,
+          "host_ns": 1803280
+        },
+        "graph_update": {
+          "calls": 35,
+          "bytes": 0,
+          "host_ns": 208360
+        }
+      }
+    }
+  ],
+  "reader_attribution": {
+    "long_scope_streams_sha256": "8c26b62bf464f581861aa93ac5e97b28ffb0da1156b51f08cc2760a9827a9019",
+    "scope_module_sha256": "a17de5d4deffaee709bb1c360bdfe00f69e9509ba37fed3e82f6d08fa76fd3c1",
+    "scope_source_sha256": "098a90e7ba944f7960e77a77271fa76debd524d730971851083cb95f9bd6f884",
+    "all_registered_payload_attributed": true,
+    "failed_operation_calls": 0,
+    "stable_reader_instances_in_gate": 1,
+    "verification_attention_calls": 1760,
+    "readonly_attention_calls": 528,
+    "readonly_layer_ordinals": [
+      9
+    ],
+    "readonly_query_rows": [
+      1
+    ],
+    "distinct_readonly_frontiers": 176,
+    "identical_reads_per_frontier": 3,
+    "readonly_registered_payload_bytes": 133155909120,
+    "verification_scope_registered_payload_bytes": 443876459520,
+    "repeat_registered_payload_beyond_first_read_bytes": 88770606080,
+    "example_immutable_reads": [
+      {
+        "reader_id": 2,
+        "readonly": 1,
+        "sources": 1,
+        "tokens": 131106,
+        "stable": 131106,
+        "declared_queries": 1,
+        "layer": 9,
+        "query_rows": 1,
+        "key_rows": 131328,
+        "dimension": 512,
+        "registered_calls": 1,
+        "registered_bytes": 251443712,
+        "success": 1
+      },
+      {
+        "reader_id": 2,
+        "readonly": 1,
+        "sources": 1,
+        "tokens": 131106,
+        "stable": 131106,
+        "declared_queries": 1,
+        "layer": 9,
+        "query_rows": 1,
+        "key_rows": 131328,
+        "dimension": 512,
+        "registered_calls": 1,
+        "registered_bytes": 251443712,
+        "success": 1
+      },
+      {
+        "reader_id": 2,
+        "readonly": 1,
+        "sources": 1,
+        "tokens": 131106,
+        "stable": 131106,
+        "declared_queries": 1,
+        "layer": 9,
+        "query_rows": 1,
+        "key_rows": 131328,
+        "dimension": 512,
+        "registered_calls": 1,
+        "registered_bytes": 251443712,
+        "success": 1
+      }
+    ]
+  },
+  "conclusions": [
+    "MTP3 has stable quotas and no relocation traffic; its remaining gap is distinct from target-only startup-driven growth.",
+    "The grouped path submits about12% more host-to-device payload than native. Scalar query eligibility disables target q4 feedback in both paths.",
+    "All528 draft read-only operations access the last full-attention layer9. Each group of3 uses an identical committed frontier in the same reader and uploads identical KV again,about240MiB perread at this context.",
+    "These readonly ring uploads total124.01GiB;repeated payload beyond the first is82.67GiB. A cache of existing ring data may avoid it if ownership/generation/layout invariants are proven.",
+    "Next add functional RED/native-byte invalidation tests for admitted immutable readonly reuse,then implement in the existing ring without another GPU KV bank."
+  ],
+  "qualification_limits": [
+    "The opportunity is submitted duplicate payload,not a measured cache speedup or exclusive GPU time. No readonly-cache product implementation is qualified by this diagnostic.",
+    "Operation layer labels include future-layer prefetch for ordinary verification; the single declared readonly layer remains9.",
+    "CPU observers can perturb timing. All reported model outputs and draft counts match; ordinary no-hook throughput remains the separate reference.",
+    "Single-role ownership,content/mirror generations,frontiers,layout/binding and admission must govern any reuse; matching context length alone is insufficient."
+  ]
+}
