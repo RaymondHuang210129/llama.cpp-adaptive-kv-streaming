@@ -461,6 +461,12 @@ if (GGML_CUDA AND GGML_CUDA_FA)
     get_target_property(FATTN_TEST_ARCHITECTURES ggml-cuda CUDA_ARCHITECTURES)
     # skipped on Windows shared builds where the kv-stream test targets are not created
     if (TARGET test-kv-stream-vector-spans)
+        foreach(MODE IN ITEMS reader-startup-feedback gemma-reader-startup-feedback)
+            add_test(NAME test-cuda-kv-${MODE}
+                COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
+            set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
+                SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
+        endforeach()
         foreach(TEST IN ITEMS vector-spans context tile tile-dispatch)
             target_sources(test-kv-stream-${TEST} PRIVATE kv-stream-pascal-native.cu)
             target_include_directories(test-kv-stream-${TEST} PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src)

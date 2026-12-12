@@ -1856,7 +1856,7 @@ struct llama_kv_stream_group_reader::implementation {
         bool buffering_registered=false;
         uint64_t frame_feedback=0;
         std::array<uint64_t,2> accepted_feedback{};
-        bool prefix_ready=false,ring_started=false;
+        bool prefix_ready=false,ring_started=false,feedback_startup_pending=false;
         std::unique_ptr<void,void (*)(void *)> queue{nullptr,[](void *) {}};
         llama_kv_stream_prefetch_plan plan;
         std::vector<size_t> last_use,demand_last;
@@ -2276,13 +2276,20 @@ struct llama_kv_stream_group_reader::implementation {
         stats={};stream.pending_pages.clear();
         std::fill(stream.queued.begin(),stream.queued.end(),false);std::fill(stream.held.begin(),stream.held.end(),false);
         std::fill(stream.consumed.begin(),stream.consumed.end(),false);std::fill(stream.layer_sampled.begin(),stream.layer_sampled.end(),false);
-        stream.ring_started=nonresident;stream.frame_feedback=0;
+        stream.ring_started=nonresident;stream.frame_feedback=0;stream.feedback_startup_pending=false;
         if (nonresident) {
-            // One selected history uses the original serial sampling policy.
+            const bool initial_fill=std::any_of(fragments.front().begin(),fragments.front().end(),
+                [](const auto & range) {return range.stable_end>range.first;});
+            // Keep query eligibility; a cold two-layer run has no steady deadline.
             const bool sample=!frame_context.read_only && frame_context.decode && layers>1 &&
-                (sources.size()>1 || frame_context.query_tokens==1);
+                (sources.size()>1 || frame_context.query_tokens==1) && (!initial_fill || layers>2);
             if (!copies->begin_with_feedback(stream.queue.get(),sample)) return false;
             stream.frame_feedback=copies->feedback_id(stream.queue.get());
+            // This aggregate queue starts empty at each frame.
+            // When layer zero needs old KV, the first successor deadline includes
+            // that initial fill. More ring capacity cannot move its DMA ahead of
+            // the initial upload; train on the subsequent steady-state deadlines.
+            stream.feedback_startup_pending=sample && stream.frame_feedback && initial_fill;
         }
         this->columns.assign(columns.begin(),columns.begin()+count);sequence=pipeline=true;
         next_layer=frame_context.read_only ? this->layer : 0;return true;
@@ -2333,6 +2340,10 @@ struct llama_kv_stream_group_reader::implementation {
             if (request.layer==layer && request.stable && request.submitted) ranges.push_back({request.slot,request.pages});
         }
         source.layer_sampled[layer]=true;
+        const bool startup=source.feedback_startup_pending;
+        source.feedback_startup_pending=false;
+        // This affects telemetry only. Acquisition still enforces every copy-ready wait.
+        if (startup) return true;
         return ranges.empty() || copies->probe_layer(source.queue.get(),ranges.data(),ranges.size());
     }
 
@@ -3112,7 +3123,7 @@ bool llama_kv_stream_group_reader::finish() noexcept {
                 *free=source.frame_feedback;
             }
             s.poll_feedback(source);source.frame_feedback=0;
-            source.ring_started=false;source.pending_pages.clear();source.plan={};
+            source.ring_started=false;source.feedback_startup_pending=false;source.pending_pages.clear();source.plan={};
             std::fill(source.queued.begin(),source.queued.end(),false);std::fill(source.held.begin(),source.held.end(),false);
             return true;
         };

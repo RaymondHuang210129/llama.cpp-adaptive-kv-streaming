@@ -518,6 +518,16 @@ Evidence: [policy/relocation receipt](../../benchmarks/blackwell-grouped-decode/
 
 Evidence: [startup-feedback ablation](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-ablation-20261209.json). The diagnostic wrapper is not shipped; no-observer measurements and regression qualification remain required.
 
+#### G5.2d.9 - Correct cold aggregate feedback eligibility
+
+- [x] Observe twelve functional parent failures across D256/D512, one/two/four sources and two/four physical full-attention layers. Require later steady probes, native output bits and lifetime/canary checks in GREEN.
+- [x] Classify old-history cold fill explicitly. Exclude its first successor deadline from capacity training; disable upload fallback when the pipeline contains no steady deadline. Preserve all mandatory consumer waits and subsequent steady measurements.
+- [x] Pass all six unfiltered CUDA sanitizer runs, 3,911 existing relocation/revocation assertions, CPU defaults and no-device CTest behavior. Register the new CUDA test modes.
+- [x] Measure the source implementation without hooks: target-only 136K improves 11.52 -> 13.44 tok/s and matches native 13.40 within 0.3%, with all 512 output IDs/counts exact.
+- [x] Preserve all 8,704 Qwen output IDs/counters across eight target/MTP3/DFlash7/K4V regressions; all pass the 97% floor. Gemma MTP3 remains unchanged at 22.01 tok/s, below native 24.70, so its separate bottleneck remains open.
+
+Evidence: [startup feedback source fix](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-fix-20261209.json). The CUDA library is unchanged. This closes the reported source-fix controls, not broader parity, speculative-mode performance or final release qualification.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

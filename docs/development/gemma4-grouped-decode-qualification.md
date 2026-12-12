@@ -15,7 +15,7 @@ Physical execution evidence is from Linux, CUDA 13.0.88/GNU 13.3.0, `120a-real`,
 
 The [five-target compiler receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swa-fallback-compilation-20261209.json) covers unqualified SM75/80/89/90/120 SWA stubs. Those objects retain native fallback entry points without the new SWA kernel or its operator initialization. Older physical GPUs, Windows and older-toolchain execution remain unqualified here. Earlier disabled-pair/FA and CPU controls are recorded in the progress ledger.
 
-The retained CUDA binary SHA-256 is `c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a`. The ordinary compiled source archive and current repository match across 2,018 checked runtime/build files; later fixture/documentation commits do not change the production backend.
+The retained CUDA binary SHA-256 is `c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a`. The kernel qualification archive pins the earlier 2,018-file runtime/build snapshot. The subsequent [startup-feedback CPU reader change](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-fix-20261209.json) is qualified separately and changes this reader's source; it adds no CUDA kernel or device allocation.
 
 ## Numerical and lifetime evidence
 
@@ -27,6 +27,7 @@ The retained CUDA binary SHA-256 is `c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7
 | Local-window storage reuse | 32 profiles, 192 logical states, 384 exact shared-reader outputs; wrap, older frontiers, invisible-row poisoning and live-value witnesses | [G3.2b](../../benchmarks/blackwell-grouped-decode/gemma4-g3-swa-lifecycle-20261209.json) |
 | Ring capacity | Single/two-source C1/C2/C4/C8 exact-fit and one-page-short behavior; native bytes, policy, canaries and retirement | [G4.1a](../../benchmarks/blackwell-grouped-decode/gemma4-g4-capacity-20261209.json), [G4.1b](../../benchmarks/blackwell-grouped-decode/gemma4-g4-single-capacity-20261209.json) |
 | More than four sources | Five/nine short synthetic sources, up to 72 query rows; original logical geometry | [G4.3a](../../benchmarks/blackwell-grouped-decode/gemma4-g4-many-sources-20261209.json) |
+| Cold aggregate feedback | Twelve functional parent REDs, 660 GREEN assertions, six unfiltered sanitizer runs; steady resizing and revoked storage remain covered | [G5.2d.9](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-fix-20261209.json) |
 
 Memcheck, racecheck and synccheck pass for the recorded matrices/subsets. The format receipt distinguishes full normal matrices from sanitizer subsets and records positive page execution. Native fallback alone is not counted as an accelerated-path pass. Invalid geometry, revoked identity, stale generations, overlapping/short grants and reader retirement have separate receipts.
 
@@ -64,3 +65,5 @@ The [full parity triage](../../benchmarks/blackwell-grouped-decode/gemma4-g5-par
 [Fresh worst-point controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.json) preserve all output IDs/draft counts across configured-one/two but retain only 85.95% target-only and 89.12% MTP throughput. They confirm a separate execution-speed gap after removing the cached-output difference; both performance gates remain failed.
 
 The [unmodified-upstream prefix control](../../benchmarks/blackwell-grouped-decode/gemma4-g5-upstream-prefix-control-20261209.json) reproduces the 8K-to-16K cached/fresh difference in native execution. Oceanus matches upstream tokens and every reported top-eight probability at the corresponding tested replay policy. This qualifies the reduced upstream comparison; broader cached determinism and fresh execution-speed parity remain separate open gates.
+
+The [startup-feedback correction](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-fix-20261209.json) resolves the reported fresh 136K target-only speed miss: 13.44 tok/s grouped versus 13.40 native, with exact output IDs/counts and no instrumentation. Its eight Qwen regression controls also pass exactness and every 97% floor. Gemma MTP3 at 128K remains 22.01 versus 24.70 tok/s, so speculative parity and full release closure remain open.
