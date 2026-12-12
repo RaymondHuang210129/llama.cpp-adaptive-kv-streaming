@@ -1,0 +1,292 @@
+{
+  "phase": "G5.2d.2",
+  "status": "reduced_upstream_compatibility_control_complete",
+  "scope": "Native-versus-streaming cached-prefix calibration at8K/16K; no throughput conclusion or all-context numerical guarantee",
+  "production_backend_changed": false,
+  "upstream_reference": {
+    "commit": "10a60cf303566e10d6a7a2774c17d2085503d87b",
+    "unmodified_source_blobs_verified": 3765,
+    "cuda_sha256": "59d27b7abc4d85f08f9632a96016b9a31bd3eb0fec664dd649e40c54e2cbc8a1",
+    "cuda_architectures": "120a-real",
+    "cuda_toolkit": "13.0.88",
+    "host_compiler": "GCC13",
+    "flash_attention_all_quants": true,
+    "context_budget": 32768,
+    "custom_kv_stream_arena": false,
+    "web_ui": "disabled at CMake configuration; upstream inference source unchanged"
+  },
+  "oceanus_reference": {
+    "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "context_budget": 262144,
+    "arena_mib": 2464
+  },
+  "configuration": {
+    "model": "Gemma4-31B Q3_K_S",
+    "kv": "Q8V4",
+    "mode": "target-only",
+    "vision": "not loaded",
+    "workload": "SWE-A native prefixes,8K setup then16K cached continuation then16K fresh",
+    "sampler": "greedy, temperature0, top_k1, seed1234, ignore_eos",
+    "outputs_per_request": 64,
+    "reported_probabilities_per_output": 8,
+    "post_sampling_probs": false,
+    "rope_global_base": 1000000,
+    "rope_local_base": 10000,
+    "rope_scale": 1,
+    "rope_original_context": 262144
+  },
+  "samples": [
+    {
+      "configured": 1,
+      "case": "setup8k",
+      "history_tokens": 8192,
+      "cache_n": 0,
+      "prompt_n": 8192,
+      "result_sha256": "008cc67659a20779eb5ccc56e80de6330c89363000f85078d4730f3bb1b8cad2",
+      "prompt_tokens_sha256": "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+      "matches_no_probability_output_tokens": true,
+      "owner": "oceanus",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "6731849e87e9ad438825ad8753ffb0d257ea08d5ddce87c7a0a15b37549e17c7"
+    },
+    {
+      "configured": 1,
+      "case": "cached16k",
+      "history_tokens": 16384,
+      "cache_n": 8187,
+      "prompt_n": 8197,
+      "result_sha256": "387a8f187fbd736e00de6f5e8dd71be719a6635ff8cff7b665290057101d6410",
+      "prompt_tokens_sha256": "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+      "matches_no_probability_output_tokens": true,
+      "owner": "oceanus",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "6f8c9f5dd480a9f777a856d028b55335ae5589b9db5902e79314514e02bc8aa7"
+    },
+    {
+      "configured": 1,
+      "case": "fresh16k",
+      "history_tokens": 16384,
+      "cache_n": 0,
+      "prompt_n": 16384,
+      "result_sha256": "75cca31428cfa849bc4e5232737c00a07b52eb3482780dffe52621502a7ebecd",
+      "prompt_tokens_sha256": "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+      "owner": "oceanus",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "425f5cc76029454c0f7d6b552619207446aa603b1c79b77cee9bfa6c101cf1d3"
+    },
+    {
+      "configured": 2,
+      "case": "setup8k",
+      "history_tokens": 8192,
+      "cache_n": 0,
+      "prompt_n": 8192,
+      "result_sha256": "072ae33e42c49334049c06e21d3dca6c9ba97537ec87ae2f092fb7ecae76c6f8",
+      "prompt_tokens_sha256": "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+      "matches_no_probability_output_tokens": true,
+      "owner": "oceanus",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "6731849e87e9ad438825ad8753ffb0d257ea08d5ddce87c7a0a15b37549e17c7"
+    },
+    {
+      "configured": 2,
+      "case": "cached16k",
+      "history_tokens": 16384,
+      "cache_n": 7936,
+      "prompt_n": 8448,
+      "result_sha256": "d75b45e1b8b00a32c87307604207abfddd9bcf74ecf85b948c63ac24f9bdabd6",
+      "prompt_tokens_sha256": "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+      "matches_no_probability_output_tokens": true,
+      "owner": "oceanus",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "425f5cc76029454c0f7d6b552619207446aa603b1c79b77cee9bfa6c101cf1d3"
+    },
+    {
+      "configured": 2,
+      "case": "fresh16k",
+      "history_tokens": 16384,
+      "cache_n": 0,
+      "prompt_n": 16384,
+      "result_sha256": "d6caa3739a0c56831abcdcd58467b02e5f9e4c10cec597bb70e24bea3241d8e6",
+      "prompt_tokens_sha256": "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+      "owner": "oceanus",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "425f5cc76029454c0f7d6b552619207446aa603b1c79b77cee9bfa6c101cf1d3"
+    },
+    {
+      "configured": 1,
+      "case": "setup8k",
+      "history_tokens": 8192,
+      "cache_n": 0,
+      "prompt_n": 8192,
+      "result_sha256": "f492b73f8a790e58a5f34c4874b296b2e2c6f2b8fa2bda6531b1c7587c0c6176",
+      "prompt_tokens_sha256": "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+      "matches_no_probability_output_tokens": true,
+      "owner": "upstream",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "6731849e87e9ad438825ad8753ffb0d257ea08d5ddce87c7a0a15b37549e17c7"
+    },
+    {
+      "configured": 1,
+      "case": "cached16k",
+      "history_tokens": 16384,
+      "cache_n": 8187,
+      "prompt_n": 8197,
+      "result_sha256": "63ce9d904473f72d002b01a868c22030594924141f6aeb88d8c1dc2ce6849eee",
+      "prompt_tokens_sha256": "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+      "matches_no_probability_output_tokens": true,
+      "owner": "upstream",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "6f8c9f5dd480a9f777a856d028b55335ae5589b9db5902e79314514e02bc8aa7"
+    },
+    {
+      "configured": 1,
+      "case": "fresh16k",
+      "history_tokens": 16384,
+      "cache_n": 0,
+      "prompt_n": 16384,
+      "result_sha256": "508a2c37262b0f65bac92162ec4aac89c75a1643cc32f292150abdbff2a95582",
+      "prompt_tokens_sha256": "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+      "owner": "upstream",
+      "outputs": 64,
+      "probabilities": 8,
+      "reported_probability_sha256": "425f5cc76029454c0f7d6b552619207446aa603b1c79b77cee9bfa6c101cf1d3"
+    }
+  ],
+  "comparisons": [
+    {
+      "left": [
+        "upstream",
+        1,
+        "setup8k"
+      ],
+      "right": [
+        "oceanus",
+        1,
+        "setup8k"
+      ],
+      "all64_tokens_exact": true,
+      "all64_reported_top8_probability_records_exact": true
+    },
+    {
+      "left": [
+        "upstream",
+        1,
+        "setup8k"
+      ],
+      "right": [
+        "oceanus",
+        2,
+        "setup8k"
+      ],
+      "all64_tokens_exact": true,
+      "all64_reported_top8_probability_records_exact": true
+    },
+    {
+      "left": [
+        "upstream",
+        1,
+        "cached16k"
+      ],
+      "right": [
+        "oceanus",
+        1,
+        "cached16k"
+      ],
+      "all64_tokens_exact": true,
+      "all64_reported_top8_probability_records_exact": true
+    },
+    {
+      "left": [
+        "upstream",
+        1,
+        "fresh16k"
+      ],
+      "right": [
+        "oceanus",
+        1,
+        "fresh16k"
+      ],
+      "all64_tokens_exact": true,
+      "all64_reported_top8_probability_records_exact": true
+    },
+    {
+      "left": [
+        "upstream",
+        1,
+        "fresh16k"
+      ],
+      "right": [
+        "oceanus",
+        2,
+        "fresh16k"
+      ],
+      "all64_tokens_exact": true,
+      "all64_reported_top8_probability_records_exact": true
+    },
+    {
+      "left": [
+        "upstream",
+        1,
+        "fresh16k"
+      ],
+      "right": [
+        "oceanus",
+        2,
+        "cached16k"
+      ],
+      "all64_tokens_exact": true,
+      "all64_reported_top8_probability_records_exact": true
+    }
+  ],
+  "upstream_cached_vs_fresh_first_divergence": {
+    "zero_based_output_index": 32,
+    "cached": {
+      "chosen_token": 715,
+      "top2": [
+        {
+          "id": 715,
+          "logprob": -0.3164736330509186
+        },
+        {
+          "id": 7674,
+          "logprob": -1.3106886148452759
+        }
+      ]
+    },
+    "fresh": {
+      "chosen_token": 7674,
+      "top2": [
+        {
+          "id": 7674,
+          "logprob": -0.5610799193382263
+        },
+        {
+          "id": 715,
+          "logprob": -0.8507452011108398
+        }
+      ]
+    }
+  },
+  "conclusions": [
+    "Unmodified upstream reproduces the cached/fresh output divergence at the same output index32.",
+    "Oceanus serial matches upstream at the same replay policy, including every returned top8 probability record for all64 outputs.",
+    "Oceanus grouped cached execution matches upstream fresh execution in this reduced control.",
+    "The reproduced probability shift is inherited native behavior, not introduced by the new kernels; a checkpoint-policy change requires an independent correctness objective.",
+    "The full configured-capacity exact-output criterion still fails under differing replay boundaries; these controls do not waive that recorded result.",
+    "Raw fresh execution gaps remain85.95% target-only and89.12% MTP retention and are investigated separately."
+  ],
+  "limits": [
+    "Only one frozen dataset and8K/16K target-only prefixes are calibrated here.",
+    "Only the reported top8 probabilities are compared, not the complete vocabulary logits or arbitrary teacher-forced trajectories.",
+    "The native reference uses32K to fit physical VRAM; all prompts/outputs fit without shifting. Matching reported probabilities confirm the tested effective model configuration.",
+    "This is the pinned common upstream base, not a claim about the latest upstream release."
+  ]
+}

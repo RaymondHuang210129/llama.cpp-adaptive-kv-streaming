@@ -455,6 +455,15 @@ Evidence: [parity and reduced-control receipt](../../benchmarks/blackwell-groupe
 
 Evidence: [fresh-control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.csv). This diagnostic completion is not a throughput fix or complete numerical-parity qualification.
 
+#### G5.2d.2 - Calibrate cached-prefix differences against unmodified upstream
+
+- [x] Build the common upstream base without inference-source edits and verify all 3,765 tracked source blobs. Keep it separate from the original Oceanus kernel baseline.
+- [x] Run a native no-arena 32K-budget reference for the same 8K setup/16K cached/16K fresh SWE-A requests, with 64 greedy outputs and pre-sampling top-eight probabilities.
+- [x] Verify nine raw request records and six exact token/probability comparisons. Match both Oceanus fresh capacities to upstream fresh execution and Oceanus serial cached execution to upstream cached execution.
+- [x] Preserve the inherited cached/fresh divergence as an explicit limitation of this reduced protocol; do not call it a newly introduced kernel defect, an all-context guarantee or a passed cross-capacity determinism gate.
+
+Evidence: [unmodified-upstream control](../../benchmarks/blackwell-grouped-decode/gemma4-g5-upstream-prefix-control-20261209.json). The 32K native budget fits this card; all tested prompts and outputs fit without context shifting, and effective RoPE parameters match.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

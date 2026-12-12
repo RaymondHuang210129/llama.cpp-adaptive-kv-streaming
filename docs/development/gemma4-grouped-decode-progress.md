@@ -41,6 +41,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.2b - Selected/configured parity reproduction | Complete,CPU tests | Public fixed-capacity option,real props/selection validation and 33 passing sweep/prefix tests |
 | G5.2c - Full parity and original prefix controls | Diagnostic complete; parity failed | 512 executions, 384 comparisons; original reproduces cached differences and retained matches it in the reduced control |
 | G5.2d.1 - Fresh long-context controls | Diagnostic complete; speed gates failed | Exact outputs/counts, with 14.05% target and 10.88% MTP configured-two overhead |
+| G5.2d.2 - Unmodified-upstream prefix calibration | Complete on reduced target-only control | Native upstream reproduces cached/fresh difference; six exact Oceanus token/top-eight probability comparisons |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
 | G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
@@ -417,3 +418,13 @@ The [fresh-control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-
 MTP proposals/acceptances match at 579/317 in both fresh runs. Both modes remain below the required 97% floor. The independent attention/transfer census is the next performance diagnostic; no production kernel or memory policy was changed here.
 
 Fresh configured-one outputs also match the previous cached configured-two outputs at both contexts, while differing from cached configured-one. The earlier 41% MTP comparison therefore includes different generated work and draft acceptance. The cached boundary difference remains an investigation lead, but matching legacy cached output is not assumed to establish correctness. A separate pre-sampling probability control will help distinguish numerical drift from a state-restoration defect before selecting a TDD fix.
+
+## G5.2d.2 upstream prefix calibration completed
+
+An unmodified build of common upstream base `10a60cf303566e10d6a7a2774c17d2085503d87b` was qualified independently of the Oceanus native-kernel baseline. All 3,765 tracked source blobs match the commit. The build uses CUDA 13.0.88, GCC 13, SM120a and all Flash Attention quantizations; the unused Web UI is disabled through CMake. The [control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-upstream-prefix-control-20261209.json) pins the resulting CUDA library and all nine raw request hashes.
+
+The no-arena native reference runs an 8K setup, a 16K cached continuation and a 16K fresh request, with 64 greedy outputs and pre-sampling top-eight probabilities. Upstream itself diverges between cached and fresh execution at output index 32. Oceanus serial matches the upstream cached policy exactly, including every reported probability record. Oceanus fresh configured-one/two and grouped cached execution match upstream fresh execution exactly in the reduced control. Probability reporting also preserves the prior no-probability output IDs in each corresponding case.
+
+At the first divergent step, upstream cached execution selects token 715 with log probability -0.31647, while fresh execution selects token 7674 with log probability -0.56108. This is a measured native replay difference, not a newly introduced page-kernel regression. It is not dismissed as an argmax tie or used to waive the full exact-output criterion. The native reference uses a 32K budget to fit this card; all prompts/outputs fit without shifting, and effective RoPE settings match. The result covers only the reported top-eight probabilities, SWE-A at 8K/16K and target-only mode, not arbitrary full-vocabulary or MTP trajectories.
+
+The remaining fresh 14.05% target-only and 10.88% MTP execution gaps are a separate performance investigation. No checkpoint policy or production math was changed by this calibration.
