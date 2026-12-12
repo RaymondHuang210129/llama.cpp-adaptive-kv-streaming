@@ -473,6 +473,15 @@ Evidence: [unmodified-upstream control](../../benchmarks/blackwell-grouped-decod
 
 Evidence: [earlier-prefetch trial](../../benchmarks/blackwell-grouped-decode/gemma4-g5-eager-prefetch-trial-20261209.json). The retained production implementation is unchanged. Uninstrumented graph-mode controls are the next diagnostic; the full parity/performance gates remain open.
 
+#### G5.2d.4 - Check graph-mode and profiler sensitivity
+
+- [x] Run uninstrumented graph-disabled configured-one/two controls at the same 136K prompt and 2,950 MiB arena, preserving all 512 IDs and sampler settings against their unchanged graph-enabled references.
+- [x] Verify the loaded CUDA library, actual graph-disable environment and absence of preload/profiler hooks. Keep the native baseline intact.
+- [x] Record 13.38 tok/s native and 11.48 tok/s grouped: 85.79% retention. Disabling graphs does not recover the gap; do not ship it as a workaround.
+- [x] Preserve the smaller-arena, instrumented timeline and prior transfer census as diagnostic evidence with explicit limits. Next count actual graph-enabled transfer bytes and submissions at the ordinary common arena.
+
+Evidence: [graph-mode controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-graph-mode-controls-20261209.json). No production source or graph policy changed; single-active and complete parity gates remain open.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
