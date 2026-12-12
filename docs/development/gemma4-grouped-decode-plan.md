@@ -548,6 +548,22 @@ Evidence: [MTP read-only census](../../benchmarks/blackwell-grouped-decode/gemma
 
 Evidence: [immutable ring reuse](../../benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.json), [model controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.csv). This closes the scoped source-fix stage. The CUDA binary and VRAM allocation remain unchanged; full G5/G6 qualification is not complete.
 
+#### G5.2d.12a - Qualify native bounded checkpoint prefix projection
+
+- [x] Reproduce the current parent at the 8K -> 16K cached boundary: native reuses 8,187 tokens, grouped reuses 7,936, with different output IDs and pre-sampling probabilities.
+- [x] Project a checkpoint through unbound metadata using native parsing, visibility validation, suffix removal and writing. Use validated host payload fragments instead of device tensor access; preserve metadata and output on rejection.
+- [x] Match all encoded output bytes against an independent native restore/remove/export control. Reject missing visible rows, invalid coordinates, oversized/truncated/trailing data and live device ownership; permit safe reuse after failure.
+- [x] Pass 6,840 fixture assertions and all three unfiltered CUDA sanitizers. Retain native GPU code and allocation; keep server integration and host sanitizers separate.
+
+Evidence: [prefix primitive](../../benchmarks/blackwell-grouped-decode/gemma4-g5-checkpoint-prefix-primitive-20261209.json). The helper alone does not change server checkpoint selection or close cached parity.
+
+#### G5.2d.12b - Integrate safe grouped prefix restoration
+
+- [ ] Restore an accepted authoritative host prefix and its native bounded state at the same legal replay boundary as native execution. Preserve full coordinates, native allocation cursor and slot ownership.
+- [ ] Reject unsupported recurrent/auxiliary/spatial cases before mutation and retain the existing earlier-checkpoint fallback. Do not trim recurrent state or infer a complete local window from full-history availability.
+- [ ] Pass the parent RED/new GREEN cached model control with exact output IDs and pre-sampling probabilities, plus native-state, failure and lifetime tests.
+- [ ] Run matched cached/MTP/sparse and Qwen regressions before rerunning the complete configuration-parity grid.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

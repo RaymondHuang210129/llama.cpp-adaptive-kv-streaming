@@ -2786,6 +2786,83 @@ ggml_cgraph * llama_kv_cache::build_graph_shift(llm_graph_result * res, llama_co
 
 static constexpr uint32_t kv_state_layout_v1 = 0x4b564c31;
 
+bool llama_kv_cache::state_prefix(const std::vector<uint8_t> & saved,const llama_kv_cells & full,size_t retained,
+        llama_seq_id sequence,std::vector<uint8_t> & output) {
+    if (!bounded_pending || bounded_lease || parked_bounded || other || kv_stream || group_stream || mtp_proxy ||
+            !n_swa || n_stream!=1 || v_trans || hparams.n_pos_per_embd()!=1 || !selected_sequence_valid(sequence) ||
+            !retained || retained>full.size() || full.is_empty(uint32_t(retained-1)) ||
+            full.pos_get(uint32_t(retained-1))==INT32_MAX || &full==&v_cells[0]) return false;
+    if (full.used_max_p1()!=full.get_used()) return false;
+    for (uint32_t row=0;row<full.get_used();++row)
+        if (full.is_empty(row) || full.seq_count(row)!=1 || !full.seq_has(row,sequence) || full.pos_get(row)<0 ||
+                (row && full.pos_get(row)<full.pos_get(row-1))) return false;
+    size_t keep=0;
+    if (!llama_kv_stream_suffix(full,full.get_used(),full.pos_get(uint32_t(retained-1))+1,-1,keep,sequence) ||
+            keep!=retained) return false;
+    struct fragment {ggml_tensor * tensor;size_t offset,size;const uint8_t * bytes;};
+    struct reader : llama_io_read_i {
+        const std::vector<uint8_t> & bytes;size_t cursor=0;std::vector<fragment> fragments;
+        explicit reader(const std::vector<uint8_t> & bytes) : bytes(bytes) {}
+        void read(void * destination,size_t count) override {
+            if (cursor>bytes.size() || count>bytes.size()-cursor) throw std::runtime_error("truncated bounded checkpoint");
+            if (count) std::memcpy(destination,bytes.data()+cursor,count);
+            cursor+=count;
+        }
+        void read_tensor(ggml_tensor * tensor,size_t offset,size_t count) override {
+            if (!tensor || offset>ggml_nbytes(tensor) || count>ggml_nbytes(tensor)-offset ||
+                    cursor>bytes.size() || count>bytes.size()-cursor) throw std::runtime_error("invalid bounded checkpoint plane");
+            fragments.push_back({tensor,offset,count,bytes.data()+cursor});cursor+=count;
+        }
+        size_t n_bytes() override {return cursor;}
+    };
+    struct writer : llama_io_write_i {
+        const std::vector<fragment> & fragments;std::vector<uint8_t> bytes;
+        explicit writer(const std::vector<fragment> & fragments) : fragments(fragments) {}
+        void write(const void * source,size_t count) override {
+            if (count>bytes.max_size()-bytes.size()) throw std::runtime_error("bounded checkpoint overflow");
+            const auto * first=static_cast<const uint8_t *>(source);
+            if (count) bytes.insert(bytes.end(),first,first+count);
+        }
+        void write_tensor(ggml_tensor * tensor,size_t offset,size_t count) override {
+            while (count) {
+                const auto found=std::find_if(fragments.begin(),fragments.end(),[&](const fragment & value) {
+                    return value.tensor==tensor && offset>=value.offset && offset-value.offset<value.size;
+                });
+                if (found==fragments.end()) throw std::runtime_error("missing bounded checkpoint row");
+                const size_t delta=offset-found->offset,part=std::min(count,found->size-delta);
+                write(found->bytes+delta,part);offset+=part;count-=part;
+            }
+        }
+        size_t n_bytes() override {return bytes.size();}
+    };
+    try {
+        struct metadata_restore {
+            llama_kv_cells_vec & cells;std::vector<uint32_t> & heads;bool & pending;
+            llama_kv_cells_vec saved_cells;std::vector<uint32_t> saved_heads;
+            metadata_restore(llama_kv_cells_vec & cells,std::vector<uint32_t> & heads,bool & pending) :
+                cells(cells),heads(heads),pending(pending),saved_cells(cells),saved_heads(heads) {}
+            ~metadata_restore() {cells.swap(saved_cells);heads.swap(saved_heads);pending=true;}
+        } restore(v_cells,v_heads,bounded_pending);
+        v_cells[0].reset();v_heads[0]=0;bounded_pending=false;
+        reader input(saved);
+        uint32_t magic=0,streams=0,count=0,capacity=0,head=0;
+        input.read(&magic,sizeof(magic));input.read(&streams,sizeof(streams));input.read(&count,sizeof(count));
+        if (magic!=kv_state_layout_v1 || streams!=1 || !count || count>v_cells[0].size()) return false;
+        input.read(&capacity,sizeof(capacity));input.read(&head,sizeof(head));
+        if (!capacity || head>capacity) return false;
+        slot_info layout;layout.s0=layout.s1=0;layout.resize(1);layout.strm[0]=0;
+        auto & rows=layout.idxs[0];rows.resize(count);input.read(rows.data(),rows.size()*sizeof(uint32_t));
+        for (size_t i=0;i<rows.size();++i) if (rows[i]>=capacity || (i && rows[i]<=rows[i-1])) return false;
+        slot_info restored;
+        if (!state_read_meta(input,0,count,restored,sequence,nullptr,&layout,head) ||
+                !state_read_data(input,0,count,restored) || input.n_bytes()!=saved.size() ||
+                !bounded_prefix_available(full,retained,sequence)) return false;
+        if (!seq_rm(sequence,full.pos_get(uint32_t(retained-1))+1,-1)) return false;
+        writer result(input.fragments);state_write(result,sequence,0);
+        output.swap(result.bytes);return true;
+    } catch (const std::exception &) {return false;}
+}
+
 void llama_kv_cache::state_write(llama_io_write_i & io, llama_seq_id seq_id, llama_state_seq_flags flags) const {
     if (seq_id>=0 && !selected_sequence_valid(seq_id)) throw std::runtime_error("state export names an unchosen bounded-cache sequence");
     if (bounded_storage_pending()) throw std::runtime_error("bounded storage is unbound");

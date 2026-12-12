@@ -1772,8 +1772,50 @@ static void test_gemma_lifecycle(testing & t, llama_model * model) {
     image_reader retry(checkpoint.bytes);
     cache.state_read(retry,0,LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
     t.assert_true(checkpoint_window == local_window());
+    const auto prefix_full=cache.get_base()->get_cells(0);
     if (!t.assert_true("a native partial checkpoint permits replay of its final token",cache.seq_rm(0,1328,-1))) return;
     t.assert_equal(size_t(1328),stream->tokens());
+    {
+        auto * local=cache.get_swa();
+        const auto native_window=local_window();
+        image_writer expected;local->state_write(expected,0,0);
+        llama_memory_params projection{};projection.measure_only=true;
+        const auto ids=local->get_layer_ids();
+        const auto included=[&](int32_t layer) {return std::find(ids.begin(),ids.end(),layer)!=ids.end();};
+        llama_kv_cache metadata(*model,model->hparams,params.type_k,params.type_v,false,true,true,
+            local->get_size(),1,256,model->hparams.n_swa,model->hparams.swa_type,nullptr,included,no_reuse,nullptr,
+            "prefix_test",&projection);
+        std::vector<uint8_t> output{0x35,0x73};const auto untouched=output;
+        t.assert_true("unavailable visible rows reject a projected prefix",
+            !metadata.state_prefix(checkpoint.bytes,prefix_full,1327,0,output) && output==untouched);
+        if (!t.assert_true("unbound metadata projects the legal native replay prefix",
+                metadata.state_prefix(checkpoint.bytes,prefix_full,1328,0,output))) return;
+        t.assert_true("projected checkpoint matches native restore and suffix removal byte for byte",output==expected.bytes);
+        t.assert_true("projection does not bind or retain metadata storage",
+            metadata.bounded_storage_pending() && metadata.get_cells(0).get_used()==0 && metadata.get_head(0)==0);
+        for (int bad=0;bad<4;++bad) {
+            auto invalid=prefix_full;
+            if (!bad) invalid.pos_set(1000,0);
+            if (bad==1) invalid.seq_add(1000,1);
+            if (bad==2) invalid.seq_rm(1000,0);
+            if (bad==3) invalid.pos_set(1328,invalid.pos_get(1327));
+            t.assert_true("invalid or indivisible full-history coordinates preserve the destination",
+                !metadata.state_prefix(checkpoint.bytes,invalid,1328,0,output) && output==expected.bytes);
+        }
+        for (int bad=0;bad<3;++bad) {
+            auto invalid=checkpoint.bytes;
+            if (!bad) invalid.pop_back();
+            if (bad==1) {const uint32_t oversized=UINT32_MAX;std::memcpy(invalid.data()+8,&oversized,sizeof(oversized));}
+            if (bad==2) invalid.push_back(0x59);
+            t.assert_true("malformed checkpoint preserves output and reusable metadata",
+                !metadata.state_prefix(invalid,prefix_full,1328,0,output) && output==expected.bytes &&
+                metadata.bounded_storage_pending() && metadata.get_cells(0).get_used()==0);
+        }
+        t.assert_true("projection rejects a live device owner",!local->state_prefix(checkpoint.bytes,prefix_full,1328,0,output));
+        t.assert_true("rejected projection leaves the native visible window intact",native_window==local_window());
+        t.assert_true("metadata can project again after rejected input",
+            metadata.state_prefix(checkpoint.bytes,prefix_full,1328,0,output) && output==expected.bytes);
+    }
     if (!t.assert_true(append(1328,1,3))) return;
     t.assert_true("checkpoint replay recovers exact visible local KV",checkpoint_window == local_window());
 }

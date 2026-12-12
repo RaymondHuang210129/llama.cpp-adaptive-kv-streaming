@@ -1,0 +1,94 @@
+{
+  "phase": "G5.2d.12a",
+  "status": "native_prefix_projection_qualified_server_integration_pending",
+  "build": {
+    "stage": "complete",
+    "build_base_head": "7c0706416f6acb2ab1a18af1b24b4c3ff7f9f432",
+    "patch_sha256": "fa10aee486a4cfd1c3afb894a0780d3a97ee52370faa66fbb2f528e24b5d4b62",
+    "libllama_sha256": "e01fa27473b87ab8942e34d497a953d634d222d9ceb1378f15e356875cf6d863",
+    "runs": [
+      {
+        "tool": "normal",
+        "returncode": 0,
+        "passed": true,
+        "assertions": 6840,
+        "seconds": 4.278080596122891,
+        "log_sha256": "47fd3f38d749172e1f20c2fa95ba5d7c1c2bfafaf0c01797ed3c79997902ae49",
+        "all_kernels_checked": false
+      },
+      {
+        "tool": "memcheck",
+        "returncode": 0,
+        "passed": true,
+        "assertions": 6840,
+        "seconds": 5.173065606039017,
+        "log_sha256": "aa90adef3b6e01aa1d0911aa584b69d6b8321387b6139878ccf6410d77d9fe2d",
+        "all_kernels_checked": true
+      },
+      {
+        "tool": "racecheck",
+        "returncode": 0,
+        "passed": true,
+        "assertions": 6840,
+        "seconds": 5.375807076925412,
+        "log_sha256": "11b429e92eb5162c1775b5f4df655f6301ef165763f25fa8fcf63623d99f517e",
+        "all_kernels_checked": true
+      },
+      {
+        "tool": "synccheck",
+        "returncode": 0,
+        "passed": true,
+        "assertions": 6840,
+        "seconds": 4.731235303916037,
+        "log_sha256": "f0a56159c3c7e4304dafab3c4002831f7b6cdf62c37c15a6f821ce3398499be6",
+        "all_kernels_checked": true
+      }
+    ],
+    "current": "synccheck"
+  },
+  "source_hashes": {
+    "src/llama-kv-cache.cpp": "5f8a19cefce939b23b61e6e46a4acd1a200cec5e5cd74b340c7e50e745f726d0",
+    "src/llama-kv-cache.h": "98c8abb450cc0ccc248ba5a144084ce5ea97194c22c98ae31277f1e1628cd6c2",
+    "tests/test-kv-stream-context.cpp": "74b7676d89f8362c1e33d36a8a4e2a4fdfe4a2cef3cd6e8a9ebc40a5ccc15b0b"
+  },
+  "parent_model_RED": {
+    "stage": "expected_red",
+    "qualification": "Unscored checkpoint boundary and pre-sampling native-probability contract",
+    "runs": [
+      {
+        "case": "setup8k",
+        "cached_tokens": 0,
+        "native_cached_tokens": 0,
+        "native_tokens_exact": true,
+        "native_top8_probabilities_exact": true,
+        "prompt_sha256": "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70"
+      },
+      {
+        "case": "cached16k",
+        "cached_tokens": 7936,
+        "native_cached_tokens": 8187,
+        "native_tokens_exact": false,
+        "native_top8_probabilities_exact": false,
+        "prompt_sha256": "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a"
+      }
+    ],
+    "current": "cached16k",
+    "passed": false
+  },
+  "parent_model_RED_hashes": {
+    "setup8k.json": "b222a5eaeaa181e81542b5684549c6e3e7f5fb35eee1fbc2d62bdf0e332f7915",
+    "cached16k.json": "7d359552941affc5ccead4f2b0c4b1ff21c7037633028713be7460794f87bcad"
+  },
+  "primitive": "Project an encoded bounded-KV checkpoint through unbound native cache metadata. Reuse the native metadata/data parser, suffix visibility check, suffix removal and writer. Read/write tensor payloads through validated host fragments instead of backend tensor I/O; restore metadata and preserve caller output on rejection.",
+  "scope": "Single native stream,monotone dense 1D positions,unbound unshared SWA cache; no recurrent state or GPU data access. Unsupported owners/formats/layout versions retain fallback.",
+  "tested": "Independent byte-for-byte native restore/remove/export control; missing visible row and legal final-token replay; malformed/truncated/trailing input, oversized counts, invalid/shared/missing/indivisible coordinates, live-owner rejection, unchanged native window and reuse after failure.",
+  "assertion_scope": "6840 total fixture assertions,including5309 lifecycle assertions and14 new prefix-projection assertions.",
+  "gpu_allocations_added": 0,
+  "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+  "limits": [
+    "The source helper is not yet connected to server checkpoint selection. The parent server still reproduces7936 versus8187 cached tokens and different64-token/top-eight probability outputs.",
+    "No model speedup or complete cached-parity claim is made at this primitive stage.",
+    "Physical qualification is Linux/CUDA13.0.88/SM120a/RTX5070Ti with the pinned Gemma4 Q3_K_S model andQ8V4 cache.",
+    "Host address/undefined-behavior sanitizer and remaining release-matrix checks are separate; CUDA sanitizer passes do not substitute for them."
+  ]
+}
