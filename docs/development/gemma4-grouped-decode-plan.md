@@ -509,6 +509,15 @@ Evidence: [original long-context controls](../../benchmarks/blackwell-grouped-de
 
 Evidence: [policy/relocation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.csv) and [allocation plot](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.png). No production source changes in this diagnostic.
 
+#### G5.2d.8 - Isolate startup deadline telemetry
+
+- [x] Calibrate a diagnostic wrapper that omits only the first eligible complete-layer telemetry probe per run. Preserve every DMA, mandatory acquisition/wait, release and attention callback, including acquisition failure propagation.
+- [x] Run the same fresh 136K/common-arena/512-output control with policy and API observers. Require all IDs, integer counts, prompt hashes and sampler settings to match.
+- [x] Confirm repartitions fall 112 -> 7, final resident capacity 161 -> 266 pages/layer, ring 1,489 -> 439 pages, and device copies 384.79 -> 29.88 GiB.
+- [x] Record observed diagnostic throughput 13.43 tok/s without calling it product qualification. Begin an explicit startup-state TDD fix that preserves later steady deadline training and all consumer guards.
+
+Evidence: [startup-feedback ablation](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-ablation-20261209.json). The diagnostic wrapper is not shipped; no-observer measurements and regression qualification remain required.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

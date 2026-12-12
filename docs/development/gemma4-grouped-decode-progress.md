@@ -47,6 +47,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.2d.5 - Graph-enabled transfer census | Diagnostic complete; policy cause pending | Group submits 15.67% more H2D payload and 384.79 GiB additional D2D payload; exact outputs |
 | G5.2d.6 - Original V3 long-context controls | Complete at 136K; existing capacity gap | Original native/grouped 13.32/11.52 tok/s; retained passes each corresponding 97% floor |
 | G5.2d.7 - Policy and relocation trace | Diagnostic complete; persistent miss pending | Group applies 112 repartitions versus native 9; relocation explains every observed D2D byte |
+| G5.2d.8 - Startup telemetry ablation | Diagnostic complete; source fix pending | Exact outputs; removing first telemetry probe yields 7 repartitions and observed 13.43 tok/s |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
 | G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
@@ -471,3 +472,11 @@ Grouped resident capacity drops from 273 to 161 pages per full-attention layer w
 ![Native versus grouped resident and ring quotas during single-active decode](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.png)
 
 Late grouped feedback repeatedly reports 4 complete-layer misses in 36 samples, with an estimated copy-busy ratio near 70%. That exceeds the 1% miss threshold below the 90% saturation guard, invoking the hard-deadline growth path repeatedly. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.json) and [effective policy CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.csv) establish the growth and relocation mechanism. They do not yet identify the particular late layer or show that more capacity can fix its deadline. The next diagnostic omits only the first eligible telemetry probe while preserving every DMA, acquisition wait and attention operation. No production policy change is shipped.
+
+## G5.2d.8 startup-feedback ablation completed
+
+The diagnostic omits only the first eligible complete-layer telemetry probe of each decode run. Its CPU calibration verifies that later probes and mandatory acquisition failures are still forwarded. In the full model, 511 of these probes are omitted and 4,088 later probes remain; every DMA, readiness wait, release and attention operation uses the original implementation.
+
+All 512 output IDs, integer counts, prompt hashes and sampler settings match. Repartitions fall from 112 to 7 and the final quota stabilizes at 266 resident pages per layer with a 439-page ring. Submitted host-to-device payload falls from 1,167.53 to 991.73 GiB; device copies fall from 384.79 to 29.88 GiB. Observed diagnostic throughput rises to 13.43 tok/s, near the separate native 13.40 tok/s reference.
+
+The [ablation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-ablation-20261209.json) establishes harmful startup-driven training at this measured point. The wrapper is not a product fix or a no-observer performance pass. The implementation must identify the cold-start state explicitly, keep later steady deadlines eligible, and pass functional RED/GREEN, numerical/lifetime checks and matched performance/regression controls.
