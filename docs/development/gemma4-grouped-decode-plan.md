@@ -482,6 +482,15 @@ Evidence: [earlier-prefetch trial](../../benchmarks/blackwell-grouped-decode/gem
 
 Evidence: [graph-mode controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-graph-mode-controls-20261209.json). No production source or graph policy changed; single-active and complete parity gates remain open.
 
+#### G5.2d.5 - Count ordinary graph-enabled transfer work
+
+- [x] Calibrate a forwarding-only host CUDA API observer against a CPU fake backend, including exact argument/return forwarding, byte counts, failed calls and gate boundaries. Add no GPU events, allocations or kernels.
+- [x] Pass an actual 8K GPU canary and fresh 136K configured-one/two controls with all 512 output IDs/prompt/sampler settings exact. Count successful submissions in the 32..480 client window at the unchanged 2,950 MiB arena.
+- [x] Reconcile every copy-size histogram with its total. Record 15.67% more grouped host-to-device payload and 384.79 GiB additional device-to-device payload; keep batch direction and host-submission limits explicit.
+- [x] Compare graph capture/instantiation counts: grouped 35 versus native 896. Keep policy/relocation tracing and the original-V3 long-context control as subsequent diagnostics, rather than declaring the copy-volume difference a completed fix.
+
+Evidence: [CUDA API copy census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-copy-census-20261209.json). The observer is unscored; no production source changes or causal timing shares are claimed.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
