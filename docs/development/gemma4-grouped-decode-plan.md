@@ -438,13 +438,22 @@ Evidence: [parity reproduction receipt](../../benchmarks/blackwell-grouped-decod
 
 Evidence: [parity and reduced-control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-triage-20261209.json).
 
-#### G5.2d - Fix safe cached-prefix parity and isolate execution overhead
+#### G5.2d - Qualify cached-prefix numerics and fix single-active overhead
 
-- [ ] Compare fresh requests at the target-only 136K and MTP3 128K failing contexts using common arenas and identical inputs. Separate raw one-active execution overhead from cached-prefix/draft differences.
-- [ ] Add a reduced parent-RED test for the chosen checkpoint-prefix restoration fix. Preserve the same replay boundary as the serial control, native bounded-window visibility and full encoded history coordinates.
+- [x] Compare fresh requests at the target-only 136K and MTP3 128K failing contexts using common arenas and identical inputs. Separate raw one-active execution overhead from cached-prefix/draft differences.
+- [ ] Qualify cached-prefix differences against fresh execution and original native behavior before choosing a checkpoint-policy change. Add a reduced parent-RED test for any demonstrated state-restoration defect; preserve native bounded-window visibility and full encoded history coordinates.
 - [ ] Reuse existing native state/prefix facilities and arena workspace. Preserve recurrent/unsupported-model fallback; never truncate recurrent state or stale bounded rows by assuming full KV backing is sufficient.
 - [ ] Pass new GREEN/native state and model-token tests, then rerun changed or invalid failing cases with exact IDs/draft counts and the 97% throughput floor. Keep all unchanged successful measurements intact.
 - [ ] Investigate any remaining fresh/cached speed misses individually before G5/G6 closure; keep Qwen, sparse continuations, vision and multiple-selected-slot regression checks explicit.
+
+#### G5.2d.1 - Separate fresh execution cost from cached-output changes
+
+- [x] Run fresh SWE-A requests at the target-only 136K and MTP3 128K failure points, configured-one/two, fixed common arenas and the existing 512-output/common-window greedy protocol.
+- [x] Require zero cached tokens, identical input hashes and exact output IDs/draft counts. Verify raw checksums and recompute every score without successful timing retries.
+- [x] Record the remaining 14.05% target-only and 10.88% MTP execution gaps as failed performance gates, rather than attributing the earlier 41% mixed-workload gap entirely to execution overhead.
+- [x] Compare these outputs with the original cached controls. Fresh configured-one matches cached configured-two at both points, so legacy cached output is not assumed to be the correct reference for a checkpoint-policy change.
+
+Evidence: [fresh-control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.csv). This diagnostic completion is not a throughput fix or complete numerical-parity qualification.
 
 #### G5.3 - Protect Qwen and the memory budget
 

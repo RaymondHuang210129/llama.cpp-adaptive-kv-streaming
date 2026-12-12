@@ -40,6 +40,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G6.1b - KV-format operator/reader qualification | Complete on SM120a | 180 full-attention/96 SWA/36 reader profiles, actual-scale pages and all three device tools |
 | G5.2b - Selected/configured parity reproduction | Complete,CPU tests | Public fixed-capacity option,real props/selection validation and 33 passing sweep/prefix tests |
 | G5.2c - Full parity and original prefix controls | Diagnostic complete; parity failed | 512 executions, 384 comparisons; original reproduces cached differences and retained matches it in the reduced control |
+| G5.2d.1 - Fresh long-context controls | Diagnostic complete; speed gates failed | Exact outputs/counts, with 14.05% target and 10.88% MTP configured-two overhead |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
 | G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
@@ -403,3 +404,16 @@ The original current-V3 native implementation and the retained build were compar
 A separate verbosity trace confirms both paths save checkpoints at 7,936 and 8,188 tokens. The next natural prompt shares 8,187 tokens: grouped request preparation skips the 8,188 checkpoint because its token count exceeds the common prefix, while the serial path can restore it and remove one token. The grouped path therefore replays from 7,936. Safe prefix restoration is the next TDD target. Fresh 136K target-only and 128K MTP controls are running separately to isolate execution overhead; different MTP outputs/draft acceptance mean the full 41% observed slowdown is not yet an isolated kernel cost.
 
 No production checkpoint policy, kernel or memory layout has been changed by this diagnostic subphase. G5.2d, complete parity and release closure remain open.
+
+## G5.2d.1 fresh controls completed; execution overhead remains
+
+The [fresh-control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.csv) remove cached-prefix replay from the two worst-point comparisons. Both capacities start with zero cached tokens and use identical SWE-A input IDs, greedy sampling, 512 outputs and the common 32-480 window. Every output token and draft count matches across configured-one/two, and all raw checksums and scores were verified without inference reruns.
+
+| Mode/context | Common arena | Configured one | Configured two | Retention |
+| --- | --- | --- | --- | --- |
+| Target-only, 136K | 2,950 MiB | 13.40 tok/s | 11.52 tok/s | 85.95% |
+| MTP3, 128K | 2,472 MiB | 24.70 tok/s | 22.01 tok/s | 89.12% |
+
+MTP proposals/acceptances match at 579/317 in both fresh runs. Both modes remain below the required 97% floor. The independent attention/transfer census is the next performance diagnostic; no production kernel or memory policy was changed here.
+
+Fresh configured-one outputs also match the previous cached configured-two outputs at both contexts, while differing from cached configured-one. The earlier 41% MTP comparison therefore includes different generated work and draft acceptance. The cached boundary difference remains an investigation lead, but matching legacy cached output is not assumed to establish correctness. A separate pre-sampling probability control will help distinguish numerical drift from a state-restoration defect before selecting a TDD fix.

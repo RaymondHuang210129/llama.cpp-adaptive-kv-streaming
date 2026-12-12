@@ -1,0 +1,145 @@
+{
+  "phase": "G5.2d.1",
+  "status": "fresh_controls_complete_performance_failed",
+  "scope": "Fresh single-active requests at previously failing cached contexts; compare configured1/2 at a common arena",
+  "production_backend_changed": false,
+  "configuration": {
+    "model": "Gemma4-31B Q3_K_S",
+    "kv": "Q8V4",
+    "assistant": "matching Q8 MTP3 where enabled",
+    "vision": "not loaded",
+    "context_budget": 262144,
+    "dataset": "SWE-A, exact natural prefix with native generation boundary",
+    "sampler": "greedy, seed1234, top_k1, ignore_eos",
+    "outputs_per_request": 512,
+    "throughput_window": [
+      32,
+      480
+    ],
+    "warmups": 0,
+    "successful_timing_retries": 0,
+    "cache_n": 0
+  },
+  "samples": [
+    {
+      "mode": "target",
+      "configured": 1,
+      "case": "target-fresh-h139264-A",
+      "decode_tps": 13.399701208384208,
+      "draft_generated": 0,
+      "draft_accepted": 0,
+      "history_tokens": 139264,
+      "prompt_tokens_sha256": "dcb704a81426676f4a7676b1efff785c3b8db6c4254a7b4b43097ccc54499b19",
+      "streams_sha256": "bc5a4e6d0f379e49f73968627253c547f643e6dc0998dc84dedc489f6f53fc23",
+      "cache_n": 0,
+      "prompt_n": 139264,
+      "outputs": 512,
+      "arena_mib": 2950
+    },
+    {
+      "mode": "target",
+      "configured": 2,
+      "case": "target-fresh-h139264-A",
+      "decode_tps": 11.516869422248607,
+      "draft_generated": 0,
+      "draft_accepted": 0,
+      "history_tokens": 139264,
+      "prompt_tokens_sha256": "dcb704a81426676f4a7676b1efff785c3b8db6c4254a7b4b43097ccc54499b19",
+      "streams_sha256": "b9be77d677b046c8308f58196d1864df9a8797587d104846389a90ba58d7d4c8",
+      "cache_n": 0,
+      "prompt_n": 139264,
+      "outputs": 512,
+      "arena_mib": 2950
+    },
+    {
+      "mode": "mtp",
+      "configured": 1,
+      "case": "mtp-fresh-h131072-A",
+      "decode_tps": 24.698378722621126,
+      "draft_generated": 579,
+      "draft_accepted": 317,
+      "history_tokens": 131072,
+      "prompt_tokens_sha256": "680abf135179631a2cf4b92ab9fce3ab59dae7893844d1010e4d44cda1e4736d",
+      "streams_sha256": "9dbf92c59ce6a66363f9bd001ea1116fef647f253e9b0b50b4b075709a41d6e8",
+      "cache_n": 0,
+      "prompt_n": 131072,
+      "outputs": 512,
+      "arena_mib": 2472
+    },
+    {
+      "mode": "mtp",
+      "configured": 2,
+      "case": "mtp-fresh-h131072-A",
+      "decode_tps": 22.010778447988645,
+      "draft_generated": 579,
+      "draft_accepted": 317,
+      "history_tokens": 131072,
+      "prompt_tokens_sha256": "680abf135179631a2cf4b92ab9fce3ab59dae7893844d1010e4d44cda1e4736d",
+      "streams_sha256": "919479068b50b706632e990a84b03cce633160cbcda283676ece79a8c1b6f18e",
+      "cache_n": 0,
+      "prompt_n": 131072,
+      "outputs": 512,
+      "arena_mib": 2472
+    }
+  ],
+  "comparisons": [
+    {
+      "mode": "target",
+      "history_tokens": 139264,
+      "exact_tokens": true,
+      "exact_counts": true,
+      "retention": 0.8594870320722143,
+      "passed": false
+    },
+    {
+      "mode": "mtp",
+      "history_tokens": 131072,
+      "exact_tokens": true,
+      "exact_counts": true,
+      "retention": 0.8911831296776205,
+      "passed": false
+    }
+  ],
+  "fresh_vs_previous_cached_output_checks": [
+    {
+      "mode": "target",
+      "fresh_capacity": 1,
+      "cached_capacity": 1,
+      "same_prompt": true,
+      "all_tokens_exact": false,
+      "all_draft_counts_exact": true
+    },
+    {
+      "mode": "target",
+      "fresh_capacity": 1,
+      "cached_capacity": 2,
+      "same_prompt": true,
+      "all_tokens_exact": true,
+      "all_draft_counts_exact": true
+    },
+    {
+      "mode": "mtp",
+      "fresh_capacity": 1,
+      "cached_capacity": 1,
+      "same_prompt": true,
+      "all_tokens_exact": false,
+      "all_draft_counts_exact": false
+    },
+    {
+      "mode": "mtp",
+      "fresh_capacity": 1,
+      "cached_capacity": 2,
+      "same_prompt": true,
+      "all_tokens_exact": true,
+      "all_draft_counts_exact": true
+    }
+  ],
+  "conclusions": [
+    "Both fresh configured-capacity comparisons preserve all512 output IDs and all draft counts; these controls isolate a remaining execution-speed gap.",
+    "Target-only retention is85.95% at136K; MTP retention is89.12% at128K. Both fail the97% floor.",
+    "Fresh configured-one outputs match the previous cached configured-two outputs at both contexts, but differ from the cached configured-one outputs.",
+    "The original41% MTP gap included differing generated tokens and draft acceptance. It is not an isolated kernel-overhead measurement.",
+    "Do not change grouped checkpoint restoration to match legacy cached outputs without qualifying its behavior against fresh execution.",
+    "Checkpoint-numerics diagnosis and the independent attention/transfer census remain open."
+  ]
+}
