@@ -1,0 +1,724 @@
+{
+  "phase": "G5.2d.14b.1",
+  "status": "diagnostic_complete_speed_target_still_open",
+  "retained_implementation": "2c1dc7cba: selected-source staging; both CUDA submission trials reverted",
+  "normal_measurements": [
+    {
+      "name": "selected-staging",
+      "runtime": {
+        "qualified": true,
+        "commit": "2c1dc7cba9f2a870a6fd0834d243f4f8dbc18f7f",
+        "app": "/home/raymond/LLM/gemma4-production-20261209/g5-selected-staging-tdd/candidate-app-v2",
+        "libllama_sha256": "328a4c28607f044b2654de9230a9d2e0cb4a2af89096b406a986d8feee1a3986",
+        "CUDA_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+        "native_reference_rationale": "Only grouped encoded-staging quote and tests changed after the live-prefix fixes; native configured-one algorithm and CUDA machine code unchanged. Exact original streams/settings/counters are verified per point.",
+        "gates": "Early stop after112K SWE-A if it still misses97%; otherwise all32A must pass before SWE-B; then complete configured2/3/4,target/MTP,A/B grid."
+      },
+      "stop": "Intentional early speed gate; not an inference crash",
+      "points": 14,
+      "exact_tokens": 7168,
+      "speed_misses": 4,
+      "comparisons": [
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h8192-A",
+          "history_tokens": 8192,
+          "label": "A",
+          "native_tps": 90.18099005407323,
+          "candidate_tps": 89.9061785655948,
+          "retention": 0.996952667204988,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 0,
+          "candidate_cached_tokens": 0,
+          "passed": true,
+          "native_streams_sha256": "f4cdbb638e461fb33611d121815d802708d3d8f6bcc235d445ea9b4af652e031",
+          "candidate_streams_sha256": "6698cff9505d0e59122bee775d14c9a20265e5bfcbd9fc4bb2cd7e50b1795e5b"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h16384-A",
+          "history_tokens": 16384,
+          "label": "A",
+          "native_tps": 71.22269492719043,
+          "candidate_tps": 70.97673538486526,
+          "retention": 0.9965466128096303,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 8187,
+          "candidate_cached_tokens": 8187,
+          "passed": true,
+          "native_streams_sha256": "ed359ea32c8f6310a0abe7e316ad483ff5d9154a5b947ef9fbe2662b5f94b004",
+          "candidate_streams_sha256": "cbc068d9fd93932672794059007c79909e37950771d68747ad3f068f23add524"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h24576-A",
+          "history_tokens": 24576,
+          "label": "A",
+          "native_tps": 70.10064433997573,
+          "candidate_tps": 69.96265558394109,
+          "retention": 0.9980315622297932,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 16379,
+          "candidate_cached_tokens": 16379,
+          "passed": true,
+          "native_streams_sha256": "f1b4717a4f3cfe56b20a6fc75d797d1b380980501d50088005a3089961baca3b",
+          "candidate_streams_sha256": "e49fd9964fb81e82b044d7cc19c8bbd7d0c5f5b10dbd5a98712560479a169cb2"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h32768-A",
+          "history_tokens": 32768,
+          "label": "A",
+          "native_tps": 82.50945199141583,
+          "candidate_tps": 81.44866409042615,
+          "retention": 0.9871434378075854,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 24571,
+          "candidate_cached_tokens": 24571,
+          "passed": true,
+          "native_streams_sha256": "b52642b24bd29b5213886322243b7efc5b17bf81915141a91ee6789acda06ed6",
+          "candidate_streams_sha256": "a6f579a2f3e882bcab7d913fcac526d814d25682e876acd357091ca9fef7dc1b"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h40960-A",
+          "history_tokens": 40960,
+          "label": "A",
+          "native_tps": 56.8691995373917,
+          "candidate_tps": 56.43665308067038,
+          "retention": 0.9923940118686404,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 32763,
+          "candidate_cached_tokens": 32763,
+          "passed": true,
+          "native_streams_sha256": "0a1d9f534680f95e825ec6ae251c383de34655d2c78e0c0f83bfe96175dc0db2",
+          "candidate_streams_sha256": "a605648bb316bac9fc91abdf3333cb69c48007a9ce4ed7e94094f9440f83dca1"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h49152-A",
+          "history_tokens": 49152,
+          "label": "A",
+          "native_tps": 61.78523092755642,
+          "candidate_tps": 61.41454928165098,
+          "retention": 0.9940004813393015,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 40955,
+          "candidate_cached_tokens": 40955,
+          "passed": true,
+          "native_streams_sha256": "e87d255df9aea7670ef4760ac1b1172eac200b4890bc053937ec4fbccbdcf1a5",
+          "candidate_streams_sha256": "a74204a54791d4e6c15984a2f3f7da3f1be05e28062fd53838e4f0b4c19e3859"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h57344-A",
+          "history_tokens": 57344,
+          "label": "A",
+          "native_tps": 49.93417774154405,
+          "candidate_tps": 49.63122747236696,
+          "retention": 0.9939330077538246,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 49147,
+          "candidate_cached_tokens": 49147,
+          "passed": true,
+          "native_streams_sha256": "f8a336dbd93b2ced86b75cfba81b051e84b7d690904db849a936eb6ce5cc99a2",
+          "candidate_streams_sha256": "daccdc600e636fd39a3efad4e0d7839d57b3481eb11cf8534b687a4304fc626a"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h65536-A",
+          "history_tokens": 65536,
+          "label": "A",
+          "native_tps": 53.51267186592747,
+          "candidate_tps": 53.25613571152058,
+          "retention": 0.9952060671713491,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 57339,
+          "candidate_cached_tokens": 57339,
+          "passed": true,
+          "native_streams_sha256": "1eb9c959e3eae71036a678cd4a1fa3aa47a6f37cb01c3135b5e9b52e6cf82ca4",
+          "candidate_streams_sha256": "66709b72b998d2dcaa2a31eed43df938ced9476c98c3ebb2d27f43463b78a45c"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h73728-A",
+          "history_tokens": 73728,
+          "label": "A",
+          "native_tps": 58.75258526268792,
+          "candidate_tps": 57.42444560329251,
+          "retention": 0.9773943622487898,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 65531,
+          "candidate_cached_tokens": 65531,
+          "passed": true,
+          "native_streams_sha256": "5d7e700663a91ec7b080c07d85cc44c85f568de82c9302fb184e398bbd863698",
+          "candidate_streams_sha256": "121e53f6eae98bf0ca0a747ecad29c814b54d7719375d6bd72bad2e3bda05aa9"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h81920-A",
+          "history_tokens": 81920,
+          "label": "A",
+          "native_tps": 62.72804030891922,
+          "candidate_tps": 60.79380795498915,
+          "retention": 0.9691647890735231,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 73723,
+          "candidate_cached_tokens": 73723,
+          "passed": false,
+          "native_streams_sha256": "d9f5edefed99a559bfac2947072fdde148874d34a028d0a3e5a8b878f2668151",
+          "candidate_streams_sha256": "13252c2973ffe43a758c390143319806fb4273b32555ca137f9c4d9888dfa8da"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h90112-A",
+          "history_tokens": 90112,
+          "label": "A",
+          "native_tps": 38.42074896852806,
+          "candidate_tps": 37.34380277424412,
+          "retention": 0.9719696720340848,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 81915,
+          "candidate_cached_tokens": 81915,
+          "passed": true,
+          "native_streams_sha256": "dd388b6004c2c8b0e3de17393358c347b4ebc8e1651649371d5b13a40e435f92",
+          "candidate_streams_sha256": "347c2de1b73d3ad3b252b5f69a30a30b234ae7ba3b3427165cc3e4b8510f1154"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h98304-A",
+          "history_tokens": 98304,
+          "label": "A",
+          "native_tps": 41.83064234823959,
+          "candidate_tps": 40.488340378402114,
+          "retention": 0.967911036157111,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 90107,
+          "candidate_cached_tokens": 90107,
+          "passed": false,
+          "native_streams_sha256": "4b95855c897a4a0783b3d9919c4b1d0de0815f319d8d49c02492f26e65d474b0",
+          "candidate_streams_sha256": "84ee47f0f24cb38e450863005b2ed4bb7a72e30649d7af423f4176be60bef003"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h106496-A",
+          "history_tokens": 106496,
+          "label": "A",
+          "native_tps": 37.50072912570166,
+          "candidate_tps": 36.3090546769002,
+          "retention": 0.96822263255717,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 98299,
+          "candidate_cached_tokens": 98299,
+          "passed": false,
+          "native_streams_sha256": "4eaa7ab0a4532d479fff9a11dc91bd698aa92ed9a02f3506b358db4ca9df0c55",
+          "candidate_streams_sha256": "80991207f8b392305047809f8a392ac224ffff818f3870dd9bf5aa9340138b16"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h114688-A",
+          "history_tokens": 114688,
+          "label": "A",
+          "native_tps": 49.03595966062332,
+          "candidate_tps": 46.18785145711875,
+          "retention": 0.9419179674831234,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 106491,
+          "candidate_cached_tokens": 106491,
+          "passed": false,
+          "native_streams_sha256": "e8343bebb6228cb9698441a7ccd8f19e3ad5a07449b6bff9d8fc5db03307ba53",
+          "candidate_streams_sha256": "f2679c4cb9502123bfda72633684208ad62cf1172e0a8abd08a68559eb57a829"
+        }
+      ],
+      "native_canaries": []
+    },
+    {
+      "name": "copy-engine-hint",
+      "runtime": {
+        "qualified": true,
+        "commit": "2c1dc7cba9f2a870a6fd0834d243f4f8dbc18f7f",
+        "app": "/home/raymond/LLM/gemma4-production-20261209/g5-overlap-hint-tdd/candidate-app",
+        "libllama_sha256": "328a4c28607f044b2654de9230a9d2e0cb4a2af89096b406a986d8feee1a3986",
+        "CUDA_sha256": "cf2dde140690a80bc23cb535d08fc8a23cb914db15a66c8b7f1d4e162388d4a5",
+        "native_reference_rationale": "All GPU instruction words/resources identical after normalizing compiler file hash;228otherCUDAobjects reused. Only registered-batch copy preference changed; ordinary native copy branch unchanged and two native8K canaries are required before grouped scoring.",
+        "candidate_patch_sha256": "1b44488b55773fcca2c67877b41ac9792ccf8007fe4fd57e2af96a1608f5c3b9",
+        "driver": "610.57.04 / CUDA driver13030",
+        "toolkit": "13.0.88",
+        "status": "Uncommitted optimization candidate;17copy/queue/device-sanitizer profiles passed,performance not qualified"
+      },
+      "stop": "Intentional early speed gate; not an inference crash",
+      "points": 14,
+      "exact_tokens": 7168,
+      "speed_misses": 3,
+      "comparisons": [
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h8192-A",
+          "history_tokens": 8192,
+          "label": "A",
+          "native_tps": 90.18099005407323,
+          "candidate_tps": 90.60137389488219,
+          "retention": 1.0046615571702737,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 0,
+          "candidate_cached_tokens": 0,
+          "passed": true,
+          "native_streams_sha256": "f4cdbb638e461fb33611d121815d802708d3d8f6bcc235d445ea9b4af652e031",
+          "candidate_streams_sha256": "4432bcf58a25594d2ca50666db4d01c40776b859f8692e4ff4451968676e3049"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h16384-A",
+          "history_tokens": 16384,
+          "label": "A",
+          "native_tps": 71.22269492719043,
+          "candidate_tps": 71.15008885833923,
+          "retention": 0.9989805767820857,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 8187,
+          "candidate_cached_tokens": 8187,
+          "passed": true,
+          "native_streams_sha256": "ed359ea32c8f6310a0abe7e316ad483ff5d9154a5b947ef9fbe2662b5f94b004",
+          "candidate_streams_sha256": "67ea94a23bbaf70bab599d33b7e77f3bec9e7c69cb3d65f550df7a79e9fa289d"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h24576-A",
+          "history_tokens": 24576,
+          "label": "A",
+          "native_tps": 70.10064433997573,
+          "candidate_tps": 69.58381659452971,
+          "retention": 0.9926273467196749,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 16379,
+          "candidate_cached_tokens": 16379,
+          "passed": true,
+          "native_streams_sha256": "f1b4717a4f3cfe56b20a6fc75d797d1b380980501d50088005a3089961baca3b",
+          "candidate_streams_sha256": "e257ba87b9cdfc29eee7f2908ab780df02e8ff1a54608f47e0651686647297cc"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h32768-A",
+          "history_tokens": 32768,
+          "label": "A",
+          "native_tps": 82.50945199141583,
+          "candidate_tps": 81.7630574944207,
+          "retention": 0.9909538303917862,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 24571,
+          "candidate_cached_tokens": 24571,
+          "passed": true,
+          "native_streams_sha256": "b52642b24bd29b5213886322243b7efc5b17bf81915141a91ee6789acda06ed6",
+          "candidate_streams_sha256": "63e5947b68c7b31d73e5b2c7d7073aa67f925f663f0e25520237931cc186af5d"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h40960-A",
+          "history_tokens": 40960,
+          "label": "A",
+          "native_tps": 56.8691995373917,
+          "candidate_tps": 56.245727240074935,
+          "retention": 0.9890367316159104,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 32763,
+          "candidate_cached_tokens": 32763,
+          "passed": true,
+          "native_streams_sha256": "0a1d9f534680f95e825ec6ae251c383de34655d2c78e0c0f83bfe96175dc0db2",
+          "candidate_streams_sha256": "576ad9d77daa18e84613ab47f692188b24d13aa6e5b5f414f7c46c6bc90e2eea"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h49152-A",
+          "history_tokens": 49152,
+          "label": "A",
+          "native_tps": 61.78523092755642,
+          "candidate_tps": 61.41369312663914,
+          "retention": 0.9939866243867744,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 40955,
+          "candidate_cached_tokens": 40955,
+          "passed": true,
+          "native_streams_sha256": "e87d255df9aea7670ef4760ac1b1172eac200b4890bc053937ec4fbccbdcf1a5",
+          "candidate_streams_sha256": "d95131023b85f7e66c9316aa879a168e27d3cea61673bab0f708725c203f7ab3"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h57344-A",
+          "history_tokens": 57344,
+          "label": "A",
+          "native_tps": 49.93417774154405,
+          "candidate_tps": 49.539598805647245,
+          "retention": 0.9920980187570302,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 49147,
+          "candidate_cached_tokens": 49147,
+          "passed": true,
+          "native_streams_sha256": "f8a336dbd93b2ced86b75cfba81b051e84b7d690904db849a936eb6ce5cc99a2",
+          "candidate_streams_sha256": "851e2fd313cbe84b8a2665e357d89fd41cbbf826425548a67c3115453c17a898"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h65536-A",
+          "history_tokens": 65536,
+          "label": "A",
+          "native_tps": 53.51267186592747,
+          "candidate_tps": 53.192086559682885,
+          "retention": 0.9940091702569479,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 57339,
+          "candidate_cached_tokens": 57339,
+          "passed": true,
+          "native_streams_sha256": "1eb9c959e3eae71036a678cd4a1fa3aa47a6f37cb01c3135b5e9b52e6cf82ca4",
+          "candidate_streams_sha256": "6f3deb70ab5ac9b9e184c6a6ff4abffc66b976b8e10ba7006c9f4d1250d76aac"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h73728-A",
+          "history_tokens": 73728,
+          "label": "A",
+          "native_tps": 58.75258526268792,
+          "candidate_tps": 57.51876653698298,
+          "retention": 0.9789997543054756,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 65531,
+          "candidate_cached_tokens": 65531,
+          "passed": true,
+          "native_streams_sha256": "5d7e700663a91ec7b080c07d85cc44c85f568de82c9302fb184e398bbd863698",
+          "candidate_streams_sha256": "c7d5564d8cc1c920a6c6eb54d11cfc5c92fa7ca58c9d5b156cd0f5eaeabe3b3b"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h81920-A",
+          "history_tokens": 81920,
+          "label": "A",
+          "native_tps": 62.72804030891922,
+          "candidate_tps": 61.060503869696426,
+          "retention": 0.9734164110498174,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 73723,
+          "candidate_cached_tokens": 73723,
+          "passed": true,
+          "native_streams_sha256": "d9f5edefed99a559bfac2947072fdde148874d34a028d0a3e5a8b878f2668151",
+          "candidate_streams_sha256": "414614aa7b9a5f2782b3e22bac5fe3d521c3aefcf9cf9c5ef7df315bc70a00a8"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h90112-A",
+          "history_tokens": 90112,
+          "label": "A",
+          "native_tps": 38.42074896852806,
+          "candidate_tps": 37.3342204472362,
+          "retention": 0.9717202670311846,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 81915,
+          "candidate_cached_tokens": 81915,
+          "passed": true,
+          "native_streams_sha256": "dd388b6004c2c8b0e3de17393358c347b4ebc8e1651649371d5b13a40e435f92",
+          "candidate_streams_sha256": "876f5c88362747b3f57ece8c25306a47640711f4880e13a78e253c77385854a2"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h98304-A",
+          "history_tokens": 98304,
+          "label": "A",
+          "native_tps": 41.83064234823959,
+          "candidate_tps": 40.487976317166236,
+          "retention": 0.9679023329382399,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 90107,
+          "candidate_cached_tokens": 90107,
+          "passed": false,
+          "native_streams_sha256": "4b95855c897a4a0783b3d9919c4b1d0de0815f319d8d49c02492f26e65d474b0",
+          "candidate_streams_sha256": "eca28014392e17c0098bebee3255e79c021240487557504ef0a8126f2bee7ad9"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h106496-A",
+          "history_tokens": 106496,
+          "label": "A",
+          "native_tps": 37.50072912570166,
+          "candidate_tps": 36.28629343384728,
+          "retention": 0.9676156778769922,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 98299,
+          "candidate_cached_tokens": 98299,
+          "passed": false,
+          "native_streams_sha256": "4eaa7ab0a4532d479fff9a11dc91bd698aa92ed9a02f3506b358db4ca9df0c55",
+          "candidate_streams_sha256": "beacbb9f710e1c13bcd6da2cc1f14dda91ecd63b1494e44f046b53aac52f03a0"
+        },
+        {
+          "mode": "mtp",
+          "configured": 2,
+          "case": "mtp-h114688-A",
+          "history_tokens": 114688,
+          "label": "A",
+          "native_tps": 49.03595966062332,
+          "candidate_tps": 45.99316714157305,
+          "retention": 0.9379477318255958,
+          "exact_tokens": true,
+          "exact_counts": true,
+          "native_cached_tokens": 106491,
+          "candidate_cached_tokens": 106491,
+          "passed": false,
+          "native_streams_sha256": "e8343bebb6228cb9698441a7ccd8f19e3ad5a07449b6bff9d8fc5db03307ba53",
+          "candidate_streams_sha256": "9e4138a05ce732f66ff55d2f1ca14db7952c55a927cd5b846133370ae0a123f2"
+        }
+      ],
+      "native_canaries": [
+        {
+          "mode": "mtp",
+          "reference_tps": 90.18099005407323,
+          "new_runtime_tps": 89.84874911621198,
+          "retention": 0.9963158428659739,
+          "exact_tokens_counts": true
+        },
+        {
+          "mode": "target",
+          "reference_tps": 41.919689770042936,
+          "new_runtime_tps": 41.75541188394434,
+          "retention": 0.9960811282955631,
+          "exact_tokens_counts": true
+        }
+      ]
+    }
+  ],
+  "cross_registration_trial": {
+    "retained": false,
+    "parent_counter_target_failures": 3,
+    "parent_bytes_and_guard_results": "Other byte/canary/range checks pass for all3pairs",
+    "candidate_result": "First Q8V4 direct copy spanning separate registered host regions returns CUDA invalid argument; unit aborts. No model timing or sanitizer pass is claimed.",
+    "candidate_log_sha256": "8ee2931ac2be85a49baef87837616493cda87e601913e825405483fb75607406",
+    "candidate_patch_sha256": "9a2be654b5e0cb7ead743b651df8d8aa55b4c4841f2ba5926bbd33afab981c42",
+    "unchanged_device_code": {
+      "identical_SASS": true,
+      "identical_resource_declarations": true,
+      "normalization": "Only compiler-generated anonymous-namespace file hash is normalized; every128-bit instruction word is compared",
+      "functions": [
+        "_ZN50_GLOBAL__N__00000000_17_kv_stream_copy_cu_d95d6d7917gather_rectanglesENS_12gather_batchE",
+        "_ZN50_GLOBAL__N__00000000_17_kv_stream_copy_cu_d95d6d7919finish_layer_sampleEPmm",
+        "_ZN50_GLOBAL__N__00000000_17_kv_stream_copy_cu_d95d6d7918sample_layer_rangeEPmmmmm",
+        "_ZN50_GLOBAL__N__00000000_17_kv_stream_copy_cu_d95d6d7915sample_deadlineEPmmmmm",
+        "_ZN50_GLOBAL__N__00000000_17_kv_stream_copy_cu_d95d6d7913publish_readyEPmmmm"
+      ],
+      "normalized_sha256": "2b3e8f7c376a9aad9a91d79b8f63dd7729ce656b269753961876f4155d5399d6",
+      "other_CUDA_objects_reused": 228
+    }
+  },
+  "overlap_preference_trial": {
+    "retained": false,
+    "unit_profiles_passed": 17,
+    "qualification_sha256": "65788b2f06a27daeb440bb56e8d173f4f6ad5b745fcac425b25ee067a36df8fa",
+    "reason": "No speed gain at the guarded112K point; exact tokens/counts and native canaries still pass",
+    "driver": "610.57.04 / CUDA13030",
+    "toolkit": "13.0.88",
+    "reference": "https://docs.nvidia.com/cuda/archive/13.1.0/cuda-toolkit-release-notes/index.html"
+  },
+  "retained_registration_boundary_check": {
+    "backend_CUDA_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "kv": [
+      "Q8V4",
+      "Q8V8",
+      "Q4V4"
+    ],
+    "tokens": 4096,
+    "registration_granule_bytes": 65536,
+    "fragments_per_operand": "greater than64",
+    "checks": [
+      "all encoded bytes",
+      "128-byte destination canary",
+      "invalid V range rejects before K submission",
+      "bounded native submission counts",
+      "ready fence and release"
+    ],
+    "normal_assertions": 61,
+    "runs": [
+      {
+        "tool": "normal",
+        "passed": true,
+        "log_sha256": "0d34d481605658f35239edbe68a64dc22c50e27a96e399e131392e112fd759ba"
+      },
+      {
+        "tool": "memcheck",
+        "passed": true,
+        "log_sha256": "e6ffca50170c09390b4c68886570282288a5c48aa18cbed56b748bac3b7339a3"
+      },
+      {
+        "tool": "racecheck",
+        "passed": true,
+        "log_sha256": "fb2697ed3f404677a8f7b8054ddbd22a37060dd7d92821b1ca7ac0518133ea66"
+      },
+      {
+        "tool": "synccheck",
+        "passed": true,
+        "log_sha256": "e6ffca50170c09390b4c68886570282288a5c48aa18cbed56b748bac3b7339a3"
+      }
+    ],
+    "test_status": "Fixture currently accompanies the next host-ready interface work; no CUDA coalescing implementation is retained."
+  },
+  "CPU_sampling": [
+    {
+      "configured": 1,
+      "selected": 1,
+      "sample_frequency_hz": 1000,
+      "window": [
+        32,
+        480
+      ],
+      "all14_requests_exact": true,
+      "profile_sha256": "8c343064aa2af06b0bd701dbbd11378b34bf2fb73d4d29fabebe4dbbb152c286",
+      "metadata": {
+        "scope": "inclusive host-call duration while SSE sample gate is active; nested values must not be added",
+        "project_calls": 0,
+        "project_ns": 0,
+        "projection_current_calls": 0,
+        "projection_current_ns": 0,
+        "full_mask_calls": 448,
+        "full_mask_ns": 68376951,
+        "local_mask_calls": 448,
+        "local_mask_ns": 2138480
+      },
+      "blocking_CUDA_calls_excluded": [
+        "cudaStreamSynchronize",
+        "cudaEventSynchronize",
+        "cudaDeviceSynchronize"
+      ],
+      "observed_calls": {
+        "llama_kv_cache::find_slot": {
+          "flat_samples": 220,
+          "inclusive_samples": 483
+        },
+        "cudaMemcpyBatchAsync@@libcudart.so.13": {
+          "flat_samples": 0,
+          "inclusive_samples": 0
+        },
+        "llama_kv_stream_group_reader::begin_prefix": {
+          "flat_samples": 0,
+          "inclusive_samples": 0
+        },
+        "bool ::mma_span_launch_make_dimension": {
+          "flat_samples": 0,
+          "inclusive_samples": 6
+        }
+      },
+      "flat_report_sha256": "1a985f677970db02eec7703c29c17198c69bcf47505cff4d40e58a723e52f643",
+      "cumulative_report_sha256": "3d31d56e0b7e2356973cbfa1eef8dec18511959298f2d9a6410cf30660a44ce9"
+    },
+    {
+      "configured": 2,
+      "selected": 1,
+      "sample_frequency_hz": 1000,
+      "window": [
+        32,
+        480
+      ],
+      "all14_requests_exact": true,
+      "profile_sha256": "202f2db2373c44a4b1a5db4d10dabc2c6d02fdbfdfc2cffd9c57bfdbb4c6ab07",
+      "metadata": {
+        "scope": "inclusive host-call duration while SSE sample gate is active; nested values must not be added",
+        "project_calls": 0,
+        "project_ns": 0,
+        "projection_current_calls": 4032,
+        "projection_current_ns": 1108721,
+        "full_mask_calls": 448,
+        "full_mask_ns": 62298091,
+        "local_mask_calls": 448,
+        "local_mask_ns": 2195854
+      },
+      "blocking_CUDA_calls_excluded": [
+        "cudaStreamSynchronize",
+        "cudaEventSynchronize",
+        "cudaDeviceSynchronize"
+      ],
+      "observed_calls": {
+        "llama_kv_cache::find_slot": {
+          "flat_samples": 221,
+          "inclusive_samples": 471
+        },
+        "cudaMemcpyBatchAsync@@libcudart.so.13": {
+          "flat_samples": 0,
+          "inclusive_samples": 142
+        },
+        "llama_kv_stream_group_reader::begin_prefix": {
+          "flat_samples": 34,
+          "inclusive_samples": 121
+        },
+        "bool ::mma_span_launch_make_dimension": {
+          "flat_samples": 8,
+          "inclusive_samples": 43
+        }
+      },
+      "flat_report_sha256": "fe9edb484ece1380793229ddb0a7ff69a5a51272aa87a9dcdc65566998db2156",
+      "cumulative_report_sha256": "138c5bc2f9b3ec5d97791443860a9325a87a63e0dc0292e698121c52cae98227"
+    }
+  ],
+  "CPU_sampling_tools": {
+    "package": "Ubuntu noble gperftools2.15-3build1",
+    "installation": "Extracted locally; no system configuration or package installation",
+    "calibration": "SIGUSR2-controlled1-second CPU sample;995observations at1000Hz",
+    "scope": "CPU call-stack sampling only in the final cached112K window; no GPU timing/allocation introduced by the sampler",
+    "limits": "Samples and nested inclusive counters are not exclusive wall-time costs. Opaque driver leaf names are not interpreted as actual video/API operations."
+  },
+  "findings": [
+    "Both normal candidates preserve all14x512native IDs and integer counts but retain pointwise97%floor failures.",
+    "The staging-only112K result is46.18785 versus native49.03596; the overlap-hint result is about45.99. Neither closes parity.",
+    "KV slot search and sequence popcount work are similar between native and grouped sampling; they are shared CPU costs, not the main relative gap.",
+    "Extra grouped samples occur in registered batched-copy submission and reader/span setup. Native/group full mask calls both448; mask cost is not higher in grouped execution.",
+    "Source readiness is the next explicit contract to test: committed history is synchronized before canonical publication, while new rows must retain producer ordering. No speed gain for that proposed work is claimed here."
+  ],
+  "remaining": "Complete A/B/configured-capacity performance gate, lifecycle, formats, parallel sweeps and release checks remain open.",
+  "raw_private_artifacts": "/home/raymond/LLM/gemma4-production-20261209"
+}

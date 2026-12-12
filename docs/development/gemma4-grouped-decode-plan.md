@@ -608,6 +608,16 @@ Evidence: [selected staging receipt](../../benchmarks/blackwell-grouped-decode/g
 - [ ] If the reduced gate passes, continue the complete A/B context/configuration matrix. If it fails, preserve the completed prefix and investigate the remaining copy/overlap/host gaps before more configurations.
 - [ ] Revalidate changed Qwen paths and remaining memory/lifecycle/format controls before closing the broader G5/G6 gates.
 
+#### G5.2d.14b.1 - Reduce the remaining copy-submission gap
+
+- [x] Measure the staging-only candidate through 112K, preserving all 14 points and exact native IDs/counts. Retain four throughput misses and stop at the planned gate.
+- [x] Test a larger DMA across adjacent registered host buffers. Reject it after the isolated Q8V4 unit returns CUDA invalid argument; preserve all registration boundaries and raw failure evidence.
+- [x] Test CUDA's copy-engine preference independently. Pass its numerical/device controls and native canaries, but reject the hint after its 112K speed remains below the floor.
+- [x] Sample the same native/grouped cached trajectory with a locally extracted CPU profiler. Separate shared slot-search cost from extra batched-submission and reader-setup work, without treating inclusive samples as exclusive timing.
+- [x] Verify the retained many-registration path across Q8V4/Q8V8/Q4V4 under normal execution and all three CUDA sanitizers. Keep the full speed target and the next source-readiness implementation open.
+
+Evidence: [copy-submission triage](../../benchmarks/blackwell-grouped-decode/gemma4-g5-copy-submission-triage-20261212.json). Both CUDA trials are reverted. Neither is a release optimization or a complete throughput pass.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
