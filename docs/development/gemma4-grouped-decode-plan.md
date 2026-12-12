@@ -428,6 +428,24 @@ Evidence: [seed parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 
 Evidence: [parity reproduction receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-reproduction-20261209.json) and [caller instructions](../../benchmarks/SWE-CONTEXT-SWEEP.md#check-one-active-request-in-a-larger-server).
 
+#### G5.2c - Reduce configuration-parity failures against the original implementation
+
+- [x] Finish all 512 common-arena parity executions and preserve all 384 comparisons, including failed points. Validate raw checksums, identical prompt hashes and sampler settings before diagnosis.
+- [x] Separate output-token differences, draft-count differences and throughput misses. Do not call a completed execution a parity pass or attribute differing MTP acceptance entirely to kernel overhead.
+- [x] Compare original native and retained builds under the same 8K-fresh/16K-cached prefix protocol, A/B, configured-one/two and a common 2,464 MiB arena. Preserve all 512 outputs/request and compare every output ID.
+- [x] Trace actual near-prompt checkpoint creation and restoration with unchanged binaries, outside scored measurements. Both paths save 7,936/8,188-token checkpoints, but their next 8,187-token common-prefix selection differs.
+- [x] Keep the full parity gate failed and the fix pending. Exact original-versus-retained agreement at these reduced controls does not qualify every context or speculative mode.
+
+Evidence: [parity and reduced-control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-triage-20261209.json).
+
+#### G5.2d - Fix safe cached-prefix parity and isolate execution overhead
+
+- [ ] Compare fresh requests at the target-only 136K and MTP3 128K failing contexts using common arenas and identical inputs. Separate raw one-active execution overhead from cached-prefix/draft differences.
+- [ ] Add a reduced parent-RED test for the chosen checkpoint-prefix restoration fix. Preserve the same replay boundary as the serial control, native bounded-window visibility and full encoded history coordinates.
+- [ ] Reuse existing native state/prefix facilities and arena workspace. Preserve recurrent/unsupported-model fallback; never truncate recurrent state or stale bounded rows by assuming full KV backing is sufficient.
+- [ ] Pass new GREEN/native state and model-token tests, then rerun changed or invalid failing cases with exact IDs/draft counts and the 97% throughput floor. Keep all unchanged successful measurements intact.
+- [ ] Investigate any remaining fresh/cached speed misses individually before G5/G6 closure; keep Qwen, sparse continuations, vision and multiple-selected-slot regression checks explicit.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
