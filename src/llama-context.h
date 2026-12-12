@@ -710,6 +710,7 @@ public:
     LLAMA_API bool write_checkpoint(const llama_context_group_checkpoint & saved,llama_io_write_i & output,bool copy_bytes) const;
     LLAMA_API bool read_checkpoint(uint32_t slot,llama_io_read_i & input,size_t available,llama_context_group_checkpoint & output,bool allow_prefix=false);
     LLAMA_API bool load_request(uint32_t slot,const llama_context_group_checkpoint & saved);
+    LLAMA_API bool load_request_prefix(uint32_t slot,const llama_context_group_checkpoint & saved,size_t tokens);
     // A new request retires the old namespace, not its stable canonical address range.
     LLAMA_API bool reset_request(uint32_t slot);
     LLAMA_API bool advance_request(uint32_t slot);

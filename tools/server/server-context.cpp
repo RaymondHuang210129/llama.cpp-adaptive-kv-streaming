@@ -3935,9 +3935,12 @@ private:
                 if (reused) {slot.stream_cached_tokens=cache->tokens();speculative_state=slot.prompt.speculative_state;}
             }
             if (!reused) for (auto it=slot.prompt.checkpoints.rbegin();it!=slot.prompt.checkpoints.rend();++it) {
-                if (it->n_tokens<=0 || uint64_t(it->n_tokens)>prefix) continue;
-                if (it->streamed && stream_contexts->load_request(uint32_t(slot.id),*it->streamed)) {
-                    slot.stream_cached_tokens=size_t(it->n_tokens);speculative_state=it->data_spec;reused=true;break;
+                if (it->n_tokens<=0 || !it->streamed) continue;
+                const auto tokens=uint64_t(it->n_tokens);
+                const bool restored=tokens<=prefix ? stream_contexts->load_request(uint32_t(slot.id),*it->streamed) :
+                    tokens-prefix==1 && stream_contexts->load_request_prefix(uint32_t(slot.id),*it->streamed,prefix);
+                if (restored) {
+                    slot.stream_cached_tokens=size_t(std::min<uint64_t>(tokens,prefix));speculative_state=it->data_spec;reused=true;break;
                 }
             }
         }

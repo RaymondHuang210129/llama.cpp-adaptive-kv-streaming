@@ -9521,6 +9521,51 @@ bool llama_context_group::load_request(uint32_t slot,const llama_context_group_c
     } catch (const std::bad_alloc &) {return false;}
 }
 
+bool llama_context_group::load_request_prefix(uint32_t slot,const llama_context_group_checkpoint & saved,size_t tokens) {
+    if (!impl || impl->active || impl->vision_lent || slot>=impl->handles.size() || saved.slot!=slot ||
+            saved.model!=impl->model || saved.histories.size()!=1 || saved.cells.size()!=1 || !saved.cells[0]) return false;
+    if (tokens==saved.histories[0].tokens) return load_request(slot,saved);
+    const auto & source=saved.target;
+    const auto & resources=impl->metadata->get_kv_resources();
+    if (!tokens || tokens>=saved.histories[0].tokens || impl->params.kv_stream_auxiliary_layers || impl->block_model ||
+            resources.recurrent || !resources.bounded || source.model!=impl->model || source.sequence!=llama_seq_id(slot) ||
+            source.tokens!=saved.histories[0].tokens || !source.recurrent.empty() || source.bounded.empty() ||
+            saved.auxiliary.model || !saved.auxiliary.recurrent.empty() || !saved.auxiliary.bounded.empty() ||
+            !saved.auxiliary.full_columns.empty() ||
+            !saved.histories[0].prefix || source.full_columns.size()!=source.tokens || source.full_rows.size()!=source.tokens ||
+            source.full_head>impl->table->limits().slot_storage || saved.cells[0]->get_used()!=source.tokens) return false;
+    try {
+        std::shared_ptr<llama_kv_stream_logical_cache> cache;
+        if (!impl->table->get(impl->handles[slot],0,cache) || !cache->ready() || !cache->accepts(saved.histories[0])) return false;
+        std::vector<bool> seen(source.tokens,false);
+        for (size_t i=0;i<source.tokens;++i) {
+            const auto column=source.full_columns[i],row=source.full_rows[i];
+            if (column>=seen.size() || seen[column] || row>=impl->table->limits().slot_storage ||
+                    (i && row<=source.full_rows[i-1])) return false;
+            seen[column]=true;
+        }
+        llama_context_group_checkpoint next;
+        next.model=saved.model;next.auxiliary_model=saved.auxiliary_model;next.slot=saved.slot;
+        auto & target=next.target;
+        target.model=source.model;target.sequence=source.sequence;target.request_epoch=source.request_epoch;
+        target.cache_id=source.cache_id;target.cache_generation=source.cache_generation;target.tokens=tokens;
+        target.draft_position=source.draft_position;target.full_head=source.full_head;
+        if (!resources.bounded->state_prefix(source.bounded,*saved.cells[0],tokens,llama_seq_id(slot),target.bounded)) return false;
+        next.histories.resize(1);
+        if (!cache->save_prefix(tokens,next.histories[0])) return false;
+        auto cells=std::make_shared<llama_kv_cells>(*saved.cells[0]);
+        for (uint32_t row=uint32_t(tokens);row<source.tokens;++row) cells->seq_rm(row,llama_seq_id(slot));
+        next.cells.push_back(std::move(cells));
+        target.full_columns.reserve(tokens);target.full_rows.reserve(tokens);
+        for (size_t i=0;i<source.tokens;++i) {
+            if (source.full_columns[i]<tokens) {
+                target.full_columns.push_back(source.full_columns[i]);target.full_rows.push_back(source.full_rows[i]);
+            } else target.full_head=std::min(target.full_head,source.full_rows[i]);
+        }
+        return load_request(slot,next);
+    } catch (const std::exception &) {return false;}
+}
+
 namespace {
 constexpr uint32_t group_checkpoint_magic=0x47534350;
 constexpr uint32_t group_checkpoint_version=3;

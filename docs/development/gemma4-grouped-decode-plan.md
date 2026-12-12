@@ -441,8 +441,8 @@ Evidence: [parity and reduced-control receipt](../../benchmarks/blackwell-groupe
 #### G5.2d - Qualify cached-prefix numerics and fix single-active overhead
 
 - [x] Compare fresh requests at the target-only 136K and MTP3 128K failing contexts using common arenas and identical inputs. Separate raw one-active execution overhead from cached-prefix/draft differences.
-- [ ] Qualify cached-prefix differences against fresh execution and original native behavior before choosing a checkpoint-policy change. Add a reduced parent-RED test for any demonstrated state-restoration defect; preserve native bounded-window visibility and full encoded history coordinates.
-- [ ] Reuse existing native state/prefix facilities and arena workspace. Preserve recurrent/unsupported-model fallback; never truncate recurrent state or stale bounded rows by assuming full KV backing is sufficient.
+- [x] Qualify cached-prefix differences against fresh execution and original native behavior before choosing a checkpoint-policy change. Add a reduced parent-RED test for any demonstrated state-restoration defect; preserve native bounded-window visibility and full encoded history coordinates.
+- [x] Reuse existing native state/prefix facilities and arena workspace. Preserve recurrent/unsupported-model fallback; never truncate recurrent state or stale bounded rows by assuming full KV backing is sufficient.
 - [ ] Pass new GREEN/native state and model-token tests, then rerun changed or invalid failing cases with exact IDs/draft counts and the 97% throughput floor. Keep all unchanged successful measurements intact.
 - [ ] Investigate any remaining fresh/cached speed misses individually before G5/G6 closure; keep Qwen, sparse continuations, vision and multiple-selected-slot regression checks explicit.
 
@@ -559,10 +559,19 @@ Evidence: [prefix primitive](../../benchmarks/blackwell-grouped-decode/gemma4-g5
 
 #### G5.2d.12b - Integrate safe grouped prefix restoration
 
-- [ ] Restore an accepted authoritative host prefix and its native bounded state at the same legal replay boundary as native execution. Preserve full coordinates, native allocation cursor and slot ownership.
-- [ ] Reject unsupported recurrent/auxiliary/spatial cases before mutation and retain the existing earlier-checkpoint fallback. Do not trim recurrent state or infer a complete local window from full-history availability.
-- [ ] Pass the parent RED/new GREEN cached model control with exact output IDs and pre-sampling probabilities, plus native-state, failure and lifetime tests.
-- [ ] Run matched cached/MTP/sparse and Qwen regressions before rerunning the complete configuration-parity grid.
+- [x] Restore an accepted authoritative host prefix and its native bounded state at the same legal replay boundary as native execution. Preserve full coordinates, native allocation cursor and slot ownership.
+- [x] Reject unsupported recurrent/auxiliary/spatial cases before mutation and retain the existing earlier-checkpoint fallback. Do not trim recurrent state or infer a complete local window from full-history availability.
+- [x] Pass the parent RED/new GREEN cached model control with exact output IDs and pre-sampling probabilities, plus native-state, failure and lifetime tests.
+- [x] Run matched cached/MTP/sparse and Qwen regressions before rerunning the complete configuration-parity grid.
+
+Evidence: [safe prefix restoration](../../benchmarks/blackwell-grouped-decode/gemma4-g5-checkpoint-prefix-restore-20261209.json). The 8K -> 16K control now matches native's 8,187 cached tokens, all 64 output IDs and every reported pre-sampling top-eight probability. Q8V4/Q8V8/Q4V4 prefix-replay fixtures preserve every native logit in slots 0/3, including under host ASAN/UBSAN; CUDA memory/synchronization checks pass. Cached Gemma MTP and all four Qwen modes retain exact IDs/counts. These are scoped numerical checks, not a full-grid speed pass.
+
+#### G5.2d.12c - Requalify the complete configured-capacity grid
+
+- [ ] Rerun the changed configured-two/three/four single-selected paths at every 8K step through the natural near-256K endpoint, for target-only/MTP3 and both frozen A/B inputs. Preserve 512 outputs and the 32-480 scoring window.
+- [ ] Reuse only independently identified unchanged native configured-one references, verifying raw hashes, input/sampler identities and the common 2,950/2,472 MiB arenas. Add no warmups, successful timing retries, compiler co-tenants or extra VRAM reserve.
+- [ ] Compare exact output IDs/draft counts and the 97% throughput floor point by point as records finish. Preserve and investigate every miss; keep changed or invalid work separate from unchanged successful measurements.
+- [ ] Retain fresh, cached, sparse/cohort and format qualifications at their actual scopes; do not infer final lifecycle or release closure solely from the grid.
 
 #### G5.3 - Protect Qwen and the memory budget
 
