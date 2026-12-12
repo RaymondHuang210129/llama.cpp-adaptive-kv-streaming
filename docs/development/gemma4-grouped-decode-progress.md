@@ -46,6 +46,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.2d.4 - Uninstrumented graph-mode control | Diagnostic complete; speed gate failed | Exact 512-token outputs; graph-disabled native/grouped 13.38/11.48 tok/s at common arena |
 | G5.2d.5 - Graph-enabled transfer census | Diagnostic complete; policy cause pending | Group submits 15.67% more H2D payload and 384.79 GiB additional D2D payload; exact outputs |
 | G5.2d.6 - Original V3 long-context controls | Complete at 136K; existing capacity gap | Original native/grouped 13.32/11.52 tok/s; retained passes each corresponding 97% floor |
+| G5.2d.7 - Policy and relocation trace | Diagnostic complete; persistent miss pending | Group applies 112 repartitions versus native 9; relocation explains every observed D2D byte |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
 | G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
@@ -460,3 +461,13 @@ The [census receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-copy-ce
 The original V3 kernels, with the qualified allocator prerequisite, measure 13.32 tok/s native and 11.52 tok/s grouped at the same fresh 136K prompt and 2,950 MiB arena. All 512 output IDs, counters, prompt hashes and sampler settings match across both configurations and their retained references. The retained results are 13.40 and 11.52 tok/s: 100.59% and 99.98% of the corresponding original speeds. There is no new grouped throughput regression at this measured point, and the original capacity gap is already about 13.5%.
 
 The [paired reference receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-original-long-controls-20261209.json) pins the original and retained CUDA libraries and all four raw sample hashes. This establishes the origin of the gap without waiving the separate single-active 97% parity target or claiming all-context coverage. The original runtime includes its allocator prerequisite and is distinct from the unmodified upstream numerical reference.
+
+## G5.2d.7 policy and relocation tracing completed
+
+The CPU observer forwards policy and relocation calls unchanged and adds no GPU work. Its CPU calibration, 8K canary and both fresh 136K runs pass exact output checks. Native makes two proposals per forward; selecting the final quota and checking every successor confirms 9 applied changes in the 448-forward window. Grouped execution applies 112 changes, one every four forwards, confirmed by the same successor check and 112 successful relocation calls.
+
+Grouped resident capacity drops from 273 to 161 pages per full-attention layer while its ring grows from 369 to 1,489 pages. Native settles at 266 resident pages and 453 ring pages. At 256 rows/page, grouped execution gives up 28K resident rows per layer despite adding only 448 output tokens. Its relocation calls move 192.40 GiB of logical ranges; the two scratch passes produce exactly all 384.79 GiB of observed device-to-device copies.
+
+![Native versus grouped resident and ring quotas during single-active decode](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.png)
+
+Late grouped feedback repeatedly reports 4 complete-layer misses in 36 samples, with an estimated copy-busy ratio near 70%. That exceeds the 1% miss threshold below the 90% saturation guard, invoking the hard-deadline growth path repeatedly. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.json) and [effective policy CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.csv) establish the growth and relocation mechanism. They do not yet identify the particular late layer or show that more capacity can fix its deadline. The next diagnostic omits only the first eligible telemetry probe while preserving every DMA, acquisition wait and attention operation. No production policy change is shipped.

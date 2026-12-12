@@ -500,6 +500,15 @@ Evidence: [CUDA API copy census](../../benchmarks/blackwell-grouped-decode/gemma
 
 Evidence: [original long-context controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-original-long-controls-20261209.json). This baseline is not the unmodified upstream build used for numerical calibration.
 
+#### G5.2d.7 - Trace quota changes and resident relocation
+
+- [x] Calibrate forwarding-only CPU policy/relocation observers against the unchanged functions, then pass the 8K GPU canary and both fresh 136K controls with exact 512-token trajectories.
+- [x] Collapse native's two proposals per forward to the final quota and verify all 447 successor links for each path. Count actual changes rather than raw proposals: native 9, grouped 112.
+- [x] Prove the grouped resident quota drops 273 -> 161 pages per layer while the ring grows 369 -> 1,489 pages. Match all 112 successful relocation calls and their two-pass bytes exactly to the observed device-copy total.
+- [x] Preserve the effective per-forward CSV, allocation plot and feedback limits. Keep the specific persistent miss and its capacity sensitivity open; test startup telemetry separately before changing transport or policy.
+
+Evidence: [policy/relocation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.csv) and [allocation plot](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.png). No production source changes in this diagnostic.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
