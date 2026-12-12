@@ -42,6 +42,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.2c - Full parity and original prefix controls | Diagnostic complete; parity failed | 512 executions, 384 comparisons; original reproduces cached differences and retained matches it in the reduced control |
 | G5.2d.1 - Fresh long-context controls | Diagnostic complete; speed gates failed | Exact outputs/counts, with 14.05% target and 10.88% MTP configured-two overhead |
 | G5.2d.2 - Unmodified-upstream prefix calibration | Complete on reduced target-only control | Native upstream reproduces cached/fresh difference; six exact Oceanus token/top-eight probability comparisons |
+| G5.2d.3 - Earlier stable-history prefetch trial | Complete; trial rejected | Native-exact tests and model outputs, but only 0.44% target/0.17% MTP changes; source reverted |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
 | G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
@@ -428,3 +429,11 @@ The no-arena native reference runs an 8K setup, a 16K cached continuation and a 
 At the first divergent step, upstream cached execution selects token 715 with log probability -0.31647, while fresh execution selects token 7674 with log probability -0.56108. This is a measured native replay difference, not a newly introduced page-kernel regression. It is not dismissed as an argmax tie or used to waive the full exact-output criterion. The native reference uses a 32K budget to fit this card; all prompts/outputs fit without shifting, and effective RoPE settings match. The result covers only the reported top-eight probabilities, SWE-A at 8K/16K and target-only mode, not arbitrary full-vocabulary or MTP trajectories.
 
 The remaining fresh 14.05% target-only and 10.88% MTP execution gaps are a separate performance investigation. No checkpoint policy or production math was changed by this calibration.
+
+## G5.2d.3 earlier-prefetch trial completed and rejected
+
+The trial started copying complete old history pages into the existing ring at frame preparation, then adopted them at the first attention while separately fencing newly produced rows. It added no GPU storage or CUDA kernels. The unchanged implementation failed the new timing-contract assertion; the trial passed 15 D512 and 45 D256 profiles with 4,986 assertions, plus the full D512 memory check. Race checking of the artificial delayed producer was intentionally interrupted before completing a profile; synchronization checking was deferred when the measured benefit did not justify retaining the trial.
+
+All three fresh model controls preserve every one of their 512 output IDs and draft counts. At 8K, throughput changes from 41.63 to 41.60 tok/s. At 136K, target-only changes from 11.52 to 11.57 tok/s, retaining only 86.32% of native serial speed. MTP3 at 128K changes from 22.01 to 22.05 tok/s, retaining 89.27%. These single matched executions do not establish a meaningful gain, and both long-context gates remain failed.
+
+The [trial receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-eager-prefetch-trial-20261209.json) preserves raw hashes, the parent RED, test coverage and qualification limits. The private patch and immutable runtime remain available for follow-up, but their four source/test changes were reverted. The next experiment compares graph modes without profiler hooks; no optimization from this trial is shipped.

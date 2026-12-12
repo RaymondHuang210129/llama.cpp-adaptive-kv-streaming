@@ -464,6 +464,15 @@ Evidence: [fresh-control receipt](../../benchmarks/blackwell-grouped-decode/gemm
 
 Evidence: [unmodified-upstream control](../../benchmarks/blackwell-grouped-decode/gemma4-g5-upstream-prefix-control-20261209.json). The 32K native budget fits this card; all tested prompts and outputs fit without context shifting, and effective RoPE parameters match.
 
+#### G5.2d.3 - Measure earlier stable-history prefetch
+
+- [x] Reproduce missing frame-start prefetch as a runtime RED against the unchanged implementation, then implement a private trial using the existing ring and copy queue.
+- [x] Pass native-exact delayed-producer, cancellation, source-admission and layout controls: 15 D512 profiles and 45 D256 profiles, with 4,986 assertions. Pass the full D512 CUDA memory check without kernel filters.
+- [x] Measure fresh configured-two target-only 8K/136K and MTP3 128K controls with unchanged CUDA kernels, common arenas, 512 outputs and CUDA graphs enabled. Preserve all output IDs and draft counts.
+- [x] Reject the trial after only 0.44% target and 0.17% MTP observed changes, still below the 97% native floor. Preserve its patch/runtime/results and revert its source changes; do not claim race/synchronization qualification for the rejected trial.
+
+Evidence: [earlier-prefetch trial](../../benchmarks/blackwell-grouped-decode/gemma4-g5-eager-prefetch-trial-20261209.json). The retained production implementation is unchanged. Uninstrumented graph-mode controls are the next diagnostic; the full parity/performance gates remain open.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
