@@ -583,6 +583,16 @@ Evidence: [safe prefix restoration](../../benchmarks/blackwell-grouped-decode/ge
 
 Evidence: [live bounded headroom](../../benchmarks/blackwell-grouped-decode/gemma4-g5-live-bounded-headroom-20261209.json). All 19 replay/safety profiles pass; live, checkpoint and cohort-growth logits remain native-exact for Q8V4/Q8V8/Q4V4. Short and 512-token retry controls match native cache boundaries, IDs and probabilities. All cached Gemma MTP and Qwen mode regressions pass. Q8V4's parked RAM snapshot grows by about 81.25 MiB with zero added VRAM; one observed fresh-8K park/activation total rises 443 -> 523 ms. This transition cost is explicit and separate from the pending fixed-plan throughput grid.
 
+#### G5.2d.13 - Attribute remaining cached MTP execution cost
+
+- [x] Finish all 32 changed configured-two SWE-A points, preserving 512 outputs, raw checksums and every 97% floor. Pause at the completed dataset boundary when systematic misses require diagnosis.
+- [x] Verify all 16,384 output IDs and prompt/sampler/cache/draft counts against the unchanged native references. Keep the 20 speed misses open.
+- [x] Replay the complete 14-request cached trajectory through 112K in separate native/grouped CPU-copy and graph-enabled GPU captures. Preserve exact IDs/counts; use the actual common arena without timing retries or diagnostic rates as performance passes.
+- [x] Distinguish bytes, host graph calls, actual attention kernels, relocation and interval overlap. Reject the initial inference that extra graph launches imply extra attention kernels.
+- [x] Record the configured-capacity staging discrepancy as the next reduced TDD investigation. Keep the complete A/B/configuration grid, performance fix and release gates open.
+
+Evidence: [cached MTP census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-cached-mtp-census-20261212.json) and [pointwise CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-cached-mtp-census-20261212.csv). Both GPU captures execute 208 full-attention main kernels with effectively equal compute time. Grouped copying lasts longer, overlaps less compute and leaves larger activity gaps. No production implementation changes in this diagnostic subphase.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
