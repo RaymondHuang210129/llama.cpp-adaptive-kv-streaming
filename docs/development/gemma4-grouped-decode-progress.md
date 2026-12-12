@@ -45,6 +45,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G5.2d.3 - Earlier stable-history prefetch trial | Complete; trial rejected | Native-exact tests and model outputs, but only 0.44% target/0.17% MTP changes; source reverted |
 | G5.2d.4 - Uninstrumented graph-mode control | Diagnostic complete; speed gate failed | Exact 512-token outputs; graph-disabled native/grouped 13.38/11.48 tok/s at common arena |
 | G5.2d.5 - Graph-enabled transfer census | Diagnostic complete; policy cause pending | Group submits 15.67% more H2D payload and 384.79 GiB additional D2D payload; exact outputs |
+| G5.2d.6 - Original V3 long-context controls | Complete at 136K; existing capacity gap | Original native/grouped 13.32/11.52 tok/s; retained passes each corresponding 97% floor |
 | G6.4a - Qualified implementation README | Complete for measured scope | Mechanism,matched controls,format/build limits and evidence links; full-sweep/release gates remain open |
 | G6.2 - Workload/feature qualification matrix | Complete as a definition | Supported/accelerated/fallback/untested status and evidence levels are explicit; execution gaps remain open |
 | Broader G3/G4.1-G6 | Pending | Visibility/alias/asymmetric coverage, lifecycle, regression sweeps and qualification remain open |
@@ -453,3 +454,9 @@ A forwarding-only CUDA runtime observer counts successful host submissions witho
 Native submits 1,009.33 GiB of host-to-device payload in that window. Grouped execution submits 1,167.53 GiB, including registered KV batches: 15.67% more. Grouped execution also submits 384.79 GiB of device-to-device payload, absent from native and the 8K grouped canary. Conversely, grouped graph capture/instantiation occurs only 35 times versus 896 in native. These are submission counts and payloads, not completed DMA durations or exclusive contributions to wall time.
 
 The [census receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-copy-census-20261209.json) preserves complete size histograms, checksums, calibration and scope limits. The additional large device copies are consistent with relocation scratch chunks, making accepted adaptive policy and relocation-call tracing the next testable lead. A separate original-V3 control will establish which behavior predates the new kernels. No inference source changes in this subphase; the single-active performance gate remains open.
+
+## G5.2d.6 original V3 long-context controls completed
+
+The original V3 kernels, with the qualified allocator prerequisite, measure 13.32 tok/s native and 11.52 tok/s grouped at the same fresh 136K prompt and 2,950 MiB arena. All 512 output IDs, counters, prompt hashes and sampler settings match across both configurations and their retained references. The retained results are 13.40 and 11.52 tok/s: 100.59% and 99.98% of the corresponding original speeds. There is no new grouped throughput regression at this measured point, and the original capacity gap is already about 13.5%.
+
+The [paired reference receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-original-long-controls-20261209.json) pins the original and retained CUDA libraries and all four raw sample hashes. This establishes the origin of the gap without waiving the separate single-active 97% parity target or claiming all-context coverage. The original runtime includes its allocator prerequisite and is distinct from the unmodified upstream numerical reference.

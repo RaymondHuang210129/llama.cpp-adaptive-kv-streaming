@@ -491,6 +491,15 @@ Evidence: [graph-mode controls](../../benchmarks/blackwell-grouped-decode/gemma4
 
 Evidence: [CUDA API copy census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-copy-census-20261209.json). The observer is unscored; no production source changes or causal timing shares are claimed.
 
+#### G5.2d.6 - Compare the original V3 capacity paths
+
+- [x] Measure the original V3 kernels with the qualified allocator prerequisite at fresh 136K, configured-one/two, the common 2,950 MiB arena and the unchanged greedy 512-output protocol.
+- [x] Verify raw checksums and exact IDs, counters, prompt hashes and sampler settings across both original configurations and their retained references.
+- [x] Pass the 97% no-new-regression floor for each corresponding path: retained/original is 100.59% native and 99.98% grouped at this point.
+- [x] Record original native/grouped 13.32/11.52 tok/s, confirming an existing capacity gap. Keep the separate 97% capacity-parity target and the broader context matrix open.
+
+Evidence: [original long-context controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-original-long-controls-20261209.json). This baseline is not the unmodified upstream build used for numerical calibration.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
