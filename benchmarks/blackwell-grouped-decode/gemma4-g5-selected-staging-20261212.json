@@ -1,0 +1,145 @@
+{
+  "phase": "G5.2d.14a",
+  "status": "TDD_implementation_and_scoped_numerics_complete_throughput_pending",
+  "parent_commit": "2f626f402",
+  "change": "Size encoded staging from the number of selected sources, retaining the previous budget for multiple selected sources.",
+  "runtime": {
+    "app": "/home/raymond/LLM/gemma4-production-20261209/g5-selected-staging-tdd/candidate-app-v2",
+    "libllama_sha256": "328a4c28607f044b2654de9230a9d2e0cb4a2af89096b406a986d8feee1a3986",
+    "CUDA_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "parent": "2f626f402",
+    "CPU_runtime_libraries": {
+      "libllama-common.so.0.6.0": "0c9f298c977300cf5f64a50825852f8122cd108f577034d9a3d3ea1e5ebf2125",
+      "libmtmd.so.0.6.0": "bc1c17b9dab8d3591b84a24fb6a4726102f93c94b8aa77faee83555be05a67fb",
+      "libllama.so.0.6.0": "328a4c28607f044b2654de9230a9d2e0cb4a2af89096b406a986d8feee1a3986",
+      "libllama-server-impl.so": "a2a0abc70a6f7783c4a217f4b03a5837955f9c81a2e5d2ca7761abf784b11ed2",
+      "llama-server": "3bbe57edd2b74a7dd83f5eaf6ac87282e5774bd134b5077f4554f9978bb84f4a"
+    },
+    "same_qualified_llama_and_CUDA": true
+  },
+  "parent_RED": {
+    "intended_assertion_failures": 12,
+    "exceptions": 0,
+    "quote_profiles": 24,
+    "configured_capacity": [
+      2,
+      4
+    ],
+    "actual_selected": [
+      1,
+      2
+    ],
+    "sparse_slot": "last configured slot",
+    "query_rows_per_source": [
+      1,
+      4
+    ],
+    "kv": [
+      "Q8V4",
+      "Q8V8",
+      "Q4V4"
+    ],
+    "log_sha256": "1ffd38ed749d71312491247f6e5b70a22ec9aff8f4947e4e1f44ce3bddd87266",
+    "invalid_fixture_attempts": "Three earlier fixture setup attempts failed before the intended assertion; preserved privately and not counted as RED evidence."
+  },
+  "GREEN": {
+    "quote_assertions": 144,
+    "normal_profiles": [
+      {
+        "label": "quote-green",
+        "returncode": 0,
+        "log_sha256": "378d7b2febcee86b1e6dad01ba7d1e790c7798adac8b3a0870c38b79909fd8a1",
+        "executed_assertions": 1675
+      },
+      {
+        "label": "q8v4-live",
+        "returncode": 0,
+        "log_sha256": "d9d1726d77dbc89c645e4720f285bdeb6389c0e847ca7ed08fb45a173a3aa793",
+        "executed_assertions": 1613
+      },
+      {
+        "label": "q8v4-cohort",
+        "returncode": 0,
+        "log_sha256": "b6f891add9346a96c2e9e3ec6e1e9fd0be5e0df5639aa6bdf4b485a8721b50c1",
+        "executed_assertions": 1625
+      },
+      {
+        "label": "q8v8-live",
+        "returncode": 0,
+        "log_sha256": "1381dfd55430002f88df3269c80b9bb316c0cb99e1b6414a5e749622abf80c54",
+        "executed_assertions": 1613
+      },
+      {
+        "label": "q8v8-cohort",
+        "returncode": 0,
+        "log_sha256": "ce75e3f489229720b925bc25e55e22856e1bd2c7fabd85ae6009316a2ba1fe45",
+        "executed_assertions": 1625
+      },
+      {
+        "label": "q4v4-live",
+        "returncode": 0,
+        "log_sha256": "f456e660a4ae6ca982f6c9bbd4f836e30b542292cf3f7abb52ae7b3f3cc76831",
+        "executed_assertions": 1613
+      },
+      {
+        "label": "q4v4-cohort",
+        "returncode": 0,
+        "log_sha256": "c31bbf4f0c6519953aba8e7772fe21086a0704fb385efaadc8dcc9806a1df31e",
+        "executed_assertions": 1625
+      }
+    ],
+    "executed_normal_assertions": 11389,
+    "CPU_default": {
+      "returncode": 0,
+      "passed": true,
+      "log_sha256": "a47d17cb899317ce1cc48dbfb4000f7c4128788dd6b098d863d9aadef3c05e36"
+    },
+    "CUDA_synccheck": {
+      "returncode": 0,
+      "expected_returncode": 0,
+      "passed": true,
+      "seconds": 49.21354740485549,
+      "tool": "synccheck",
+      "host_asan_ubsan": false,
+      "log_sha256": "b16332c8541ba1bb7e4ae61d35ceedc5887e88a3326f2181fe0c4e74dd9e0228",
+      "libllama_sha256": "328a4c28607f044b2654de9230a9d2e0cb4a2af89096b406a986d8feee1a3986"
+    },
+    "native_logit_oracles": "Live bounded-prefix replay in sparse slots0/3 and single-to-two-source cohort transition for all3pairs, every native vocabulary logit exact.",
+    "complete_GPU_sanitizer_matrix": "Unchanged kernel/reader receipts retained; this stage adds one Q8V4 full-model cohort synchronization check. New full-context memory/streaming qualification remains open."
+  },
+  "Gemma_D512_4KV_heads_allocation": [
+    {
+      "kv": "Q8V4",
+      "encoded_page_bytes": 851968,
+      "before_single_selected_bytes": 16187392,
+      "after_single_selected_bytes": 851968,
+      "returned_to_existing_arena_bytes": 15335424,
+      "multiple_selected_bytes_unchanged": 16187392
+    },
+    {
+      "kv": "Q8V8",
+      "encoded_page_bytes": 1114112,
+      "before_single_selected_bytes": 16711680,
+      "after_single_selected_bytes": 1114112,
+      "returned_to_existing_arena_bytes": 15597568,
+      "multiple_selected_bytes_unchanged": 16711680
+    },
+    {
+      "kv": "Q4V4",
+      "encoded_page_bytes": 589824,
+      "before_single_selected_bytes": 16515072,
+      "after_single_selected_bytes": 589824,
+      "returned_to_existing_arena_bytes": 15925248,
+      "multiple_selected_bytes_unchanged": 16515072
+    }
+  ],
+  "VRAM_limits": "The parent arena allocation is unchanged. Saved staging space is available to KV placement within that arena; this is not a reduction in total reserved arena VRAM. No kernel, stream, event or external CUDA allocation is added.",
+  "native_path": "Native configured-one does not use this grouped quote and is unchanged.",
+  "multiple_selected_path": "The existing multi-source staging expression is unchanged.",
+  "performance": "Not measured for this candidate yet; previous cached failures remain open until the gated common-arena run.",
+  "source_sha256": {
+    "src/llama-context.cpp": "d2143c0954fcb7a9225b1a78805791195f8af087b1a83388156bea4f5f9e5669",
+    "tests/test-kv-stream-context.cpp": "7b526100b1a45028753eeb8e648b395aa48006bcb019b7e7ad26ad2c9cc248db"
+  },
+  "private_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g5-selected-staging-tdd"
+}

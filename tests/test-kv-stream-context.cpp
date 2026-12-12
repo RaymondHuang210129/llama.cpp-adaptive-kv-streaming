@@ -7965,6 +7965,47 @@ static void test_rollback_measurement_batches(testing & t,llama_model * model) {
     }
 }
 
+static void test_selected_transport_staging_quote(testing & t,llama_model * model) {
+    for (const auto & pair : {std::pair{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},
+            std::pair{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},std::pair{GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}}) {
+        for (uint32_t configured : {2u,4u}) for (bool multiple : {false,true}) for (uint32_t predictions : {1u,4u}) {
+            auto cp=llama_context_default_params();
+            cp.n_ctx=4096;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=configured;
+            cp.kv_unified=true;cp.swa_full=false;cp.type_k=pair.first;cp.type_v=pair.second;
+            cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;cp.shared_device_memory_bytes=size_t(2096)*1048576;
+            const std::vector<llama_seq_id> selected=multiple ? std::vector<llama_seq_id>{0,llama_seq_id(configured-1)} :
+                std::vector<llama_seq_id>{llama_seq_id(configured-1)};
+            cp.kv_stream_verify_max=model->arch==LLM_ARCH_GEMMA4 && predictions>1 ? predictions : 0;
+            cp.n_rs_seq=model->arch==LLM_ARCH_QWEN35 ? predictions-1 : 0;
+            llama_context context(*model,cp,selected);
+            auto batch=llama_batch_init(8,0,1);
+            struct batch_guard {llama_batch & batch;~batch_guard(){llama_batch_free(batch);}} release{batch};
+            batch.n_tokens=int32_t(selected.size()*predictions);
+            std::vector<llama_memory_phase_cache_identity> sources;
+            for (size_t i=0;i<selected.size();++i) {
+                sources.push_back({4101+i,1});
+                for (uint32_t row=0;row<predictions;++row) {
+                    const size_t index=i*predictions+row;
+                    batch.token[index]=100+row;batch.pos[index]=20+row;
+                    batch.n_seq_id[index]=1;batch.seq_id[index][0]=selected[i];batch.logits[index]=true;
+                }
+            }
+            llama_context_group_workload_quote quote;
+            if (!t.assert_true(context.measure_target_workload(batch,sources,llama_memory_work_phase::target_verify,91,quote))) return;
+            const auto full=context.get_kv_resources().full;
+            if (!t.assert_true(full && !full->get_layer_ids().empty())) return;
+            const auto layer=full->get_layer_ids().front();const auto & hp=model->hparams;
+            const ggml_kv_stream_shape shape{pair.first,pair.second,hp.n_embd_head_k(layer),hp.n_embd_head_v(layer),hp.n_head_kv(layer),256,128};
+            ggml_kv_stream_layout encoded;
+            if (!t.assert_true(ggml_kv_stream_layout_make(shape,256,encoded).status==ggml_kv_stream_status::success)) return;
+            const size_t tiles=multiple ? std::max(size_t(1),std::min(size_t(64),size_t(16)*1024*1024/encoded.bytes)) : 1;
+            t.assert_equal("encoded staging follows selected sources instead of configured capacity",encoded.bytes*tiles,quote.encoded_stage_bytes);
+            t.assert_equal(uint32_t(selected.size()),quote.measurement.workload.selected_count);
+            t.assert_true("quotes leave device storage pending",context.group_storage_pending());
+        }
+    }
+}
+
 static void test_target_workload_quote(testing & t,llama_model * model) {
     auto cp=llama_context_default_params();
     cp.n_ctx=4096; cp.n_batch=cp.n_ubatch=256; cp.n_seq_max=2;
@@ -10413,7 +10454,7 @@ int main(int argc,char ** argv) {
     const bool deferred_local_cache_only=std::any_of(argv+3,argv+argc,[](const char * arg) {
         return !std::strcmp(arg,"--gemma-deferred-local-cache-only") || !std::strcmp(arg,"--gemma-selected-local-cache-only");
     });
-    const bool measurement_only=std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--measure-graphs-only"); });
+    const bool measurement_only=std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--measure-graphs-only") || !std::strcmp(arg,"--group-staging-quote-only"); });
     const bool measurement_gpu_weights=std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--measure-gpu-weights"); });
     const bool recurrent_cache_only=std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--qwen-current-cache-only"); });
     const bool group_dflash_rollback_metadata=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-dflash-rollback-metadata");});
@@ -10919,6 +10960,11 @@ int main(int argc,char ** argv) {
         return t.summary();
     }
     if (measurement_only) {
+        if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-staging-quote-only");})) {
+            t.test("Selected_transport_staging_preserves_sparse_slot_capacity_and_format_quotes",
+                [&](testing & t) {test_selected_transport_staging_quote(t,model.get());});
+            return t.summary();
+        }
         if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--measure-gpu-weights");})) {
             bool placed=false;
             if (model) for (const auto & allocation : model->memory_breakdown()) {

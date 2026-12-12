@@ -593,6 +593,21 @@ Evidence: [live bounded headroom](../../benchmarks/blackwell-grouped-decode/gemm
 
 Evidence: [cached MTP census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-cached-mtp-census-20261212.json) and [pointwise CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-cached-mtp-census-20261212.csv). Both GPU captures execute 208 full-attention main kernels with effectively equal compute time. Grouped copying lasts longer, overlaps less compute and leaves larger activity gaps. No production implementation changes in this diagnostic subphase.
 
+#### G5.2d.14a - Size encoded staging from actual selected sources
+
+- [x] Reproduce the configured-capacity overreservation through the existing real workload quote. Cover sparse slot IDs, configured capacities two/four, one/two selected sources, query widths one/four and all three KV pairs.
+- [x] Observe 12 intended parent assertion failures without exceptions, then pass all 144 quote assertions after the one-line selected-count change. Keep the existing multiple-selected budget intact.
+- [x] Preserve every native replay/cohort logit in slots 0/3 for Q8V4/Q8V8/Q4V4. Pass CPU defaults and the Q8V4 full-model cohort CUDA synchronization check.
+- [x] Freeze the complete CPU runtime and unchanged CUDA binary. Report freed internal arena space separately from total reserved VRAM and leave throughput qualification open.
+
+Evidence: [selected staging receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-selected-staging-20261212.json). One selected Gemma Q8V4 source returns 14.625 MiB to placement within the unchanged parent arena. No GPU kernel, stream, event or external CUDA allocation is added.
+
+#### G5.2d.14b - Measure the selected-staging candidate
+
+- [ ] Recheck the changed cached MTP path through 112K at the common arena, with exact native IDs/counts and the 97% floor. Preserve every point without warmups, successful timing retries or observers.
+- [ ] If the reduced gate passes, continue the complete A/B context/configuration matrix. If it fails, preserve the completed prefix and investigate the remaining copy/overlap/host gaps before more configurations.
+- [ ] Revalidate changed Qwen paths and remaining memory/lifecycle/format controls before closing the broader G5/G6 gates.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

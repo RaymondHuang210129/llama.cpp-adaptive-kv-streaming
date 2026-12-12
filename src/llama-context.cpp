@@ -5108,7 +5108,7 @@ bool llama_context::measure_target_workload(const llama_batch & input,
         if (!llama_kv_stream_writer::requirements(next.buffer_type,shape,cparams.n_ubatch,next.writer_bytes)) return false;
         ggml_kv_stream_layout encoded;
         if (ggml_kv_stream_layout_make(shape,256,encoded).status!=ggml_kv_stream_status::success) return false;
-        const size_t stage_tiles=cparams.n_seq_max>1 ? std::max(size_t(1),std::min(size_t(64),size_t(16)*1024*1024/encoded.bytes)) : 1;
+        const size_t stage_tiles=selected_count>1 ? std::max(size_t(1),std::min(size_t(64),size_t(16)*1024*1024/encoded.bytes)) : 1;
         if (encoded.bytes>SIZE_MAX/stage_tiles) return false;
         next.encoded_stage_bytes=encoded.bytes*stage_tiles;
         llama_kv_stream_policy_config policy;
