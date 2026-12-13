@@ -654,3 +654,7 @@ The isolated tracked-only checkout passes full CI-dependency typing, 89 sweep/se
 ### G6.1e - Complete CUDA build without Flash Attention
 
 The fresh backend/server build with Flash Attention disabled exposed two missing direct library dependencies in the kernel capability test. Linking cuBLAS and the CUDA driver explicitly fixes the normal CMake target. The build, 42-assertion unavailable-factory check and registered CTest pass with no visible GPU. Inference code and kernels are unchanged. [RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-no-fa-build-20261213.json).
+
+### G6.2a - Q8V4 target/MTP real-model cohorts pass
+
+Both target-only and MTP3 match the independent original native-attention CUDA reference across six sparse/cohort/cached-continuation scenarios each. All 14,336 candidate output IDs and reported integer work counters are exact; selected 1/2/3/4-slot overlap is checked. The Q8 projector is loaded, but these requests are text-only. [Qualification receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q8v4-cohorts-20261213.json). Other formats, real images and lifecycle gates remain separate.

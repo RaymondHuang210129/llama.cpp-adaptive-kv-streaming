@@ -786,6 +786,14 @@ There is no advertised Gemma DFlash7 pairing in this plan. Unsupported combinati
 - [x] Link numerical/device/model/performance receipts at their actual qualification level; keep full-model format/platform and remaining lifecycle gaps explicit.
 - [x] Define the fresh matched-control, greedy cached-prefix cohort and common-arena parity protocols without combining their rates or acceptance counters.
 
+#### G6.2a - Qualify Q8V4 real-model cohorts
+
+- [x] Run target-only and matching MTP3 against the frozen original native-attention CUDA implementation with the same final host engine.
+- [x] Exercise sparse single, sparse pair, asymmetric triple, four selected requests and paired cached 8K-to-16K continuations with the vision projector loaded.
+- [x] Match all 14,336 candidate output IDs, prompts/settings and reported integer work counts; verify actual selected parallelism and overlapping decode windows.
+
+Evidence: [Q8V4 real-model cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q8v4-cohorts-20261213.json). This unscored matrix compares attention implementations under the same host engine. It does not close Q8V8/Q4V4, actual image processing, lifecycle cancellation or target-only throughput gates.
+
 #### G6.3 - Run reproducible SWE sweeps
 
 - [ ] Extend the existing `benchmarks/run-swe-context-sweep.py` workflow and its plotting/output support; retain dataset download and deterministic A/B/C/D selection for a clean clone. Runtime commands must not depend on a private overlay or `/dev/shm` experiment application.
