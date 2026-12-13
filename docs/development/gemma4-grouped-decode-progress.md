@@ -626,3 +626,7 @@ The CI-version type checker reproduced a static error in the cohort comparison f
 ### G5.2d.14f - MTP3 single-active parity passes every context
 
 All 192 configured-two/three/four A/B comparisons pass from 8K through near256K at the common 2,472 MiB arena. Every one of 98,304 candidate IDs and every reported integer work counter matches native. Worst pointwise retention is 98.23% at B88K/configured-four. Raw hashes are reverified before publication, and per-row CPU provenance distinguishes the unchanged first128 runs from the final64 after the paired-prefix cursor fix. No successful timing is replaced or repeated. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.json) retains the complete matrix; target-only, multiple-selected and release gates remain open.
+
+### G5.2d.14g - Target-only 120K speed RED retained
+
+The configured-two cached target-only grid exposes a 120K miss: 16.42 versus native17.43 tokens/s,94.22%retention,while all512IDs and reported work counters remain exact. Median token spacing rises57.3to60.4ms; one large client pause does not explain it. The next128Kpointpasses. The original sample is preserved in the [RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-red-20261213.json); matched copy/placement/span/reader diagnostics wait for the safe32pointAdatasetboundary. No cause,fix or target-only closure is claimed yet.

@@ -671,6 +671,15 @@ All 64 configured-two single-active A/B points pass through the near-256K endpoi
 
 Evidence: [MTP3 parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.json), [all points](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.csv). Worst retention is 98.23% at B88K/configured-four. The first 128 comparisons retain the unchanged d8 single-source component; the final 64 use f685, whose cursor-aggregation change affects multiple state records. This closes the MTP3 matrix, not the remaining target-only or parallel-throughput gates.
 
+#### G5.2d.14g - Resolve the residual cached target-only speed miss
+
+- [x] Preserve the 120K/configured-two RED with exact native output/work identity: 16.42 versus 17.43 tokens/s, or 94.22% retention. Distinguish sustained median token-spacing loss from one client pause.
+- [ ] Complete matched native/configured-two cached-prefix copy, placement, span and reader attribution after the current safe dataset boundary. Do not instrument scored runs or assume a cause before the evidence.
+- [ ] Reproduce the proven mechanism with a functional test before changing implementation. Preserve native arithmetic, ownership, original serial behavior and the completed MTP3 component qualification.
+- [ ] Recheck changed failing paths and finish the remaining target/configuration context gates. Keep every original accepted and failed sample; do not use a successful timing retry to hide the RED.
+
+Evidence: [target-only RED](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-red-20261213.json). The next128K point passes; the speed miss has no output or reported-work mismatch. MTP3's completed192comparisons remain separately qualified.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
