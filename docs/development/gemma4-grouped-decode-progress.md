@@ -678,3 +678,7 @@ Sixteen native-attention/retained runs cover target-only and MTP3 late admission
 ### G5.3b - Final retained-host Qwen controls pass
 
 All eight sampled controls pass exactness and their pointwise 97% speed floor across target/MTP3/DFlash7/DFlash7+K4V. The 8,704 candidate output IDs, draft/integer counts and prompt/sampler identities are exact; worst retention is 98.55%. Runs use temperature 1, the loaded projector and compact rollback at a common 2,292 MiB arena, with no warmups/retries or compiler/profiler/GPU co-tenant. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-20261213.json).
+
+### G5.2d.14g.3 - Consumer-only slicing rejected
+
+The per-call96-page consumer prototype passes all 8,869 normal/device assertions while preserving larger DMA reservations, native output bytes and mode/format exclusions. Its single normal15-prefix pilot nevertheless misses104K/112K/120K at73.59%/81.07%/88.03%retention. All7,680outputIDs and integercounters are exact. The owned source/test changes are archived and reverted; no speed cause or retained improvement is claimed. [Rejection receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-slice-rejection-20261213.json).

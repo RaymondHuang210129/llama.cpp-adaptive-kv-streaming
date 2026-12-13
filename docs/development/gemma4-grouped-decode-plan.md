@@ -706,6 +706,14 @@ Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 
 Evidence: [span experiment rejection](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-span-rejection-20261213.json). Retention falls to 94.30%, 90.85%, 87.65% and 87.87% at 96K, 104K, 112K and 120K. All 7,680 output IDs and integer counters match native. Functional and sanitizer passes do not justify retaining this regression; the checked-in engine does not contain this experiment. The original retained implementation's separate 120K miss remains unresolved.
 
+#### G5.2d.14g.3 - Reject consumer-only slicing
+
+- [x] Reproduce nine missing D512 consumer-limit assertions while the other 1,731 assertions and all 1,560 D256 assertions pass. Preserve 432 independent native output oracles.
+- [x] Keep the existing DMA planning/preseed limits and cap only eligible consumers. Pass all-format normal/memory/synchronization checks and scoped changed-path race checks: 8,869 assertions, no errors or hazards.
+- [x] Measure the new variant once through fifteen cached prefixes. Reject its 104K/112K/120K misses, preserve all 7,680 exact output IDs/counters and restore the retained source.
+
+Evidence: [consumer-slicing rejection](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-slice-rejection-20261213.json). Retention is 73.59%, 81.07% and 88.03% at those points. Correctness does not justify retaining the slowdown. Minimal policy/placement attribution follows before another implementation choice; the original retained 120K gate stays open.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
