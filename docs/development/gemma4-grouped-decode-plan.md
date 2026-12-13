@@ -383,6 +383,15 @@ Evidence: [vision/cohort receipt](../../benchmarks/blackwell-grouped-decode/gemm
 
 Evidence: [paired-prefix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-paired-prefix-20261212.json). The new paired oracle checks restored full-cache metadata, not full neural continuation or SWA serialization equivalence. Independent CUDA operator/ownership race tests remain separately qualified; no kernel, GPU allocation or checkpoint format changes here.
 
+#### G4.3e - Recheck final-host late admission and cancellation
+
+- [x] Run target-only and MTP3 native-attention/retained pairs for late-prefill admission, late-decode waiting, prefill cancellation and decode cancellation at a 32-token floor.
+- [x] Preserve sparse logical slots 0/2/3, finite probabilities and all 9,216 completed candidate token IDs. Require identical generation settings and uncancelled integer work.
+- [x] Compare the cancelled decode prefix and four 16-token retries. Retain timing-dependent cancellation work differences explicitly and make no matched-throughput claim for them.
+- [x] Correct the private comparison parser's progress-placeholder error by replaying saved raw output; preserve valid generated token zero and every original artifact.
+
+Evidence: [final-host lifecycle receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-final-lifecycle-20261213.json). These are short-history lifecycle checks, separate from large-context speed/parity and the final SWE curves.
+
 **Exit:** no stale read, early ring reuse, duplicate visibility or public mutation on rejection; adaptive capacity handles actual per-layer aggregate demand. Whole-ready and capacity-constrained paths both have numerical/lifetime receipts. No extra scheduler, authoritative host-history relocation or slot-specific ring policy is introduced.
 
 ### G5 - Attribute gains and enforce regression limits
@@ -914,7 +923,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G1 production span kernel | Complete on qualified SM120a | G1.1-G1.3; unsupported-target compilation remains in G6 |
 | G2 production D512 pages | Complete on qualified SM120a/Q8V4 | Factory/reader/device/build-gate/performance/operator manifests |
 | G3 SWA qualification/decision | G3.1/G3.2a-b complete | Native geometry,resident reads and bounded shared-reader states; broader visibility/asymmetric qualification pending |
-| G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-c complete | Committed/capacity tests,long-history decision,many-source units,cached continuation and vision/cohorts; cancellation/admission remain open |
+| G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-e complete at recorded scopes | Committed/capacity tests,long-history decision,many-source units,cached replay,final-host vision and sparse admission/cancellation; remaining parent/large-context gates stay explicit |
 | G5 performance/regression gates | G5.1a-b/G5.2a/G5.3a and scoped long-context fixes complete | Cold-feedback and immutable-read reuse pass target136K/MTP128K controls; complete context/cached parity remains open |
 | G6 product qualification | G6.1a-b/G6.2/G6.3a-d/G6.4a complete for recorded scope | Compiler stubs,format operators,cohort planner,Q8V4 measurements and figures; final format/platform/parity/release gates open |
 

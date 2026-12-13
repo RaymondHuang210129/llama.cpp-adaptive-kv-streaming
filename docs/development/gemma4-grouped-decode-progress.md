@@ -670,3 +670,7 @@ Both target-only and MTP3 match the frozen native-attention CUDA reference under
 ### G6.2d - Final-host real vision/cohorts pass
 
 Both modes complete text -> three real images -> two text requests -> reused nonzero slot, preserving all 7,168 candidate output IDs, generation settings and integer timing counts against native attention. Six actual 768px/256-token encoder executions return every vision grant. The source image is 128px; this is a fixed-geometry correctness/phase check, not a maximum-capacity or throughput claim. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-final-vision-20261213.json).
+
+### G4.3e - Final-host admission/cancellation checks pass
+
+Sixteen native-attention/retained runs cover target-only and MTP3 late admission/waiting plus prefill/decode cancellation. All 9,216 completed candidate IDs, the checked cancelled prefixes and four 16-token retries match the reference; probabilities are finite. Uncancelled integer work is exact. Cancellation work differences remain explicit and unscored. A private parser initially included prefill token-zero placeholders; correcting its event predicate revalidated the saved outputs without repeating requests. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-final-lifecycle-20261213.json).
