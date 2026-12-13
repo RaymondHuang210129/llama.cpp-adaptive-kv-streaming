@@ -646,3 +646,7 @@ Fresh CUDA-disabled Release and Debug ASAN/UBSAN builds both produce the server 
 ### G6.1d - Seven CUDA fallback targets pass
 
 Targeted changed-factory compilation and CPU-only factory checks pass for SM60/70/75/80/89/90/120. Pascal/Volta use official CUDA 12.6.85 packages extracted into the experiment directory; the system toolchain is unchanged. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-fallback-builds-20261213.json) distinguishes these checks from full backend, Windows and physical older-GPU qualification.
+
+### G6.4b - Clean-source checks pass
+
+The isolated tracked-only checkout passes full CI-dependency typing, 89 sweep/server-harness unit tests, editorconfig and all 155 model mappings. Six historical CSV line endings were normalized without changing parsed cells; the normalized policy CSV checksum and original raw checksum are both retained. [Check receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-source-checks-20261213.json).

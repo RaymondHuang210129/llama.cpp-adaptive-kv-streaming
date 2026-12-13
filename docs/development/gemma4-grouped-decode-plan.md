@@ -854,6 +854,14 @@ The README update describes the currently qualified code and measured controls; 
 
 **Exit:** a clean clone can reproduce the benchmark protocol and plots; the support matrix and point-by-point numerical, allocation and performance outcomes are explicit. No all-context, all-format or cross-architecture claim exceeds the recorded evidence.
 
+#### G6.4b - Run clean tracked-source checks
+
+- [x] Install CI dependencies in an isolated clean local clone, including CPU PyTorch and the pinned type checker. Exclude user experiment files.
+- [x] Pass full Python typing and all 38 sweep, 5 prefill-harness and 46 Gemma-harness unit tests.
+- [x] Resolve historical CSV line-ending failures without changing parsed values, pass editorconfig and validate all 155 model mappings.
+
+Evidence: [clean-source check receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-source-checks-20261213.json). Allowed unused-ignore typing warnings remain. No hosted Windows, GPU or throughput acceptance is implied.
+
 ## Phase acceptance record
 
 For each subphase, add a row with its implementation commit, independent parent/reference, intended RED failure, GREEN tests/sanitizers, build/resource manifest and scored measurements. Use `not run`, `unsupported` or `deferred with evidence` where appropriate; missing evidence is never a pass.
