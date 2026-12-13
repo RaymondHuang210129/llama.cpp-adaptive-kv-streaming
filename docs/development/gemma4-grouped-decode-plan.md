@@ -722,6 +722,15 @@ Evidence: [consumer-slicing rejection](../../benchmarks/blackwell-grouped-decode
 
 Evidence: [consumer cost attribution](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-cost-20261213.json). The changed 36 whole calls take22.48ms; their72sliced replacements take42.14ms. The12-block tail still takes0.570ms versus0.625ms for the140-block whole grid. Preserve whole-ready attention. The original retained120Kmiss remains separate; next-append lookahead is a new testable hypothesis.
 
+#### G5.2d.14g.5 - Reject next-append prefetch as a standalone fix
+
+- [x] Reproduce missing early history copies with an API-only scaffold: 30 intended failures per dimension, all remaining guards/native bytes passing, and 600 frozen native outputs across three KV formats.
+- [x] Implement a one-source, one-role, ordinary one-token append handoff using the existing aggregate copy queue/ring/events. Preserve committed frontiers, exclude the future tail, and require exact generation/epoch/storage/layout identity before adoption.
+- [x] Complete all-format normal/memory/synchronization and scoped changed-path race checks. Verify cancellation, duplicate-copy avoidance, capacity/page boundaries, mode changes and drain-before-retirement.
+- [x] Measure fifteen cached prefixes once, preserve all 7,680 exact IDs/counts and reject the 120K miss without rounding or retrying it. Archive/revert the prototype; keep the parent target-only and final Qwen gates open.
+
+Evidence: [next-append experiment](../../benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.csv). All 15,284 functional/device assertions pass, but 120K measures 16.901 versus native 17.430 tokens/s: 96.963%, below the 97% floor. The other fourteen points pass. This is higher than the original retained 16.423 tokens/s measurement, but does not establish sole causality or close its RED. The prototype is archived and reverted; the retained source has no next-append API, state or behavior from this experiment.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

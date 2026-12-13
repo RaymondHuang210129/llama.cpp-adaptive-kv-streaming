@@ -686,3 +686,7 @@ The per-call96-page consumer prototype passes all 8,869 normal/device assertions
 ### G5.2d.14g.4 - Partial-launch latency is the rejected variant's cost
 
 Minimal policy replays keep identical298/137resident/ring quotas with zero repartitions and zero layer-deadline misses. The component trace replaces36whole attention kernels (22.48ms) with72partials (42.14ms); even the12-block tail costs0.570ms against0.625ms for the140-block whole grid. All-API traces do not support attribute calls as the added cost. These are scoped diagnostics, not new throughput passes or spill counts, and do not explain the retained120Kmiss. [Attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-cost-20261213.json).
+
+### Next-append prefetch experiment rejected (2026-12-13)
+
+The API scaffold reproduces exactly 30 missing-prefetch failures per head dimension, with 600 independent native outputs. The implementation reuses the ring and copy queue and passes 15,284 functional/device assertions across D512/D256 and three KV pairs, including scoped Q8V4 race checks. Its fifteen-prefix pilot preserves all 7,680 IDs and work counts but reaches only 96.96262035004159% of native at 120K (16.90099 versus 17.43041 tokens/s). Fourteen earlier points pass. The failure is preserved without rounding or retrying. The prototype is archived and reverted; the original retained 120K miss, full target matrix and release gates remain open. See the [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.json).
