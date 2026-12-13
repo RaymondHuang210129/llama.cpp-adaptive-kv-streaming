@@ -253,7 +253,7 @@ class SweepTests(unittest.TestCase):
         args = self.args('--modes', 'target', '--slots', '4', '--max-history', '8192', '--cohort-references')
         plan = SWEEP.make_plan(args)
         point = plan['points'][0]
-        records = [{'score': {'case': case, 'decode_tps': case['history_tokens']/8192 + 'ABCD'.index(case['labels'][0]),
+        records: list[dict[str, Any]] = [{'score': {'case': case, 'decode_tps': case['history_tokens']/8192 + 'ABCD'.index(case['labels'][0]),
                               'draft_generated': 0, 'draft_accepted': 0}} for case in plan['cases']]
         comparison, = SWEEP.cohort_comparisons(plan, records)
         self.assertEqual(comparison['serial_per_request_tps'], 2.5)

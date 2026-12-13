@@ -618,3 +618,7 @@ The stateful restart test exposed a public reproduction bug: skipping saved poin
 ### G3.3 - Close retained bounded local attention
 
 The closure audit joins the existing native/page/direct bounded component study, independent native-byte and shared-window sanitizer matrices, pruning/replay controls, real vision/cohort checks and asymmetric model comparisons. The admitted ordinary path reads the existing encoded local allocation directly; native vectors, C32 and unsupported formats remain intact. Five matched normal controls gain 1.05%-8.28% with exact IDs/counts. Historical component means include cold first executions and graphs-OFF host work and are published separately from production scores. No CUDA, engine or admission change is made by this closure. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-complete-cost-20261213.json) preserves dependencies, native choices and scope; final G4-G6 gates stay open.
+
+### G6.4b - Correct heterogeneous benchmark-fixture typing
+
+The CI-version type checker reproduced a static error in the cohort comparison fixture: inferred nested dictionary values included integers, so the later case-ID subscription was rejected. An explicit heterogeneous-record annotation fixes the fixture without changing runtime behavior. The three changed sweep/test files pass `ty 0.0.84`, and all 38 sweep tests pass. A broad workspace scan also included untracked historical experiment copies and missing optional CI dependencies; it is not counted as a clean-checkout CI pass. Final repository checks remain open.
