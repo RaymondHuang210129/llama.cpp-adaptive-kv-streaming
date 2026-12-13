@@ -1,0 +1,361 @@
+{
+  "phase": "G6.1d",
+  "status": "qualified_targeted_cuda_fallback_compilation",
+  "source": "Retained host f685/C793 CUDA source; evidence-only HEAD a25a19a9b.",
+  "modern": {
+    "stage": "complete",
+    "runs": [
+      {
+        "arch": "sm75",
+        "files": [
+          {
+            "file": "kv-stream-mma-role.cu",
+            "object_sha256": "ec5a611ec67d28b34ade97f4f38a8771c28792da54149f4f36d1ce86d09bc7ca",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-pages-d512.cu",
+            "object_sha256": "2579f3a052dd6b63fb749d960b211751eac6ce2c6414a7522a9ea7b8e5f9c719",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-1-8.cu",
+            "object_sha256": "c6cc30fe593ea033a91b8973dd1c6c7a3316efa52df794aa3f10f5a6d6dbaf4a",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-4-8.cu",
+            "object_sha256": "3cda22be92c70a2c87358eb2736de4ad3c91cff5b3c8f2305bd3ac12c2e79559",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          }
+        ],
+        "reused_unchanged_SWA_object_sha256": "97c0ece4361f0634b92296295330e7e4c9f4419c290d78b86f2eaff7a7a6cd1b",
+        "host_factory_check_pass": true,
+        "host_factory_log_sha256": "63d27d6930780bbca969d63a8a4dd033c4e1f34dbdc11d5af58bbeabdc15007e",
+        "scope": "Unqualified-feature fallback compilation and CPU-only factory test, no physical device or whole-backend build qualification. Generic120 is an explicit compiler target; ordinary CMake converts120to120a."
+      },
+      {
+        "arch": "sm80",
+        "files": [
+          {
+            "file": "kv-stream-mma-role.cu",
+            "object_sha256": "bff9fea85adda8b3d22edf28692f74ddda3c83ea3c32d7672934471354984db7",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-pages-d512.cu",
+            "object_sha256": "6ba8380355994507dc7168a5b4e35e7e4df8947a285646c193feca1f06ae9c9c",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-1-8.cu",
+            "object_sha256": "3732cb2a8c4e73dfe756189bee6ea11cfc8fc75ab75364ada0a8a8544afee148",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-4-8.cu",
+            "object_sha256": "9cc7166b22d1c592556b0b3764d150d3a7dcd4354c498ee5aedab8a66e798d50",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          }
+        ],
+        "reused_unchanged_SWA_object_sha256": "c61d86da9314e529208782615b8cca84ab9b7dcf0dc07c0f6ea73bbdf53932dc",
+        "host_factory_check_pass": true,
+        "host_factory_log_sha256": "63d27d6930780bbca969d63a8a4dd033c4e1f34dbdc11d5af58bbeabdc15007e",
+        "scope": "Unqualified-feature fallback compilation and CPU-only factory test, no physical device or whole-backend build qualification. Generic120 is an explicit compiler target; ordinary CMake converts120to120a."
+      },
+      {
+        "arch": "sm89",
+        "files": [
+          {
+            "file": "kv-stream-mma-role.cu",
+            "object_sha256": "40d81337e5dffce43f379e9f13ba67911b109043ba51de082a84eec24ff7b24a",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-pages-d512.cu",
+            "object_sha256": "0e3169943d5d8c8baa6d6b971676de93ca9878144f82589e628899b156982cd4",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-1-8.cu",
+            "object_sha256": "8e3d29a944e229da0f4436e4b5ff7536b50225b542970b5975c1e8b53c97a566",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-4-8.cu",
+            "object_sha256": "0e513a168767c2fe2cd48e7eae2723b2934136bb48cf3367cc4108454988392b",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          }
+        ],
+        "reused_unchanged_SWA_object_sha256": "037189e3993f707ee115c5171ae4fc4852e13fc4295c65d770cf28a52879b193",
+        "host_factory_check_pass": true,
+        "host_factory_log_sha256": "63d27d6930780bbca969d63a8a4dd033c4e1f34dbdc11d5af58bbeabdc15007e",
+        "scope": "Unqualified-feature fallback compilation and CPU-only factory test, no physical device or whole-backend build qualification. Generic120 is an explicit compiler target; ordinary CMake converts120to120a."
+      },
+      {
+        "arch": "sm90",
+        "files": [
+          {
+            "file": "kv-stream-mma-role.cu",
+            "object_sha256": "d9d6371d27288af66a6292c61631a00d87c7f27d8c6966b5b776abb5136ec2c4",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-pages-d512.cu",
+            "object_sha256": "85008d201845230fffb3ef7b5f3c1a0146cdcf66464af5b3f6b5a1cc389c79e8",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-1-8.cu",
+            "object_sha256": "604c145e48d1ffab62e844aaec1803169162104fa264eccc13ae7df1a685a2e4",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-4-8.cu",
+            "object_sha256": "61d02589468dc48f7ed675d32104824d71a007118d404233db909876dc894288",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          }
+        ],
+        "reused_unchanged_SWA_object_sha256": "a268e89be1fc2cf1011ca98cd09288710216b68a78670c0a42c59e61fe8c3726",
+        "host_factory_check_pass": true,
+        "host_factory_log_sha256": "63d27d6930780bbca969d63a8a4dd033c4e1f34dbdc11d5af58bbeabdc15007e",
+        "scope": "Unqualified-feature fallback compilation and CPU-only factory test, no physical device or whole-backend build qualification. Generic120 is an explicit compiler target; ordinary CMake converts120to120a."
+      },
+      {
+        "arch": "sm120",
+        "files": [
+          {
+            "file": "kv-stream-mma-role.cu",
+            "object_sha256": "edeee73ad90681e013b24e4450757e999023382d1591802e34e4ee340aa72c39",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-pages-d512.cu",
+            "object_sha256": "6b745a56d10e227e9bca373e2a98ad99720f40f38e5c4dc7a8da09aacbe02178",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-1-8.cu",
+            "object_sha256": "5cd4446ea5267fb3469eabc445d0de298b7a2133850d15f95b575114a761d725",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          },
+          {
+            "file": "kv-stream-mma-typed-4-8.cu",
+            "object_sha256": "46ead2397ebfd92768c93ce143192fc386bb32225b57a5cf66788bc7e061d41f",
+            "no_new_device_kernels": true,
+            "no_operator_attribute_initialization": true
+          }
+        ],
+        "reused_unchanged_SWA_object_sha256": "33500115d3e1d48a9f77c3505f865666aaf0f05bc049827263036292e502e92d",
+        "host_factory_check_pass": true,
+        "host_factory_log_sha256": "63d27d6930780bbca969d63a8a4dd033c4e1f34dbdc11d5af58bbeabdc15007e",
+        "scope": "Unqualified-feature fallback compilation and CPU-only factory test, no physical device or whole-backend build qualification. Generic120 is an explicit compiler target; ordinary CMake converts120to120a."
+      }
+    ],
+    "current": "sm120",
+    "limits": [
+      "Physical older GPUs and Windows remain unqualified.",
+      "CUDA13 cannot compileP100/V100; a separate CUDA12 toolchain is required.",
+      "This matrix compiles changed role/typed/D512 stubs plus independently prequalified SWA stubs, not every unchanged backend translation unit."
+    ]
+  },
+  "legacy": {
+    "stage": "complete",
+    "runs": [
+      {
+        "architecture": "sm60",
+        "compiler": "12.6.85",
+        "sources": [
+          {
+            "source": "kv-stream-mma-role.cu",
+            "object_sha256": "9b26f5959499b302be5fbc3c693823f2d16f3175be108de8f7f53d459a257705",
+            "no_new_operator_attribute_initialization": true
+          },
+          {
+            "source": "kv-stream-pages-d512.cu",
+            "object_sha256": "8d3631c0698390c7239da006b4eeefc48f3c7e8271a7f76a882a1565d9fa52e8",
+            "no_new_operator_attribute_initialization": true
+          },
+          {
+            "source": "kv-stream-mma-typed-1-8.cu",
+            "object_sha256": "ed02d5cad51b7e2cd49101bc8daa52cae38fd220d2139cbd8a44a79095f1ac04",
+            "no_new_operator_attribute_initialization": true
+          },
+          {
+            "source": "kv-stream-mma-typed-4-8.cu",
+            "object_sha256": "ad8af2ced299f60eb4c4b956f885eb9bdcce14ceaf81c9b170857aeb679cbf9d",
+            "no_new_operator_attribute_initialization": true
+          },
+          {
+            "source": "fattn-gemma-swa.cu",
+            "object_sha256": "4fb36021f49b97f9d975ab144b81ccfecafa6418343e43a3c9f5aab52afab855",
+            "no_new_operator_attribute_initialization": true
+          }
+        ],
+        "host_factory_check_pass": true,
+        "factory_log_sha256": "63d27d6930780bbca969d63a8a4dd033c4e1f34dbdc11d5af58bbeabdc15007e",
+        "scope": "Actual CUDA12.6 CMake-generated fallback compile and CPU-only factories, not physical P100/V100 execution/performance."
+      },
+      {
+        "architecture": "sm70",
+        "compiler": "12.6.85",
+        "sources": [
+          {
+            "source": "kv-stream-mma-role.cu",
+            "object_sha256": "354a6a8411bf5a01f326d26df26114d59b9fedde8064f5bb6719fab59616ac91",
+            "no_new_operator_attribute_initialization": true
+          },
+          {
+            "source": "kv-stream-pages-d512.cu",
+            "object_sha256": "ca492c7e3428a5e108a3ba410896509a00f270d4f5e724c7d6f4fbffabcd5ce8",
+            "no_new_operator_attribute_initialization": true
+          },
+          {
+            "source": "kv-stream-mma-typed-1-8.cu",
+            "object_sha256": "b0b3c2b4d6859a2f2580d78d999ed6962aca4faf9369eb48528df5cb8787d83d",
+            "no_new_operator_attribute_initialization": true
+          },
+          {
+            "source": "kv-stream-mma-typed-4-8.cu",
+            "object_sha256": "0ca99bec261f1601c67a339f44ade97bcdefc2112ffd87a3713fa77dcb4b481b",
+            "no_new_operator_attribute_initialization": true
+          },
+          {
+            "source": "fattn-gemma-swa.cu",
+            "object_sha256": "441fc9b48e3510eb9494b8708c934febb33ada2bea815075520d797255a7d1dc",
+            "no_new_operator_attribute_initialization": true
+          }
+        ],
+        "host_factory_check_pass": true,
+        "factory_log_sha256": "63d27d6930780bbca969d63a8a4dd033c4e1f34dbdc11d5af58bbeabdc15007e",
+        "scope": "Actual CUDA12.6 CMake-generated fallback compile and CPU-only factories, not physical P100/V100 execution/performance."
+      }
+    ],
+    "compiler_version": "nvcc: NVIDIA (R) Cuda compiler driver\nCopyright (c) 2005-2024 NVIDIA Corporation\nBuilt on Tue_Oct_29_23:50:19_PDT_2024\nCuda compilation tools, release 12.6, V12.6.85\nBuild cuda_12.6.r12.6/compiler.35059454_0\n",
+    "current": "sm70",
+    "system_installation": false,
+    "qualification_limit": "Windows and physical older-GPU numerical/performance evidence are not provided by these compiler checks."
+  },
+  "legacy_packages": {
+    "source": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/Packages.gz",
+    "packages": [
+      {
+        "Package": "cuda-nvcc-12-6",
+        "Version": "12.6.85-1",
+        "Filename": "./cuda-nvcc-12-6_12.6.85-1_amd64.deb",
+        "SHA256": "a2e6f3d3709cf5ba4340282e1317518d17b406d536d4101519f463ab20d95385",
+        "Size": "32628760",
+        "Depends": "cuda-cudart-dev-12-6, build-essential, cuda-nvvm-12-6 (= 12.6.85-1), cuda-crt-12-6 (= 12.6.85-1)",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./cuda-nvcc-12-6_12.6.85-1_amd64.deb"
+      },
+      {
+        "Package": "cuda-nvvm-12-6",
+        "Version": "12.6.85-1",
+        "Filename": "./cuda-nvvm-12-6_12.6.85-1_amd64.deb",
+        "SHA256": "f35794e07ee8d34ab2497f1e6bfd774ec9c4f34f7d7d2359bc29a9195ea4b6f2",
+        "Size": "17893540",
+        "Depends": "build-essential",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./cuda-nvvm-12-6_12.6.85-1_amd64.deb"
+      },
+      {
+        "Package": "cuda-crt-12-6",
+        "Version": "12.6.85-1",
+        "Filename": "./cuda-crt-12-6_12.6.85-1_amd64.deb",
+        "SHA256": "84173e36605201abeb9d4e1563a2b6348c4c42e501ff0a12744dba0cf859ab8e",
+        "Size": "77366",
+        "Depends": "cuda-cudart-dev-12-6, build-essential",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./cuda-crt-12-6_12.6.85-1_amd64.deb"
+      },
+      {
+        "Package": "cuda-cudart-dev-12-6",
+        "Version": "12.6.77-1",
+        "Filename": "./cuda-cudart-dev-12-6_12.6.77-1_amd64.deb",
+        "SHA256": "c9920d6ff4368b657e91ef405b5283c3e85f7507d2420e4220282685efb959e2",
+        "Size": "1025712",
+        "Depends": "cuda-cudart-12-6 (>= 12.6.77), cuda-cccl-12-6, cuda-driver-dev-12-6 (>= 12.6.77)",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./cuda-cudart-dev-12-6_12.6.77-1_amd64.deb"
+      },
+      {
+        "Package": "cuda-cudart-12-6",
+        "Version": "12.6.77-1",
+        "Filename": "./cuda-cudart-12-6_12.6.77-1_amd64.deb",
+        "SHA256": "3720e62761586b00d3991fcdc7b5aa32c6e45c19f1b344d335301b9570907c2e",
+        "Size": "166150",
+        "Depends": "cuda-toolkit-config-common | cuda-cudart-11-2, cuda-toolkit-12-config-common | cuda-cudart-11-2, cuda-toolkit-12-6-config-common",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./cuda-cudart-12-6_12.6.77-1_amd64.deb"
+      },
+      {
+        "Package": "cuda-cccl-12-6",
+        "Version": "12.6.77-1",
+        "Filename": "./cuda-cccl-12-6_12.6.77-1_amd64.deb",
+        "SHA256": "aaae4e3e535809ad9fc41922e97306be316a95c58e2800290439bc112befb78d",
+        "Size": "973932",
+        "Depends": "",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./cuda-cccl-12-6_12.6.77-1_amd64.deb"
+      },
+      {
+        "Package": "cuda-driver-dev-12-6",
+        "Version": "12.6.77-1",
+        "Filename": "./cuda-driver-dev-12-6_12.6.77-1_amd64.deb",
+        "SHA256": "f5de67a0c72dae56eb81a12ef79eae9d7444255f1b3887c9920f5d8af362852a",
+        "Size": "28968",
+        "Depends": "",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./cuda-driver-dev-12-6_12.6.77-1_amd64.deb"
+      },
+      {
+        "Package": "libcublas-dev-12-6",
+        "Version": "12.6.4.1-1",
+        "Filename": "./libcublas-dev-12-6_12.6.4.1-1_amd64.deb",
+        "SHA256": "e12f6de3dc9be176dadfdc81637453b609a8e35faba5fb934178290e29a4132b",
+        "Size": "277381730",
+        "Depends": "libcublas-12-6 (>= 12.6.4.1)",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./libcublas-dev-12-6_12.6.4.1-1_amd64.deb"
+      },
+      {
+        "Package": "libcublas-12-6",
+        "Version": "12.6.4.1-1",
+        "Filename": "./libcublas-12-6_12.6.4.1-1_amd64.deb",
+        "SHA256": "0a8e7e2c66a458df99e7a57b61e15fe5b2fc5406c29703670390f551c9133193",
+        "Size": "257490204",
+        "Depends": "cuda-toolkit-config-common | cuda-cudart-11-2, cuda-toolkit-12-config-common | cuda-cudart-11-2, cuda-toolkit-12-6-config-common",
+        "url": "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/./libcublas-12-6_12.6.4.1-1_amd64.deb"
+      }
+    ],
+    "downloaded_packages": false
+  },
+  "raw_roots": [
+    "/home/raymond/LLM/gemma4-production-20261209/g6-retained-architecture-gates",
+    "/home/raymond/LLM/gemma4-production-20261209/g6-retained-cuda12-toolchain"
+  ],
+  "evidence_sha256": {
+    "modern-state.json": "4c4bcf4a9e9ed535352d0e175c4b834e8b8840641a0c2ddf8a9f6a973e6ce9a2",
+    "legacy-state.json": "83c33dd344c489ff0c19197ed730da93863cb22687565ff7413bb13ebfc09b04",
+    "legacy-package-manifest.json": "7c358c37d08fb65efdacf7c48cd1b69e773e5f711236efc47ca06d765968bdac"
+  },
+  "harness_correction": "The first SM75 factory executable failed to link string_join because its private link command omitted libllama-common.so. Adding the existing shared library resolved the harness dependency; no production source change.",
+  "qualification_limits": [
+    "Only the changed role/typed/D512 factories plus the unchanged SWA fallback translation unit are compiled and linked for these architectures; this is not a complete multi-architecture backend build.",
+    "Factory executables run with CUDA_VISIBLE_DEVICES empty; no physical older GPU numerical or performance claim.",
+    "Generic SM120 is a manual compiler target; normal CMake converts SM120 to SM120a.",
+    "Windows and the separately running CUDA/Flash-Attention-disabled build remain unqualified by this receipt."
+  ]
+}

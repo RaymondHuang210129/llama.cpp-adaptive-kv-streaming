@@ -752,6 +752,14 @@ Evidence: [format/operator receipt](../../benchmarks/blackwell-grouped-decode/ge
 
 Evidence: [CPU build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cpu-builds-20261213.json). Both builds and all 34 suite executions pass. Leak detection is disabled; memory and undefined-behavior errors remain fatal. This checks the retained host engine after the rejected span-tuner experiment was reverted.
 
+#### G6.1d - Preserve older CUDA fallback factories
+
+- [x] Compile and link the changed role/typed/D512 factories on SM75/80/89/90/120 using CUDA 13.0.88, alongside the independently compiled SWA fallback.
+- [x] Use an isolated official CUDA 12.6.85 toolchain to compile the five affected translation units on SM60/70, preserving P100/V100 build compatibility.
+- [x] Run all seven factory executables without a visible GPU; require unavailable acceleration and no operator-attribute initialization in the fallback objects.
+
+Evidence: [seven-target fallback build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-fallback-builds-20261213.json). These are targeted compilation and CPU factory checks. Complete backend builds, Windows and physical older-GPU numerical/performance qualification remain separate.
+
 #### G6.2 - Define the workload and feature matrix
 
 | Dimension | Required coverage | Evidence |
