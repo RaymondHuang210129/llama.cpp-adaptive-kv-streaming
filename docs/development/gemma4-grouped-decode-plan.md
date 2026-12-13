@@ -689,6 +689,14 @@ Evidence: [target-only RED](../../benchmarks/blackwell-grouped-decode/gemma4-g5-
 
 Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-attribution-20261213.json). No new implementation or performance acceptance is closed by this subphase; the tuner experiment and its broader gates remain open.
 
+#### G5.2d.14g.2 - Reject the bounded-span experiment
+
+- [x] Exercise stable/provisional tails and growing histories with an independent native oracle, all three KV formats, normal/memory/synchronization checks and scoped changed-path race checks.
+- [x] Measure a new implementation variant across the fifteen cached SWE-A prefixes through 120K, preserving exact output IDs and integer work counters.
+- [x] Reject the variant after four pointwise speed misses, archive its patch/test receipts and restore the retained source. Keep G5.2d.14g open.
+
+Evidence: [span experiment rejection](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-span-rejection-20261213.json). Retention falls to 94.30%, 90.85%, 87.65% and 87.87% at 96K, 104K, 112K and 120K. All 7,680 output IDs and integer counters match native. Functional and sanitizer passes do not justify retaining this regression; the checked-in engine does not contain this experiment. The original retained implementation's separate 120K miss remains unresolved.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
