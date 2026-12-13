@@ -674,3 +674,7 @@ Both modes complete text -> three real images -> two text requests -> reused non
 ### G4.3e - Final-host admission/cancellation checks pass
 
 Sixteen native-attention/retained runs cover target-only and MTP3 late admission/waiting plus prefill/decode cancellation. All 9,216 completed candidate IDs, the checked cancelled prefixes and four 16-token retries match the reference; probabilities are finite. Uncancelled integer work is exact. Cancellation work differences remain explicit and unscored. A private parser initially included prefill token-zero placeholders; correcting its event predicate revalidated the saved outputs without repeating requests. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-final-lifecycle-20261213.json).
+
+### G5.3b - Final retained-host Qwen controls pass
+
+All eight sampled controls pass exactness and their pointwise 97% speed floor across target/MTP3/DFlash7/DFlash7+K4V. The 8,704 candidate output IDs, draft/integer counts and prompt/sampler identities are exact; worst retention is 98.55%. Runs use temperature 1, the loaded projector and compact rollback at a common 2,292 MiB arena, with no warmups/retries or compiler/profiler/GPU co-tenant. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-20261213.json).

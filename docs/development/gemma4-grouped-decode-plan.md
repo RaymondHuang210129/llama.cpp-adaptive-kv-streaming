@@ -724,6 +724,14 @@ Evidence: [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/ge
 
 **Exit:** all measured correctness pairs are exact; single-active parity passes point by point; Qwen has no unexplained numerical, allocation or throughput regression. Retain the measured Gemma gains through production dispatch. Any failure gets a reduced reproducer and fix before claiming G5 complete.
 
+#### G5.3b - Recheck Qwen on the final retained host
+
+- [x] Run eight matched IQ4_XS/Q8V4/compact controls with the projector loaded across target-only, MTP3, DFlash7 and DFlash7+K4V, including ordinary single, pair and four-slot cases.
+- [x] Preserve all 8,704 output IDs, draft/integer counts and prompt/sampler identity. Pass the 97% floor at every point with no warmups, successful timing retries or compiler/profiler/GPU co-tenant.
+- [x] Retain this sampled-control scope separately from full-context, real-image and other rollback-mode qualification.
+
+Evidence: [final-host Qwen receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-20261213.json). Worst retention is 98.55%; all modes pass. These controls use temperature 1 and a common 2,292 MiB arena, distinct from the greedy Gemma prefix/parity sweeps.
+
 ### G6 - Formats, architectures, sweeps and release qualification
 
 **Result:** reproducible results and an explicit supported/accelerated/fallback matrix, with no reliance on private paths or an untested production toggle.
