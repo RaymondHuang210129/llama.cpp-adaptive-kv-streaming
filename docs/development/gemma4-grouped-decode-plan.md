@@ -810,6 +810,14 @@ Evidence: [Q8V8 real-model cohort receipt](../../benchmarks/blackwell-grouped-de
 
 Evidence: [Q4V4 real-model cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q4v4-cohorts-20261213.json). These text-only correctness checks do not qualify model throughput, actual image processing or lifecycle cancellation.
 
+#### G6.2d - Recheck final-host real vision and changing cohorts
+
+- [x] Run actual image encoding under target-only and MTP3, with text/image/text/reused-slot requests and selected cohorts 1 -> 3 -> 2 -> 1.
+- [x] Match all 7,168 candidate output IDs, generation settings and every reported integer timing count against the original native-attention CUDA reference under the same retained host engine.
+- [x] Verify six retained encoder executions, positive weights/image tokens and all vision grants returned. Preserve the source and actual encoder geometry.
+
+Evidence: [final-host vision receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-final-vision-20261213.json). The 128px source image encodes at 768px/256 image tokens. These are unscored checks at one image geometry; maximum image capacity, cancellation/admission and throughput remain separate.
+
 #### G6.3 - Run reproducible SWE sweeps
 
 - [ ] Extend the existing `benchmarks/run-swe-context-sweep.py` workflow and its plotting/output support; retain dataset download and deterministic A/B/C/D selection for a clean clone. Runtime commands must not depend on a private overlay or `/dev/shm` experiment application.

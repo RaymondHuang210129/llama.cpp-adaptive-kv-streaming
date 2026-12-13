@@ -666,3 +666,7 @@ Both target-only and MTP3 match the frozen native-attention CUDA reference under
 ### G6.2c - Q4V4 target/MTP real-model cohorts pass
 
 Both target-only and MTP3 match the frozen native-attention CUDA reference under the same f685 host engine across all six sparse/cohort/cached-continuation scenarios. All 14,336 candidate IDs and reported integer counters are exact. The projector is loaded; these requests remain text-only and unscored. [Qualification receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q4v4-cohorts-20261213.json).
+
+### G6.2d - Final-host real vision/cohorts pass
+
+Both modes complete text -> three real images -> two text requests -> reused nonzero slot, preserving all 7,168 candidate output IDs, generation settings and integer timing counts against native attention. Six actual 768px/256-token encoder executions return every vision grant. The source image is 128px; this is a fixed-geometry correctness/phase check, not a maximum-capacity or throughput claim. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-final-vision-20261213.json).
