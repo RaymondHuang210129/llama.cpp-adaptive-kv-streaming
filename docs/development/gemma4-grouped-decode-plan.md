@@ -745,6 +745,13 @@ The [five-target compilation receipt](../../benchmarks/blackwell-grouped-decode/
 
 Evidence: [format/operator receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json). No production CUDA or policy code changes are introduced by this qualification.
 
+#### G6.1c - Preserve CPU-only builds
+
+- [x] Build a fresh CUDA-disabled Release server and run all 17 adjacent memory/KV-stream CTest suites.
+- [x] Repeat the build and 17 suites with Debug ASAN/UBSAN, halting on sanitizer errors. Keep GPU, Windows and other compiler gates separate.
+
+Evidence: [CPU build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cpu-builds-20261213.json). Both builds and all 34 suite executions pass. Leak detection is disabled; memory and undefined-behavior errors remain fatal. This checks the retained host engine after the rejected span-tuner experiment was reverted.
+
 #### G6.2 - Define the workload and feature matrix
 
 | Dimension | Required coverage | Evidence |

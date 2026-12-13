@@ -638,3 +638,7 @@ The unscored native/configured-two15-prefix captures match all15,360IDs/work cou
 ### G5.2d.14g.2 - Bounded consumer trials rejected
 
 The [new span-tuning variant](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-span-rejection-20261213.json) passes its scoped numerical/device checks but fails the performance gate at four cached target-only contexts. All 7,680 sampled output IDs and integer counters match native. The implementation and experiment-only tests have been archived outside the retained tree and reverted. The original target-only 120K miss remains open; matched diagnostic replay did not reproduce it. Independent retained-build format/lifecycle and CPU qualification can proceed without declaring speed acceptance.
+
+### G6.1c - Fresh CPU builds pass
+
+Fresh CUDA-disabled Release and Debug ASAN/UBSAN builds both produce the server and pass all 17 adjacent memory/KV-stream CTest suites. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cpu-builds-20261213.json) preserves build/test hashes and the disabled leak-detection scope. These 34 suite executions qualify the retained host source without waiving the target-only throughput gate or the separate CUDA/Windows matrix.
