@@ -731,6 +731,21 @@ Evidence: [consumer cost attribution](../../benchmarks/blackwell-grouped-decode/
 
 Evidence: [next-append experiment](../../benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.csv). All 15,284 functional/device assertions pass, but 120K measures 16.901 versus native 17.430 tokens/s: 96.963%, below the 97% floor. The other fourteen points pass. This is higher than the original retained 16.423 tokens/s measurement, but does not establish sole causality or close its RED. The prototype is archived and reverted; the retained source has no next-append API, state or behavior from this experiment.
 
+#### G5.2d.14g.6 - Qualify ordinary single-target pages
+
+- [x] Reproduce nine missing original-grid D512 page calls against the retained implementation while all other native-byte and mode checks pass. Independently replay 504 frozen outputs, including the resident-only control.
+- [x] Admit the existing Q8V4 D512 page kernel for ordinary one-source/one-role q1 streaming layers with a complete ready working set and current storage permission. Preserve resident-only, MTP/reuse, wider-query, D256 and other-format dispatch.
+- [x] Pass 10,538 functional/device assertions: both dimensions and all three formats under normal/memory/synchronization checks, plus scoped Q8V4 stable/provisional/growing race checks. Keep CUDA code and allocation sizes unchanged.
+- [x] Pass fifteen matched SWE-A prefixes through 120K with all 7,680 IDs/counts exact and every throughput point above 97% of native. Keep the full matrix and release gates separate.
+
+Evidence: [single-target page pilot](../../benchmarks/blackwell-grouped-decode/gemma4-g5-single-target-pages-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-single-target-pages-20261213.csv). The 120K point reaches 17.526 versus 17.430 tokens/s (100.55%); the worst sampled retention is 98.94%. This qualifies the stated operator and pilot scopes. The original native path can also issue whole-span calls; no real-model launch reduction is inferred from this dispatch change. The previous next-append experiment remains reverted.
+
+#### G5.2d.14g.7 - Complete the target-only matrix after page admission
+
+- [ ] Complete A/B at every 8K step through the natural near-256K endpoint for configured capacities two, three and four, using the same common arena and 512-token scoring protocol.
+- [ ] Preserve every accepted and failed timing and require exact IDs/work counts plus the 97% floor at each point. Reuse completed MTP component records only with their original runtime identities and scopes.
+- [ ] Investigate remaining misses before closing G5; finish the final Qwen/build/lifecycle/parallel-sweep gates separately.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
