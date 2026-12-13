@@ -674,11 +674,20 @@ Evidence: [MTP3 parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 #### G5.2d.14g - Resolve the residual cached target-only speed miss
 
 - [x] Preserve the 120K/configured-two RED with exact native output/work identity: 16.42 versus 17.43 tokens/s, or 94.22% retention. Distinguish sustained median token-spacing loss from one client pause.
-- [ ] Complete matched native/configured-two cached-prefix copy, placement, span and reader attribution after the current safe dataset boundary. Do not instrument scored runs or assume a cause before the evidence.
+- [x] Complete matched native/configured-two cached-prefix copy, placement, span and reader attribution after the current safe dataset boundary. Do not instrument scored runs or assume a cause before the evidence.
 - [ ] Reproduce the proven mechanism with a functional test before changing implementation. Preserve native arithmetic, ownership, original serial behavior and the completed MTP3 component qualification.
 - [ ] Recheck changed failing paths and finish the remaining target/configuration context gates. Keep every original accepted and failed sample; do not use a successful timing retry to hide the RED.
 
 Evidence: [target-only RED](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-red-20261213.json). The next128K point passes; the speed miss has no output or reported-work mismatch. MTP3's completed192comparisons remain separately qualified.
+
+#### G5.2d.14g.1 - Attribute the target-only miss before selecting a fix
+
+- [x] Replay the matched 15-prefix trajectory for native/configured-two with current-header, forward-only policy/copy/reader observers. Verify all 15,360 output IDs and integer work counters.
+- [x] Count CUDA batch-implicit traffic as well as ordinary H2D; retain exact policy/span distributions and separate synchronization CPU time from useful CPU computation.
+- [x] Record that the instrumented replay does not reproduce the original speed loss. Preserve its RED and test the confirmed missing serial span adaptation as an experiment, without claiming sole causality.
+- [x] Reproduce the missing bounded consumer trial functionally: three expected failures across KV formats, while the other 2,661 assertions, native bytes and MTP/wider-query exclusions pass.
+
+Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-attribution-20261213.json). No new implementation or performance acceptance is closed by this subphase; the tuner experiment and its broader gates remain open.
 
 #### G5.3 - Protect Qwen and the memory budget
 

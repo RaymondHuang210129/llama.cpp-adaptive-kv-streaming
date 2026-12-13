@@ -1,0 +1,329 @@
+{
+  "phase": "G5.2d.14g.1",
+  "status": "matched_attribution_complete_cause_not_proven",
+  "scope": "Unscored same-binary f685/C79315-prefix cached target replay; no replacement or retiming of the accepted/failed sweep samples.",
+  "models": "Gemma4Q3_K_S,Q8V4,no projector,target-only,ctx256K,common2950MiB,512greedy outputs per prefix.",
+  "exact_candidate_ids_and_integer_counts": 15360,
+  "rows": [
+    {
+      "configured": 1,
+      "selected": 1,
+      "sample_counts": [
+        32,
+        480
+      ],
+      "diagnostic_elapsed_seconds": 25.983143252087757,
+      "native_span_histogram": [
+        {
+          "span": 32,
+          "calls": 187
+        },
+        {
+          "span": 273,
+          "calls": 9
+        },
+        {
+          "span": 283,
+          "calls": 17
+        },
+        {
+          "span": 293,
+          "calls": 235
+        }
+      ],
+      "policy_states": [
+        {
+          "pool_bytes": 2652739840,
+          "resident_pages": 284,
+          "ring_slots": 273,
+          "active_pages": 481,
+          "spread": 1,
+          "calls": 24
+        },
+        {
+          "pool_bytes": 2652739840,
+          "resident_pages": 283,
+          "ring_slots": 283,
+          "active_pages": 481,
+          "spread": 1,
+          "calls": 334
+        },
+        {
+          "pool_bytes": 2652739840,
+          "resident_pages": 282,
+          "ring_slots": 293,
+          "active_pages": 481,
+          "spread": 1,
+          "calls": 90
+        },
+        {
+          "pool_bytes": 2652739840,
+          "resident_pages": 282,
+          "ring_slots": 293,
+          "active_pages": 482,
+          "spread": 1,
+          "calls": 448
+        }
+      ],
+      "ordinary_H2D_bytes": 763468539864,
+      "batch_implicit_bytes": 0,
+      "registered_KV_bytes": 0,
+      "reader_timings": [],
+      "evidence_sha256": {
+        "cuda-api.json": "ca3d3d0baf783c56022da864ab164637a0f30523e7a4de867b799a3f73f29b80",
+        "policy.json": "3b837b3d0f47b741085deb9b3aae7170c4d9f1cef651ce48a9f696538cc32d89",
+        "reader.json": "aa25618931c76b735252545bb08114976a4be2f59127a1b0cfa0ad090578ca7e",
+        "result.json": "0fc54331864e63bdebc5dc826fe8b1dc77f8f0d869af4b6a8e324bd75015c8d9"
+      },
+      "prefix_streams": [
+        {
+          "history": 8192,
+          "streams_sha256": "016bb250390ba592b73086bb403e84a33201f3976f613677f2d4866348db18d9",
+          "native_streams_sha256": "f4b36e9d120dab016f7cc03a6bce8795dbb83171f0eb77613348527225063249"
+        },
+        {
+          "history": 16384,
+          "streams_sha256": "1b797a9a171e9d228dad1bbde53db67d251c4087bf177c8f6c52851cda2d9ddd",
+          "native_streams_sha256": "809934e5f88e0299adc9469494eac734bda4abefccf71fa3399602d5908bff0b"
+        },
+        {
+          "history": 24576,
+          "streams_sha256": "9bb2824a28de1d3d99fdf455bc847921ef48dbb758e28faacccff6a2dc18428b",
+          "native_streams_sha256": "df4cd8208a0a5ed5fa452b522a3c5094f2f32ab8b357c5666ef66f5f567abc8c"
+        },
+        {
+          "history": 32768,
+          "streams_sha256": "9922658297719b2ef96dc52ba4d1fe1dcfede113bb1430510be7c9be28e671c6",
+          "native_streams_sha256": "07e2eea6103229266a6fab1a80a8c55de23396d2e8634ce842233a36303f12c3"
+        },
+        {
+          "history": 40960,
+          "streams_sha256": "d360784db85b2f8b125d885b066ec7dc41c251a4b4c9986bf7b433d491d1cc35",
+          "native_streams_sha256": "7301855e187e499ee852f67fcc40264cf945509e073b020a70dda0fe2eee19c6"
+        },
+        {
+          "history": 49152,
+          "streams_sha256": "0bbd24f28219137a771880dfd285c03fce542f21899b99678787df19175149a5",
+          "native_streams_sha256": "f154e57a7900fca635321b87560eafc26b3c34f3c36eecce890cdae953e228b0"
+        },
+        {
+          "history": 57344,
+          "streams_sha256": "7ff90559dc4721139c16a694d931fe258929ce430dbb6482245fd865e237ce8f",
+          "native_streams_sha256": "63e1362622d02e5b78b9e6a93a5964900b2fb3bf93bbe533e3850c552708230c"
+        },
+        {
+          "history": 65536,
+          "streams_sha256": "a53cf51cc3e8778c5269c3cceccb8cd382878df386cb7ad54b1669b421337678",
+          "native_streams_sha256": "7cac973ea3172a8b9f3409be01a71bbc0c930f7be878a572792cf93d26726abd"
+        },
+        {
+          "history": 73728,
+          "streams_sha256": "3f449c5dbf7365421dc4b7c777984c02427c812befd2e756c836be16fc348044",
+          "native_streams_sha256": "2aafdfef8d97c81e737278ef4353bba96fe19a9a72d519fba0933350db4d2308"
+        },
+        {
+          "history": 81920,
+          "streams_sha256": "2f103ad382cb6b150629c3cae1fbeb3700fc88d3041c883f909e41088b2d66c4",
+          "native_streams_sha256": "103c0ea731b6ab1d3751ce8907d3cb0430a065d6be1a567e602ebb72f206a256"
+        },
+        {
+          "history": 90112,
+          "streams_sha256": "fa331e68fb52a6dde9d8a6bcaeaf9c167f1e754132c813084c5c864cf43927c6",
+          "native_streams_sha256": "a09c3b9261b07f8caf1f35f941fe81b70cc32d0be72fbf756987190cd967c965"
+        },
+        {
+          "history": 98304,
+          "streams_sha256": "b3a50145ada64ab35ad3d464067500c720ca127d24f79b93b3c54cee2d07bdfb",
+          "native_streams_sha256": "68303e6b7b654426e9984c58f5a9388bc2bc1984f06179c4930ad6189aec32db"
+        },
+        {
+          "history": 106496,
+          "streams_sha256": "895e9bd0611355d33ab422408e57590fa95de6c95099a261ad1664691d2f86f9",
+          "native_streams_sha256": "c07175902e2835c4ad7a85a64ad5b7adea36a28963190824a30121df0d174389"
+        },
+        {
+          "history": 114688,
+          "streams_sha256": "5fc5e7d1827c73629be6ea5ddc5c13879681e51f269c51d132fcba3e59bd763b",
+          "native_streams_sha256": "6da8ff69608c7d14dbb3c72bfc3700b7dda024902477942016edfe9e010f7303"
+        },
+        {
+          "history": 122880,
+          "streams_sha256": "f4ca5180a080e6bbb8007f6e6816dcc126fd945a780d9cf9776ee9c25b2ddb75",
+          "native_streams_sha256": "854a5c6756286d62741160841b641cbdba411ef1080420c3aeccd4d8fb067810"
+        }
+      ]
+    },
+    {
+      "configured": 2,
+      "selected": 1,
+      "sample_counts": [
+        32,
+        480
+      ],
+      "diagnostic_elapsed_seconds": 26.016231957823038,
+      "native_span_histogram": [],
+      "policy_states": [
+        {
+          "pool_bytes": 2655584256,
+          "resident_pages": 284,
+          "ring_slots": 277,
+          "active_pages": 481,
+          "spread": 1,
+          "calls": 224
+        },
+        {
+          "pool_bytes": 2655584256,
+          "resident_pages": 284,
+          "ring_slots": 277,
+          "active_pages": 482,
+          "spread": 1,
+          "calls": 224
+        }
+      ],
+      "ordinary_H2D_bytes": 2776844032,
+      "batch_implicit_bytes": 749872578560,
+      "registered_KV_bytes": 751906275328,
+      "reader_timings": [
+        {
+          "method": "begin_prefix",
+          "readonly": 0,
+          "calls": 4480,
+          "wall_ns": 180018269,
+          "thread_cpu_ns": 178925543
+        },
+        {
+          "method": "enqueue_attention",
+          "readonly": 0,
+          "calls": 448,
+          "wall_ns": 196334955,
+          "thread_cpu_ns": 196090096
+        },
+        {
+          "method": "enqueue_continuation",
+          "readonly": 0,
+          "calls": 4032,
+          "wall_ns": 630573927,
+          "thread_cpu_ns": 629085068
+        },
+        {
+          "method": "finish",
+          "readonly": 0,
+          "calls": 896,
+          "wall_ns": 22789626586,
+          "thread_cpu_ns": 22783490350
+        },
+        {
+          "method": "prepare_frame",
+          "readonly": 0,
+          "calls": 448,
+          "wall_ns": 67042042,
+          "thread_cpu_ns": 66789374
+        }
+      ],
+      "evidence_sha256": {
+        "cuda-api.json": "c1de1aaafec2493d4655cf17da3f8701c0a5cbe0aa914827733edf4d004ac2d9",
+        "policy.json": "1ad722c410757a0d1d65e17b8da3601f298bd2f13a8bdc6eafb3e0af6d63c321",
+        "reader.json": "8dc4607c9d373927fa5bb37f1f43087cd296e767323b7f80c7f93c8e186e18f5",
+        "result.json": "8ef1502c71916db2c39f534ef090c5613190ac1ab7a567c6d7d8a2a421c6f68e"
+      },
+      "prefix_streams": [
+        {
+          "history": 8192,
+          "streams_sha256": "f54236accdcd03717d9e1402130bcbd1768aca03cc93af16ce65a9205f3447e2",
+          "native_streams_sha256": "f4b36e9d120dab016f7cc03a6bce8795dbb83171f0eb77613348527225063249"
+        },
+        {
+          "history": 16384,
+          "streams_sha256": "018265fa8b8509f7efe0ec301492d0c3db49a94cddaf959ef8b588bf1320f9e5",
+          "native_streams_sha256": "809934e5f88e0299adc9469494eac734bda4abefccf71fa3399602d5908bff0b"
+        },
+        {
+          "history": 24576,
+          "streams_sha256": "303485e5feb084b7896a3c91b25c22c4463706aa82f204a7a7d3cde7ee2fed98",
+          "native_streams_sha256": "df4cd8208a0a5ed5fa452b522a3c5094f2f32ab8b357c5666ef66f5f567abc8c"
+        },
+        {
+          "history": 32768,
+          "streams_sha256": "d20cae02d954286ae0dbb9b93840e611c85c81a00bd963b6e45c38bc96bc004a",
+          "native_streams_sha256": "07e2eea6103229266a6fab1a80a8c55de23396d2e8634ce842233a36303f12c3"
+        },
+        {
+          "history": 40960,
+          "streams_sha256": "196b387e55a73b64110966a5f09a5f08d36363b511f02fa75cdfb4433ea93fc4",
+          "native_streams_sha256": "7301855e187e499ee852f67fcc40264cf945509e073b020a70dda0fe2eee19c6"
+        },
+        {
+          "history": 49152,
+          "streams_sha256": "0672c1be47c02f403b96389170f9da9bd0f482207142847dd12c151b2586e476",
+          "native_streams_sha256": "f154e57a7900fca635321b87560eafc26b3c34f3c36eecce890cdae953e228b0"
+        },
+        {
+          "history": 57344,
+          "streams_sha256": "d93464d82b0be252eec7ebca39713c2e3e9d4915e72eaf526e984221135efb62",
+          "native_streams_sha256": "63e1362622d02e5b78b9e6a93a5964900b2fb3bf93bbe533e3850c552708230c"
+        },
+        {
+          "history": 65536,
+          "streams_sha256": "61aec47322ce17d5e8315adbd74322baa4f853dbe69909253fa20efc93cf799a",
+          "native_streams_sha256": "7cac973ea3172a8b9f3409be01a71bbc0c930f7be878a572792cf93d26726abd"
+        },
+        {
+          "history": 73728,
+          "streams_sha256": "e0cfb6edf3379b01599f045216484e79cbe0b765bff80866eec3bceeb8a792c4",
+          "native_streams_sha256": "2aafdfef8d97c81e737278ef4353bba96fe19a9a72d519fba0933350db4d2308"
+        },
+        {
+          "history": 81920,
+          "streams_sha256": "71b3458d91f8cca008da51a74a49b2a6bde90f87a9dfcb15553afddfb77b3070",
+          "native_streams_sha256": "103c0ea731b6ab1d3751ce8907d3cb0430a065d6be1a567e602ebb72f206a256"
+        },
+        {
+          "history": 90112,
+          "streams_sha256": "fe71f18b4e68c3a6aed064fd43fc2db655504a3a4d89a7f893ac4c5a087fb073",
+          "native_streams_sha256": "a09c3b9261b07f8caf1f35f941fe81b70cc32d0be72fbf756987190cd967c965"
+        },
+        {
+          "history": 98304,
+          "streams_sha256": "27c7a249675dc8a57e37c1ddb8ff214003940606ad95a9d62844a9a63a9be215",
+          "native_streams_sha256": "68303e6b7b654426e9984c58f5a9388bc2bc1984f06179c4930ad6189aec32db"
+        },
+        {
+          "history": 106496,
+          "streams_sha256": "f51069cbb551d51faba64e229a6b1a2e867a60c8581849d9b68d5b57dfe5f29c",
+          "native_streams_sha256": "c07175902e2835c4ad7a85a64ad5b7adea36a28963190824a30121df0d174389"
+        },
+        {
+          "history": 114688,
+          "streams_sha256": "fe78fb2fc64480bd54f31a9d146e89066bc692111e7c83d11a7173ae2e96da44",
+          "native_streams_sha256": "6da8ff69608c7d14dbb3c72bfc3700b7dda024902477942016edfe9e010f7303"
+        },
+        {
+          "history": 122880,
+          "streams_sha256": "af1787071d3e8ec309b0d935faf3075364a52d93675816459671e348b791c7aa",
+          "native_streams_sha256": "854a5c6756286d62741160841b641cbdba411ef1080420c3aeccd4d8fb067810"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    "The original normal120K94.22%retentionRED is still open. This instrumented replay takes25.983s/native versus26.016s/grouped over the sampled448outputs and does not reproduce its5.78%loss.",
+    "Native serial actively selects32-page and full-ring transfer spans. Grouped target decoding has no equivalent span adaptation; the source confirms its consumer ceiling is always the complete ring. This is a structural parity gap and a candidate for an experiment, not proven sole cause of the original timing.",
+    "Grouped transferred about752.65GB including CUDA batch-implicit copies versus763.47GB ordinary H2D in native. Ignoring the batch API would drastically undercount grouped transfers. This capture does not support a claim that grouped uses more KV bandwidth.",
+    "Grouped finish wall/threadCPU time is about22.79/22.78s; synchronization can busy-wait, so this does not establish a CPU-computation bottleneck.",
+    "Adaptive placement and span choices vary with timing. Instrumentation results cannot substitute for a normal new-variant performance gate."
+  ],
+  "functional_RED": {
+    "stage": "intended_RED",
+    "returncode": 1,
+    "log_sha256": "ff73662daf231726a62e9858d6b5ad4b25807969508ff087844bf7198553bb16",
+    "test_source_sha256": "f4cacae84d512991b013363205188b2778bca037d62852cab01d82c7f17ff809",
+    "libllama_sha256": "f685830c45e84771f281fb1bb01053c390098aafe556c66e09741a6676b23475",
+    "scope": "Actual GPU acquire granularity after17full-span trial frames; query1target vsMTP-target opt-in andquery4 exclusions; no timing threshold assertions."
+  },
+  "observer_source_sha256": {
+    "/home/raymond/LLM/gemma4-production-20261209/g5-target-120k-diagnostics/profile-reader-timing.cpp": "13d7d0d710f4e392623f426b6343b52a310bc59928042b2bbfd2e400a70262ff",
+    "/home/raymond/LLM/gemma4-production-20261209/profile-policy-cpu.cpp": "69d83ba3644d34df13c6d0b12756c6751a3318ebbdc00c943d1f319901811f87",
+    "/home/raymond/LLM/gemma4-production-20261209/profile-cuda-api.cpp": "0cfa9cc62d476a6fb77b5a252885c2dc0be6acd8f6ee404bc53761c259531941"
+  },
+  "next": "Test reusing the existing serial span tuner for certified ordinary single-source target frames, preserving MTP/multisource/readonly paths. Require native-byte/lifetime/sanitizer controls and a normal new-variant120Kgate before retaining it."
+}

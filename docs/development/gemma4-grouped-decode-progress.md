@@ -630,3 +630,7 @@ All 192 configured-two/three/four A/B comparisons pass from 8K through near256K 
 ### G5.2d.14g - Target-only 120K speed RED retained
 
 The configured-two cached target-only grid exposes a 120K miss: 16.42 versus native17.43 tokens/s,94.22%retention,while all512IDs and reported work counters remain exact. Median token spacing rises57.3to60.4ms; one large client pause does not explain it. The next128Kpointpasses. The original sample is preserved in the [RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-red-20261213.json); matched copy/placement/span/reader diagnostics wait for the safe32pointAdatasetboundary. No cause,fix or target-only closure is claimed yet.
+
+### G5.2d.14g.1 - Matched target-only attribution
+
+The unscored native/configured-two15-prefix captures match all15,360IDs/work counters but do not reproduce the original94.22%speedRED: sampled elapsed times are25.983/26.016s. Native adapts between32-page/full-ring spans; grouped has no equivalent choice. This confirmed structural gap motivates an experiment, not a claim of sole causality. CUDA batch-implicit traffic is essential to accounting: grouped total752.65GB is lower than native763.47GB here. The large grouped finish CPU time includes synchronization and does not prove useful CPU work dominates. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-attribution-20261213.json) preserves raw hashes and the functional span-trial RED. The implementation experiment is still uncommitted and must pass correctness plus normal performance gates.
