@@ -694,3 +694,7 @@ The API scaffold reproduces exactly 30 missing-prefetch failures per head dimens
 ### Ordinary single-target page pilot passes (2026-12-13)
 
 The existing D512 Q8V4 page kernel now handles an ordinary single-target streaming layer when its complete working set is ready. Resident-only layers, MTP/reuse, wider queries, D256 and other formats retain their dispatch. The scoped tests pass 10,538 assertions against 504 independent native outputs. Fifteen SWE-A prefixes preserve all 7,680 IDs/counts and pass the 97% floor; 120K reaches 17.526 versus 17.430 tokens/s. The A/B capacity/context matrix continues; this pilot does not close G5 or release qualification. See the [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-single-target-pages-20261213.json).
+
+### Readiness and conditional bounded-page audit (2026-12-13)
+
+The [parent audit](../../benchmarks/blackwell-grouped-decode/gemma4-g4-parent-audit-20261213.json) links existing delayed-producer, ownership, capacity, resident-SWA and fallback evidence to G4.1, and records the measured G4.2 decision to defer new bounded page waves. It also reconciles the completed G5.1 four-way two-slot table. No measurement or runtime identity is rewritten. Filtered delayed-GEMM sanitizer scopes, the final speed matrix and remaining lifecycle/platform limits stay explicit.

@@ -1,0 +1,56 @@
+{
+  "phase": "G4.1/G4.2 parent evidence audit",
+  "status": "existing_scoped_requirements_reconciled",
+  "new_measurements": false,
+  "evidence": [
+    {
+      "receipt": "gemma4-g2-reader-20261209.json",
+      "sha256": "e3fb850b28876c425d7498caf902662dabe124a0dc938b2ac242f07c4df2ccfd"
+    },
+    {
+      "receipt": "gemma4-g2-device-qualification-20261209.json",
+      "sha256": "4e063d43b137836e388e160b8697e2df1fe1e0fc45926018934c97d06519e74d"
+    },
+    {
+      "receipt": "gemma4-g4-capacity-20261209.json",
+      "sha256": "f6beb326891f5a54dac834764c227bb72a6315dba0361793ed233758c400aa54"
+    },
+    {
+      "receipt": "gemma4-g4-single-capacity-20261209.json",
+      "sha256": "c4eff759ac821b8a77c754235a8b62d73247e823ee51954ab4708ef69fc88e8b"
+    },
+    {
+      "receipt": "gemma4-g4-long-decision-20261209.json",
+      "sha256": "6fa37bab5f076fbc98bd9cb9f85be1e1acb01d65467a9d1400c280ded01c306d"
+    },
+    {
+      "receipt": "gemma4-g3-swa-lifecycle-20261209.json",
+      "sha256": "24d2e1624e83abf0f06c9a5527593b4a0b6364cc840605cffb33caf021a1bd77"
+    },
+    {
+      "receipt": "gemma4-g6-format-qualification-20261209.json",
+      "sha256": "8d1902d9829e8276fe4f9cd6a673e22e827d3123207dd8e5866b470eec86e835"
+    },
+    {
+      "receipt": "gemma4-g5-attribution-20261209.json",
+      "sha256": "b1f0ea03811f222ed5392b90f29e9e4204af23f4f62fbc9b0c77cbdccf886681"
+    },
+    {
+      "receipt": "gemma4-g5-single-target-pages-20261213.json",
+      "sha256": "5e3dc4b1c09b1292cf44ffa150efd74e58f6adc607e00e98fc395c44da63ae2c"
+    }
+  ],
+  "requirements": {
+    "capacity": "G4.1a/b cover exact-fit and one-page-short D512 C1/C2/C4/C8, with resident pages counted separately. The accelerated SWA reader uses owned resident storage and has no streamed tail.",
+    "policy": "Existing aggregate sizing, resident storage and original serial policy are preserved; these phases add no unconditional bank or double-buffer floor.",
+    "ownership": "G2 reader/device receipts cover delayed producers, appends, rewinds, revocation after priming, multi-layer ring reuse and fail-before-write metadata/alias checks. G3 SWA lifecycle and mixed-layer model receipts add bounded-window/shared-reader coverage. The new ordinary-q1 admission separately passes its native-output and scoped device checks.",
+    "bounded_pages_decision": "G4.2a observes 1,850 later 16-query operations near the aggregate context limit, each with one original-grid page submission and no native span call. Bounded page waves remain deferred; existing native continuation and fault/golden coverage are retained.",
+    "matched_attribution_table": "G5.1a completes the required native/span-only/page-only/combined two-slot target/MTP table at two 32K histories and a common arena."
+  },
+  "sanitizer_scope": "Retain each original receipt scope and runtime identity. In the G2 delayed-producer continuation, attention/gather kernels are race/sync checked; unchanged artificial delay SGEMMs run normally. Do not relabel that filtered run as an unfiltered full-process sanitizer pass.",
+  "limits": [
+    "This audit does not rerun or rewrite the original measurements, runtime identities or earlier phase-specific limits.",
+    "New bounded page kernels are not implemented or claimed. Their extra implementation-specific wave-map tests are conditional on a future measured need.",
+    "The final long-context performance, larger configured-server lifecycle, platform and release gates remain separate."
+  ]
+}

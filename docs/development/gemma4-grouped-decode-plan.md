@@ -301,10 +301,12 @@ G4.0 evidence: [qualification/performance record](../../benchmarks/blackwell-gro
 
 #### G4.1 - Prove demand, capacity and ownership
 
-- [ ] Test exact-fit and one-page-short working sets for D512 full attention and each qualified SWA shape. Count resident rows separately from the nonresident demand that must fit the shared ring.
-- [ ] Use device-resident data directly. Preserve adaptive aggregate sizing and the original serial policy; do not add an unconditional second KV bank or fixed double-buffer minimum as a shortcut.
-- [ ] Verify producer completion before reads, all active readers before overwrite, shared-alias lifetime and next-layer prefetch. Exercise delayed host producers, multi-wrap reuse and mixed head dimensions.
-- [ ] Trace native/gather/page fallback when the complete missing layer cannot fit. An unavailable live row must never be encoded as a zero row.
+- [x] Test exact-fit and one-page-short D512 ring demand, counting resident rows separately. Qualify SWA resident-view visibility and window/wrap bounds; the retained SWA path has no nonresident ring demand to size.
+- [x] Use device-resident data directly. Preserve adaptive aggregate sizing and the original serial policy; do not add an unconditional second KV bank or fixed double-buffer minimum as a shortcut.
+- [x] Verify producer completion before reads, all active readers before overwrite, shared-alias lifetime and next-layer prefetch. Exercise delayed host producers, multi-wrap reuse and mixed head dimensions.
+- [x] Trace native/gather/page fallback when the complete missing layer cannot fit. An unavailable live row must never be encoded as a zero row.
+
+Evidence reconciliation: [readiness audit](../../benchmarks/blackwell-grouped-decode/gemma4-g4-parent-audit-20261213.json). The delayed-producer, ownership and fallback proofs are in G2; G4.1a/b add the explicit capacity boundaries and G3 supplies resident SWA/window qualification. Each sanitizer and runtime scope is preserved. This closes these readiness requirements, not the final performance or release gates.
 
 #### G4.1a - Qualify the committed-reader capacity boundary
 
@@ -326,10 +328,12 @@ Evidence: [single-source capacity receipt](../../benchmarks/blackwell-grouped-de
 
 #### G4.2 - Add bounded pages only if needed
 
-- [ ] Record whether whole-layer rejection materially limits the long-context target. If it does, reproduce the expensive native/gather case before adding bounded page waves.
-- [ ] Preserve wave-local map bounds, global native coordinates, original block/state IDs, intermediate checkpoint bytes and one final ordered fixup. Poison unavailable rows outside each legal view.
-- [ ] Inject invalid wave ranges, revoked grants and failed acquisition. Reject before public output/state mutation and drain/release existing ownership on every exit.
-- [ ] If bounded pages are deferred, record the measured reason and native coverage. Such deferral does not waive a failing long-context performance target.
+- [x] Record whether whole-layer rejection materially limits the measured long-context profile. G4.2a finds no later-operation fragmentation that justifies a new bounded-page kernel.
+- [x] Retain existing native continuation bounds, global coordinates, checkpoint/state IDs and independent golden coverage. New wave-local page maps remain conditional on implementing bounded pages.
+- [x] Retain the existing fail-before-write metadata/grant/range rejection and drain/retirement tests. Additional bounded-page acquisition fault tests remain conditional on a future kernel.
+- [x] Record the measured deferral and native coverage without waiving any failing long-context performance target.
+
+The [readiness audit](../../benchmarks/blackwell-grouped-decode/gemma4-g4-parent-audit-20261213.json) reconciles these conditional requirements with G4.2a. No bounded-page implementation or unrun page-wave test is claimed. Reopen this decision if later measurements identify a capacity bottleneck.
 
 #### G4.2a - Qualify long-history host-wave behavior
 
@@ -400,7 +404,7 @@ Evidence: [final-host lifecycle receipt](../../benchmarks/blackwell-grouped-deco
 
 #### G5.1 - Complete the matched attribution table
 
-- [ ] At the same arena, compare V3, zero-only, page-only and combined for the approximately 64K aggregate point, now including two slots and both target-only/MTP3.
+- [x] At the same arena, compare V3, zero-only, page-only and combined for the approximately 64K aggregate point, now including two slots and both target-only/MTP3.
 - [x] Add 32K+96K, 1K+128K and 32K+32K+64K workloads when their combined budget permits. Use A/B/C/D prefixes and identical inputs within each before/after pair.
 - [ ] Record full/SWA attention time, total helper/metadata/fixup time, gathers, native blocks, page calls, transfers and host waits in separate attribution captures. Scored throughput stays uninstrumented.
 - [ ] Report phase/arena activation time separately from fixed-plan decode time. Split intervals whenever selected slots, decode parallelism or the arena plan changes.
