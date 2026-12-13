@@ -650,3 +650,7 @@ Targeted changed-factory compilation and CPU-only factory checks pass for SM60/7
 ### G6.4b - Clean-source checks pass
 
 The isolated tracked-only checkout passes full CI-dependency typing, 89 sweep/server-harness unit tests, editorconfig and all 155 model mappings. Six historical CSV line endings were normalized without changing parsed cells; the normalized policy CSV checksum and original raw checksum are both retained. [Check receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-source-checks-20261213.json).
+
+### G6.1e - Complete CUDA build without Flash Attention
+
+The fresh backend/server build with Flash Attention disabled exposed two missing direct library dependencies in the kernel capability test. Linking cuBLAS and the CUDA driver explicitly fixes the normal CMake target. The build, 42-assertion unavailable-factory check and registered CTest pass with no visible GPU. Inference code and kernels are unchanged. [RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-no-fa-build-20261213.json).

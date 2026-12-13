@@ -760,6 +760,14 @@ Evidence: [CPU build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g
 
 Evidence: [seven-target fallback build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-fallback-builds-20261213.json). These are targeted compilation and CPU factory checks. Complete backend builds, Windows and physical older-GPU numerical/performance qualification remain separate.
 
+#### G6.1e - Preserve a complete Flash-Attention-disabled build
+
+- [x] Reproduce missing direct CUDA library dependencies in the kernel capability test's normal CMake link command.
+- [x] Link cuBLAS and the CUDA driver explicitly, following adjacent CUDA test targets. Keep inference and kernels unchanged.
+- [x] Complete the fresh CUDA backend/server build with Flash Attention disabled; pass the 42-assertion unavailable-factory check and registered CTest without a visible GPU.
+
+Evidence: [no-Flash-Attention build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-no-fa-build-20261213.json). This is a complete Linux/CUDA13/SM120a build, not a model-throughput or Windows qualification.
+
 #### G6.2 - Define the workload and feature matrix
 
 | Dimension | Required coverage | Evidence |

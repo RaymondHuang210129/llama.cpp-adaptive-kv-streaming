@@ -426,7 +426,7 @@ if (GGML_CUDA)
     if (TARGET test-kv-stream-vector-spans AND CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
         llama_build_and_test(test-kv-stream-kernel-gates.cu)
         target_include_directories(test-kv-stream-kernel-gates PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src)
-        target_link_libraries(test-kv-stream-kernel-gates PRIVATE ggml-cuda CUDA::cudart)
+        target_link_libraries(test-kv-stream-kernel-gates PRIVATE ggml-cuda CUDA::cudart CUDA::cublas CUDA::cuda_driver)
         target_compile_options(test-kv-stream-kernel-gates PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>)
         target_compile_definitions(test-kv-stream-kernel-gates PRIVATE
             $<$<COMPILE_LANGUAGE:CUDA>:$<TARGET_PROPERTY:ggml-cuda,COMPILE_DEFINITIONS>>)

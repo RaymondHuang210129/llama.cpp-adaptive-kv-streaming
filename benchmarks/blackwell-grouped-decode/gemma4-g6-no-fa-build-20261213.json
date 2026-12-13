@@ -1,0 +1,43 @@
+{
+  "phase": "G6.1e",
+  "status": "qualified_full_no_flash_attention_build",
+  "RED": [
+    "Fresh GGML_CUDA_FA=OFF server/kernel-capability build fails to link cublasGetStatusString from the test object.",
+    "Adding cuBLAS alone exposes the missing cuGetErrorString driver dependency."
+  ],
+  "fix": "Link the kernel capability test explicitly with CUDA::cublas and CUDA::cuda_driver, matching neighboring CUDA test targets. No inference code or kernel change.",
+  "GREEN": {
+    "fresh_backend_and_server": "CUDA13.0.88,SM120a,Release,GGML_CUDA=ON,GGML_CUDA_FA=OFF,allquantdefinitions",
+    "factory_cli": "--unavailable,42assertions,0failures/0exceptions/0skips,CUDA_VISIBLE_DEVICES empty",
+    "ctest": "Registered capability test passes with CUDA_VISIBLE_DEVICES empty"
+  },
+  "state": {
+    "stage": "complete",
+    "scope": "Independent no-Flash-Attention build, no GPU inference or speed qualification.",
+    "source_commit": "de5ce77295079aaf222daa65a4955f68572c11c0",
+    "log_sha256": {
+      "configure": "7e77a6730e8ebd46ca577d2772c8353bcf922903133d5920bccaef6a27d781e5",
+      "build": "7163caac918526c50b4e83efacf80521b836b56299350a6a1a6cc4707c336840",
+      "factories": "187583f930443e6bfa63bacd543590478959802d63e6bb15849326929fd0d7d8"
+    }
+  },
+  "source_base_commit": "de5ce7729",
+  "pending_source_change": "tests/CMakeLists.txt explicit test-only link dependencies",
+  "evidence_sha256": {
+    "missing-cublas-RED-build.log": "bf48d2579521a674337c63968aa1f95e2b3f81dc67487ca7f3702d0980eac2b9",
+    "missing-driver-RED-build.log": "ff9e51409eb1bb3f79b8c1fec55ec627c14c462d341aceede7f3dcb4eb16a810",
+    "configure.log": "7e77a6730e8ebd46ca577d2772c8353bcf922903133d5920bccaef6a27d781e5",
+    "build.log": "7163caac918526c50b4e83efacf80521b836b56299350a6a1a6cc4707c336840",
+    "factories.log": "187583f930443e6bfa63bacd543590478959802d63e6bb15849326929fd0d7d8",
+    "ctest.log": "29e74bb92d8ca169dc0b0f4b9ea3b3c5f1f0869b3602f63585b932788e1d7000",
+    "build/CMakeCache.txt": "c82a632a65d5f4cadbf2861a308973ae8dccfda5859411e2d0c2c9e39ca52775",
+    "build/bin/libggml-cuda.so.0.26.0": "ffb52ea750fc7840ee1131960186fd89eeaa7383200466ce31d23a8be9b503e1",
+    "build/bin/llama-server": "260efcbe02c08cd12a3fbb83242b8fe904133eca5ec223a55516259d023fbacb"
+  },
+  "raw_root": "/home/raymond/LLM/gemma4-production-20261209/g6-retained-no-fa-build",
+  "qualification_limits": [
+    "No Flash Attention model execution, Windows or physical older-GPU claim.",
+    "The kernel capability test reports unavailable factories without initializing a GPU.",
+    "Original complete CPU suites, other architecture compiles and runtime numerical/speed gates remain separate."
+  ]
+}
