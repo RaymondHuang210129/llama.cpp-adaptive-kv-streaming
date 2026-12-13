@@ -622,3 +622,7 @@ The closure audit joins the existing native/page/direct bounded component study,
 ### G6.4b - Correct heterogeneous benchmark-fixture typing
 
 The CI-version type checker reproduced a static error in the cohort comparison fixture: inferred nested dictionary values included integers, so the later case-ID subscription was rejected. An explicit heterogeneous-record annotation fixes the fixture without changing runtime behavior. The three changed sweep/test files pass `ty 0.0.84`, and all 38 sweep tests pass. A broad workspace scan also included untracked historical experiment copies and missing optional CI dependencies; it is not counted as a clean-checkout CI pass. Final repository checks remain open.
+
+### G5.2d.14f - MTP3 single-active parity passes every context
+
+All 192 configured-two/three/four A/B comparisons pass from 8K through near256K at the common 2,472 MiB arena. Every one of 98,304 candidate IDs and every reported integer work counter matches native. Worst pointwise retention is 98.23% at B88K/configured-four. Raw hashes are reverified before publication, and per-row CPU provenance distinguishes the unchanged first128 runs from the final64 after the paired-prefix cursor fix. No successful timing is replaced or repeated. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.json) retains the complete matrix; target-only, multiple-selected and release gates remain open.

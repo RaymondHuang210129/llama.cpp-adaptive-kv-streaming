@@ -663,6 +663,14 @@ The two parent admission failures are followed by native-exact handoff tests for
 
 All 64 configured-two single-active A/B points pass through the near-256K endpoint, preserving 32,768 output IDs and integer counts. Worst throughput retention is 98.50%; the previously failing 112K point reaches 48.34 tok/s versus native's 49.04 (98.58%), up from 46.05 before handoff. Eight compact Qwen controls and six additional RAM/full-VRAM placement comparisons preserve 11,776 candidate output IDs and counts, with at least 99.70% baseline throughput. The remaining configured capacities and target-only grid have resumed. [Handoff receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-published-target-handoff-20261212.json) / [configured-two CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-published-target-handoff-20261212.csv).
 
+#### G5.2d.14f - Complete the cached MTP3 single-active grid
+
+- [x] Compare configured-two/three/four against the unchanged configured-one native references at all 32 natural 8K steps, with both frozen A/B histories and the common 2,472 MiB arena.
+- [x] Require all 98,304 candidate output IDs, prompt/sampler identities and every reported integer work counter to match; preserve every successful original raw sample and runtime provenance.
+- [x] Pass the 97% throughput floor at every one of 192 comparisons. Retain separate target-only, sparse/cohort, format and final release gates.
+
+Evidence: [MTP3 parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.json), [all points](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.csv). Worst retention is 98.23% at B88K/configured-four. The first 128 comparisons retain the unchanged d8 single-source component; the final 64 use f685, whose cursor-aggregation change affects multiple state records. This closes the MTP3 matrix, not the remaining target-only or parallel-throughput gates.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
