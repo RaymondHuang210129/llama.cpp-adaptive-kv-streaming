@@ -175,7 +175,8 @@
       "policy_log_sha256": "6439cbe6eed357ba9999bbe7f255dfa06bfb5845ce3829c4286031319b7ed8eb"
     }
   ],
-  "effective_policy_csv_sha256": "6fed90f292cb46e39c3f9e27d9e56383c191fa68882e14e57c0aea94bb234b96",
+  "effective_policy_csv_sha256": "fcb35802bab3102de470c0d52b5ee2630c813cb84e08a63aa3303b8c763ca8c0",
+  "original_CRLF_policy_csv_sha256": "6fed90f292cb46e39c3f9e27d9e56383c191fa68882e14e57c0aea94bb234b96",
   "conclusions": [
     "Grouped execution applies112 ring expansions in448 forwards; native applies9. Every next forward confirms the preceding proposed resident/ring quota.",
     "Group resident quota falls273->161 pages per full-attention layer while ring expands369->1489 pages; native275->266 and363->453.",
