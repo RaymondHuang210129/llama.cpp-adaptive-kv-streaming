@@ -1,0 +1,177 @@
+{
+  "phase": "G5.2d.14g.4",
+  "status": "consumer_regression_attributed_retained120K_cause_still_open",
+  "policy_only_model_replay": [
+    {
+      "label": "retained",
+      "sampled_policy_rows": 448,
+      "resident_pages_per_layer": 298,
+      "ring_slots": 137,
+      "repartition_moves": 0,
+      "cumulative_layer_misses": 0,
+      "busy_proxy_min": 0.48321368874951,
+      "busy_proxy_max": 0.5762363360589279,
+      "unscored_observed_tps": 22.82926572755764,
+      "policy_sha256": "83aa9a1d01cbd869b4fd60112b7a7a01b70f57664f75749e70c81e634438f671",
+      "exact_native_output_ids": 6656
+    },
+    {
+      "label": "consumer",
+      "sampled_policy_rows": 448,
+      "resident_pages_per_layer": 298,
+      "ring_slots": 137,
+      "repartition_moves": 0,
+      "cumulative_layer_misses": 0,
+      "busy_proxy_min": 0.35722377461385485,
+      "busy_proxy_max": 0.4329186113904785,
+      "unscored_observed_tps": 17.327095387535163,
+      "policy_sha256": "801a0fc98e0a62d0f2a594330bffb4b3032079db8b55b69e0a4d6a44fa4e381a",
+      "exact_native_output_ids": 6656
+    }
+  ],
+  "component": {
+    "scope": "Unscored36Kfixed-budgetD512fixture, frozenindependentnativeoutputs, selected Q8V4q1 ordinary stable/provisional/growing profiles. No model-rate claim.",
+    "native_tokens": 35843,
+    "pool_pages": 256,
+    "original_q1_kernels": 180,
+    "matched_original_indices": [
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59
+      ]
+    ],
+    "profile_order": "KVpairsQ8V4/Q8V8/Q4V4;scenarios0..5;3frames;4layers;query4scenarioexcludedfromq1indexing.",
+    "whole_calls": 36,
+    "whole_total_ms": 22.484227,
+    "whole_mean_ms": 0.6245618611111111,
+    "sliced_calls": 72,
+    "sliced_total_ms": 42.141768,
+    "small_tail_grid_blocks": 12,
+    "small_tail_mean_ms": 0.5698893055555556,
+    "large_slice_grid_blocks": 132,
+    "original_grid_blocks": 140,
+    "kernel_time_increase_fraction": 0.8742813795644386,
+    "registers_per_thread": {
+      "whole_generic": 254,
+      "sliced_typed": 255
+    },
+    "local_memory_trace_field": 0,
+    "qualification_limit": "The trace local-memory field is not a compiler spill count. Preserve separate G1 resource qualification."
+  },
+  "all_api_trace": [
+    {
+      "label": "parent",
+      "summary_sha256": "78438226a2cfc5b82ae26887b9ff5ef2514a88ef7be2168a84a3177efef75471",
+      "relevant_runtime_api": [
+        [
+          "cudaFuncGetAttributes_v3020",
+          735,
+          167.002477,
+          80.138692
+        ],
+        [
+          "cudaFuncSetAttribute_v9000",
+          5238,
+          9.384381,
+          6.614106
+        ],
+        [
+          "cudaOccupancyMaxActiveBlocksPerMultiprocessor_v6050",
+          651,
+          0.217431,
+          0.003241
+        ],
+        [
+          "cudaOccupancyMaxActiveBlocksPerMultiprocessorWithFlags_v7000",
+          651,
+          0.154907,
+          0.002171
+        ]
+      ]
+    },
+    {
+      "label": "green",
+      "summary_sha256": "ed215964626f90345861225eb89023727c9ea896d99337c0da0b4845b5c9ef12",
+      "relevant_runtime_api": [
+        [
+          "cudaFuncGetAttributes_v3020",
+          736,
+          165.266466,
+          77.904497
+        ],
+        [
+          "cudaFuncSetAttribute_v9000",
+          5310,
+          9.330815,
+          6.519375
+        ],
+        [
+          "cudaOccupancyMaxActiveBlocksPerMultiprocessor_v6050",
+          651,
+          0.212283,
+          0.002843
+        ],
+        [
+          "cudaOccupancyMaxActiveBlocksPerMultiprocessorWithFlags_v7000",
+          651,
+          0.15994,
+          0.00219
+        ]
+      ]
+    }
+  ],
+  "findings": [
+    "Both real-model replays keep the same quotas with no repartition and no layer-deadline misses; ring growth does not explain the consumer-only regression.",
+    "Two sequential partial launches pay nearly two whole-kernel latencies; the small tail grid still costs0.570ms versus0.625ms for the original whole call.",
+    "The added CUDA attribute calls do not account for the added attention-kernel execution time in these component traces.",
+    "Whole-ready attention stays retained. Serial next-append lookahead is a separate structural difference to test; these results do not establish the cause of the original120Kretention miss."
+  ],
+  "evidence_sha256": {
+    "policy-state": "494398272225e40051d9543be5603698af0ac7306cda7e45c4c33e3bf4914d03",
+    "component-state": "30ba1ead1826c30d3a19283081301b65b1578be0d23be6b84158ab5596fa9122",
+    "all-api-state": "636814352164bc8f53c1751539601084c5674c7f8f6bd7bf900e3ccdc0e03140"
+  },
+  "raw_roots": [
+    "/home/raymond/LLM/gemma4-production-20261209/g5-consumer-policy-diagnostics",
+    "/home/raymond/LLM/gemma4-production-20261209/g5-consumer-component-traces",
+    "/home/raymond/LLM/gemma4-production-20261209/g5-consumer-component-traces-all-api"
+  ]
+}

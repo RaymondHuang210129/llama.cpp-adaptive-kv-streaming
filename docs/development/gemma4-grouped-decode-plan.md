@@ -714,6 +714,14 @@ Evidence: [span experiment rejection](../../benchmarks/blackwell-grouped-decode/
 
 Evidence: [consumer-slicing rejection](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-slice-rejection-20261213.json). Retention is 73.59%, 81.07% and 88.03% at those points. Correctness does not justify retaining the slowdown. Minimal policy/placement attribution follows before another implementation choice; the original retained 120K gate stays open.
 
+#### G5.2d.14g.4 - Attribute the consumer-slicing loss
+
+- [x] Replay both implementations through thirteen cached prefixes with only a forward policy observer; preserve all 13,312 native output IDs and integer counts.
+- [x] Rule out ring growth at 104K: both sampled windows hold 298 resident pages/layer and a 137-page ring, with no moves or layer-deadline misses.
+- [x] Trace matched small operators and all CUDA APIs. Attribute the partial-launch cost without treating instrumented rates or resource counters as a new speed/spill qualification.
+
+Evidence: [consumer cost attribution](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-cost-20261213.json). The changed 36 whole calls take22.48ms; their72sliced replacements take42.14ms. The12-block tail still takes0.570ms versus0.625ms for the140-block whole grid. Preserve whole-ready attention. The original retained120Kmiss remains separate; next-append lookahead is a new testable hypothesis.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

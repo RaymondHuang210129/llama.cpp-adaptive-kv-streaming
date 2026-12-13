@@ -682,3 +682,7 @@ All eight sampled controls pass exactness and their pointwise 97% speed floor ac
 ### G5.2d.14g.3 - Consumer-only slicing rejected
 
 The per-call96-page consumer prototype passes all 8,869 normal/device assertions while preserving larger DMA reservations, native output bytes and mode/format exclusions. Its single normal15-prefix pilot nevertheless misses104K/112K/120K at73.59%/81.07%/88.03%retention. All7,680outputIDs and integercounters are exact. The owned source/test changes are archived and reverted; no speed cause or retained improvement is claimed. [Rejection receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-slice-rejection-20261213.json).
+
+### G5.2d.14g.4 - Partial-launch latency is the rejected variant's cost
+
+Minimal policy replays keep identical298/137resident/ring quotas with zero repartitions and zero layer-deadline misses. The component trace replaces36whole attention kernels (22.48ms) with72partials (42.14ms); even the12-block tail costs0.570ms against0.625ms for the140-block whole grid. All-API traces do not support attribute calls as the added cost. These are scoped diagnostics, not new throughput passes or spill counts, and do not explain the retained120Kmiss. [Attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-cost-20261213.json).
