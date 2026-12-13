@@ -71,9 +71,9 @@ public:
     bool start(const std::vector<size_t> & prefixes, size_t active, size_t padded, size_t page,
             size_t slots, size_t ceiling, size_t stable, const std::vector<uint8_t> & blocked = {},
             const std::vector<llama_kv_stream_prefetch_segment> * segments=nullptr,bool reuse_released=false,
-            const std::vector<std::vector<llama_kv_stream_prefetch_segment>> * layer_segments=nullptr) {
+            const std::vector<std::vector<llama_kv_stream_prefetch_segment>> * layer_segments=nullptr,size_t initial_slot=0) {
         if (prefixes.empty() || !active || padded < active || !page || padded-active >= page || !slots || !ceiling ||
-                stable > active || (!blocked.empty() && blocked.size() != slots)) return false;
+                stable > active || initial_slot>=slots || (!blocked.empty() && blocked.size() != slots)) return false;
         if ((active-1)/page != (padded-1)/page) return false;
         for (auto prefix : prefixes) if (prefix > padded || (prefix != padded && prefix%page)) return false;
         if (segments && layer_segments) return false;
@@ -106,7 +106,7 @@ public:
             next.active = active; next.padded = padded; next.page = page; next.ceiling = ceiling; next.stable = stable;
             if (segments) next.segments=*segments;
             if (layer_segments) next.layer_segments=*layer_segments;
-            next.token = prefixes[0]; *this = std::move(next); return true;
+            next.token = prefixes[0]; next.write=initial_slot; *this = std::move(next); return true;
         } catch (const std::bad_alloc &) { return false; }
           catch (const std::length_error &) { return false; }
     }

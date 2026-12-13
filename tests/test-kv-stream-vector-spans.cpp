@@ -1351,7 +1351,8 @@ struct resident_copy_probe {
 };
 resident_copy_probe * resident_copy_probe::active=nullptr;
 
-static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storage_proof=true,bool multiple_roles=false,bool eager=false) {
+static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storage_proof=true,bool multiple_roles=false,bool eager=false,bool handoff=false,int handoff_case=0,
+        ggml_type key=GGML_TYPE_Q8_0,ggml_type value=GGML_TYPE_Q4_0) {
     ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device!=nullptr)) return;
     ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
@@ -1364,16 +1365,16 @@ static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storag
     const auto * partial=partial_get ? partial_get() : nullptr;
     const auto * copies=copy_get ? copy_get() : nullptr;
     if (!t.assert_true(backend && partial && copies && copies->prepare && copies->free_prepared)) return;
-    const ggml_kv_stream_shape shape{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,dimension,dimension,4,256,128};
+    const ggml_kv_stream_shape shape{key,value,dimension,dimension,4,256,128};
     const uint32_t heads=dimension==512 ? 32 : 24;
-    const size_t pages=44,history=6656;
+    const size_t pages=handoff ? 48 : 44,history=handoff_case==7 ? 6659 : 6656;
     ggml_kv_stream_layout tile;ggml_kv_stream_execution execution;size_t attention=0;
     if (!t.assert_true(ggml_kv_stream_layout_make(shape,256,tile).status==ggml_kv_stream_status::success &&
             ggml_kv_stream_resolve(shape,partial->capabilities(backend.get(),ggml_type(shape.type_k),ggml_type(shape.type_v)),
                 256,execution).status==ggml_kv_stream_status::success)) return;
     for (uint32_t queries : {1u,4u,8u}) {
         size_t bytes=0;
-        if (!t.assert_true(ggml_kv_stream_workspace_query(partial,backend.get(),{shape,heads,queries,history},
+        if (!t.assert_true(ggml_kv_stream_workspace_query(partial,backend.get(),{shape,heads,queries,(history+255)/256*256},
                 ggml_kv_stream_workspace_kind::decode,bytes))) return;
         attention=std::max(attention,bytes);
     }
@@ -1403,7 +1404,7 @@ static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storag
         8192,false,2,4,pages,dimension,dimension,pool.get(),137,93));
     std::shared_ptr<void> prepared(copies->prepare(backend.get(),pages,true),copies->free_prepared);
     if (!t.assert_true(prepared!=nullptr)) return;
-    bool admitted=true;uint32_t leased_layer=1;
+    bool admitted=true,storage_throws=false;uint32_t leased_layer=1;
     std::unique_ptr<llama_kv_stream_group_reader> reader;
     std::vector<std::shared_ptr<llama_kv_stream_content>> contents{f.content};
     if (auxiliary) contents.push_back(auxiliary->content);
@@ -1412,10 +1413,11 @@ static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storag
     if (!t.assert_true(buffering!=nullptr)) return;
     llama_kv_stream_group_reader_source grant{f.host,pool.get(),pages,history,prepared,f.content};
     grant.buffering=buffering;
+    if (handoff) grant.stable_tokens=history-4;
     if (auxiliary) grant.owning_caches={f.host,auxiliary->host};
     const auto current=[&](uint32_t layer) {return admitted && layer==leased_layer;};
     reader=storage_proof ? llama_kv_stream_group_reader::create(backend.get(),{grant},staging.get(),current,
-        [&] {return admitted;}) :
+        [&] {if (storage_throws) throw std::runtime_error("publication owner proof fault");return admitted;}) :
         llama_kv_stream_group_reader::create(backend.get(),{grant},staging.get(),current);
     if (!t.assert_true(reader!=nullptr)) return;
     size_t nonce=0,visible_history=history;
@@ -1471,6 +1473,61 @@ static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storag
                 pipeline.uploads.size()>before) :
             t.assert_equal("unchanged borrowed KV does not upload again",before,pipeline.uploads.size());
     };
+    if (handoff) {
+        const bool permission=handoff_case!=6;
+        if (!t.assert_true("a mutable decode owner may retain its final layer for a borrowed read",
+                reader->prepare_frame({{history,history-4}},{4,true,false,permission,true}))) return;
+        std::vector<ggml_kv_stream_gather_row> columns(history/256*256+(history%256 ? 256 : 0),{UINT32_MAX,0});
+        for (size_t token=0;token<history;++token) columns[token]={0,token};
+        for (uint32_t layer=0;layer<(handoff_case==2 ? 1u : 2u);++layer) {
+            leased_layer=layer;
+            block_inputs input(f,history,4,false,heads);stock_attention_case control(f,input);
+            llama_kv_stream_host_layer host;if (!t.assert_true(f.host->layer(layer,host))) return;
+            ggml_backend_tensor_set(control.k_storage,host.k,0,ggml_nbytes(control.k_storage));
+            ggml_backend_tensor_set(control.v_storage,host.v,0,ggml_nbytes(control.v_storage));
+            control.run();std::vector<float> expected(size_t(ggml_nelements(control.output)));
+            ggml_backend_tensor_get(control.output,expected.data(),0,ggml_nbytes(control.output));
+            auto op=*control.output;op.buffer=input.output->buffer;op.data=input.output->data;
+            auto k=*control.k,v=*control.v;k.buffer=v.buffer=nullptr;k.data=v.data=nullptr;
+            k.view_src=v.view_src=nullptr;k.view_offs=v.view_offs=0;op.src[1]=&k;op.src[2]=&v;
+            if (!t.assert_true(reader->enqueue_attention(layer,columns,&op,scratch.get(),true))) return;
+            ggml_backend_synchronize(backend.get());
+            if (!t.assert_true("the retained mutable frame still computes every native bit",same_float_bits(expected,input.read()))) return;
+        }
+        if (!t.assert_true(reader->finish())) return;
+        const auto publish=[&] {
+            std::vector<llama_kv_stream_write_span> spans;
+            for (uint32_t layer=0;layer<2;++layer) {
+                llama_kv_stream_host_layer host;if (!f.host->layer(layer,host)) return false;
+                for (bool side:{false,true}) {
+                    const auto stride=side ? tile.v_token_bytes : tile.k_token_bytes;
+                    spans.push_back({layer,side ? ggml_kv_stream_operand::v : ggml_kv_stream_operand::k,
+                        (history-4)*stride,static_cast<const char *>(side ? host.v : host.k)+(history-4)*stride,4*stride});
+                }
+            }
+            llama_kv_stream_write publication;
+            return f.content->prepare(spans,publication) && f.content->commit(publication);
+        };
+        if (handoff_case!=1 && !t.assert_true(publish())) return;
+        if (handoff_case==3 && !t.assert_true(publish())) return;
+        if (handoff_case==5) admitted=false;
+        if (handoff_case==11) storage_throws=true;
+        if (handoff_case==10 && !t.assert_true(f.content->reset_mirror())) return;
+        const size_t confirmed=handoff_case==4 ? history-1 : history;
+        const std::vector<llama_kv_stream_group_frontier> publication=handoff_case==12 ?
+            std::vector<llama_kv_stream_group_frontier>{} : handoff_case==13 ?
+            std::vector<llama_kv_stream_group_frontier>{{confirmed,confirmed},{confirmed,confirmed}} :
+            std::vector<llama_kv_stream_group_frontier>{{confirmed,confirmed}};
+        const bool adopted=reader->confirm_append(publication);
+        const bool reusable=(handoff_case==0 || handoff_case==7) && storage_proof && !multiple_roles;
+        if (!t.assert_equal("only the complete admitted append publication enables borrowing",reusable,adopted)) return;
+        admitted=true;storage_throws=false;
+        if (handoff_case==10) {read(1,1,false,true,false);return;}
+        if (!read(1,1,!reusable) || !read(1,4,!storage_proof || multiple_roles)) return;
+        if (reusable && !t.assert_true("a completed target layer is reused by its first borrowed read",
+                reader->sequence_stats().reused_pages>0)) return;
+        return;
+    }
     const bool reusable=storage_proof && !multiple_roles;
     if (!read(1,1,true) || !read(1,1,!reusable) || !read(1,4,!reusable)) return;
     if (!reusable) return;
@@ -2964,6 +3021,20 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-reader-append-handoff") || !std::strcmp(argv[1],"--cuda-gemma-reader-append-handoff"))) {
+        ggml_backend_load_all();if (!ggml_backend_dev_by_name("CUDA0")) return 77;
+        testing t;const uint32_t dimension=std::strstr(argv[1],"gemma") ? 512 : 256;
+        t.test("completed_target_layer_handoff_requires_owner_admission",[&](testing & t) {
+            for (auto pair:{std::pair<ggml_type,ggml_type>{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},
+                    {GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},{GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}}) {
+                for (int scenario=0;scenario<14;++scenario) {
+                    t.out<<"handoff D="<<dimension<<" K="<<ggml_type_name(pair.first)<<" V="<<ggml_type_name(pair.second)<<" scenario="<<scenario<<std::endl;
+                    check_readonly_ring_reuse(t,dimension,scenario!=9,scenario==8,false,true,scenario,pair.first,pair.second);
+                }
+            }
+        });
+        return t.summary();
+    }
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-reader-eager-readonly") || !std::strcmp(argv[1],"--cuda-gemma-reader-eager-readonly"))) {
         ggml_backend_load_all();if (!ggml_backend_dev_by_name("CUDA0")) return 77;
         testing t;const uint32_t dimension=std::strstr(argv[1],"gemma") ? 512 : 256;

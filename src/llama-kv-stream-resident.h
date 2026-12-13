@@ -27,7 +27,7 @@ struct llama_kv_stream_feedback_context {
     bool decode = false;
     bool read_only = false;
     // The owner preserves exclusive ring contents between admitted immutable reads.
-    // Mutable frames or opting out retire this permission.
+    // A complete-history append may retain its last layer until its owner confirms publication.
     bool reuse_read_only = false;
     // The owner exposes a complete committed history for speculative ring prefetch.
     bool whole_history = false;
@@ -198,6 +198,8 @@ public:
         llama_kv_stream_feedback_context context={1,true,false});
     // Select the next borrowed layer before preparing its read-only frame.
     bool set_first_layer_hint(uint32_t layer) noexcept;
+    // Only the owner that published the just-consumed append may confirm this handoff.
+    bool confirm_append(const std::vector<llama_kv_stream_group_frontier> & sources) noexcept;
     // Update live rows while idle. Aggregate bindings need prepare_frame before adding a new page.
     // A rewind needs a newer content generation and the same mirror epoch.
     bool update_frontiers(const std::vector<llama_kv_stream_group_frontier> & sources);

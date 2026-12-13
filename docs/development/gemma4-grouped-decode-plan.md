@@ -642,11 +642,15 @@ Evidence: [earlier-transfer implementation and measurements](../../benchmarks/bl
 
 #### G5.2d.14e - Reuse the completed target layer for the first borrowed read
 
-- [ ] Establish a parent RED for an explicitly admitted mutable-frame handoff. Keep existing mutable opt-out and invalid-admission rejection.
-- [ ] Retain only fully validated last-layer pages in the existing exclusive ring. Record the physical rotation and prove every reused logical page; add no GPU allocation or second KV bank.
-- [ ] Confirm the exact authoritative append publication before making retained data available to a borrowed read. Reject failed/foreign publications, changed layout/epoch, unsupported roles and ambiguous mutations. Use the existing copy fallback whenever the proof fails.
-- [ ] Cover partial tail pages, rejected speculative suffixes, cancellation, revocation, generation changes and slot reuse with native-exact output, host/arena canaries and CUDA sanitizers.
-- [ ] Measure the same guarded cached prefix without instrumentation; retain a candidate only with numerical parity and measured benefit. Continue the full configured-capacity, Qwen, format/lifecycle and release gates after the pointwise floor passes.
+- [x] Establish a parent RED for an explicitly admitted mutable-frame handoff. Keep existing mutable opt-out and invalid-admission rejection.
+- [x] Retain only fully validated last-layer pages in the existing exclusive ring. Record the physical rotation and prove every reused logical page; add no GPU allocation or second KV bank.
+- [x] Confirm the exact authoritative append publication before making retained data available to a borrowed read. Reject failed/foreign publications, changed layout/epoch, unsupported roles and ambiguous mutations. Use the existing copy fallback whenever the proof fails.
+- [x] Cover partial tails, rejected speculative suffixes, cancellation, revocation, epoch/generation changes, slot reuse and unsupported ownership with native-exact outputs, output/copy bounds controls and all three CUDA sanitizers. Add host ASAN/UBSAN checks for count mismatches and callback exceptions.
+- [x] Pass the guarded cached prefix without instrumentation, then complete configured-two A/B contexts and Qwen placement controls. Start the remaining configured-capacity grid after the pointwise floor passes; complete G5/G6 closure remains separate.
+
+The two parent admission failures are followed by native-exact handoff tests for all three KV pairs and both head dimensions. The 12-case device matrix passes all three unfiltered CUDA sanitizers; the expanded 14-case host ASAN/UBSAN matrix also checks empty/extra confirmation vectors. All 1,506 prefetch-metadata assertions pass. An actual 800 MiB weighted pilot confirms 16 append publications and all 48 borrowed reads without historical reuploads in its streamed interval. The original 32-96 observation window was fully resident at the borrowed layer; outputs 320-384 exercise streaming. No guard or implementation was relaxed for that observation.
+
+All 64 configured-two single-active A/B points pass through the near-256K endpoint, preserving 32,768 output IDs and integer counts. Worst throughput retention is 98.50%; the previously failing 112K point reaches 48.34 tok/s versus native's 49.04 (98.58%), up from 46.05 before handoff. Eight compact Qwen controls and six additional RAM/full-VRAM placement comparisons preserve 11,776 candidate output IDs and counts, with at least 99.70% baseline throughput. The remaining configured capacities and target-only grid have resumed. [Handoff receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-published-target-handoff-20261212.json) / [configured-two CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-published-target-handoff-20261212.csv).
 
 #### G5.3 - Protect Qwen and the memory budget
 

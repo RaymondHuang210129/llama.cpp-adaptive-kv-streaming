@@ -162,6 +162,27 @@ int main(int argc, char ** argv) {
     else backend.reset(ggml_backend_cpu_init());
     if (bench) return benchmark(backend.get(),sequence,measured,fallback);
     testing t;
+    t.test("rotated_ring_origin_preserves_logical_pages_and_failed_start",[](testing & t) {
+        for (size_t origin:{size_t(0),size_t(3),size_t(7)}) {
+            llama_kv_stream_prefetch_plan plan;
+            if (!t.assert_true(plan.start({0},7*256,7*256,256,8,8,7*256,{},nullptr,false,nullptr,origin) && plan.make_ready(0))) return;
+            size_t next=0;llama_kv_stream_prefetch_request request;
+            while (plan.reserve(request)) {
+                if (!t.assert_equal(next,request.first) || !t.assert_true(plan.mark_submitted(plan.pending()-1))) return;
+                for (size_t page=0;page<request.pages;++page) {
+                    size_t physical=SIZE_MAX;
+                    t.assert_true(plan.locate_page(0,next+page*256,physical));
+                    t.assert_equal((origin+next/256+page)%8,physical);
+                }
+                next+=request.tokens;
+            }
+            t.assert_equal(size_t(7*256),next);
+            const auto pending=plan.pending();
+            t.assert_true(!plan.start({0},7*256,7*256,256,8,8,7*256,{},nullptr,false,nullptr,8));
+            t.assert_equal(pending,plan.pending());
+        }
+    });
+
     t.test("fragment_boundaries_and_pending_rows_shape_upload_requests",[&](testing & t) {
         llama_kv_stream_prefetch_plan plan;
         const std::vector<llama_kv_stream_prefetch_segment> spans={{0,3*256,2*256},{3*256,8*256,7*256}};

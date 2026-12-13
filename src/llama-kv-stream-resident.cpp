@@ -1898,6 +1898,8 @@ struct llama_kv_stream_group_reader::implementation {
     std::vector<readonly_source_stamp> readonly_sources;
     uint64_t readonly_revision=0;
     bool readonly_cached=false,readonly_reuse=false,readonly_frame=false;
+    bool append_frame=false,append_pending=false;
+    size_t readonly_start_slot=0;
     const bool trace_page_attention=[] {
         const char * value=std::getenv("GGML_CUDA_KV_PAGE_TRACE");
         return value && std::strcmp(value,"1")==0;
@@ -1905,8 +1907,8 @@ struct llama_kv_stream_group_reader::implementation {
     llama_kv_stream_feedback_context frame_context{1,true,false};
     source & transport(source & value) {return aggregate ? shared : value;}
     void discard_readonly_cache() {
-        readonly_cached=readonly_reuse=readonly_frame=false;
-        readonly_sources.clear();
+        readonly_cached=readonly_reuse=readonly_frame=append_frame=append_pending=false;
+        readonly_start_slot=0;readonly_sources.clear();
     }
     bool readonly_stamp_current() const {
         if (!aggregate || readonly_revision!=aggregate->impl->revision || readonly_sources.size()!=sources.size() ||
@@ -1919,6 +1921,27 @@ struct llama_kv_stream_group_reader::implementation {
         }
         return true;
     }
+    bool retain_last_append_layer() {
+        if (!append_frame || !aggregate || !storage_current || !storage_current() || !placement_current() ||
+                sources.size()!=1 || layer+1!=sources.front().placement.layers.size()) return false;
+        const auto & value=sources.front();const auto & config=value.config;
+        if (!config.content || config.content->generation()!=value.frontier_generation ||
+                config.content->mirror_epoch()!=value.mirror_epoch) return false;
+        const size_t pages=config.tokens/256+(config.tokens%256!=0);
+        const size_t first=std::min(pages,value.placement.layers[layer].planes.tokens/256);
+        if (first==pages || pages-first>shared.slots) return false;
+        for (size_t candidate=0;candidate<shared.slots;++candidate) {
+            bool complete=true;
+            for (size_t i=0;i<pages-first && complete;++i)
+                complete=shared.pending_pages.contains((candidate+i)%shared.slots,layer,
+                    value.virtual_first+(first+i)*256,std::min(size_t(256),config.tokens-(first+i)*256));
+            if (!complete) continue;
+            readonly_sources={{config.content.get(),config.content->generation(),value.mirror_epoch,config.tokens}};
+            readonly_revision=aggregate->impl->revision;readonly_start_slot=candidate;return true;
+        }
+        return false;
+    }
+
     bool placement_current() const {
         if (!aggregate) return true;
         const auto & binding=*aggregate->impl;
@@ -2389,11 +2412,17 @@ struct llama_kv_stream_group_reader::implementation {
             nonresident=nonresident || needed;
             std::sort(fragments[layer].begin(),fragments[layer].end(),[](const auto & a,const auto & b) {return a.first<b.first;});
         }
-        // Skipping a pinned page fragments later tails and adds native attention launches.
-        if (!stream.plan.start(std::vector<size_t>(layers,0),padded,padded,256,stream.slots,stream.slots,padded,{},nullptr,false,&fragments)) return false;
         const bool cacheable=frame_context.read_only && frame_context.reuse_read_only && nonresident &&
             b.role_layers.size()==1 && storage_current && storage_current();
         const bool cached=cacheable && readonly_cached && readonly_stamp_current();
+        // A completed append can leave the same logical layer at a rotated ring origin.
+        if (!stream.plan.start(std::vector<size_t>(layers,0),padded,padded,256,stream.slots,stream.slots,padded,{},nullptr,false,
+                &fragments,cached ? readonly_start_slot : 0)) return false;
+        if (!cached) readonly_start_slot=0;
+        append_frame=!frame_context.read_only && frame_context.reuse_read_only && frame_context.whole_history &&
+            frame_context.decode && sources.size()==1 && b.role_layers.size()==1 && nonresident && storage_current;
+        append_pending=false;
+
         readonly_cached=false;readonly_reuse=cached;readonly_frame=cacheable;
         readonly_sources.clear();
         if (cacheable) {
@@ -2552,7 +2581,8 @@ struct llama_kv_stream_group_reader::implementation {
             const bool complete=count==front->pages;
             for (size_t i=0;i<count;++i) {
                 source.queued[front->slot+i]=false;source.consumed[front->slot+i]=false;
-                if (!readonly_frame) source.pending_pages.invalidate(front->slot+i,1);
+                if (!readonly_frame && !(append_frame && layer+1==sources.front().placement.layers.size()))
+                    source.pending_pages.invalidate(front->slot+i,1);
             }
             if (!(aggregate ? source.plan.consume_at(index,count) : source.plan.consume(count))) return false;
             if (aggregate && !complete) ++index;
@@ -2966,7 +2996,7 @@ llama_kv_stream_group_reader::~llama_kv_stream_group_reader() {
 
 bool llama_kv_stream_group_reader::prepare_frame(const std::vector<llama_kv_stream_group_frontier> & frontiers,
         llama_kv_stream_feedback_context context) {
-    if (context.reuse_read_only && !context.read_only) return false;
+    if (context.reuse_read_only && !context.read_only && (!context.whole_history || !context.decode)) return false;
     if (context.read_only && (!context.decode || !context.query_tokens ||
             std::any_of(frontiers.begin(),frontiers.end(),[](const auto & value) {return value.tokens!=value.stable_tokens;}))) return false;
     if (!finish() || !update_frontiers(frontiers)) return false;
@@ -2992,6 +3022,26 @@ bool llama_kv_stream_group_reader::set_first_layer_hint(uint32_t layer) noexcept
     if (!impl || impl->sources.empty() || impl->active || impl->pending || impl->sequence || impl->early_primed ||
             layer>=impl->sources.front().config.host->config().layers) return false;
     impl->first_layer_hint=layer;return true;
+}
+
+bool llama_kv_stream_group_reader::confirm_append(const std::vector<llama_kv_stream_group_frontier> & frontiers) noexcept {
+    if (!impl || !impl->append_pending) return false;
+    auto & s=*impl;
+    try {
+        bool valid=!s.active && !s.sequence && frontiers.size()==s.sources.size() &&
+            s.readonly_sources.size()==s.sources.size() && s.aggregate && s.readonly_revision==s.aggregate->impl->revision &&
+            s.storage_current && s.storage_current();
+        for (size_t i=0;i<s.sources.size() && valid;++i) {
+            const auto & value=s.sources[i];const auto & stamp=s.readonly_sources[i];const auto & next=frontiers[i];
+            const uint64_t advance=value.config.stable_tokens<value.config.tokens;
+            valid=value.config.content && value.config.content.get()==stamp.content && stamp.generation<=UINT64_MAX-advance &&
+                value.config.content->generation()==stamp.generation+advance && value.config.content->mirror_epoch()==stamp.epoch &&
+                next.tokens==stamp.tokens && next.stable_tokens==stamp.tokens;
+        }
+        if (!valid || !update_frontiers(frontiers)) {s.discard_readonly_cache();return false;}
+        for (size_t i=0;i<s.sources.size();++i) s.readonly_sources[i].generation=s.sources[i].config.content->generation();
+        s.append_pending=false;s.readonly_cached=true;return true;
+    } catch (...) {s.discard_readonly_cache();return false;}
 }
 
 bool llama_kv_stream_group_reader::update_frontiers(const std::vector<llama_kv_stream_group_frontier> & frontiers) {
@@ -3259,6 +3309,8 @@ bool llama_kv_stream_group_reader::finish() noexcept {
         else for (auto & source:s.sources) if (source.ring_started) s.copies->drain(source.queue.get());
         ggml_backend_synchronize(s.backend);
         const bool keep=complete && s.readonly_stamp_current();
+        const bool append=s.append_frame && s.sequence && s.pipeline && !s.active && s.pending &&
+            s.next_layer==s.sources.front().placement.layers.size() && s.retain_last_append_layer();
         s.page_plans.clear();
         s.span_plans.clear();
         const auto close=[&](auto & source) {
@@ -3273,15 +3325,15 @@ bool llama_kv_stream_group_reader::finish() noexcept {
             }
             s.poll_feedback(source);source.frame_feedback=0;
             source.ring_started=false;source.feedback_startup_pending=false;
-            if (!keep) source.pending_pages.clear();
+            if (!keep && !append) source.pending_pages.clear();
             source.plan={};
             std::fill(source.queued.begin(),source.queued.end(),false);std::fill(source.held.begin(),source.held.end(),false);
             return true;
         };
         if (s.aggregate) {if (!close(s.shared)) {s.discard_readonly_cache();return false;}}
         else for (auto & source:s.sources) if (!close(source)) {s.discard_readonly_cache();return false;}
-        s.readonly_cached=keep;s.readonly_reuse=s.readonly_frame=false;
-        if (!keep) s.readonly_sources.clear();
+        s.readonly_cached=keep;s.readonly_reuse=s.readonly_frame=s.append_frame=false;s.append_pending=append;
+        if (!keep && !append) s.readonly_sources.clear();
         s.active=false;s.pending=false;s.sequence=false;s.pipeline=false;s.wide_prefill=false;s.early_seed=s.first_producer_fence=false;s.columns.clear();return true;
     } catch (...) {s.discard_readonly_cache();return false;}
 }

@@ -464,7 +464,8 @@ if (GGML_CUDA AND GGML_CUDA_FA)
         foreach(MODE IN ITEMS reader-startup-feedback gemma-reader-startup-feedback
                 reader-readonly-cache gemma-reader-readonly-cache
                 reader-readonly-cache-multiple gemma-reader-readonly-cache-multiple
-                reader-eager gemma-reader-eager reader-eager-readonly gemma-reader-eager-readonly)
+                reader-eager gemma-reader-eager reader-eager-readonly gemma-reader-eager-readonly
+                reader-append-handoff gemma-reader-append-handoff)
             add_test(NAME test-cuda-kv-${MODE}
                 COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
             set_tests_properties(test-cuda-kv-${MODE} PROPERTIES

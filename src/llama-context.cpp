@@ -194,6 +194,7 @@ struct llama_context::group_execution_binding {
     std::function<bool(bool)> read_release={};
     std::function<bool(uint32_t)> reader_prepare={};
     std::function<bool()> reader_finish={};
+    std::function<void()> reader_published={};
     group_execution_binding * peer=nullptr;
 
     ~group_execution_binding() {
@@ -3230,6 +3231,7 @@ llm_graph_result * llama_context::process_ubatch(
         LLAMA_LOG_ERROR("%s: grouped graph publication did not complete\n",__func__);
         ret=GGML_STATUS_FAILED;return nullptr;
     }
+    if (grouped && group_execution && group_execution->reader_published) group_execution->reader_published();
     if (stream && !stream->complete()) {
         LLAMA_LOG_ERROR("%s: KV streaming graph did not complete every attention layer\n",__func__);
         ret = GGML_STATUS_FAILED; return nullptr;
@@ -8089,6 +8091,7 @@ struct group_execution_resources {
     uint32_t profile_rows=0;
     std::function<bool()> reader_admission={};
     bool borrowed_frame_prepared=false;
+    bool retain_last_layer=false;
 
     explicit group_execution_resources(llama_context & context) : context(context) {}
     ~group_execution_resources() {
@@ -8192,7 +8195,7 @@ struct group_execution_resources {
         if (!reader) {LLAMA_LOG_ERROR("%s: grouped reader creation failed for role %u\n",__func__,projection->role);return false;}
         reader_sources=std::move(selected_sources);
         if (prepare && first_layer!=UINT32_MAX && !reader->set_first_layer_hint(first_layer)) return false;
-        if (!(prepare ? reader->prepare_frame(frontiers,{rows,bool(reader_admission) || decode_transport(rows),bool(reader_admission),bool(reader_admission),true}) :
+        if (!(prepare ? reader->prepare_frame(frontiers,{rows,bool(reader_admission) || decode_transport(rows),bool(reader_admission),bool(reader_admission) || (retain_last_layer && decode_transport(rows)),true}) :
                 reader->update_frontiers(frontiers))) {LLAMA_LOG_ERROR("%s: grouped reader frontier update failed\n",__func__);return false;}
         return true;
     }
@@ -8567,6 +8570,7 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
             }
             group_execution->peer=auxiliary->group_execution.get();auxiliary->group_execution->peer=group_execution.get();
             if (readonly) {
+                resources->retain_last_layer=true;
                 std::vector<uint32_t> read_layers;
                 for (auto layer : auxiliary->kv_resources.full->get_layer_ids()) {
                     const auto * key=auxiliary->kv_resources.full->get_k_storage(layer);
@@ -8679,6 +8683,19 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
             const auto weak=std::weak_ptr<group_execution_resources>(state);
             context.group_execution->reader_prepare=[weak,staging](uint32_t rows) {
                 auto retained=weak.lock();return retained && retained->ensure_reader(staging,true,rows);
+            };
+            context.group_execution->reader_published=[weak] {
+                auto retained=weak.lock();
+                if (!retained || !retained->reader || !retained->retain_last_layer) return;
+                try {
+                    std::vector<llama_kv_stream_group_frontier> frontiers;
+                    for (const auto index:retained->reader_sources) {
+                        std::shared_ptr<llama_kv_stream_logical_cache> cache;
+                        if (!retained->table->get(retained->projection->handles[index],retained->projection->role,cache) || !cache->ready()) return;
+                        frontiers.push_back({cache->tokens(),cache->tokens()});
+                    }
+                    retained->reader->confirm_append(frontiers);
+                } catch (const std::bad_alloc &) {}
             };
             context.group_execution->reader_finish=[weak] {
                 auto retained=weak.lock();
