@@ -618,6 +618,27 @@ Evidence: [selected staging receipt](../../benchmarks/blackwell-grouped-decode/g
 
 Evidence: [copy-submission triage](../../benchmarks/blackwell-grouped-decode/gemma4-g5-copy-submission-triage-20261212.json). Both CUDA trials are reverted. Neither is a release optimization or a complete throughput pass.
 
+#### G5.2d.14c - Test explicit host-source access ordering
+
+- [x] Test explicit owner permission, a versioned optional transport method and committed-prefix/unpublished-tail dispatch. Observe the independent parent failures and pass the scoped native-bit/lifetime checks.
+- [x] Pass 39 pilot profiles, including full memory/synchronization matrices, single-source race checks and the D256 many-source race matrix. Verify a weighted streamed request against an actual version-two backend.
+- [x] Preserve every device instruction/resource and reuse existing memory/events. Keep the held D512 many-source race matrix explicitly unrun after the performance gate rejects the candidate.
+- [x] Run native canaries and all 14 cached points through 112K. Preserve exact IDs/counts, reject the candidate below the 97% floor and restore the retained interfaces.
+- [x] Extract first-layer transfer timing from the existing matched GPU traces. Keep the scheduling opportunity separate from a measured improvement.
+
+Evidence: [first-layer scheduling and rejected source-access trial](../../benchmarks/blackwell-grouped-decode/gemma4-g5-first-layer-scheduling-20261212.json). The candidate reaches about 45.88 tok/s at 112K versus native's 49.04. Its API extension and source-order change are not retained.
+
+#### G5.2d.14d - Move the first historical transfer ahead of leading layers
+
+- [ ] Establish a functional parent RED for missing early transfer/adoption. Reuse the existing ring, prepared copy bank and completion events; add no GPU buffer or margin.
+- [ ] Guard priming with current source/layout/ownership/frontier proofs. Preserve producer ordering for provisional rows and retire speculative work on cancellation, metadata change or unsupported layout.
+- [ ] Integrate the matching read-only first layer before assistant computation, preserving immutable-ring reuse and avoiding duplicate preparation/uploads.
+- [ ] Avoid extra transfers for sparse single-source layouts. Keep multiple sources/roles and unsupported cases on their valid existing paths until separately qualified.
+- [ ] Preserve cold-start feedback, native output/state bits and all format/lifetime controls. Require actual server priming/adoption evidence before claiming a scheduling improvement.
+- [ ] Run guarded pointwise performance and Qwen controls, then complete the remaining context/cohort/feature/release matrix when the gates pass.
+
+The earlier eager-prefetch trial predates the retained startup-feedback and immutable-read fixes. This new investigation must explain actual current scheduling and validate its runtime behavior; the prior trial is not a speedup reference.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
