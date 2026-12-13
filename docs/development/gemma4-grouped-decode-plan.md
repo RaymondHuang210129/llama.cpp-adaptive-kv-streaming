@@ -630,14 +630,23 @@ Evidence: [first-layer scheduling and rejected source-access trial](../../benchm
 
 #### G5.2d.14d - Move the first historical transfer ahead of leading layers
 
-- [ ] Establish a functional parent RED for missing early transfer/adoption. Reuse the existing ring, prepared copy bank and completion events; add no GPU buffer or margin.
-- [ ] Guard priming with current source/layout/ownership/frontier proofs. Preserve producer ordering for provisional rows and retire speculative work on cancellation, metadata change or unsupported layout.
-- [ ] Integrate the matching read-only first layer before assistant computation, preserving immutable-ring reuse and avoiding duplicate preparation/uploads.
-- [ ] Avoid extra transfers for sparse single-source layouts. Keep multiple sources/roles and unsupported cases on their valid existing paths until separately qualified.
-- [ ] Preserve cold-start feedback, native output/state bits and all format/lifetime controls. Require actual server priming/adoption evidence before claiming a scheduling improvement.
-- [ ] Run guarded pointwise performance and Qwen controls, then complete the remaining context/cohort/feature/release matrix when the gates pass.
+- [x] Establish functional parent REDs for target and borrowed early transfer. Reuse the existing ring, prepared copy bank and completion events; add no GPU buffer or margin.
+- [x] Guard priming with source/layout/ownership/frontier proofs. Preserve provisional-row producer ordering and retire unused prefetch on cancellation or invalid admission.
+- [x] Integrate the read-only first-layer intent before assistant computation, retaining repeated immutable-ring reads and avoiding duplicate preparation.
+- [x] Test sparse single-source native layouts without duplicate copies. Keep multiple sources/roles and unsupported cases on their existing paths.
+- [x] Preserve native bits and cold-start feedback in the recorded D256/all-pair and D512/Q8V4 scope. Pass full ordinary/memory/synchronization matrices and scoped unfiltered race checks; verify actual fresh and cached model adoption.
+- [x] Measure the guarded 14-point cached prefix. All 7,168 IDs/counts match, but 112K remains at 93.91% of native throughput. Preserve the miss and investigate before extending the grid.
+- [ ] Complete the remaining Qwen, D512-format, lifecycle, full-race and context/release gates on the final candidate; this subphase does not close them.
 
-The earlier eager-prefetch trial predates the retained startup-feedback and immutable-read fixes. This new investigation must explain actual current scheduling and validate its runtime behavior; the prior trial is not a speedup reference.
+Evidence: [earlier-transfer implementation and measurements](../../benchmarks/blackwell-grouped-decode/gemma4-g5-first-layer-prefetch-20261212.json). At cached 112K, all 16 target forwards adopt early transfers and 32 of 48 borrowed reads reuse cache. The first target attention now starts at native-like timing, but the first borrowed copy starts 5.10 ms after the target's final full-attention kernel, versus 0.14 ms in native execution. The 97% aggregate gate remains open.
+
+#### G5.2d.14e - Reuse the completed target layer for the first borrowed read
+
+- [ ] Establish a parent RED for an explicitly admitted mutable-frame handoff. Keep existing mutable opt-out and invalid-admission rejection.
+- [ ] Retain only fully validated last-layer pages in the existing exclusive ring. Record the physical rotation and prove every reused logical page; add no GPU allocation or second KV bank.
+- [ ] Confirm the exact authoritative append publication before making retained data available to a borrowed read. Reject failed/foreign publications, changed layout/epoch, unsupported roles and ambiguous mutations. Use the existing copy fallback whenever the proof fails.
+- [ ] Cover partial tail pages, rejected speculative suffixes, cancellation, revocation, generation changes and slot reuse with native-exact output, host/arena canaries and CUDA sanitizers.
+- [ ] Measure the same guarded cached prefix without instrumentation; retain a candidate only with numerical parity and measured benefit. Continue the full configured-capacity, Qwen, format/lifecycle and release gates after the pointwise floor passes.
 
 #### G5.3 - Protect Qwen and the memory budget
 

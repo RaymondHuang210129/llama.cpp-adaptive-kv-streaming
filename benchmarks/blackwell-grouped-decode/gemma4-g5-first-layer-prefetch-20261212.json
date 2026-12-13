@@ -1,0 +1,1816 @@
+{
+  "phase": "G5.2d.14d",
+  "status": "early_transfer_and_adoption_qualified_remaining_cached_MTP_speed_gate_open",
+  "candidate": {
+    "app": "/home/raymond/LLM/gemma4-production-20261209/g5-first-layer-prefetch-tdd/candidate-app",
+    "libllama_sha256": "178427fbb9b9ec5aab8373286fefb49f78c0739444df41a7b2c5259159d9709a",
+    "CUDA_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "parent": "d9c45e30eac00defa957ff487addce6dd687ef57"
+  },
+  "source_sha256": {
+    "src/llama-context.cpp": "4883d991deb7765c155fbb2d8e7d67b8415b36cd1afe1c85da1e418754f31715",
+    "src/llama-kv-stream-resident.cpp": "c2b79410c1887cdc5bdfde790e6a065107ddc7a1ae7c5cf88708ad6f093638f3",
+    "src/llama-kv-stream-resident.h": "bd6abd81dc5c915d46b09860088a0e86c5c9789006bfcdc5b1169b109d63b1c4",
+    "tests/test-kv-stream-vector-spans.cpp": "400cdcebc9918ef1755b91657e7f2696a89831cbd5d0785bcf4e376895397266",
+    "tests/CMakeLists.txt": "e0184480791107fcf703e53a5f16c757f884a12b95fafbb205f49bffb6ea58af"
+  },
+  "implementation": "Explicit complete-history permission;one actual source and one physical role;existing ring/copy bank/events only;native column validation and provisional producer fencing remain;read-only first-layer intent precedes child computation;repeated immutable reads retain their existing cache.",
+  "parent_RED": {
+    "stage": "intended_RED",
+    "runs": [
+      {
+        "dimension": "d256",
+        "returncode": 1,
+        "intended_failures": 1,
+        "log_sha256": "887b929ae8882bfb8167ef1913b4f2958665812e0ed509c38f3fbb1e95931e29"
+      },
+      {
+        "dimension": "d512",
+        "returncode": 1,
+        "intended_failures": 1,
+        "log_sha256": "887b929ae8882bfb8167ef1913b4f2958665812e0ed509c38f3fbb1e95931e29"
+      }
+    ]
+  },
+  "qualification": {
+    "stage": "complete",
+    "full_normal_memory_sync": {
+      "stage": "running",
+      "parent_red": {
+        "stage": "intended_RED",
+        "runs": [
+          {
+            "dimension": "d256",
+            "returncode": 1,
+            "intended_failures": 1,
+            "log_sha256": "887b929ae8882bfb8167ef1913b4f2958665812e0ed509c38f3fbb1e95931e29"
+          },
+          {
+            "dimension": "d512",
+            "returncode": 1,
+            "intended_failures": 1,
+            "log_sha256": "887b929ae8882bfb8167ef1913b4f2958665812e0ed509c38f3fbb1e95931e29"
+          }
+        ]
+      },
+      "runs": [
+        {
+          "name": "d256-readonly-parent",
+          "passed": true,
+          "expected_red": true,
+          "log_sha256": "2b661d4c0d4afdac2f0d26d3534e47a085d01b57d3d3a2d2d1790542759d9ce6"
+        },
+        {
+          "name": "d512-readonly-parent",
+          "passed": true,
+          "expected_red": true,
+          "log_sha256": "2b661d4c0d4afdac2f0d26d3534e47a085d01b57d3d3a2d2d1790542759d9ce6"
+        },
+        {
+          "name": "d256-target-normal",
+          "passed": true,
+          "assertions": 3717,
+          "log_sha256": "1c31618cc3283e1d6884365646c9736a18557645944be3615dd9853bb44cbfd2"
+        },
+        {
+          "name": "d512-target-normal",
+          "passed": true,
+          "assertions": 1269,
+          "log_sha256": "9ae74cb8eb48ac7443b7737207985339ea9435b30fd04b67876961fc4162d58a"
+        },
+        {
+          "name": "d256-readonly-normal",
+          "passed": true,
+          "assertions": 162,
+          "log_sha256": "41d9d1c5ec99d058cb2ec7857752de8e368ae9c54ee9b7948b58ef4d47a1dd93"
+        },
+        {
+          "name": "d512-readonly-normal",
+          "passed": true,
+          "assertions": 162,
+          "log_sha256": "41d9d1c5ec99d058cb2ec7857752de8e368ae9c54ee9b7948b58ef4d47a1dd93"
+        },
+        {
+          "name": "d256-cache-normal",
+          "passed": true,
+          "assertions": 213,
+          "log_sha256": "3526b67ccb2f05f01ee22b1ef3209b0ed6bf393f0397c0e99e2c52c62d73cfb7"
+        },
+        {
+          "name": "d512-cache-normal",
+          "passed": true,
+          "assertions": 213,
+          "log_sha256": "3526b67ccb2f05f01ee22b1ef3209b0ed6bf393f0397c0e99e2c52c62d73cfb7"
+        },
+        {
+          "name": "d256-target-memcheck",
+          "passed": true,
+          "assertions": 3991,
+          "log_sha256": "b08802a1d48a0ee4ad98e895fba41ab433deff5bcf118ea4a9d8c918625a209d"
+        },
+        {
+          "name": "d512-target-memcheck",
+          "passed": true,
+          "assertions": 1269,
+          "log_sha256": "c053010d85130dab6aca909ebe7e37d004dd5023027847201600b7f8ac87a90d"
+        },
+        {
+          "name": "d256-readonly-memcheck",
+          "passed": true,
+          "assertions": 162,
+          "log_sha256": "58aab031c69dc1998dfb0460a94e92b040279dcde713230709980e8a73e085e2"
+        },
+        {
+          "name": "d512-readonly-memcheck",
+          "passed": true,
+          "assertions": 162,
+          "log_sha256": "58aab031c69dc1998dfb0460a94e92b040279dcde713230709980e8a73e085e2"
+        },
+        {
+          "name": "d256-target-synccheck",
+          "passed": true,
+          "assertions": 3886,
+          "log_sha256": "7dfa6dad5614723fc620efd235976edb6ac826017c77edb175c0aca70c569005"
+        },
+        {
+          "name": "d512-target-synccheck",
+          "passed": true,
+          "assertions": 1269,
+          "log_sha256": "c053010d85130dab6aca909ebe7e37d004dd5023027847201600b7f8ac87a90d"
+        },
+        {
+          "name": "d256-readonly-synccheck",
+          "passed": true,
+          "assertions": 162,
+          "log_sha256": "58aab031c69dc1998dfb0460a94e92b040279dcde713230709980e8a73e085e2"
+        },
+        {
+          "name": "d512-readonly-synccheck",
+          "passed": true,
+          "assertions": 162,
+          "log_sha256": "58aab031c69dc1998dfb0460a94e92b040279dcde713230709980e8a73e085e2"
+        }
+      ],
+      "CUDA_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+      "current": "d256-target-racecheck"
+    },
+    "race_scope": "One Q8V4 delayed-producer profile per head dimension, reduced synthetic producer matrix; complete immutable-read invalidation suites; no kernel filters",
+    "held_full_race": "First45-profile race process deliberately stopped at first synthetic producer workload; orphan killed and exact production restored; not counted as pass",
+    "runs": [
+      {
+        "name": "d256-target-smoke-normal",
+        "passed": true,
+        "assertions": 84,
+        "log_sha256": "fb0695e53dc5880691e631aaf23023e112cf9e4b17af8b692a70a6d080c2611b"
+      },
+      {
+        "name": "d512-target-smoke-normal",
+        "passed": true,
+        "assertions": 82,
+        "log_sha256": "9a62e53da56f1b5e43868c542164c6bcd21c0d4a69e66c9009076e460d198fad"
+      },
+      {
+        "name": "d256-target-smoke-racecheck",
+        "passed": true,
+        "assertions": 84,
+        "log_sha256": "7f447e1469222c6d54da8740fe3fef44e39b86b9670dfd672bc99cb37c713ae7"
+      },
+      {
+        "name": "d512-target-smoke-racecheck",
+        "passed": true,
+        "assertions": 82,
+        "log_sha256": "f23d3300d429c010de12c270dc23ddc2e007e15bd20be693e492a3f026109cce"
+      },
+      {
+        "name": "d256-readonly-smoke-racecheck",
+        "passed": true,
+        "assertions": 162,
+        "log_sha256": "f24c836aa22febefe8060cd3c7bd1730abfd3e001a8461c84bcf3e33b6e82e6b"
+      },
+      {
+        "name": "d512-readonly-smoke-racecheck",
+        "passed": true,
+        "assertions": 162,
+        "log_sha256": "f24c836aa22febefe8060cd3c7bd1730abfd3e001a8461c84bcf3e33b6e82e6b"
+      }
+    ],
+    "current": "d512-readonly-smoke-racecheck"
+  },
+  "CPU_default": {
+    "assertions": 23,
+    "log_sha256": "c5d69e4c548d67bec2a2c9918730aa784da69b907306227fe47844242de8eac3"
+  },
+  "raw_qualification_sha256": "18f5bc7e4b4015d2cf805d28d1042b60551e6a0a22baefc3fe8027c2721647b6",
+  "held_full_race": "The initial full D256 race matrix was deliberately stopped inside the large artificial producer workload. Not counted as a pass. All ordinary/memory/synchronization profiles passed, and reduced delayed-producer plus complete borrowed-read race profiles pass without kernel filters. Full matrix remains a release gate if required.",
+  "measurements": {
+    "scope": "Common2472MiB arena,512greedy outputs,32..480window,14cachedA prefixes at8Ksteps through112K;no observers,warmups,retries or compiler co-tenants",
+    "comparisons": [
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h8192-A",
+        "history_tokens": 8192,
+        "label": "A",
+        "native_tps": 90.18099005407323,
+        "candidate_tps": 90.1448776819769,
+        "retention": 0.9995995567128428,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 0,
+        "candidate_cached_tokens": 0,
+        "passed": true,
+        "native_streams_sha256": "f4cdbb638e461fb33611d121815d802708d3d8f6bcc235d445ea9b4af652e031",
+        "candidate_streams_sha256": "25aa3e6417d4adc1c9fe15c811115e2b56332c3fdb37f658b1107e7ffe6705de"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h16384-A",
+        "history_tokens": 16384,
+        "label": "A",
+        "native_tps": 71.22269492719043,
+        "candidate_tps": 70.92812567748015,
+        "retention": 0.995864109747442,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 8187,
+        "candidate_cached_tokens": 8187,
+        "passed": true,
+        "native_streams_sha256": "ed359ea32c8f6310a0abe7e316ad483ff5d9154a5b947ef9fbe2662b5f94b004",
+        "candidate_streams_sha256": "831fca7ea5790f82a9709fdd1593219934238ec72ba1d3217761a218fa4d200c"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h24576-A",
+        "history_tokens": 24576,
+        "label": "A",
+        "native_tps": 70.10064433997573,
+        "candidate_tps": 69.47314606515096,
+        "retention": 0.9910486090287342,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 16379,
+        "candidate_cached_tokens": 16379,
+        "passed": true,
+        "native_streams_sha256": "f1b4717a4f3cfe56b20a6fc75d797d1b380980501d50088005a3089961baca3b",
+        "candidate_streams_sha256": "d2b1fe6e56f473fe83d05a7444f6482053570ee7458cde4e3b73b120ec7eeae2"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h32768-A",
+        "history_tokens": 32768,
+        "label": "A",
+        "native_tps": 82.50945199141583,
+        "candidate_tps": 81.62955460515313,
+        "retention": 0.9893357989293852,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 24571,
+        "candidate_cached_tokens": 24571,
+        "passed": true,
+        "native_streams_sha256": "b52642b24bd29b5213886322243b7efc5b17bf81915141a91ee6789acda06ed6",
+        "candidate_streams_sha256": "e5b6f6c35236849a04a1a89045dbf7ec811320b4543e6663c71eb259053b0044"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h40960-A",
+        "history_tokens": 40960,
+        "label": "A",
+        "native_tps": 56.8691995373917,
+        "candidate_tps": 56.288387764419305,
+        "retention": 0.989786883274302,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 32763,
+        "candidate_cached_tokens": 32763,
+        "passed": true,
+        "native_streams_sha256": "0a1d9f534680f95e825ec6ae251c383de34655d2c78e0c0f83bfe96175dc0db2",
+        "candidate_streams_sha256": "33e5da87d35a130bfb39e0952e4c09f5704177a17d1ad64531c6f4cb91df8504"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h49152-A",
+        "history_tokens": 49152,
+        "label": "A",
+        "native_tps": 61.78523092755642,
+        "candidate_tps": 61.14071008548318,
+        "retention": 0.9895683671907135,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 40955,
+        "candidate_cached_tokens": 40955,
+        "passed": true,
+        "native_streams_sha256": "e87d255df9aea7670ef4760ac1b1172eac200b4890bc053937ec4fbccbdcf1a5",
+        "candidate_streams_sha256": "57e5de7231dd98cd65288a75d44410488715a1d1e1fc926b4db5bcd9aee523d4"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h57344-A",
+        "history_tokens": 57344,
+        "label": "A",
+        "native_tps": 49.93417774154405,
+        "candidate_tps": 49.49994972304077,
+        "retention": 0.9913039918119647,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 49147,
+        "candidate_cached_tokens": 49147,
+        "passed": true,
+        "native_streams_sha256": "f8a336dbd93b2ced86b75cfba81b051e84b7d690904db849a936eb6ce5cc99a2",
+        "candidate_streams_sha256": "05c9063802c79a70802272923bb7bf1e6c2ddef7f2b30edd47a57e42edfd5e57"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h65536-A",
+        "history_tokens": 65536,
+        "label": "A",
+        "native_tps": 53.51267186592747,
+        "candidate_tps": 53.3120701497849,
+        "retention": 0.9962513231138007,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 57339,
+        "candidate_cached_tokens": 57339,
+        "passed": true,
+        "native_streams_sha256": "1eb9c959e3eae71036a678cd4a1fa3aa47a6f37cb01c3135b5e9b52e6cf82ca4",
+        "candidate_streams_sha256": "351bb66744cc043f9e950a3851f12b3a1d362a8c52716c90431b5f9110248d07"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h73728-A",
+        "history_tokens": 73728,
+        "label": "A",
+        "native_tps": 58.75258526268792,
+        "candidate_tps": 57.87285846289456,
+        "retention": 0.9850265857092071,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 65531,
+        "candidate_cached_tokens": 65531,
+        "passed": true,
+        "native_streams_sha256": "5d7e700663a91ec7b080c07d85cc44c85f568de82c9302fb184e398bbd863698",
+        "candidate_streams_sha256": "5f5edfd7a694ac4b40d8c1e304481bf7ffc17a2c1a7a779f367ecb44b34c64c3"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h81920-A",
+        "history_tokens": 81920,
+        "label": "A",
+        "native_tps": 62.72804030891922,
+        "candidate_tps": 61.32440624028334,
+        "retention": 0.9776234988097293,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 73723,
+        "candidate_cached_tokens": 73723,
+        "passed": true,
+        "native_streams_sha256": "d9f5edefed99a559bfac2947072fdde148874d34a028d0a3e5a8b878f2668151",
+        "candidate_streams_sha256": "21c01340b7d0060d4a95d91d47e21ffc87e5352d6d7c093a8b30af6fa99e9ef9"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h90112-A",
+        "history_tokens": 90112,
+        "label": "A",
+        "native_tps": 38.42074896852806,
+        "candidate_tps": 37.55514779985975,
+        "retention": 0.9774704764506972,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 81915,
+        "candidate_cached_tokens": 81915,
+        "passed": true,
+        "native_streams_sha256": "dd388b6004c2c8b0e3de17393358c347b4ebc8e1651649371d5b13a40e435f92",
+        "candidate_streams_sha256": "625211ab2c423468349504ac9ed4c282d7222de46acc2726ee47202fc2a18c21"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h98304-A",
+        "history_tokens": 98304,
+        "label": "A",
+        "native_tps": 41.83064234823959,
+        "candidate_tps": 40.66635164818216,
+        "retention": 0.9721665593761452,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 90107,
+        "candidate_cached_tokens": 90107,
+        "passed": true,
+        "native_streams_sha256": "4b95855c897a4a0783b3d9919c4b1d0de0815f319d8d49c02492f26e65d474b0",
+        "candidate_streams_sha256": "22ed977bf55fbf3dd169a29d8f9b3c52a4f141f4eaa95267255732944a477235"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h106496-A",
+        "history_tokens": 106496,
+        "label": "A",
+        "native_tps": 37.50072912570166,
+        "candidate_tps": 36.40033179213336,
+        "retention": 0.9706566416380921,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 98299,
+        "candidate_cached_tokens": 98299,
+        "passed": true,
+        "native_streams_sha256": "4eaa7ab0a4532d479fff9a11dc91bd698aa92ed9a02f3506b358db4ca9df0c55",
+        "candidate_streams_sha256": "6a32fdc0ba455faa7648b19544754095a06fb40322f0b7c9e5d50e8040735f03"
+      },
+      {
+        "mode": "mtp",
+        "configured": 2,
+        "case": "mtp-h114688-A",
+        "history_tokens": 114688,
+        "label": "A",
+        "native_tps": 49.03595966062332,
+        "candidate_tps": 46.05152629943235,
+        "retention": 0.9391378616458991,
+        "exact_tokens": true,
+        "exact_counts": true,
+        "native_cached_tokens": 106491,
+        "candidate_cached_tokens": 106491,
+        "passed": false,
+        "native_streams_sha256": "e8343bebb6228cb9698441a7ccd8f19e3ad5a07449b6bff9d8fc5db03307ba53",
+        "candidate_streams_sha256": "e591bdc43791029832bef3e1fe2c3a7b4038d4de902fdb32cddb17c3378dc2a1"
+      }
+    ],
+    "exact_tokens": 7168,
+    "speed_misses": 1,
+    "native_canaries": [
+      {
+        "mode": "mtp",
+        "reference_tps": 90.18099005407323,
+        "new_runtime_tps": 89.7567445019468,
+        "retention": 0.9952956210408418,
+        "exact_tokens_counts": true
+      },
+      {
+        "mode": "target",
+        "reference_tps": 41.919689770042936,
+        "new_runtime_tps": 41.9065173563974,
+        "retention": 0.9996857702497849,
+        "exact_tokens_counts": true
+      }
+    ],
+    "remaining": "112K93.9138%retention misses97%;broader384point grid deliberately not continued"
+  },
+  "actual_adoption": {
+    "fresh-profile": {
+      "stage": "complete",
+      "exact_fresh_native_ids_counts": true,
+      "target_first_layers": 22,
+      "target_primed": 22,
+      "borrowed_reads": 66,
+      "borrowed_primed": 22,
+      "borrowed_cached": 44,
+      "scope": "Unscored fresh128K actual model adoption and GPU timeline,512native-exact outputs"
+    },
+    "cached-profile": {
+      "stage": "complete",
+      "exact_cached_native_ids_counts": true,
+      "target_first_layers": 16,
+      "target_primed": 16,
+      "target_adopted": 16,
+      "borrowed_reads": 48,
+      "borrowed_primed": 16,
+      "borrowed_cached": 32,
+      "scope": "Unscored cached14x512 prefixes through112K; native-exact IDs/counts and actual adoption"
+    }
+  },
+  "cached_timeline": {
+    "results": [
+      {
+        "label": "native",
+        "sample_ms": 1321.013402,
+        "kernel_union_ms": 1036.257896,
+        "copy_union_ms": 673.081643,
+        "kernel_copy_overlap_ms": 492.111181,
+        "busy_union_ms": 1217.228358,
+        "neither_kernel_nor_copy_ms": 103.78504399999997,
+        "kernels": [
+          [
+            "void ggml_cuda_fattn_mma_runtime<(bool)1, (bool)0, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_cuda_kv_span *, int, int, unsigned int, ggml_cuda_fattn_mma_resume_control, ggml_type, ggml_type)",
+            208,
+            468.519938,
+            254,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)11, (int)4, (bool)0, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            6576,
+            463.730155,
+            106,
+            0
+          ],
+          [
+            "void <unnamed>::ggml_cuda_fattn_swa_encoded<(int)4, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+            800,
+            29.323167,
+            228,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)8, (int)1, (bool)0, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            720,
+            28.849972,
+            55,
+            0
+          ],
+          [
+            "quantize_q8_1(const float *, void *, long, long, long, long, long, unsigned int, uint3)",
+            7488,
+            24.530565,
+            24,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)1024, (bool)1, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            2416,
+            17.739505,
+            48,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)1024, (bool)1, (bool)1, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            2256,
+            10.357986,
+            40,
+            0
+          ],
+          [
+            "void k_set_rows_quant<long, block_q8_0, (int)32, &quantize_f32_q8_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+            960,
+            9.946225,
+            40,
+            0
+          ],
+          [
+            "void k_bin_bcast<&op_mul, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+            1168,
+            5.503302,
+            20,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)8, (int)1, (bool)1, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            192,
+            5.172792,
+            48,
+            0
+          ],
+          [
+            "void k_set_rows_quant<long, block_q4_0, (int)32, &quantize_f32_q4_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+            960,
+            5.159254,
+            47,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)64, float>(const T2 *, float *, long, float)",
+            2112,
+            4.753619,
+            16,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)256, float>(const T2 *, float *, long, float)",
+            1744,
+            3.710446,
+            22,
+            0
+          ],
+          [
+            "void rms_norm_mul_rope_f32<(int)256, (bool)0, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+            1744,
+            3.293575,
+            40,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_general<(int)256, (int)4, (int)2>(float *, const float2 *, int, int, int, int, uint3, uint3, uint3, uint3)",
+            800,
+            3.01907,
+            38,
+            0
+          ],
+          [
+            "void flash_attn_combine_results<(int)256>(const float *, const float2 *, float *, int)",
+            144,
+            2.824905,
+            40,
+            0
+          ],
+          [
+            "void flash_attn_ext_vec<(int)256, (int)1, (ggml_type)8, (ggml_type)2, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+            144,
+            2.740808,
+            255,
+            0
+          ],
+          [
+            "void unary_gated_op_kernel<&op_gelu, float>(const T2 *, const T2 *, T2 *, long, long, long, long)",
+            960,
+            1.747127,
+            18,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)256, (bool)0, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            960,
+            1.331312,
+            40,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)512, float>(const T2 *, float *, long, float)",
+            368,
+            0.972523,
+            38,
+            0
+          ],
+          [
+            "void rms_norm_mul_rope_f32<(int)256, (bool)1, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+            368,
+            0.791915,
+            40,
+            0
+          ],
+          [
+            "void top_k_radix_select<(int)256, (int)8>(const int *, top_k_radix_state *, int, int)",
+            192,
+            0.717607,
+            26,
+            0
+          ],
+          [
+            "void top_k_radix_histogram<(int)256, (int)8>(const float *, const top_k_radix_state *, int *, int, int, int)",
+            192,
+            0.626789,
+            26,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_uniform<(int)512, (int)4, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+            160,
+            0.433125,
+            40,
+            0
+          ],
+          [
+            "void k_get_rows_float<float, float>(const T1 *, const int *, T2 *, long, long, uint3, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+            160,
+            0.403619,
+            40,
+            0
+          ],
+          [
+            "pad_f32(const float *, unsigned long, unsigned long, unsigned long, unsigned long, float *, int, int, int, int, int, int, int, int, int, int, int, int, bool)",
+            48,
+            0.216003,
+            37,
+            0
+          ],
+          [
+            "void top_k_radix_gather<(int)256>(const float *, int *, top_k_radix_state *, int, int, int)",
+            48,
+            0.170497,
+            22,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_uniform<(int)512, (int)1, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+            48,
+            0.163235,
+            38,
+            0
+          ],
+          [
+            "void k_bin_bcast<&op_add, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+            48,
+            0.144065,
+            20,
+            0
+          ],
+          [
+            "softcap_f32(const float *, float *, float, float, int)",
+            16,
+            0.124035,
+            16,
+            0
+          ],
+          [
+            "void concat_cont<unsigned int, (int)0>(const T1 *, const T1 *, T1 *, long, long, long, long, long, long)",
+            48,
+            0.052353,
+            34,
+            0
+          ],
+          [
+            "void scale_f32<float>(const T1 *, T1 *, float, float, long)",
+            48,
+            0.034817,
+            28,
+            0
+          ],
+          [
+            "top_k_radix_reset_counters(top_k_radix_state *, int)",
+            48,
+            0.030784,
+            16,
+            0
+          ],
+          [
+            "top_k_radix_init(top_k_radix_state *, int, int)",
+            48,
+            0.030176,
+            16,
+            0
+          ]
+        ],
+        "apis": [
+          [
+            "cudaStreamSynchronize_v3020",
+            2976,
+            1137.192834
+          ],
+          [
+            "cudaGraphLaunch_v10000",
+            880,
+            25.590733
+          ],
+          [
+            "cudaMemcpyAsync_v3020",
+            3024,
+            5.753999
+          ],
+          [
+            "cudaLaunchKernelExC_v11060",
+            416,
+            1.120427
+          ],
+          [
+            "cudaMemsetAsync_v3020",
+            352,
+            0.961881
+          ],
+          [
+            "cudaGraphInstantiate_v12000",
+            32,
+            0.905357
+          ],
+          [
+            "cudaEventRecord_v3020",
+            2064,
+            0.801331
+          ],
+          [
+            "cudaStreamWaitEvent_v3020",
+            1920,
+            0.672558
+          ],
+          [
+            "cudaLaunchKernel_v7000",
+            64,
+            0.365821
+          ],
+          [
+            "cudaEventSynchronize_v3020",
+            640,
+            0.276481
+          ],
+          [
+            "cudaStreamIsCapturing_v10000",
+            1712,
+            0.261512
+          ],
+          [
+            "cudaGraphExecDestroy_v10000",
+            32,
+            0.212642
+          ],
+          [
+            "cudaEventCreateWithFlags_v3020",
+            640,
+            0.194766
+          ],
+          [
+            "cudaEventDestroy_v3020",
+            640,
+            0.122271
+          ],
+          [
+            "cudaGraphExecUpdate_v10020",
+            32,
+            0.034208
+          ],
+          [
+            "cudaStreamBeginCapture_v10000",
+            32,
+            0.032413
+          ],
+          [
+            "cudaGraphDestroy_v10000",
+            32,
+            0.021399
+          ],
+          [
+            "cudaStreamEndCapture_v10000",
+            32,
+            0.019693
+          ],
+          [
+            "cuKernelGetName",
+            64,
+            0.011205
+          ],
+          [
+            "cudaGetDeviceProperties_v12000",
+            16,
+            0.003614
+          ]
+        ],
+        "copies": [
+          [
+            1,
+            2495,
+            33230359680,
+            673.13283
+          ],
+          [
+            2,
+            528,
+            71652096,
+            3.999221
+          ]
+        ]
+      },
+      {
+        "label": "old_group",
+        "sample_ms": 1408.542667,
+        "kernel_union_ms": 1034.759596,
+        "copy_union_ms": 692.849697,
+        "kernel_copy_overlap_ms": 463.0654,
+        "busy_union_ms": 1264.543893,
+        "neither_kernel_nor_copy_ms": 143.9987739999999,
+        "kernels": [
+          [
+            "void ggml_cuda_fattn_mma_runtime<(bool)1, (bool)0, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_cuda_kv_span *, int, int, unsigned int, ggml_cuda_fattn_mma_resume_control, ggml_type, ggml_type)",
+            208,
+            468.886837,
+            254,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)11, (int)4, (bool)0, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            6576,
+            462.419343,
+            106,
+            0
+          ],
+          [
+            "void <unnamed>::ggml_cuda_fattn_swa_encoded<(int)4, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+            800,
+            29.244337,
+            228,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)8, (int)1, (bool)0, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            720,
+            28.325173,
+            55,
+            0
+          ],
+          [
+            "quantize_q8_1(const float *, void *, long, long, long, long, long, unsigned int, uint3)",
+            7488,
+            24.510713,
+            24,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)1024, (bool)1, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            2416,
+            17.68316,
+            48,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)1024, (bool)1, (bool)1, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            2256,
+            10.307339,
+            40,
+            0
+          ],
+          [
+            "void k_set_rows_quant<long, block_q8_0, (int)32, &quantize_f32_q8_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+            960,
+            9.949735,
+            40,
+            0
+          ],
+          [
+            "void k_bin_bcast<&op_mul, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+            1168,
+            5.468566,
+            20,
+            0
+          ],
+          [
+            "void k_set_rows_quant<long, block_q4_0, (int)32, &quantize_f32_q4_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+            960,
+            5.148916,
+            47,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)8, (int)1, (bool)1, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            192,
+            5.142904,
+            48,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)64, float>(const T2 *, float *, long, float)",
+            2112,
+            4.839437,
+            16,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)256, float>(const T2 *, float *, long, float)",
+            1744,
+            3.733351,
+            22,
+            0
+          ],
+          [
+            "void rms_norm_mul_rope_f32<(int)256, (bool)0, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+            1744,
+            3.318287,
+            40,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_general<(int)256, (int)4, (int)2>(float *, const float2 *, int, int, int, int, uint3, uint3, uint3, uint3)",
+            800,
+            3.016188,
+            38,
+            0
+          ],
+          [
+            "void flash_attn_combine_results<(int)256>(const float *, const float2 *, float *, int)",
+            144,
+            2.927391,
+            40,
+            0
+          ],
+          [
+            "void flash_attn_ext_vec<(int)256, (int)1, (ggml_type)8, (ggml_type)2, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+            144,
+            2.844188,
+            255,
+            0
+          ],
+          [
+            "void unary_gated_op_kernel<&op_gelu, float>(const T2 *, const T2 *, T2 *, long, long, long, long)",
+            960,
+            1.710675,
+            18,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)256, (bool)0, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            960,
+            1.327403,
+            40,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)512, float>(const T2 *, float *, long, float)",
+            368,
+            0.971566,
+            38,
+            0
+          ],
+          [
+            "void rms_norm_mul_rope_f32<(int)256, (bool)1, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+            368,
+            0.791596,
+            40,
+            0
+          ],
+          [
+            "void top_k_radix_select<(int)256, (int)8>(const int *, top_k_radix_state *, int, int)",
+            192,
+            0.712009,
+            26,
+            0
+          ],
+          [
+            "void top_k_radix_histogram<(int)256, (int)8>(const float *, const top_k_radix_state *, int *, int, int, int)",
+            192,
+            0.626249,
+            26,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_uniform<(int)512, (int)4, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+            160,
+            0.433894,
+            40,
+            0
+          ],
+          [
+            "void k_get_rows_float<float, float>(const T1 *, const int *, T2 *, long, long, uint3, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+            160,
+            0.400006,
+            40,
+            0
+          ],
+          [
+            "pad_f32(const float *, unsigned long, unsigned long, unsigned long, unsigned long, float *, int, int, int, int, int, int, int, int, int, int, int, int, bool)",
+            48,
+            0.214146,
+            37,
+            0
+          ],
+          [
+            "void top_k_radix_gather<(int)256>(const float *, int *, top_k_radix_state *, int, int, int)",
+            48,
+            0.169602,
+            22,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_uniform<(int)512, (int)1, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+            48,
+            0.162756,
+            38,
+            0
+          ],
+          [
+            "void k_bin_bcast<&op_add, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+            48,
+            0.141985,
+            20,
+            0
+          ],
+          [
+            "softcap_f32(const float *, float *, float, float, int)",
+            16,
+            0.112896,
+            16,
+            0
+          ],
+          [
+            "void concat_cont<unsigned int, (int)0>(const T1 *, const T1 *, T1 *, long, long, long, long, long, long)",
+            48,
+            0.053281,
+            34,
+            0
+          ],
+          [
+            "void scale_f32<float>(const T1 *, T1 *, float, float, long)",
+            48,
+            0.035968,
+            28,
+            0
+          ],
+          [
+            "top_k_radix_reset_counters(top_k_radix_state *, int)",
+            48,
+            0.029952,
+            16,
+            0
+          ],
+          [
+            "top_k_radix_init(top_k_radix_state *, int, int)",
+            48,
+            0.029632,
+            16,
+            0
+          ]
+        ],
+        "apis": [
+          [
+            "cudaStreamSynchronize_v3020",
+            2880,
+            1184.348201
+          ],
+          [
+            "cudaGraphLaunch_v10000",
+            912,
+            24.416522
+          ],
+          [
+            "cudaMemcpyBatchAsync_v13000",
+            1008,
+            23.183704
+          ],
+          [
+            "cudaMemcpyAsync_v3020",
+            2128,
+            4.794039
+          ],
+          [
+            "cudaMemsetAsync_v3020",
+            352,
+            1.160006
+          ],
+          [
+            "cudaLaunchKernelExC_v11060",
+            416,
+            1.130876
+          ],
+          [
+            "cudaEventRecord_v3020",
+            1792,
+            0.779889
+          ],
+          [
+            "cudaStreamWaitEvent_v3020",
+            1376,
+            0.617198
+          ],
+          [
+            "cudaStreamIsCapturing_v10000",
+            2176,
+            0.310782
+          ],
+          [
+            "cudaEventSynchronize_v3020",
+            640,
+            0.262982
+          ],
+          [
+            "cudaEventCreateWithFlags_v3020",
+            640,
+            0.229926
+          ],
+          [
+            "cudaEventDestroy_v3020",
+            640,
+            0.122662
+          ]
+        ],
+        "copies": [
+          [
+            1,
+            2608,
+            33595325824,
+            692.53785
+          ],
+          [
+            2,
+            528,
+            71652096,
+            2.665051
+          ]
+        ]
+      },
+      {
+        "label": "early",
+        "sample_ms": 1390.26366,
+        "kernel_union_ms": 1035.396642,
+        "copy_union_ms": 679.303828,
+        "kernel_copy_overlap_ms": 463.862642,
+        "busy_union_ms": 1250.837828,
+        "neither_kernel_nor_copy_ms": 139.42583200000013,
+        "kernels": [
+          [
+            "void ggml_cuda_fattn_mma_runtime<(bool)1, (bool)0, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long, const ggml_cuda_kv_span *, int, int, unsigned int, ggml_cuda_fattn_mma_resume_control, ggml_type, ggml_type)",
+            208,
+            469.089316,
+            254,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)11, (int)4, (bool)0, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            6576,
+            462.849993,
+            106,
+            0
+          ],
+          [
+            "void <unnamed>::ggml_cuda_fattn_swa_encoded<(int)4, (bool)1>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+            800,
+            29.276936,
+            228,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)8, (int)1, (bool)0, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            720,
+            28.307905,
+            55,
+            0
+          ],
+          [
+            "quantize_q8_1(const float *, void *, long, long, long, long, long, unsigned int, uint3)",
+            7488,
+            24.527519,
+            24,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)1024, (bool)1, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            2416,
+            17.69013,
+            48,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)1024, (bool)1, (bool)1, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            2256,
+            10.308144,
+            40,
+            0
+          ],
+          [
+            "void k_set_rows_quant<long, block_q8_0, (int)32, &quantize_f32_q8_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+            960,
+            9.946253,
+            40,
+            0
+          ],
+          [
+            "void k_bin_bcast<&op_mul, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+            1168,
+            5.473804,
+            20,
+            0
+          ],
+          [
+            "void mul_mat_vec_q<(ggml_type)8, (int)1, (bool)1, (bool)0, (bool)0>(const void *, const void *, const int *, ggml_cuda_mm_fusion_args_device, float *, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, uint3, unsigned int, unsigned int, unsigned int, unsigned int)",
+            192,
+            5.149832,
+            48,
+            0
+          ],
+          [
+            "void k_set_rows_quant<long, block_q4_0, (int)32, &quantize_f32_q4_0_block>(const float *, const T1 *, T2 *, long, long, long, long, long, long, long, long, long, long, long, long, long, long, uint3, uint3, uint3, uint3, uint3)",
+            960,
+            5.14042,
+            47,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)64, float>(const T2 *, float *, long, float)",
+            2112,
+            4.845216,
+            16,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)256, float>(const T2 *, float *, long, float)",
+            1744,
+            3.732203,
+            22,
+            0
+          ],
+          [
+            "void rms_norm_mul_rope_f32<(int)256, (bool)0, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+            1744,
+            3.309567,
+            40,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_general<(int)256, (int)4, (int)2>(float *, const float2 *, int, int, int, int, uint3, uint3, uint3, uint3)",
+            800,
+            3.017051,
+            38,
+            0
+          ],
+          [
+            "void flash_attn_combine_results<(int)256>(const float *, const float2 *, float *, int)",
+            144,
+            2.927604,
+            40,
+            0
+          ],
+          [
+            "void flash_attn_ext_vec<(int)256, (int)1, (ggml_type)8, (ggml_type)2, (bool)0>(const char *, const char *, const char *, const char *, const char *, const int *, float *, float2 *, float, float, float, float, unsigned int, float, int, uint3, int, int, int, int, int, int, int, int, int, int, int, long, int, int, long, int, int, int, int, int, long)",
+            144,
+            2.840979,
+            255,
+            0
+          ],
+          [
+            "void unary_gated_op_kernel<&op_gelu, float>(const T2 *, const T2 *, T2 *, long, long, long, long)",
+            960,
+            1.70939,
+            18,
+            0
+          ],
+          [
+            "void rms_norm_f32<(int)256, (bool)0, (bool)0, (bool)0>(const float *, float *, int, int, int, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, const float *, long, long, long, uint3, uint3, uint3, uint3, float)",
+            960,
+            1.331372,
+            40,
+            0
+          ],
+          [
+            "void fwht_cuda<(int)512, float>(const T2 *, float *, long, float)",
+            368,
+            0.971181,
+            38,
+            0
+          ],
+          [
+            "void rms_norm_mul_rope_f32<(int)256, (bool)1, float>(const float *, T3 *, int, int, int, long, long, long, long, long, long, float, const float *, long, long, long, uint3, uint3, uint3, uint3, int, const int *, float, float, float, rope_corr_dims, float, const float *, const long *, int, bool)",
+            368,
+            0.793899,
+            40,
+            0
+          ],
+          [
+            "void top_k_radix_select<(int)256, (int)8>(const int *, top_k_radix_state *, int, int)",
+            192,
+            0.713446,
+            26,
+            0
+          ],
+          [
+            "void top_k_radix_histogram<(int)256, (int)8>(const float *, const top_k_radix_state *, int *, int, int, int)",
+            192,
+            0.626342,
+            26,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_uniform<(int)512, (int)4, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+            160,
+            0.433026,
+            40,
+            0
+          ],
+          [
+            "void k_get_rows_float<float, float>(const T1 *, const int *, T2 *, long, long, uint3, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long, unsigned long)",
+            160,
+            0.400708,
+            40,
+            0
+          ],
+          [
+            "pad_f32(const float *, unsigned long, unsigned long, unsigned long, unsigned long, float *, int, int, int, int, int, int, int, int, int, int, int, int, bool)",
+            48,
+            0.214081,
+            37,
+            0
+          ],
+          [
+            "void top_k_radix_gather<(int)256>(const float *, int *, top_k_radix_state *, int, int, int)",
+            48,
+            0.169666,
+            22,
+            0
+          ],
+          [
+            "void flash_attn_stream_k_fixup_uniform<(int)512, (int)1, (int)8>(float *, const float2 *, int, int, int, int, int, int, uint3, uint3, uint3)",
+            48,
+            0.162433,
+            38,
+            0
+          ],
+          [
+            "void k_bin_bcast<&op_add, float, float, float, const float *>(const T2 *, const T3 *, T4 *, unsigned int, unsigned int, unsigned int, uint3, uint3, uint3, uint3, uint3, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, T5...)",
+            48,
+            0.142176,
+            20,
+            0
+          ],
+          [
+            "softcap_f32(const float *, float *, float, float, int)",
+            16,
+            0.113024,
+            16,
+            0
+          ],
+          [
+            "void concat_cont<unsigned int, (int)0>(const T1 *, const T1 *, T1 *, long, long, long, long, long, long)",
+            48,
+            0.053345,
+            34,
+            0
+          ],
+          [
+            "void scale_f32<float>(const T1 *, T1 *, float, float, long)",
+            48,
+            0.035584,
+            28,
+            0
+          ],
+          [
+            "top_k_radix_reset_counters(top_k_radix_state *, int)",
+            48,
+            0.029824,
+            16,
+            0
+          ],
+          [
+            "top_k_radix_init(top_k_radix_state *, int, int)",
+            48,
+            0.029792,
+            16,
+            0
+          ]
+        ],
+        "apis": [
+          [
+            "cudaStreamSynchronize_v3020",
+            2880,
+            1160.264073
+          ],
+          [
+            "cudaGraphLaunch_v10000",
+            912,
+            24.747836
+          ],
+          [
+            "cudaMemcpyBatchAsync_v13000",
+            1008,
+            23.441327
+          ],
+          [
+            "cudaMemcpyAsync_v3020",
+            2128,
+            4.941529
+          ],
+          [
+            "cudaLaunchKernelExC_v11060",
+            416,
+            1.30126
+          ],
+          [
+            "cudaMemsetAsync_v3020",
+            352,
+            1.165327
+          ],
+          [
+            "cudaEventRecord_v3020",
+            1808,
+            0.797188
+          ],
+          [
+            "cudaStreamWaitEvent_v3020",
+            1392,
+            0.61212
+          ],
+          [
+            "cudaStreamIsCapturing_v10000",
+            2192,
+            0.331168
+          ],
+          [
+            "cudaEventSynchronize_v3020",
+            640,
+            0.261816
+          ],
+          [
+            "cudaEventCreateWithFlags_v3020",
+            640,
+            0.230194
+          ],
+          [
+            "cudaEventDestroy_v3020",
+            640,
+            0.124463
+          ]
+        ],
+        "copies": [
+          [
+            1,
+            2608,
+            33295433088,
+            679.435484
+          ],
+          [
+            2,
+            528,
+            71652096,
+            2.607215
+          ]
+        ]
+      }
+    ],
+    "scope": "Matched112K inputs/512output trajectories,64-output NVTX sample; old two traces predating selected-staging; candidate has explicit forwarding observer; not scored throughput"
+  },
+  "scheduling": {
+    "scope": "Instrumented cached112K candidate schedule; matched cached inputs and arena, not scored throughput",
+    "sample_ms": 1390.26366,
+    "target_forwards": 16,
+    "median_first_large_KV_copy_vs_first_SWA_ms": -4.494724,
+    "points": [
+      {
+        "target_forward": 0,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.465283,
+        "first_full_attention_vs_first_SWA_ms": 2.582005,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 1,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.51226,
+        "first_full_attention_vs_first_SWA_ms": 2.582997,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 2,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.496259,
+        "first_full_attention_vs_first_SWA_ms": 2.583829,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 3,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.499268,
+        "first_full_attention_vs_first_SWA_ms": 2.610388,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 4,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.463875,
+        "first_full_attention_vs_first_SWA_ms": 2.604469,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 5,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.467395,
+        "first_full_attention_vs_first_SWA_ms": 2.576052,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 6,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.497028,
+        "first_full_attention_vs_first_SWA_ms": 2.597588,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 7,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.452131,
+        "first_full_attention_vs_first_SWA_ms": 2.598933,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 8,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.494212,
+        "first_full_attention_vs_first_SWA_ms": 2.595348,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 9,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.517188,
+        "first_full_attention_vs_first_SWA_ms": 2.593781,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 10,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.462595,
+        "first_full_attention_vs_first_SWA_ms": 2.582005,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 11,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.529188,
+        "first_full_attention_vs_first_SWA_ms": 2.586197,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 12,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.495236,
+        "first_full_attention_vs_first_SWA_ms": 2.589748,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 13,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.688038,
+        "first_full_attention_vs_first_SWA_ms": 2.590132,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 14,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.45882,
+        "first_full_attention_vs_first_SWA_ms": 2.58514,
+        "first_KV_copy_bytes": 66486272
+      },
+      {
+        "target_forward": 15,
+        "first_large_KV_copy_vs_first_SWA_ms": -4.463428,
+        "first_full_attention_vs_first_SWA_ms": 2.587412,
+        "first_KV_copy_bytes": 66486272
+      }
+    ]
+  },
+  "first_borrowed_handoff": [
+    {
+      "label": "native",
+      "points": [
+        {
+          "forward": 0,
+          "last_target_full_end_vs_first_SWA_ms": 59.839079,
+          "first_borrowed_copy_after_last_target_full_ms": 0.138914,
+          "first_borrowed_attention_after_last_target_full_ms": 6.495565
+        },
+        {
+          "forward": 1,
+          "last_target_full_end_vs_first_SWA_ms": 59.888679,
+          "first_borrowed_copy_after_last_target_full_ms": 0.145218,
+          "first_borrowed_attention_after_last_target_full_ms": 6.38446
+        },
+        {
+          "forward": 2,
+          "last_target_full_end_vs_first_SWA_ms": 59.834311,
+          "first_borrowed_copy_after_last_target_full_ms": 0.137122,
+          "first_borrowed_attention_after_last_target_full_ms": 6.250091
+        },
+        {
+          "forward": 3,
+          "last_target_full_end_vs_first_SWA_ms": 59.894856,
+          "first_borrowed_copy_after_last_target_full_ms": 0.136994,
+          "first_borrowed_attention_after_last_target_full_ms": 6.137577
+        },
+        {
+          "forward": 4,
+          "last_target_full_end_vs_first_SWA_ms": 59.798183,
+          "first_borrowed_copy_after_last_target_full_ms": 0.141249,
+          "first_borrowed_attention_after_last_target_full_ms": 6.231658
+        },
+        {
+          "forward": 5,
+          "last_target_full_end_vs_first_SWA_ms": 60.033929,
+          "first_borrowed_copy_after_last_target_full_ms": 0.137346,
+          "first_borrowed_attention_after_last_target_full_ms": 6.468749
+        },
+        {
+          "forward": 6,
+          "last_target_full_end_vs_first_SWA_ms": 59.834663,
+          "first_borrowed_copy_after_last_target_full_ms": 0.164002,
+          "first_borrowed_attention_after_last_target_full_ms": 6.458765
+        },
+        {
+          "forward": 7,
+          "last_target_full_end_vs_first_SWA_ms": 59.840327,
+          "first_borrowed_copy_after_last_target_full_ms": 0.138946,
+          "first_borrowed_attention_after_last_target_full_ms": 6.457549
+        },
+        {
+          "forward": 8,
+          "last_target_full_end_vs_first_SWA_ms": 59.860936,
+          "first_borrowed_copy_after_last_target_full_ms": 0.137218,
+          "first_borrowed_attention_after_last_target_full_ms": 6.009991
+        },
+        {
+          "forward": 9,
+          "last_target_full_end_vs_first_SWA_ms": 59.929704,
+          "first_borrowed_copy_after_last_target_full_ms": 0.135234,
+          "first_borrowed_attention_after_last_target_full_ms": 5.868006
+        },
+        {
+          "forward": 10,
+          "last_target_full_end_vs_first_SWA_ms": 59.758439,
+          "first_borrowed_copy_after_last_target_full_ms": 0.138593,
+          "first_borrowed_attention_after_last_target_full_ms": 6.395212
+        },
+        {
+          "forward": 11,
+          "last_target_full_end_vs_first_SWA_ms": 59.853063,
+          "first_borrowed_copy_after_last_target_full_ms": 0.13869,
+          "first_borrowed_attention_after_last_target_full_ms": 6.857714
+        },
+        {
+          "forward": 12,
+          "last_target_full_end_vs_first_SWA_ms": 59.868712,
+          "first_borrowed_copy_after_last_target_full_ms": 0.156257,
+          "first_borrowed_attention_after_last_target_full_ms": 6.158697
+        },
+        {
+          "forward": 13,
+          "last_target_full_end_vs_first_SWA_ms": 59.927784,
+          "first_borrowed_copy_after_last_target_full_ms": 0.13885,
+          "first_borrowed_attention_after_last_target_full_ms": 5.921511
+        },
+        {
+          "forward": 14,
+          "last_target_full_end_vs_first_SWA_ms": 59.995049,
+          "first_borrowed_copy_after_last_target_full_ms": 0.143906,
+          "first_borrowed_attention_after_last_target_full_ms": 5.88727
+        }
+      ],
+      "median_first_borrowed_copy_after_last_target_full_ms": 0.13885,
+      "median_first_borrowed_attention_after_last_target_full_ms": 6.250091,
+      "trace_sha256": "91b5b5b6febbd0cec3b29e39721010465df28ec9c81419a4c290772ff26a2e28"
+    },
+    {
+      "label": "candidate",
+      "points": [
+        {
+          "forward": 0,
+          "last_target_full_end_vs_first_SWA_ms": 60.104189,
+          "first_borrowed_copy_after_last_target_full_ms": 5.046024,
+          "first_borrowed_attention_after_last_target_full_ms": 9.642093
+        },
+        {
+          "forward": 1,
+          "last_target_full_end_vs_first_SWA_ms": 60.742722,
+          "first_borrowed_copy_after_last_target_full_ms": 5.162089,
+          "first_borrowed_attention_after_last_target_full_ms": 9.816142
+        },
+        {
+          "forward": 2,
+          "last_target_full_end_vs_first_SWA_ms": 60.254718,
+          "first_borrowed_copy_after_last_target_full_ms": 5.102409,
+          "first_borrowed_attention_after_last_target_full_ms": 9.746637
+        },
+        {
+          "forward": 3,
+          "last_target_full_end_vs_first_SWA_ms": 60.180317,
+          "first_borrowed_copy_after_last_target_full_ms": 5.109576,
+          "first_borrowed_attention_after_last_target_full_ms": 9.737997
+        },
+        {
+          "forward": 4,
+          "last_target_full_end_vs_first_SWA_ms": 60.136925,
+          "first_borrowed_copy_after_last_target_full_ms": 5.101257,
+          "first_borrowed_attention_after_last_target_full_ms": 9.74955
+        },
+        {
+          "forward": 5,
+          "last_target_full_end_vs_first_SWA_ms": 60.001052,
+          "first_borrowed_copy_after_last_target_full_ms": 5.038792,
+          "first_borrowed_attention_after_last_target_full_ms": 9.700461
+        },
+        {
+          "forward": 6,
+          "last_target_full_end_vs_first_SWA_ms": 60.144221,
+          "first_borrowed_copy_after_last_target_full_ms": 5.001671,
+          "first_borrowed_attention_after_last_target_full_ms": 9.605068
+        },
+        {
+          "forward": 7,
+          "last_target_full_end_vs_first_SWA_ms": 60.231486,
+          "first_borrowed_copy_after_last_target_full_ms": 5.019016,
+          "first_borrowed_attention_after_last_target_full_ms": 9.617676
+        },
+        {
+          "forward": 8,
+          "last_target_full_end_vs_first_SWA_ms": 60.275134,
+          "first_borrowed_copy_after_last_target_full_ms": 5.004392,
+          "first_borrowed_attention_after_last_target_full_ms": 9.6443
+        },
+        {
+          "forward": 9,
+          "last_target_full_end_vs_first_SWA_ms": 60.564032,
+          "first_borrowed_copy_after_last_target_full_ms": 5.164617,
+          "first_borrowed_attention_after_last_target_full_ms": 9.851343
+        },
+        {
+          "forward": 10,
+          "last_target_full_end_vs_first_SWA_ms": 60.090845,
+          "first_borrowed_copy_after_last_target_full_ms": 5.000039,
+          "first_borrowed_attention_after_last_target_full_ms": 9.6427
+        },
+        {
+          "forward": 11,
+          "last_target_full_end_vs_first_SWA_ms": 60.155197,
+          "first_borrowed_copy_after_last_target_full_ms": 4.997192,
+          "first_borrowed_attention_after_last_target_full_ms": 9.613133
+        },
+        {
+          "forward": 12,
+          "last_target_full_end_vs_first_SWA_ms": 60.165405,
+          "first_borrowed_copy_after_last_target_full_ms": 5.152969,
+          "first_borrowed_attention_after_last_target_full_ms": 9.77771
+        },
+        {
+          "forward": 13,
+          "last_target_full_end_vs_first_SWA_ms": 60.303518,
+          "first_borrowed_copy_after_last_target_full_ms": 5.226633,
+          "first_borrowed_attention_after_last_target_full_ms": 9.972559
+        },
+        {
+          "forward": 14,
+          "last_target_full_end_vs_first_SWA_ms": 60.342942,
+          "first_borrowed_copy_after_last_target_full_ms": 5.688141,
+          "first_borrowed_attention_after_last_target_full_ms": 10.450995
+        }
+      ],
+      "median_first_borrowed_copy_after_last_target_full_ms": 5.101257,
+      "median_first_borrowed_attention_after_last_target_full_ms": 9.737997,
+      "trace_sha256": "0dc6daabfa98b7fdbd8b5a8da92e42dec0dca30e9ed9a18aaf9fe3d434669f89"
+    }
+  ],
+  "memory": "No GPU buffer,event,stream,kernel,external CUDA allocation or added arena reserve;CUDAarchiveunchangedC793.",
+  "limits": "D512model/control isQ8V4 onSM120a;D256unitcoversallthreeKVpairs.Fresh128K andcached112K traces are separate.Uninstrumented throughput stillfailsonepoint;no full parity/release claim.",
+  "next": "TDD retain the final target layer as an explicit committed-prefix handoff into borrowed MTP;validate publication identity and physical-slot mapping before reuse,otherwise use existing upload fallback.",
+  "production": "Exact originalcontainer/image/Cmd/Env/health restored after eachisolated block;no candidate deployed."
+}

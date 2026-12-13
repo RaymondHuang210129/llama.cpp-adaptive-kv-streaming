@@ -29,6 +29,8 @@ struct llama_kv_stream_feedback_context {
     // The owner preserves exclusive ring contents between admitted immutable reads.
     // Mutable frames or opting out retire this permission.
     bool reuse_read_only = false;
+    // The owner exposes a complete committed history for speculative ring prefetch.
+    bool whole_history = false;
 };
 struct llama_kv_stream_capture_stamp {
     ggml_backend_buffer_t buffer = nullptr;
@@ -194,6 +196,8 @@ public:
     // Replan writer frames before publication. Committed reads reuse the current placement without policy training.
     bool prepare_frame(const std::vector<llama_kv_stream_group_frontier> & sources,
         llama_kv_stream_feedback_context context={1,true,false});
+    // Select the next borrowed layer before preparing its read-only frame.
+    bool set_first_layer_hint(uint32_t layer) noexcept;
     // Update live rows while idle. Aggregate bindings need prepare_frame before adding a new page.
     // A rewind needs a newer content generation and the same mirror epoch.
     bool update_frontiers(const std::vector<llama_kv_stream_group_frontier> & sources);

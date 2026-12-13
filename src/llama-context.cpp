@@ -8088,6 +8088,7 @@ struct group_execution_resources {
     size_t profile_resident_bytes=0;
     uint32_t profile_rows=0;
     std::function<bool()> reader_admission={};
+    bool borrowed_frame_prepared=false;
 
     explicit group_execution_resources(llama_context & context) : context(context) {}
     ~group_execution_resources() {
@@ -8153,7 +8154,7 @@ struct group_execution_resources {
         }
         return reader->complete_publication(layer,rows,committed);
     }
-    bool ensure_reader(ggml_backend_memory_lease_t reader_staging,bool prepare,uint32_t rows=1) {
+    bool ensure_reader(ggml_backend_memory_lease_t reader_staging,bool prepare,uint32_t rows=1,uint32_t first_layer=UINT32_MAX) {
         profile_rows=rows;
         std::vector<llama_kv_stream_group_frontier> frontiers;
         frontiers.reserve(sources.size());
@@ -8190,7 +8191,8 @@ struct group_execution_resources {
         }
         if (!reader) {LLAMA_LOG_ERROR("%s: grouped reader creation failed for role %u\n",__func__,projection->role);return false;}
         reader_sources=std::move(selected_sources);
-        if (!(prepare ? reader->prepare_frame(frontiers,{rows,bool(reader_admission) || decode_transport(rows),bool(reader_admission),bool(reader_admission)}) :
+        if (prepare && first_layer!=UINT32_MAX && !reader->set_first_layer_hint(first_layer)) return false;
+        if (!(prepare ? reader->prepare_frame(frontiers,{rows,bool(reader_admission) || decode_transport(rows),bool(reader_admission),bool(reader_admission),true}) :
                 reader->update_frontiers(frontiers))) {LLAMA_LOG_ERROR("%s: grouped reader frontier update failed\n",__func__);return false;}
         return true;
     }
@@ -8200,7 +8202,8 @@ struct group_execution_resources {
                 size_t(op->src[1]->ne[1])>projection->columns.size() ||
                 projection->cells->used_max_p1()>uint32_t(op->src[1]->ne[1]) ||
                 !layer_ready(layer)) return false;
-        if (!ensure_reader(staging,bool(reader_admission),uint32_t(op->src[0]->ne[1]))) return false;
+        if (!ensure_reader(staging,bool(reader_admission) && !borrowed_frame_prepared,uint32_t(op->src[0]->ne[1]))) return false;
+        if (reader_admission) borrowed_frame_prepared=true;
         const bool decode_mode=reader_admission || decode_transport(size_t(op->src[0]->ne[1]));
         bool okay=false;
         // Admission fixes columns before the first layer; publication only updates their data.
@@ -8597,6 +8600,13 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
                             },retained->reader_admission)) {
                         retained->reader_admission={};auxiliary->kv_resources.bounded->release_shared_bounded_reader();return false;
                     }
+                    if (!retained->ensure_reader(staging,true,batch.n_tokens,read_layers.front())) {
+                        kv_resources.full->get_group_model()->abort();
+                        if (retained->reader) retained->reader->finish();
+                        retained->borrowed_frame_prepared=false;retained->reader_admission={};
+                        auxiliary->kv_resources.bounded->release_shared_bounded_reader();return false;
+                    }
+                    retained->borrowed_frame_prepared=true;
                     return true;
                 };
                 auxiliary->group_execution->read_release=[this,auxiliary,weak=std::weak_ptr<group_execution_resources>(resources)](bool success) {
@@ -8606,7 +8616,8 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
                     auto * source=kv_resources.full->get_group_model();
                     if (source->shared_read_active() && !(success ? source->finish_shared_read() : source->abort())) return false;
                     if (retained->reader && !retained->reader->finish()) return false;
-                    retained->reader_admission={};auxiliary->kv_resources.bounded->release_shared_bounded_reader();return true;
+                    retained->borrowed_frame_prepared=false;retained->reader_admission={};
+                    auxiliary->kv_resources.bounded->release_shared_bounded_reader();return true;
                 };
             }
             const auto child_mutate=[auxiliary,weak=std::weak_ptr<group_execution_resources>(child)](const std::function<bool()> & mutation) {

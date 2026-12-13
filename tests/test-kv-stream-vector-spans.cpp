@@ -1164,6 +1164,10 @@ struct group_pipeline_probe {
     inline static group_pipeline_probe * active=nullptr;
     ggml_backend_reg_t reg;
     decltype(ggml_backend_reg_i::get_proc_address) original;
+    ggml_backend_t traced_backend=nullptr;
+    decltype(ggml_backend_i::synchronize) original_synchronize=nullptr;
+    bool capture_backend_syncs=false;
+    size_t backend_syncs=0;
     const ggml_kv_stream_copy_ops * copy;
     const ggml_kv_stream_registered_copy_ops * registered;
     const ggml_kv_stream_partial_ops * partial;
@@ -1191,7 +1195,7 @@ struct group_pipeline_probe {
         if (fail_kind!=kind || ++fail_seen!=(kind ? 1u : 3u)) return false;
         fail_fired=true;return true;
     }
-    explicit group_pipeline_probe(ggml_backend_t backend,bool native_only=false) : reg(ggml_backend_dev_backend_reg(ggml_backend_get_device(backend))),
+    explicit group_pipeline_probe(ggml_backend_t backend,bool native_only=false,bool trace_syncs=false) : reg(ggml_backend_dev_backend_reg(ggml_backend_get_device(backend))),
         original(reg->iface.get_proc_address) {
         GGML_ASSERT(!active);active=this;
         copy=reinterpret_cast<ggml_kv_stream_copy_ops_get>(original(reg,"ggml_backend_kv_stream_copy_ops"))();
@@ -1310,6 +1314,13 @@ struct group_pipeline_probe {
                 return reinterpret_cast<void *>(+[]() -> const ggml_kv_stream_page_ops * {return active->pages ? &active->page_probe : nullptr;});
             return active->original(reg,name);
         };
+        if (trace_syncs) {
+            traced_backend=backend;original_synchronize=backend->iface.synchronize;
+            backend->iface.synchronize=[](ggml_backend_t value) {
+                if (active->capture_backend_syncs) ++active->backend_syncs;
+                active->original_synchronize(value);
+            };
+        }
     }
     bool copy_between_gather_and_attention() const {
         bool copied=false;
@@ -1320,7 +1331,7 @@ struct group_pipeline_probe {
         }
         return false;
     }
-    ~group_pipeline_probe() {reg->iface.get_proc_address=original;active=nullptr;}
+    ~group_pipeline_probe() {if (traced_backend) traced_backend->iface.synchronize=original_synchronize;reg->iface.get_proc_address=original;active=nullptr;}
 };
 
 struct resident_copy_probe {
@@ -1340,7 +1351,7 @@ struct resident_copy_probe {
 };
 resident_copy_probe * resident_copy_probe::active=nullptr;
 
-static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storage_proof=true,bool multiple_roles=false) {
+static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storage_proof=true,bool multiple_roles=false,bool eager=false) {
     ggml_backend_load_all();auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device!=nullptr)) return;
     ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
@@ -1417,7 +1428,7 @@ static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storag
             (history-257)*tile.v_token_bytes,encoded.data(),encoded.size()}},write) && f.content->commit(write));
     };
     const auto read=[&](uint32_t layer,uint32_t queries,bool expect_upload,bool reuse=true,bool expect_success=true,
-            const std::function<bool()> & before_finish=std::function<bool()>{}) {
+            const std::function<bool()> & before_finish=std::function<bool()>{},bool require_prime=false) {
         leased_layer=layer;
         block_inputs input(f,visible_history,queries,false,heads);
         std::vector<float> query(size_t(ggml_nelements(input.q)));
@@ -1441,8 +1452,9 @@ static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storag
         std::vector<float> canary(expected.size(),0.375f);
         if (!expect_success) ggml_backend_tensor_set(input.output,canary.data(),0,canary.size()*sizeof(float));
         const size_t before=pipeline.uploads.size();
-        const bool submitted=reader->prepare_frame({{visible_history,visible_history}},{queries,true,true,reuse}) &&
-            reader->enqueue_attention(layer,columns,&op,scratch.get(),true);
+        const bool prepared=reader->prepare_frame({{visible_history,visible_history}},{queries,true,true,reuse,eager});
+        if (require_prime && !t.assert_true("changed committed history starts before borrowed attention",prepared && pipeline.uploads.size()>before)) return false;
+        const bool submitted=prepared && reader->enqueue_attention(layer,columns,&op,scratch.get(),true);
         if (submitted && before_finish) {
             ggml_backend_synchronize(backend.get());
             if (!before_finish()) {reader->finish();return false;}
@@ -1464,7 +1476,7 @@ static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storag
     if (!reusable) return;
     if (!read(0,1,true) || !read(0,1,false) || !read(1,1,true) || !read(1,1,false)) return;
     if (!rewrite_value(7.0f)) return;
-    if (!read(1,1,true) || !read(1,4,false)) return;
+    if (!read(1,1,true,true,true,{},eager) || !read(1,4,false)) return;
     if (!read(1,1,true,false) || !read(1,1,true) || !read(1,1,false)) return;
     if (!t.assert_true("mutable preparation retires retained read permission",
             reader->prepare_frame({{history,history}},{1,true,false,false}))) return;
@@ -1744,22 +1756,22 @@ struct group_pending_host_producer {
     ggml_backend_t backend;
     ggml_context_ptr metadata;
     ggml_backend_buffer_ptr buffer;
-    ggml_tensor * rows[2][2]{};
+    std::vector<std::array<ggml_tensor *,2>> rows;
     ggml_cgraph * delay=nullptr;
-    group_pending_host_producer(ggml_backend_t backend,const ggml_kv_stream_layout & page) : backend(backend) {
+    group_pending_host_producer(ggml_backend_t backend,const ggml_kv_stream_layout & page,size_t count,uint32_t delay_width=2048) : backend(backend),rows(count) {
         metadata.reset(ggml_init({1<<20,nullptr,true}));
-        auto * a=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_F32,2048,2048);
-        auto * b=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_F32,2048,2048);
+        auto * a=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_F32,delay_width,delay_width);
+        auto * b=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_F32,delay_width,delay_width);
         auto * product=ggml_mul_mat(metadata.get(),a,b);
         delay=ggml_new_graph_custom(metadata.get(),64,false);ggml_build_forward_expand(delay,product);
-        for (size_t slot=0;slot<2;++slot) for (size_t side=0;side<2;++side)
+        for (size_t slot=0;slot<rows.size();++slot) for (size_t side=0;side<2;++side)
             rows[slot][side]=ggml_new_tensor_1d(metadata.get(),GGML_TYPE_I8,int64_t(side ? page.v_token_bytes : page.k_token_bytes));
         buffer.reset(ggml_backend_alloc_ctx_tensors(metadata.get(),backend));GGML_ASSERT(buffer);
         ggml_backend_buffer_clear(buffer.get(),0);
     }
     bool publish(const llama_kv_stream_host_layer * targets,const size_t * tokens,const ggml_kv_stream_layout & page) {
         for (size_t i=0;i<16;++i) if (ggml_backend_graph_compute_async(backend,delay)!=GGML_STATUS_SUCCESS) return false;
-        for (size_t slot=0;slot<2;++slot) for (size_t side=0;side<2;++side) {
+        for (size_t slot=0;slot<rows.size();++slot) for (size_t side=0;side<2;++side) {
             const size_t stride=side ? page.v_token_bytes : page.k_token_bytes;
             auto * destination=static_cast<uint8_t *>(side ? targets[slot].v : targets[slot].k)+(tokens[slot]-1)*stride;
             ggml_backend_tensor_get_async(backend,rows[slot][side],destination,0,stride);
@@ -1773,6 +1785,8 @@ static bool page_reader_qualification=false;
 static bool page_reader_native_fallback=false;
 static bool page_reader_proof_failure=false;
 static bool page_reader_single=false;
+static bool eager_reader_prepare=false;
+static bool eager_reader_smoke=false;
 static bool page_reader_gemma=false;
 static bool page_reader_two=false;
 static bool page_reader_many=false;
@@ -1796,7 +1810,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
     if (!t.assert_true(device!=nullptr)) return;
     ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
     std::unique_ptr<group_pipeline_probe> pipeline;
-    if (pipeline_probe || resident_direct) pipeline=std::make_unique<group_pipeline_probe>(backend.get(),page_reader_native_fallback);
+    if (pipeline_probe || resident_direct) pipeline=std::make_unique<group_pipeline_probe>(backend.get(),page_reader_native_fallback,eager_reader_prepare);
     auto * reg=ggml_backend_dev_backend_reg(device);
     const auto partial_get=reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(reg,"ggml_backend_kv_stream_partial_ops"));
     const auto copy_get=reinterpret_cast<ggml_kv_stream_copy_ops_get>(ggml_backend_reg_get_proc_address(reg,"ggml_backend_kv_stream_copy_ops"));
@@ -1854,6 +1868,8 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                             page_reader_lifecycle || gemma_reader_formats) && layout==0)) continue;
                 if (compact && layout!=0 && !(page_reader_single && layout==1)) continue;
                 if (native_whole_wave && (layout || compact)) continue;
+                if (eager_reader_prepare && layout>2) continue;
+                if (eager_reader_smoke && (query_counts.first!=4 || layout || compact || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
                 if (wide_only && layout!=4) continue;
                 if (((double_buffer && (reader_errors || pending_append)) || (!double_buffer && (reader_errors || reader_grid || pipeline_probe))) && layout!=4) continue;
                 std::vector<uint32_t> own_queries(std::max(selected,size_t(2)),query_counts.second);own_queries.front()=query_counts.first;
@@ -1920,10 +1936,11 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                     ggml_backend_buffer_clear(ggml_backend_memory_lease_buffer(staging.get()),0xff);
                 }
                 std::unique_ptr<group_pending_host_producer> pending_producer;
-                if (delayed_producer) pending_producer=std::make_unique<group_pending_host_producer>(backend.get(),tile);
+                if (delayed_producer) pending_producer=std::make_unique<group_pending_host_producer>(backend.get(),tile,selected,eager_reader_smoke ? 256 : 2048);
                 std::unique_ptr<llama_kv_stream_group_reader> reader;
                 std::vector<std::shared_ptr<llama_kv_stream_group_buffering>> buffer_states;
                 bool source_current=true,source_throws=false,invalidate_after_prime=false;size_t source_checks=0;
+                std::vector<bool> producer_ready(owning_layers,true);
                 if (managed) {
                     std::vector<llama_kv_stream_group_reader_source> grants;
                     for (size_t slot=0;slot<selected;++slot)
@@ -1947,14 +1964,43 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                             ++source_checks;
                             if (invalidate_after_prime && source_checks==3) source_current=false;
                             if (source_throws) throw std::runtime_error("source proof fault");
-                            return source_current && (!page_reader_committed || reading+1==owning_layers);
-                        },page_reader_committed ? std::function<bool()>([&] {return source_current;}) : std::function<bool()>{});
+                            return source_current && (!page_reader_committed || reading+1==owning_layers) &&
+                                (!eager_reader_prepare || producer_ready[reading]);
+                        },(page_reader_committed || eager_reader_prepare) ? std::function<bool()>([&] {return source_current;}) : std::function<bool()>{});
                     if (!t.assert_true("native group reader constructed with content and prepared feedback events",reader!=nullptr)) return;
                     if (aggregate) {
                         std::vector<llama_kv_stream_group_frontier> frontiers;
                         for (size_t slot=0;slot<selected;++slot) frontiers.push_back({lengths[slot],owning_layers>2 || delayed_producer ? lengths[slot]-own_queries[slot] : lengths[slot]});
+                        if (eager_reader_prepare) {
+                            std::fill(producer_ready.begin(),producer_ready.end(),false);
+                            pipeline->uploads.clear();
+                        }
                         if (!t.assert_true(reader->prepare_frame(frontiers,
-                                {queries,!prefill_queries,page_reader_committed_fallback || page_reader_capacity>=0}))) return;
+                                {queries,!prefill_queries,page_reader_committed_fallback || page_reader_capacity>=0,false,eager_reader_prepare}))) return;
+                        if (eager_reader_prepare) {
+                            if (!t.assert_true("stable history is uploaded before the first producer is ready",!pipeline->uploads.empty() && !producer_ready.front())) return;
+                            for (const auto & upload:pipeline->uploads) {
+                                bool stable=false;
+                                for (uint32_t owner_layer=0;owner_layer<owning_layers;++owner_layer) {
+                                    llama_kv_stream_host_layer origin;
+                                    if (!t.assert_true(sources.front()->host->layer(owner_layer,origin))) return;
+                                    const auto first=uintptr_t(origin.k);
+                                    const size_t bytes=(lengths.front()-own_queries.front())/256*256*tile.k_token_bytes;
+                                    stable=stable || (upload.address>=first && upload.address-first<=bytes &&
+                                        upload.pages<=(bytes-size_t(upload.address-first))/tile.k_bytes);
+                                }
+                                if (!t.assert_true("early uploads exclude the unpublished tail",stable)) return;
+                            }
+                            if (!t.assert_true("a frame can retire unused early uploads",reader->finish())) return;
+                            for (const auto & held:pipeline->held) if (!t.assert_equal(size_t(0),held.second)) return;
+                            const auto before=pipeline->uploads.size();source_current=false;
+                            if (!t.assert_true("an unadmitted source cannot start early copies",!reader->prepare_frame(frontiers,{queries,true,false,false,true}))) return;
+                            if (!t.assert_equal(before,pipeline->uploads.size())) return;
+                            source_current=true;
+                            if (!t.assert_true(reader->prepare_frame(frontiers,{queries,true,false,false,true}))) return;
+                            if (!t.assert_true("a cancelled prefetch leaves authoritative history unchanged",
+                                    !std::memcmp(canonical.front().data(),ggml_backend_buffer_get_base(sources.front()->host->buffer()),canonical.front().size()))) return;
+                        }
                         t.assert_equal(owning_layers,buffer_states.front()->snapshot().budget.layers);
                         t.assert_true(!buffer_states.front()->snapshot().budget.double_buffer);
                         if (page_reader_capacity>=0) {
@@ -2026,7 +2072,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                     ~retirement() {ggml_backend_synchronize(backend);release(backend);}} captures{backend.get(),retire};
                 const auto generation_a=sources[0]->content->generation(),generation_b=selected==2 ? sources[1]->content->generation() : 0;
                 size_t max_sources=0;bool appended=false,compact_active=compact,rewound=false;
-                if (pipeline) pipeline->uploads.clear();
+                if (pipeline && !eager_reader_prepare) pipeline->uploads.clear();
                 for (uint32_t layer=0;layer<owning_layers;++layer) {
                     if (page_reader_committed && layer+1!=owning_layers) continue;
                     std::vector<llama_kv_stream_host_layer> origin(selected);llama_kv_stream_host_layer native;
@@ -2187,11 +2233,22 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                                     pipeline->fail_kind=-1;
                                 }
                             }
+                            if (eager_reader_prepare && !layer && !replay) {
+                                // A resident refresh must not hide a missing producer fence.
+                                if (!t.assert_true(reader->finish())) return;
+                                producer_ready[layer]=true;
+                                if (!t.assert_true(reader->prepare_frame({{lengths.front(),lengths.front()-own_queries.front()}},{queries,true,false}) &&
+                                        reader->attention(layer,columns,&op,scratch.get(),true) && reader->finish())) return;
+                                producer_ready[layer]=false;
+                                if (!t.assert_true(reader->prepare_frame({{lengths.front(),lengths.front()-own_queries.front()}},{queries,true,false,false,true}))) return;
+                            }
+                            if (eager_reader_prepare) {pipeline->backend_syncs=0;pipeline->capture_backend_syncs=true;}
                             if (pipeline) {pipeline->events.clear();pipeline->page_receipts.clear();pipeline->before_attention_k.clear();pipeline->before_gather_k.clear();pipeline->maximum_held=0;pipeline->maximum_attention_span=0;pipeline->maximum_stream_span=0;pipeline->small_native_copies=0;pipeline->native_span_calls=0;pipeline->checkpoint_span_calls=0;}
 #ifdef KV_STREAM_READER_SYNC_TRACE
                             if (enqueue) kv_stream_reader_capture_syncs(true);
 #endif
                             if (owning_layers>2) t.out<<"multi-layer ring read layer="<<layer<<std::endl;
+                            if (eager_reader_prepare) producer_ready[layer]=true;
                             if (pending_producer && !t.assert_true(pending_producer->publish(origin.data(),lengths.data(),tile))) return;
                             if (page_reader_proof_failure) {
                                 if (page_reader_committed) {
@@ -2243,12 +2300,16 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
 #ifdef KV_STREAM_READER_SYNC_TRACE
                             if (enqueue) {
                                 kv_stream_reader_capture_syncs(false);
-                                if (replay==2 && (!t.assert_true("the repeated resident read has no host refresh",reader->resident_upload_bytes()==0) ||
+                                if (!eager_reader_prepare && replay==2 && (!t.assert_true("the repeated resident read has no host refresh",reader->resident_upload_bytes()==0) ||
                                         !t.assert_true("a clean resident attention enqueues without a CPU backend wait",kv_stream_reader_syncs()==0))) return;
                             }
 #else
-                            if (enqueue) {t.assert_true("native backend synchronization tracing is required",false);return;}
+                            if (enqueue && !eager_reader_prepare) {t.assert_true("native backend synchronization tracing is required",false);return;}
 #endif
+                            if (eager_reader_prepare) {
+                                pipeline->capture_backend_syncs=false;
+                                if (!layer && !replay && !t.assert_equal("clean resident data does not hide a missing producer fence with a host wait",size_t(0),pipeline->backend_syncs)) return;
+                            }
                             if (!t.assert_true(read)) return;
                             if (readonly_cache_qualification && replay && !t.assert_equal(
                                     "all immutable selected histories avoid repeated uploads",upload_start,pipeline->uploads.size())) return;
@@ -2263,9 +2324,17 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
                                         "later layer deadlines still train adaptive capacity",
                                         layer==1 ? size_t(0) : size_t(1),probes)) return;
                             }
+                            if (eager_reader_prepare && !layer && !replay) {
+                                const auto early=reader->sequence_stats();
+                                if (!t.assert_true("the first attention adopts its early upload without another copy",
+                                        early.adopted && early.reused_pages>0)) return;
+
+                            }
                             if (page_reader_single && !replay && plan.span_resume && plan.kernel_config[0]==2) {
                                 const bool continuation=layer && !page_reader_committed;
-                                if (!t.assert_true(continuation ? "continuation reuses its validated column snapshot" : "first read owns its column snapshot",
+                                if (eager_reader_prepare) {
+                                    if (!t.assert_true("the warmed reader retains its native column storage",column_allocations==0)) return;
+                                } else if (!t.assert_true(continuation ? "continuation reuses its validated column snapshot" : "first read owns its column snapshot",
                                         continuation ? column_allocations==0 : column_allocations>0)) return;
                             }
                             if (page_reader_native_fallback && !t.assert_true("unavailable extension retains native wave execution",
@@ -2613,8 +2682,9 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
-    const size_t expected=size_t(readonly_cache_qualification ? 12*(selected_maximum>2 ? 2 : 1) : startup_feedback_qualification ? 1 : gemma_reader_formats ? 36 : native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? (page_reader_many ? 16 : page_reader_committed ? 12 : 8) : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
-    t.assert_equal(expected*(page_formats && !page_reader_gemma ? 3 : 1),profiles);
+    const size_t expected=size_t(eager_reader_smoke ? 1 : eager_reader_prepare ? 15 : readonly_cache_qualification ? 12*(selected_maximum>2 ? 2 : 1) : startup_feedback_qualification ? 1 : gemma_reader_formats ? 36 : native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? (page_reader_many ? 16 : page_reader_committed ? 12 : 8) : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
+
+    t.assert_equal(expected*(page_formats && !page_reader_gemma && !eager_reader_smoke ? 3 : 1),profiles);
 }
 
 static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t first = 0) {
@@ -2894,6 +2964,14 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-reader-eager-readonly") || !std::strcmp(argv[1],"--cuda-gemma-reader-eager-readonly"))) {
+        ggml_backend_load_all();if (!ggml_backend_dev_by_name("CUDA0")) return 77;
+        testing t;const uint32_t dimension=std::strstr(argv[1],"gemma") ? 512 : 256;
+        t.test("borrowed_history_primes_without_repeating_cached_uploads",[&](testing & t) {
+            check_readonly_ring_reuse(t,dimension,true,false,true);
+        });
+        return t.summary();
+    }
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-reader-readonly-cache-multiple") ||
             !std::strcmp(argv[1],"--cuda-gemma-reader-readonly-cache-multiple"))) {
         ggml_backend_load_all();
@@ -3221,6 +3299,20 @@ int main(int argc, char ** argv) {
         t.test("aligned_resident_history_uses_one_owned_native_span",[&](testing & t) {
             for (uint32_t width:{256u,512u}) check_slot_joint_attention(t,true,false,true,false,false,true,128,false,false,0,width,true,false,
                 false,false,false,false,false,false,false,2,false,true,8192,4097,4,true);
+        });
+        return t.summary();
+    }
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-reader-eager") || !std::strcmp(argv[1],"--cuda-gemma-reader-eager") || !std::strcmp(argv[1],"--cuda-reader-eager-smoke") ||
+            !std::strcmp(argv[1],"--cuda-gemma-reader-eager-smoke"))) {
+        static_assert(sizeof(llama_kv_stream_feedback_context)==8);
+        ggml_backend_load_all();if (!ggml_backend_dev_by_name("CUDA0")) return 77;
+        testing t;eager_reader_prepare=page_reader_single=page_reader_qualification=gather_smoke=true;
+        eager_reader_smoke=std::strstr(argv[1],"smoke")!=nullptr;
+        page_reader_gemma=std::strstr(argv[1],"gemma")!=nullptr;
+        const uint32_t dimension=page_reader_gemma ? 512 : 256;
+        t.test("stable_single_history_starts_before_its_first_producer",[&](testing & t) {
+            check_slot_joint_attention(t,true,false,true,false,false,true,44,false,false,0,dimension,true,false,
+                false,false,false,false,false,true,false,2,true,true,6656,0,2,true);
         });
         return t.summary();
     }

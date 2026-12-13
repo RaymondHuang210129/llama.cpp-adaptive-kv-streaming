@@ -1879,6 +1879,10 @@ struct llama_kv_stream_group_reader::implementation {
     size_t next=0,resident_bytes=0;
     bool active=false,wide_prefill=false,pending=false;
     bool pipeline=false,sequence=false,retain_pages=false,contiguous_single=false;
+    bool early_primed=false,early_seed=false,first_producer_fence=false;
+    uint64_t early_generation=0,early_epoch=0,early_revision=0;
+    size_t early_tokens=0,early_stable=0;
+    uint32_t early_layer=0,first_layer_hint=UINT32_MAX;
     bool request_pipeline=false;
     uint32_t next_layer=0;
     llama_kv_stream_prefetch_stats stats;
@@ -2200,6 +2204,70 @@ struct llama_kv_stream_group_reader::implementation {
         }
     }
 
+    void discard_early_prime() {
+        if (!early_primed) return;
+        if (shared.ring_started) copies->drain(shared.queue.get());
+        poll_feedback(shared);
+        shared.pending_pages.clear();
+        std::fill(shared.queued.begin(),shared.queued.end(),false);
+        shared.ring_started=false;shared.frame_feedback=0;shared.feedback_startup_pending=false;early_primed=false;
+    }
+
+    bool early_prime_matches() const {
+        if (!early_primed || !aggregate || sources.size()!=1) return false;
+        const auto & value=sources.front();
+        return value.config.content && value.config.tokens==early_tokens && value.config.stable_tokens==early_stable &&
+            value.config.content->generation()==early_generation && value.config.content->mirror_epoch()==early_epoch &&
+            aggregate->impl->revision==early_revision && (!frame_context.read_only || layer==early_layer);
+    }
+
+    bool prime_stable_history() {
+        if (!aggregate || sources.size()!=1 || !frame_context.whole_history || !frame_context.decode ||
+                !storage_current || aggregate->impl->role_layers.size()!=1 || sources.front().placement.layers.size()<2) return true;
+        if (!placement_current() || !storage_current()) return false;
+        auto & value=sources.front();
+        if (!value.config.content || value.config.content->generation()!=value.frontier_generation ||
+                value.config.content->mirror_epoch()!=value.mirror_epoch) return false;
+        const uint32_t reading=frame_context.read_only ? first_layer_hint : 0;
+        if (reading>=value.placement.layers.size()) return true;
+        if (frame_context.read_only && frame_context.reuse_read_only && readonly_cached &&
+                layer==reading && readonly_stamp_current()) return true;
+        const size_t pages=value.config.tokens/256+(value.config.tokens%256!=0);
+        for (const auto & placement:value.placement.layers)
+            if (pages-std::min(pages,placement.planes.tokens/256)>shared.slots) return true;
+        const size_t first=std::min(pages,value.placement.layers[reading].planes.tokens/256);
+        const size_t stable=value.config.stable_tokens==value.config.tokens ? pages : value.config.stable_tokens/256;
+        if (stable<=first) return true;
+        std::vector<ggml_kv_stream_registered_copy_fragment> fragments[2];
+        const size_t padded=(stable-first)*256,tokens=std::min(padded,value.config.tokens-first*256);
+        for (bool side : {false,true}) {
+            const size_t stride=side ? tile.v_token_bytes : tile.k_token_bytes;
+            std::vector<llama_kv_stream_host_range> ranges;
+            if (!value.config.host->ranges(reading,side ? ggml_kv_stream_operand::v : ggml_kv_stream_operand::k,
+                    first*256*stride,tokens*stride,ranges)) return false;
+            for (const auto & range:ranges) fragments[side].push_back({range.buffer.get(),range.offset,range.bytes});
+        }
+        discard_readonly_cache();shared.pending_pages.clear();
+        std::fill(shared.queued.begin(),shared.queued.end(),false);
+        const size_t layers=value.placement.layers.size();
+        const bool sample=!frame_context.read_only && frame_context.query_tokens==1 && layers>2;
+        if (!copies->begin_with_feedback(shared.queue.get(),sample)) return false;
+        shared.ring_started=early_primed=true;shared.frame_feedback=copies->feedback_id(shared.queue.get());
+        shared.feedback_startup_pending=sample && shared.frame_feedback;
+        early_generation=value.config.content->generation();early_epoch=value.config.content->mirror_epoch();
+        early_revision=aggregate->impl->revision;early_tokens=value.config.tokens;early_stable=value.config.stable_tokens;early_layer=reading;
+        if (!registered->enqueue(shared.queue.get(),0,fragments[0].data(),fragments[0].size(),
+                fragments[1].data(),fragments[1].size(),tokens,padded,reading>0)) {
+            discard_early_prime();return false;
+        }
+        for (size_t slot=0;slot<stable-first;++slot) {
+            if (!shared.pending_pages.record(slot,reading,value.virtual_first+(first+slot)*256,
+                    std::min(size_t(256),tokens-slot*256))) {discard_early_prime();return false;}
+            shared.queued[slot]=true;
+        }
+        return true;
+    }
+
     bool fill(source & source,bool newly_ready=false) {
         const auto submit=[&](size_t index) {
             const auto & request=*source.plan.request(index);
@@ -2215,6 +2283,18 @@ struct llama_kv_stream_group_reader::implementation {
             const size_t local_first=request.first-owner->virtual_first;
             if (request.layer>=owner->config.host->config().layers || local_first>=owner->config.tokens) return false;
             const size_t live=std::min(request.tokens,owner->config.tokens-local_first);
+            if (early_seed) {
+                if (!live || request.pages!=(live-1)/256+1) return false;
+                bool reused=true;
+                for (size_t i=0;i<request.pages;++i)
+                    reused=reused && source.queued[request.slot+i] && source.pending_pages.contains(request.slot+i,
+                        uint32_t(request.layer),request.first+i*256,std::min(size_t(256),live-i*256));
+                if (!reused || !source.plan.mark_submitted(index)) return false;
+                early_seed=false;
+                stats.reused_pages+=request.pages;stats.reused_bytes+=live*(tile.k_token_bytes+tile.v_token_bytes);
+                stats.feedback_uploads+=request.stable && request.layer>0;
+                return true;
+            }
             if (readonly_reuse && request.stable) {
                 if (!live || request.pages!=(live-1)/256+1) return false;
                 bool cached=true;
@@ -2270,6 +2350,8 @@ struct llama_kv_stream_group_reader::implementation {
 
     bool start_aggregate(const std::vector<ggml_kv_stream_gather_row> & columns,size_t count,bool identity) {
         auto & stream=shared;const auto & b=*aggregate->impl;
+        const bool adopted=early_prime_matches();
+        if (early_primed && !adopted) discard_early_prime();
         const size_t padded=b.aggregate_layout.requirements.role_tokens[aggregate_role];
         const size_t layers=sources.front().placement.layers.size();
         stream.last_use.assign(padded/256,SIZE_MAX);
@@ -2320,12 +2402,15 @@ struct llama_kv_stream_group_reader::implementation {
                 readonly_sources.push_back({value.config.content.get(),value.config.content->generation(),
                     value.config.content->mirror_epoch(),value.config.tokens});
         }
-        stats={};stats.adopted=cached;
-        if (!cached) stream.pending_pages.clear();
-        std::fill(stream.queued.begin(),stream.queued.end(),false);std::fill(stream.held.begin(),stream.held.end(),false);
+        stats={};stats.primed=adopted;stats.adopted=cached || adopted;
+        if (!cached && !adopted) stream.pending_pages.clear();
+        if (!adopted) std::fill(stream.queued.begin(),stream.queued.end(),false);
+        std::fill(stream.held.begin(),stream.held.end(),false);
         std::fill(stream.consumed.begin(),stream.consumed.end(),false);std::fill(stream.layer_sampled.begin(),stream.layer_sampled.end(),false);
-        stream.ring_started=nonresident;stream.frame_feedback=0;stream.feedback_startup_pending=false;
-        if (nonresident) {
+        stream.ring_started=nonresident;
+        if (!adopted) {stream.frame_feedback=0;stream.feedback_startup_pending=false;}
+        early_seed=first_producer_fence=adopted;early_primed=false;
+        if (nonresident && !adopted) {
             const bool initial_fill=std::any_of(fragments.front().begin(),fragments.front().end(),
                 [](const auto & range) {return range.stable_end>range.first;});
             // Keep query eligibility; a cold two-layer run has no steady deadline.
@@ -2888,11 +2973,11 @@ bool llama_kv_stream_group_reader::prepare_frame(const std::vector<llama_kv_stre
     try {
         auto & s=*impl;s.frame_context=context;
         if (!context.read_only || !context.reuse_read_only) s.discard_readonly_cache();
-        if (context.read_only) return s.placement_current();
+        if (context.read_only) return s.placement_current() && s.prime_stable_history();
         if (s.aggregate) {
             s.poll_feedback(s.shared);
             for (const auto & source:s.sources) s.aggregate->impl->extents[source.policy_owner]=source.config.tokens;
-            return s.propose_aggregate() && s.adopt_aggregate();
+            return s.propose_aggregate() && s.adopt_aggregate() && s.prime_stable_history();
         }
         for (auto & source : s.sources) s.poll_feedback(source);
         for (auto & source : s.sources) if (source.config.buffering)
@@ -2900,12 +2985,18 @@ bool llama_kv_stream_group_reader::prepare_frame(const std::vector<llama_kv_stre
         for (auto & source : s.sources) if (source.config.buffering && !s.propose_policy(source)) return false;
         for (auto & source : s.sources) if (!s.adopt_policy(source)) return false;
         return true;
-    } catch (...) {return false;}
+    } catch (...) {finish();return false;}
+}
+
+bool llama_kv_stream_group_reader::set_first_layer_hint(uint32_t layer) noexcept {
+    if (!impl || impl->sources.empty() || impl->active || impl->pending || impl->sequence || impl->early_primed ||
+            layer>=impl->sources.front().config.host->config().layers) return false;
+    impl->first_layer_hint=layer;return true;
 }
 
 bool llama_kv_stream_group_reader::update_frontiers(const std::vector<llama_kv_stream_group_frontier> & frontiers) {
     if (!impl || impl->active || frontiers.size()!=impl->sources.size()) return false;
-    if (impl->sequence) for (size_t i=0;i<frontiers.size();++i)
+    if (impl->sequence || impl->early_primed) for (size_t i=0;i<frontiers.size();++i)
         if ((frontiers[i].tokens!=impl->sources[i].config.tokens || frontiers[i].stable_tokens!=impl->sources[i].config.stable_tokens) && !finish()) return false;
     if (impl->aggregate) {if (!impl->adopt_aggregate()) return false;}
     else for (auto & source : impl->sources) if (!impl->adopt_policy(source)) return false;
@@ -2951,7 +3042,7 @@ bool llama_kv_stream_group_reader::begin_prefix(uint32_t layer,const std::vector
             return difference==0;
         };
         if (s.sequence && (layer!=s.next_layer || !same_columns() || !s.request_pipeline) && !finish()) return false;
-        if (!s.current(layer)) {if (s.sequence) finish();return false;}
+        if (!s.current(layer)) {if (s.sequence || s.early_primed) finish();return false;}
         for (const auto & source : s.sources) {
             if (layer>=source.config.host->config().layers || !source.config.host->contains_rows(source.config.tokens)) return false;
         }
@@ -2978,7 +3069,7 @@ bool llama_kv_stream_group_reader::begin_prefix(uint32_t layer,const std::vector
                 stamp={generation,epoch,first,config.tokens};
             }
         }
-        s.layer=layer;s.next=0;s.resident_bytes=0;s.active=true;s.wide_prefill=false;
+        s.layer=layer;s.first_layer_hint=layer;s.next=0;s.resident_bytes=0;s.active=true;s.wide_prefill=false;
         if (s.request_pipeline && !s.sequence && (layer==0 || s.frame_context.read_only)) {
             if (!s.start_sequence(columns,count,identity) && (s.aggregate ? s.shared.ring_started :
                     std::any_of(s.sources.begin(),s.sources.end(),[](const auto & source) {return source.ring_started;}))) {
@@ -2989,8 +3080,9 @@ bool llama_kv_stream_group_reader::begin_prefix(uint32_t layer,const std::vector
             s.pipeline=true;
             if (s.aggregate) {
                 for (auto & source:s.sources) source.prefix_ready=false;
-                if ((layer && s.shared.ring_started && !s.copies->fence_producer(s.shared.queue.get())) ||
+                if (((layer || s.first_producer_fence) && s.shared.ring_started && !s.copies->fence_producer(s.shared.queue.get())) ||
                         !s.shared.plan.make_ready(layer) || !s.fill(s.shared,true) || !s.probe(s.sources.front())) {finish();return false;}
+                s.first_producer_fence=false;
                 return true;
             }
             for (auto & source : s.sources) {
@@ -3157,11 +3249,12 @@ bool llama_kv_stream_group_reader::gather_into(size_t first,size_t tile_index,si
 }
 
 bool llama_kv_stream_group_reader::finish() noexcept {
-    if (!impl || (!impl->active && !impl->pending && !impl->sequence)) return true;
+    if (!impl || (!impl->active && !impl->pending && !impl->sequence && !impl->early_primed)) return true;
     auto & s=*impl;
     try {
         const bool complete=s.readonly_frame && s.frame_context.read_only && s.frame_context.reuse_read_only &&
             s.sequence && s.pipeline && !s.active && s.pending && s.next_layer==s.layer+1;
+        s.discard_early_prime();
         if (s.aggregate) {if (s.shared.ring_started) s.copies->drain(s.shared.queue.get());}
         else for (auto & source:s.sources) if (source.ring_started) s.copies->drain(source.queue.get());
         ggml_backend_synchronize(s.backend);
@@ -3189,7 +3282,7 @@ bool llama_kv_stream_group_reader::finish() noexcept {
         else for (auto & source:s.sources) if (!close(source)) {s.discard_readonly_cache();return false;}
         s.readonly_cached=keep;s.readonly_reuse=s.readonly_frame=false;
         if (!keep) s.readonly_sources.clear();
-        s.active=false;s.pending=false;s.sequence=false;s.pipeline=false;s.wide_prefill=false;s.columns.clear();return true;
+        s.active=false;s.pending=false;s.sequence=false;s.pipeline=false;s.wide_prefill=false;s.early_seed=s.first_producer_fence=false;s.columns.clear();return true;
     } catch (...) {s.discard_readonly_cache();return false;}
 }
 
