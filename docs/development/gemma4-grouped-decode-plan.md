@@ -251,7 +251,7 @@ G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-
 
 - [x] Reuse native-compatible encoded loads for admitted MMA geometry, with allocation/preparation tests. Use pages when physical layout requires them; read an existing bounded device allocation directly when that is cheaper. Do not pad GQA2 to eight heads or change tile/reduction order to reuse D512/Qwen kernels.
 - [x] Retain native vector execution for small-query SWA unless a separate vector-page kernel has independent numerical and performance evidence.
-- [ ] Preserve window positions/masks across wrap and pruning, pending appended rows, shared-KV aliases and read-only draft access. Validate image/text and noncausal visibility where already supported.
+- [x] Preserve window positions/masks across wrap and pruning, pending appended rows, shared-KV aliases and read-only draft access. Validate image/text and noncausal visibility where already supported.
 - [x] Keep host canonical history and bounded SWA storage rules intact. Count visible encoded bytes and legitimate padding/tails; never allocate a full-context SWA KV layer from its logical extent.
 
 #### G3.2a - Read the existing resident allocation directly
@@ -262,7 +262,7 @@ G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-
 - [x] Prepare all six C4/C8/C16 and conversion-policy variants before first use. The observed-only parent must fail; subsequent query/layout changes must not repeat initialization.
 - [x] Retain exact model IDs/draft counts and 97% throughput floors at all five matched controls. Preserve existing native/page machine code and disabled-build/CPU controls.
 
-Evidence: [resident SWA receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.csv). Direct bounded reads avoid unnecessary page metadata and whole-FP16 projections. Queries 1/2 and wider C32 remain native; no continuation quote/checkpoint geometry is widened. Broader G3.2 visibility/alias and G3.3 asymmetric qualification remain open.
+Evidence: [resident SWA receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.csv). Direct bounded reads avoid unnecessary page metadata and whole-FP16 projections. Queries 1/2 and wider C32 remain native; no continuation quote/checkpoint geometry is widened. Additional visibility, shared-reader and asymmetric evidence is summarized by G3.2b and G3.3 below.
 
 #### G3.2b - Qualify bounded storage reuse and shared reads
 
@@ -275,11 +275,13 @@ Evidence: [bounded storage/shared-read receipt](../../benchmarks/blackwell-group
 
 #### G3.3 - Measure the complete cost
 
-- [ ] Compare native versus page loading, complete attention including metadata/fixup, and model throughput. Use real window sizes, one/two/three/four requests and symmetric/asymmetric histories.
-- [ ] Pass byte-exact output/continuation tests and all three CUDA sanitizers across window advancement and shared-source cases.
-- [ ] If page reads lose, retain native dispatch and document the measured decision. Do not force them on to claim broader page coverage.
+- [x] Compare native versus page loading, complete attention including metadata/fixup, and model throughput. Use real window sizes, one/two/three/four requests and symmetric/asymmetric histories.
+- [x] Pass byte-exact output/continuation tests and all three CUDA sanitizers across window advancement and shared-source cases.
+- [x] If page reads lose, retain native dispatch and document the measured decision. Do not force them on to claim broader page coverage.
 
 **Exit:** each observed SWA geometry has a tested native or accelerated choice and explicit visibility/storage ownership. Close the optimization only with measured benefit, or close the investigation with a documented native-retention decision. An unexplained SWA slowdown or numerical/layout mismatch remains open.
+
+G3.3 closure: [complete-cost and evidence audit](../../benchmarks/blackwell-grouped-decode/gemma4-g3-complete-cost-20261213.json), [historical component means](../../benchmarks/blackwell-grouped-decode/gemma4-g3-complete-cost-20261213.csv). The retained choice reads the existing bounded allocation directly for admitted 3-16-query ordinary operations; vectors, C32 and unsupported formats stay native. Five matched model controls retain exact IDs/counts and gain 1.05%-8.28% over the pre-SWA candidate. The page/direct component study includes cold first executions and graphs-OFF host work, so it is not promoted as steady production throughput. Checkpoint/live-window, shared-reader, real-vision and asymmetric receipts retain their original scopes. This closes the retained local-attention investigation; final G4-G6 integration/release gates remain open.
 
 ### G4 - Readiness, bounded waves and request lifecycle
 
