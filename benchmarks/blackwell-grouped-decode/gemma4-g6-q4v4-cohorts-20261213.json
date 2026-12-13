@@ -1,0 +1,599 @@
+{
+  "phase": "G6.2c",
+  "status": "qualified_Q4V4_real_model_cohorts",
+  "model": "Gemma4-31B Q3_K_S, optional matching Q8 assistant MTP3, Q8 vision projector loaded for text-only requests",
+  "configured_slots": 4,
+  "combined_context_limit": 262144,
+  "common_arena_MiB": 2464,
+  "outputs_each_request": 512,
+  "sampler": "greedy seed1234",
+  "candidate_output_tokens_exact": 14336,
+  "reference_scope": "Same f685 host engine with independent frozen original native-attention CUDA7d43 versus retained CUDA C793. This qualifies the changed attention implementation; it is not an unmodified stock-server scheduler comparison.",
+  "runtime_inference_scope": "Only frozen f685/C793 apps; pending consumer-slice tests/ideas are not loaded into these servers.",
+  "runs": [
+    {
+      "mode": "target",
+      "label": "native",
+      "result_sha256": "3510d608710235771cd989b51f75951cafa161c182f2d80d8ab0694410b0ac92",
+      "result": {
+        "passed": true,
+        "scope": "Unscored final-host/native-vs-retained CUDA full-model format and 1/2/3/4 sparse/cohort qualification, no throughput or warmup claim",
+        "mode": "target",
+        "KV": [
+          "q4_0",
+          "q4_0"
+        ],
+        "runtime": {
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-base.so.0.26.0": "8ea193a5152bb043b76402b68cddc3e9395ea784557f754822f60315d8ba09fc",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-cpu.so.0.26.0": "004fda523f66c174961331ce2d174d197f983e8835fe1b9f8ba8206919e662fb",
+          "/home/raymond/LLM/gemma4-production-20261209/allocator-fallback-qualified-app/libggml-cuda.so.0.26.0": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml.so.0.26.0": "8cd81c5d8bf5ed6c455a92917b39cac7312c9562edfbf3376d4777f15ad067e0",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/libllama-common.so.0.6.0": "e0cf8734f1a2f76d6811cdc2d812b80379f946fe1cd0ecede9195e4a5d5a5401",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/libllama-server-impl.so": "a2a0abc70a6f7783c4a217f4b03a5837955f9c81a2e5d2ca7761abf784b11ed2",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/libllama.so.0.6.0": "f685830c45e84771f281fb1bb01053c390098aafe556c66e09741a6676b23475",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/libmtmd.so.0.6.0": "bc1c17b9dab8d3591b84a24fb6a4726102f93c94b8aa77faee83555be05a67fb",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/llama-server": "d2a31593995a7e5b818759b08ed95c7b65c8b8c0ff2d3a17fb7b85aca88c5446"
+        },
+        "records": [
+          {
+            "case": "single-sparse",
+            "histories": [
+              16384
+            ],
+            "slots": [
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 512,
+            "selected_max": 1,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a"
+            ]
+          },
+          {
+            "case": "pair",
+            "histories": [
+              16384,
+              16384
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+              "455f4935cc3732c2c6ab04249eb327e31a7e9e327137a957019968c1dab0651b"
+            ]
+          },
+          {
+            "case": "triple-asymmetric",
+            "histories": [
+              8192,
+              8192,
+              16384
+            ],
+            "slots": [
+              1,
+              2,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1536,
+            "selected_max": 3,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a",
+              "e0308912b7dd26e7cdd068b8d77818f3c59a99590ba0a0fb3638e6caea45e97e"
+            ]
+          },
+          {
+            "case": "four",
+            "histories": [
+              8192,
+              8192,
+              8192,
+              8192
+            ],
+            "slots": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 2048,
+            "selected_max": 4,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a",
+              "9c5da4e27a9941501148d2705879b7ebe2c2c66cef84ca8a75f4a21d04bd9d7a",
+              "a95fcc35ad5f41ead1fc9a6311de6e8f701473e51a4f1312e4a2e388ab4270ba"
+            ]
+          },
+          {
+            "case": "pair-prefix8k",
+            "histories": [
+              8192,
+              8192
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a"
+            ]
+          },
+          {
+            "case": "pair-prefix16k",
+            "histories": [
+              16384,
+              16384
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": true,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+              "455f4935cc3732c2c6ab04249eb327e31a7e9e327137a957019968c1dab0651b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "mode": "target",
+      "label": "retained",
+      "result_sha256": "86a14baf319053273738619f93d0e20c059b2db07f1bd1268431efdfd4621dbb",
+      "result": {
+        "passed": true,
+        "scope": "Unscored final-host/native-vs-retained CUDA full-model format and 1/2/3/4 sparse/cohort qualification, no throughput or warmup claim",
+        "mode": "target",
+        "KV": [
+          "q4_0",
+          "q4_0"
+        ],
+        "runtime": {
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-base.so.0.26.0": "8ea193a5152bb043b76402b68cddc3e9395ea784557f754822f60315d8ba09fc",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-cpu.so.0.26.0": "004fda523f66c174961331ce2d174d197f983e8835fe1b9f8ba8206919e662fb",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-cuda.so.0.26.0": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml.so.0.26.0": "8cd81c5d8bf5ed6c455a92917b39cac7312c9562edfbf3376d4777f15ad067e0",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/libllama-common.so.0.6.0": "e0cf8734f1a2f76d6811cdc2d812b80379f946fe1cd0ecede9195e4a5d5a5401",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/libllama-server-impl.so": "a2a0abc70a6f7783c4a217f4b03a5837955f9c81a2e5d2ca7761abf784b11ed2",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/libllama.so.0.6.0": "f685830c45e84771f281fb1bb01053c390098aafe556c66e09741a6676b23475",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/libmtmd.so.0.6.0": "bc1c17b9dab8d3591b84a24fb6a4726102f93c94b8aa77faee83555be05a67fb",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/llama-server": "d2a31593995a7e5b818759b08ed95c7b65c8b8c0ff2d3a17fb7b85aca88c5446"
+        },
+        "records": [
+          {
+            "case": "single-sparse",
+            "histories": [
+              16384
+            ],
+            "slots": [
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 512,
+            "selected_max": 1,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "pair",
+            "histories": [
+              16384,
+              16384
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+              "455f4935cc3732c2c6ab04249eb327e31a7e9e327137a957019968c1dab0651b"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "triple-asymmetric",
+            "histories": [
+              8192,
+              8192,
+              16384
+            ],
+            "slots": [
+              1,
+              2,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1536,
+            "selected_max": 3,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a",
+              "e0308912b7dd26e7cdd068b8d77818f3c59a99590ba0a0fb3638e6caea45e97e"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "four",
+            "histories": [
+              8192,
+              8192,
+              8192,
+              8192
+            ],
+            "slots": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 2048,
+            "selected_max": 4,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a",
+              "9c5da4e27a9941501148d2705879b7ebe2c2c66cef84ca8a75f4a21d04bd9d7a",
+              "a95fcc35ad5f41ead1fc9a6311de6e8f701473e51a4f1312e4a2e388ab4270ba"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "pair-prefix8k",
+            "histories": [
+              8192,
+              8192
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "pair-prefix16k",
+            "histories": [
+              16384,
+              16384
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": true,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+              "455f4935cc3732c2c6ab04249eb327e31a7e9e327137a957019968c1dab0651b"
+            ],
+            "native_exact_ids_and_counts": true
+          }
+        ]
+      }
+    },
+    {
+      "mode": "mtp",
+      "label": "native",
+      "result_sha256": "d4607d1dcb9ab5e7c62300038842b15fb083c19113f509cb354310709e4dc158",
+      "result": {
+        "passed": true,
+        "scope": "Unscored final-host/native-vs-retained CUDA full-model format and 1/2/3/4 sparse/cohort qualification, no throughput or warmup claim",
+        "mode": "mtp",
+        "KV": [
+          "q4_0",
+          "q4_0"
+        ],
+        "runtime": {
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-base.so.0.26.0": "8ea193a5152bb043b76402b68cddc3e9395ea784557f754822f60315d8ba09fc",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-cpu.so.0.26.0": "004fda523f66c174961331ce2d174d197f983e8835fe1b9f8ba8206919e662fb",
+          "/home/raymond/LLM/gemma4-production-20261209/allocator-fallback-qualified-app/libggml-cuda.so.0.26.0": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml.so.0.26.0": "8cd81c5d8bf5ed6c455a92917b39cac7312c9562edfbf3376d4777f15ad067e0",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/libllama-common.so.0.6.0": "e0cf8734f1a2f76d6811cdc2d812b80379f946fe1cd0ecede9195e4a5d5a5401",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/libllama-server-impl.so": "a2a0abc70a6f7783c4a217f4b03a5837955f9c81a2e5d2ca7761abf784b11ed2",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/libllama.so.0.6.0": "f685830c45e84771f281fb1bb01053c390098aafe556c66e09741a6676b23475",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/libmtmd.so.0.6.0": "bc1c17b9dab8d3591b84a24fb6a4726102f93c94b8aa77faee83555be05a67fb",
+          "/home/raymond/LLM/gemma4-production-20261209/native-cuda-current-host-app/llama-server": "d2a31593995a7e5b818759b08ed95c7b65c8b8c0ff2d3a17fb7b85aca88c5446"
+        },
+        "records": [
+          {
+            "case": "single-sparse",
+            "histories": [
+              16384
+            ],
+            "slots": [
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 512,
+            "selected_max": 1,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a"
+            ]
+          },
+          {
+            "case": "pair",
+            "histories": [
+              16384,
+              16384
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+              "455f4935cc3732c2c6ab04249eb327e31a7e9e327137a957019968c1dab0651b"
+            ]
+          },
+          {
+            "case": "triple-asymmetric",
+            "histories": [
+              8192,
+              8192,
+              16384
+            ],
+            "slots": [
+              1,
+              2,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1536,
+            "selected_max": 3,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a",
+              "e0308912b7dd26e7cdd068b8d77818f3c59a99590ba0a0fb3638e6caea45e97e"
+            ]
+          },
+          {
+            "case": "four",
+            "histories": [
+              8192,
+              8192,
+              8192,
+              8192
+            ],
+            "slots": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 2048,
+            "selected_max": 4,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a",
+              "9c5da4e27a9941501148d2705879b7ebe2c2c66cef84ca8a75f4a21d04bd9d7a",
+              "a95fcc35ad5f41ead1fc9a6311de6e8f701473e51a4f1312e4a2e388ab4270ba"
+            ]
+          },
+          {
+            "case": "pair-prefix8k",
+            "histories": [
+              8192,
+              8192
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a"
+            ]
+          },
+          {
+            "case": "pair-prefix16k",
+            "histories": [
+              16384,
+              16384
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": true,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+              "455f4935cc3732c2c6ab04249eb327e31a7e9e327137a957019968c1dab0651b"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "mode": "mtp",
+      "label": "retained",
+      "result_sha256": "70ed6e277db26812a30dd3ecdd60baeaf28cf65ba11fb3a241a88f8bc642e3f6",
+      "result": {
+        "passed": true,
+        "scope": "Unscored final-host/native-vs-retained CUDA full-model format and 1/2/3/4 sparse/cohort qualification, no throughput or warmup claim",
+        "mode": "mtp",
+        "KV": [
+          "q4_0",
+          "q4_0"
+        ],
+        "runtime": {
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-base.so.0.26.0": "8ea193a5152bb043b76402b68cddc3e9395ea784557f754822f60315d8ba09fc",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-cpu.so.0.26.0": "004fda523f66c174961331ce2d174d197f983e8835fe1b9f8ba8206919e662fb",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml-cuda.so.0.26.0": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+          "/home/raymond/LLM/gemma4-production-20261209/g3-op0-app-v2/libggml.so.0.26.0": "8cd81c5d8bf5ed6c455a92917b39cac7312c9562edfbf3376d4777f15ad067e0",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/libllama-common.so.0.6.0": "e0cf8734f1a2f76d6811cdc2d812b80379f946fe1cd0ecede9195e4a5d5a5401",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/libllama-server-impl.so": "a2a0abc70a6f7783c4a217f4b03a5837955f9c81a2e5d2ca7761abf784b11ed2",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/libllama.so.0.6.0": "f685830c45e84771f281fb1bb01053c390098aafe556c66e09741a6676b23475",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/libmtmd.so.0.6.0": "bc1c17b9dab8d3591b84a24fb6a4726102f93c94b8aa77faee83555be05a67fb",
+          "/home/raymond/LLM/gemma4-production-20261209/g4-paired-prefix-tdd/candidate-app/llama-server": "d2a31593995a7e5b818759b08ed95c7b65c8b8c0ff2d3a17fb7b85aca88c5446"
+        },
+        "records": [
+          {
+            "case": "single-sparse",
+            "histories": [
+              16384
+            ],
+            "slots": [
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 512,
+            "selected_max": 1,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "pair",
+            "histories": [
+              16384,
+              16384
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+              "455f4935cc3732c2c6ab04249eb327e31a7e9e327137a957019968c1dab0651b"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "triple-asymmetric",
+            "histories": [
+              8192,
+              8192,
+              16384
+            ],
+            "slots": [
+              1,
+              2,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1536,
+            "selected_max": 3,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a",
+              "e0308912b7dd26e7cdd068b8d77818f3c59a99590ba0a0fb3638e6caea45e97e"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "four",
+            "histories": [
+              8192,
+              8192,
+              8192,
+              8192
+            ],
+            "slots": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 2048,
+            "selected_max": 4,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a",
+              "9c5da4e27a9941501148d2705879b7ebe2c2c66cef84ca8a75f4a21d04bd9d7a",
+              "a95fcc35ad5f41ead1fc9a6311de6e8f701473e51a4f1312e4a2e388ab4270ba"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "pair-prefix8k",
+            "histories": [
+              8192,
+              8192
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": false,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "38d6d821bba9f7f36c271365c713128f79116982e960bfac2574d58f85b94b70",
+              "8759cfcc6ea5abe77bca8c31612d9970cad2e33b0555d6dc2a9de1ef73ba9f5a"
+            ],
+            "native_exact_ids_and_counts": true
+          },
+          {
+            "case": "pair-prefix16k",
+            "histories": [
+              16384,
+              16384
+            ],
+            "slots": [
+              0,
+              3
+            ],
+            "cached_prefix": true,
+            "outputs": 1024,
+            "selected_max": 2,
+            "prompt_sha256": [
+              "4f985014e69389f8d1b8ff2fe38e04b98a9eb178247fe077cc416383b4550f0a",
+              "455f4935cc3732c2c6ab04249eb327e31a7e9e327137a957019968c1dab0651b"
+            ],
+            "native_exact_ids_and_counts": true
+          }
+        ]
+      }
+    }
+  ],
+  "raw_root": "/home/raymond/LLM/gemma4-production-20261209/g6-retained-feature-qualification",
+  "qualification_limits": [
+    "Unscored correctness only; no throughput/arena-ceiling acceptance.",
+    "Real image encoding and lifecycle cancellation remain separate.",
+    "This format retains its qualified native fallback where accelerated D512 operators are unavailable.",
+    "The original target120K throughput RED remains open."
+  ],
+  "KV": "Q4V4"
+}

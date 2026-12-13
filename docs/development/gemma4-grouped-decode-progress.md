@@ -662,3 +662,7 @@ Both target-only and MTP3 match the independent original native-attention CUDA r
 ### G6.2b - Q8V8 target/MTP real-model cohorts pass
 
 Both target-only and MTP3 match the frozen native-attention CUDA reference under the same f685 host engine across all six sparse/cohort/cached-continuation scenarios. All 14,336 candidate IDs and reported integer counters are exact. The projector is loaded; these requests remain text-only and unscored. [Qualification receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q8v8-cohorts-20261213.json).
+
+### G6.2c - Q4V4 target/MTP real-model cohorts pass
+
+Both target-only and MTP3 match the frozen native-attention CUDA reference under the same f685 host engine across all six sparse/cohort/cached-continuation scenarios. All 14,336 candidate IDs and reported integer counters are exact. The projector is loaded; these requests remain text-only and unscored. [Qualification receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q4v4-cohorts-20261213.json).
