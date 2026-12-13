@@ -372,6 +372,15 @@ Evidence: [cached model receipt](../../benchmarks/blackwell-grouped-decode/gemma
 
 Evidence: [vision/cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-vision-cohorts-20261209.json). Six actual encoder phases per build return their grants, and both modes finish the 1/3/2/1 sequence with exact output trajectories.
 
+#### G4.3d - Preserve paired checkpoint-prefix coordinates
+
+- [x] Reproduce native-row relocation after independently trimming two saved request prefixes, using an independent native full-cache suffix-removal oracle.
+- [x] Preserve valid nonoverlapping global rows and combine valid saved cursors with native's earliest-freed-row rule. Keep bounds, overlap and unavailable-state fallbacks.
+- [x] Cover configured-two and configured-four sparse slots 0/3 across Q8V4/Q8V8/Q4V4, and retain the existing single/sparse checkpoint continuation tests.
+- [x] Pass all twelve normal, CUDA memcheck and synccheck profiles. Record the full-model race instrumentation host OOM as unqualified; do not count its partial zero-hazard output as a pass.
+
+Evidence: [paired-prefix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-paired-prefix-20261212.json). The new paired oracle checks restored full-cache metadata, not full neural continuation or SWA serialization equivalence. Independent CUDA operator/ownership race tests remain separately qualified; no kernel, GPU allocation or checkpoint format changes here.
+
 **Exit:** no stale read, early ring reuse, duplicate visibility or public mutation on rejection; adaptive capacity handles actual per-layer aggregate demand. Whole-ready and capacity-constrained paths both have numerical/lifetime receipts. No extra scheduler, authoritative host-history relocation or slot-specific ring policy is introduced.
 
 ### G5 - Attribute gains and enforce regression limits

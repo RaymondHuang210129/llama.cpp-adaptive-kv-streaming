@@ -2993,6 +2993,69 @@ static void test_active_group_checkpoint(testing & t,llama_model * model,uint32_
     }
 }
 
+static void test_group_paired_prefix_coordinates(testing & t,llama_model * model,uint32_t configured=2,llama_seq_id second=1) {
+    auto cp=llama_context_default_params();
+    cp.n_ctx=4096;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=configured;cp.kv_unified=true;cp.swa_full=false;
+    cp.type_k=test_cache_k;cp.type_v=test_cache_v;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cp.n_threads=cp.n_threads_batch=4;
+    auto batch=llama_batch_init(6,0,1);
+    struct release_batch {llama_batch & batch;~release_batch(){llama_batch_free(batch);}} release{batch};
+    const auto input=[&](bool continuation,bool native=false) {
+        batch.n_tokens=continuation ? 2 : 6;
+        for (int row=0;row<batch.n_tokens;++row) {
+            const int sequence=row%2,position=continuation ? 2 : row/2;
+            batch.token[row]=llama_token(20+position*17+sequence*11);batch.pos[row]=position;
+            batch.n_seq_id[row]=1;batch.seq_id[row][0]=sequence && !native ? second : sequence;batch.logits[row]=row+2>=batch.n_tokens;
+        }
+    };
+    std::array<std::vector<uint32_t>,2> original,expected;
+    uint32_t original_head=0,expected_head=0;
+    {
+        auto native_params=cp;native_params.n_seq_max=2;
+        auto native=std::make_unique<llama_context>(*model,native_params);
+        input(false,true);if (!t.assert_equal(0,native->decode(batch))) return;
+        auto * full=native->get_kv_resources().full;
+        if (!t.assert_true(full!=nullptr)) return;
+        const auto rows=[&](auto & result) {
+            const auto & cells=full->get_cells(0);
+            for (uint32_t row=0;row<cells.size();++row) for (llama_seq_id sequence=0;sequence<2;++sequence)
+                if (cells.seq_has(row,sequence)) result[size_t(sequence)].push_back(row);
+        };
+        rows(original);original_head=full->get_head(0);
+        if (!t.assert_true(full->seq_rm(0,2,-1) && full->seq_rm(1,2,-1))) return;
+        rows(expected);expected_head=full->get_head(0);
+    }
+    cp.shared_device_memory_bytes=size_t(2048)*1048576;
+    auto group=llama_context_group::create(*model,cp);
+    if (!t.assert_true(bool(group))) return;
+    const auto activate=[&](size_t tokens,uint64_t revision) {
+        const auto all=group->source_handles();
+        const std::vector<llama_kv_stream_slot_handle> handles{all[0],all[size_t(second)]};
+        const std::vector<llama_kv_stream_selection_slot> candidates{{0,tokens},{uint32_t(second),tokens}};
+        llama_kv_stream_selection selection;
+        return llama_kv_stream_select({cp.n_ctx,2},candidates,selection)==llama_kv_stream_selection_status::success &&
+            group->activate(selection,handles,batch,llama_memory_work_phase::target_prefill,1,revision);
+    };
+    input(false);if (!t.assert_true(activate(0,1)) || !t.assert_equal(0,group->context()->decode(batch))) return;
+    std::vector<llama_context_group_checkpoint> saved;
+    if (!t.assert_true(group->snapshot_requests({0,uint32_t(second)},saved)) || !t.assert_equal(size_t(2),saved.size())) return;
+    for (size_t sequence=0;sequence<2;++sequence)
+        if (!t.assert_true("the paired prefix oracle starts from native global coordinates",
+                saved[sequence].target.full_rows==original[sequence] && saved[sequence].target.full_head==original_head)) return;
+    if (!t.assert_true(group->park())) return;
+    for (uint32_t sequence=0;sequence<2;++sequence)
+        if (!t.assert_true(group->load_request_prefix(sequence ? uint32_t(second) : 0,saved[sequence],2))) return;
+    t.out<<"paired prefix native original_head="<<original_head<<" trimmed_head="<<expected_head<<std::endl;
+    input(true);if (!t.assert_true("valid paired checkpoint prefixes reactivate together",activate(2,2))) return;
+    std::vector<llama_context_group_sequence_state> restored;
+    if (!t.assert_true(group->context()->save_group_sequences(restored)) || !t.assert_equal(size_t(2),restored.size())) return;
+    for (size_t sequence=0;sequence<2;++sequence)
+        if (!t.assert_true("paired prefix restoration preserves every original native KV row",
+                restored[sequence].full_rows==expected[sequence])) return;
+    for (const auto & state:restored)
+        t.assert_equal("the combined native cursor is the earliest removed global row",expected_head,state.full_head);
+}
+
 static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_t configured,llama_seq_id slot,bool live=false,bool cohort=false) {
     auto cp=llama_context_default_params();
     cp.n_ctx=4096;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=configured;cp.kv_unified=true;cp.swa_full=false;
@@ -10408,7 +10471,8 @@ int main(int argc,char ** argv) {
     }
     embedded_mtp_control |= vision_mtp_handoff;
     const bool group_n_format=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-N-format-only");});
-    const bool checkpoint_prefix_control=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-checkpoint-prefix") || !std::strcmp(arg,"--gemma-live-prefix") || !std::strcmp(arg,"--gemma-live-cohort");});
+    const bool paired_prefix_control=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-paired-prefix");});
+    const bool checkpoint_prefix_control=paired_prefix_control || std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-checkpoint-prefix") || !std::strcmp(arg,"--gemma-live-prefix") || !std::strcmp(arg,"--gemma-live-cohort");});
     if (test_cache_explicit && !mtp_bit_exact_control && !dflash_exact_control && !dflash_mixed_switching && !vision_mtp_handoff && !dflash_vision_control && !group_n_format && !checkpoint_prefix_control) {
         std::fprintf(stderr, "test cache types require a numerical oracle or vision handoff profile\n");
         return 1;
@@ -11086,6 +11150,14 @@ int main(int argc,char ** argv) {
     if (std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--gemma-lifecycle"); })) {
         t.test("Gemma_serial_lifecycle_preserves_both_cache_groups",
             [&](testing & t) { test_gemma_lifecycle(t,model.get()); });
+        return t.summary();
+    }
+    if (paired_prefix_control) {
+        t.test("Gemma_paired_checkpoint_prefix_keeps_native_global_rows_and_cursor",
+            [&](testing & t) {
+                test_group_paired_prefix_coordinates(t,model.get());
+                if (!t.failures) test_group_paired_prefix_coordinates(t,model.get(),4,3);
+            });
         return t.summary();
     }
     if (checkpoint_prefix_control) {

@@ -9101,11 +9101,12 @@ bool restore_parked_group_projection(const llama_model & model,const std::shared
     }
     // Preserve global row placement as well as each source's token order.
     const auto capacity=projection->cells->size();
-    const uint32_t head=states.front().full_head;
+    uint32_t head=states.front().full_head;
     bool preserve=head<=capacity;
     std::vector<bool> occupied(capacity,false);
     for (const auto & state : states) {
-        if (state.full_rows.size()!=state.tokens || state.full_head!=head) {preserve=false;break;}
+        if (state.full_rows.size()!=state.tokens || state.full_head>capacity) {preserve=false;break;}
+        head=std::min(head,state.full_head);
         for (auto row : state.full_rows) {
             if (row>=capacity || occupied[row]) {preserve=false;break;}
             occupied[row]=true;
