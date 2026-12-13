@@ -240,6 +240,85 @@ class PrefixTests(unittest.TestCase):
                 resumed = list(SWEEP.measure_records(args, plan, banks, inputs, {'same': True}, {'target': {}}))
             self.assertEqual([r['streams_sha256'] for r in resumed], [r['streams_sha256'] for r in records])
 
+    def partial_resume_fixture(self, stop_after=1, corrupt_replay=False):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self.args('--modes', 'target', '--slots', '1', '--max-history', '16384', '--output', temporary)
+            plan = SWEEP.make_plan(args)
+            banks = {'A': [1] * 20000, 'B': [2] * 20000}
+            inputs = {'tokens': {}, 'generation_boundaries': {x: {'tokens': [90], 'sha256': 'native'} for x in banks}}
+            state: dict[str, Any] = {'label': None, 'history': 0, 'requests': 0, 'erases': 0}
+            logfile = None
+
+            @contextmanager
+            def server(config, command, folder, env=None):
+                nonlocal logfile
+                folder.mkdir(parents=True)
+                logfile = folder / 'server.log'
+                logfile.write_text('startup\n')
+                state.update(label=None, history=0)
+                yield 'http://local'
+
+            def request(url, body=None, timeout=0):
+                if url.endswith('/props'):
+                    return {'total_slots': 1}
+                self.assertIn('/slots/0?action=erase', url)
+                state.update(label=None, history=0, erases=state['erases'] + 1)
+                return {'n_erased': 1}
+
+            def complete(url, body, count, timeout):
+                assert logfile is not None
+                self.assertTrue(body['cache_prompt'])
+                label, history = body['prompt'][0], len(body['prompt'])
+                cached = max(0, state['history'] - 260) if state['label'] == label else 0
+                state.update(label=label, history=history, requests=state['requests'] + 1)
+                with logfile.open('a') as output:
+                    output.write('stop processing: n_tokens=8703\n')
+                tokens = list(range(512))
+                reported_cache = cached
+                if corrupt_replay and state['requests'] == stop_after + 1:
+                    if corrupt_replay == 'counts':
+                        reported_cache += 1
+                    else:
+                        tokens[-1] = 510
+                return [{'id_slot': 0, 'tokens': tokens, 'token_times': list(range(512)),
+                         'timings': {'predicted_n': 512, 'prompt_n': history - reported_cache, 'cache_n': reported_cache},
+                         'generation_settings': {'speculative.types': 'none'}}]
+
+            with patch.object(SWEEP, 'server_process', side_effect=server) as launches, \
+                    patch.object(SWEEP, 'request_json', side_effect=request), \
+                    patch.object(SWEEP, 'stream_completions', side_effect=complete):
+                iterator = SWEEP.measure_records(args, plan, banks, inputs, {'same': True}, {'target': {'1': 1000}})
+                saved = [next(iterator) for _ in range(stop_after)]
+                iterator.close()
+                originals = {case['id']: {name: SWEEP.digest(args.output / 'cases' / case['id'] / name)
+                                         for name in ['complete.json', 'streams.json']}
+                             for case in plan['cases'][:stop_after]}
+                if corrupt_replay:
+                    with self.assertRaisesRegex(RuntimeError, 'replay|reconstruct'):
+                        list(SWEEP.measure_records(args, plan, banks, inputs, {'same': True}, {'target': {'1': 1000}}))
+                    self.assertFalse((args.output / 'cases' / plan['cases'][stop_after]['id'] / 'complete.json').exists())
+                else:
+                    records = list(SWEEP.measure_records(args, plan, banks, inputs, {'same': True}, {'target': {'1': 1000}}))
+                    self.assertEqual([r['cached_tokens'] for r in records], [[0], [7932], [0], [7932]])
+                    self.assertEqual([r['streams_sha256'] for r in records[:stop_after]], [r['streams_sha256'] for r in saved])
+                    self.assertEqual(state['requests'], 4 + stop_after)
+                    self.assertEqual(state['erases'], 1 + int(stop_after >= 3))
+                self.assertEqual(launches.call_count, 2)
+                for case, files in originals.items():
+                    for name, digest in files.items():
+                        self.assertEqual(SWEEP.digest(args.output / 'cases' / case / name), digest)
+
+    def test_partial_resume_reconstructs_prefix_without_replacing_successful_timings(self):
+        for stop_after in [1, 3]:
+            with self.subTest(stop_after=stop_after):
+                self.partial_resume_fixture(stop_after)
+
+    def test_partial_resume_rejects_changed_reconstructed_tokens_before_new_measurement(self):
+        self.partial_resume_fixture(corrupt_replay=True)
+
+    def test_partial_resume_rejects_changed_reconstructed_work_counts_before_new_measurement(self):
+        self.partial_resume_fixture(corrupt_replay='counts')
+
 
 if __name__ == '__main__':
     unittest.main()

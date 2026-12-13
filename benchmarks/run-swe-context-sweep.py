@@ -942,13 +942,23 @@ def wait_releases(session, offset, slots):
     raise TimeoutError('server did not log all completed slot releases')
 
 
-def run_case(args, case, banks, arena, identity, session=None):
-    directory = args.output / 'cases' / case['id']
-    previous = completed_case(directory, identity)
+def run_case(args, case, banks, arena, identity, session=None, replay_record=None):
+    original = args.output / 'cases' / case['id']
+    replay = replay_record is not None
+    if replay:
+        if session is None:
+            raise ValueError('cache reconstruction requires a persistent server')
+        if digest(original / 'streams.json') != replay_record['streams_sha256']:
+            raise RuntimeError('cache reconstruction reference checksum differs: ' + case['id'])
+        expected = json.loads((original / 'streams.json').read_text(encoding='utf-8'))
+        directory = args.output / 'reconstructions' / session['folder'].parent.name / session['folder'].name / case['id']
+    else:
+        directory = original
+    previous = None if replay else completed_case(directory, identity)
     if previous:
         return previous
     receipt = directory / 'streams-receipt.json'
-    if receipt.exists():
+    if not replay and receipt.exists():
         saved = json.loads(receipt.read_text(encoding='utf-8'))
         if saved['identity'] != identity or digest(directory / 'streams.json') != saved['streams_sha256']:
             raise ValueError('retained raw sample identity or checksum differs')
@@ -976,7 +986,8 @@ def run_case(args, case, banks, arena, identity, session=None):
     prompts = case_prompts(args, case, banks, session['boundaries'] if session else None)
     payload = {'prompt': prompts[0] if case['slots'] == 1 else prompts, 'n_predict': args.decode_tokens,
                'temperature': 0, 'top_k': 1, 'seed': 1234, 'ignore_eos': True, 'cache_prompt': args.reuse_prefill}
-    log(f"Measure {case['id']}: {case['slots']} slots, {case['history_tokens']} history tokens each, arena {arena} MiB")
+    action = 'Reconstruct (unscored)' if replay else 'Measure'
+    log(f"{action} {case['id']}: {case['slots']} slots, {case['history_tokens']} history tokens each, arena {arena} MiB")
     cache_min = 0
     context = ExitStack()
     with context:
@@ -1013,11 +1024,35 @@ def run_case(args, case, banks, arena, identity, session=None):
                 (folder / 'server.log').write_bytes(session_log(session, offset))
         # Absolute monotonic timestamps are local evidence; rate uses only differences.
         write_json(directory / 'streams.json', rows)
-        write_json(directory / 'streams-receipt.json', {'identity': identity,
-                                                        'streams_sha256': digest(directory / 'streams.json'), 'artifact_directory': str(folder),
-                                                        **({'cache_min': cache_min} if session else {})})
+        if not replay:
+            write_json(directory / 'streams-receipt.json', {'identity': identity,
+                                                            'streams_sha256': digest(directory / 'streams.json'), 'artifact_directory': str(folder),
+                                                            **({'cache_min': cache_min} if session else {})})
     text = (folder / 'server.log').read_text(encoding='utf-8', errors='replace')
-    score = score_case(args, case, rows, text, cache_min=cache_min)
+    try:
+        score = score_case(args, case, rows, text, cache_min=cache_min)
+    except (ValueError, RuntimeError) as error:
+        if replay:
+            raise RuntimeError('cache reconstruction validation failed: ' + case['id']) from error
+        raise
+    if replay:
+        assert session is not None
+        exact = len(expected) == len(rows) and all(
+            old['tokens'] == new['tokens']
+            and old['prompt_tokens_sha256'] == new['prompt_tokens_sha256']
+            and old['generation_settings'] == new['generation_settings']
+            and old['id_slot'] == new['id_slot']
+            and {key: value for key, value in old['timings'].items() if isinstance(value, int)}
+            == {key: value for key, value in new['timings'].items() if isinstance(value, int)}
+            for old, new in zip(expected, rows))
+        write_json(directory / 'reconstruction.json', {
+            'scope': 'Unscored cache reconstruction; original accepted timing and sample remain unchanged.',
+            'identity': identity, 'reference_streams_sha256': replay_record['streams_sha256'],
+            'reconstructed_streams_sha256': digest(directory / 'streams.json'), 'exact_tokens_and_work': exact})
+        if not exact:
+            raise RuntimeError('cache reconstruction differs from the completed sample: ' + case['id'])
+        session['previous'] = {label: case['history_tokens'] for label in case['labels']}
+        return replay_record
     record = {'identity': identity, 'score': score, 'streams_sha256': digest(directory / 'streams.json'),
               'artifact_directory': str(folder), 'arena_mib': arena}
     if session:
@@ -1039,6 +1074,7 @@ def measure_records(args, plan, banks, inputs, identity, arenas):
             write_json(args.output / 'arenas.json', arenas)
         with ExitStack() as stack:
             session = None
+            pending = []
             for case in group:
                 arena = arenas[case['mode']][str(case['slots'])]
                 case_identity = {'run': identity, 'case': case, 'arena_mib': arena, 'inputs': inputs['tokens']}
@@ -1046,12 +1082,21 @@ def measure_records(args, plan, banks, inputs, identity, arenas):
                     case_identity['generation_boundaries'] = inputs['generation_boundaries']
                     directory = args.output / 'cases' / case['id']
                     completed = completed_case(directory, case_identity)
+                    if not completed and (directory / 'streams-receipt.json').exists():
+                        completed = run_case(args, case, banks, arena, case_identity)
                     if completed:
+                        pending.append((case, case_identity, completed))
                         yield completed
                         continue
-                    if session is None and not (directory / 'streams-receipt.json').exists():
+                    if session is None:
                         boundaries = {label: record['tokens'] for label, record in inputs['generation_boundaries'].items()}
                         session = stack.enter_context(persistent_server(args, mode, slots, arena, boundaries))
+                    for prior_case, prior_identity, prior_record in pending:
+                        write_json(args.output / 'status.json', {'stage': 'reconstructing', 'case': prior_case,
+                                                                'next_measurement': case})
+                        log('Reconstruct cached trajectory, keeping original timing: ' + prior_case['id'])
+                        run_case(args, prior_case, banks, arena, prior_identity, session, replay_record=prior_record)
+                    pending.clear()
                 status = {'stage': 'running', 'case': case,
                           'completed': sum((args.output / 'cases' / planned['id'] / 'complete.json').exists()
                                            for planned in plan['cases']), 'total': len(plan['cases'])}

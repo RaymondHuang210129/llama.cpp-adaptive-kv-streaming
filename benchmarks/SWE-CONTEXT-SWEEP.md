@@ -163,6 +163,8 @@ Outputs include a PNG/SVG per mode, `plot-data.csv`, `plot-data.json`, `identity
 
 Repeat the same command to resume. Completed samples are reused only with matching model, runtime-library, hardware, input, arena, and measurement identities and verified stream hashes. Completed raw responses saved before a publication failure are rescored without another inference request. Failed attempts remain available for inspection. A different configuration needs a different output directory.
 
+For a partially completed cached-prefix group, the new server first reconstructs completed requests in their original order. These requests are unscored and saved under `reconstructions/`; the original timings, samples and checksums remain unchanged. Reconstruction must match prompt hashes, output tokens, sampler settings, slot IDs and integer work counters before any missing point is measured. A mismatch stops the sweep. A wholly completed group starts no server. Fresh runs still make one measured request per point.
+
 Follow the active server log across executions from another terminal:
 
 ```bash

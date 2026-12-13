@@ -774,6 +774,16 @@ Evidence: [shared-reference receipt](../../benchmarks/blackwell-grouped-decode/g
 
 Evidence: [sweep receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209.json), [matching comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-comparisons.csv) and [plot points](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-points.csv).
 
+#### G6.3e - Preserve the cached trajectory when resuming an interrupted sweep
+
+- [x] Reproduce lost cache state with a stateful restart RED, including a restart after a cohort switch and detection of mismatched reconstructed tokens.
+- [x] Before accepting a missing point, reconstruct the necessary completed request trajectory in the new persistent server. Preserve every original accepted score and raw-sample checksum; keep reconstruction evidence separate from measured results.
+- [x] Require identical prompt hashes, output IDs, sampler settings and integer work counters during reconstruction. Reject a mismatch before a new point is scored.
+- [x] Reuse a wholly completed group without launching a server. Preserve raw-receipt recovery and the existing once-per-configuration arena-fit cache.
+- [x] Pass CPU unit tests and a small real-model interruption/resume control. Fresh sweeps retain one measured request per point; reconstruction work occurs only after server state is lost.
+
+Evidence: [interrupted-prefix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-prefix-resume-20261213.json). All 38 CPU tests and the real Gemma MTP3 interruption after the A-to-B switch pass. Seven requests produce four accepted points and three separate unscored reconstructions; all original accepted hashes remain unchanged.
+
 #### G6.4 - Close the phase and prepare release
 
 - [ ] Check the single-active 97% floor and the parallel-above-single target at each directly comparable measured point. List and investigate each miss; a correct fallback or an overall average does not close a performance failure.
