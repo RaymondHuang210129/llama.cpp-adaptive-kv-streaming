@@ -771,6 +771,15 @@ Evidence: [fresh target control](../../benchmarks/blackwell-grouped-decode/gemma
 
 Evidence: [post-parallel native triage](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-native-triage-20261213.json). Both backends match the same episode exactly. The failed cross-trajectory comparison is preserved and is not silently relabeled as a serial numerical pass; unmodified-stock behavior and remaining host/state attribution are not established by this control.
 
+#### G5.2f - Qualify canonical-prefix sparse continuation
+
+- [x] Preserve the original unprimed mismatch and native-CUDA triage; define the additional canonical-prefix setup explicitly, using natural model output rather than forced tokens.
+- [x] After a genuine three-request episode, continue A in nonzero slot 3 with one selected request. Match all 8,192 target continuation IDs/settings/work counts through 136K.
+- [x] Pass all 15 new target performance points (24K-136K). Keep the completed 16K diagnostic's deterministic reconstruction unscored, without replacing or promoting its timing.
+- [ ] Complete the separate MTP trajectory and retain other lifecycle/format/platform and release scopes.
+
+Evidence: [canonical-prefix target continuation](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-target-20261213.json). This isolates the phase/cache transition from different initial prefix-evaluation histories. It does not assert universal bit-invariance across fresh serial and batched prefill, or relabel the preserved unprimed comparison as a pass.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

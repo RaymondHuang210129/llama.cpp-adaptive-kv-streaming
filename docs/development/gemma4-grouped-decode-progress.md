@@ -730,3 +730,7 @@ Fresh CUDA-disabled Release and Debug ASAN/UBSAN servers build after the single-
 ### Post-parallel comparison localized (2026-12-13)
 
 The sparse slot-3 continuation at 16K retains 97.24% of serial speed but differs in generated tokens. The older native CUDA backend, with the same host and episode, matches all 2,048 current setup/continuation IDs, sampler settings and integer counts. A already differs from serial during the initial parallel setup. This localizes the difference away from the optimized kernels without proving an unmodified stock server or waiving the cross-trajectory gate. A canonical-prefix diagnostic and remaining state attribution are pending. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-native-triage-20261213.json).
+
+### Canonical-prefix post-parallel target passes (2026-12-13)
+
+A canonical A prefix is first evaluated alone, then cached A participates in a genuine three-request episode before continuing alone in nonzero slot 3. All 8,192 target continuation IDs/settings/work counts match the preserved configured-one references through 136K. All 15 new scored points pass the 97% floor; 16K is an explicitly unscored reconstruction of its earlier diagnostic. The original fresh-batched-prefix result remains preserved, and MTP is still running. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-target-20261213.json).
