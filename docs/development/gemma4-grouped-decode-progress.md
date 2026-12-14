@@ -706,3 +706,7 @@ Both 32-point A/B trajectories pass from 8K through the natural near-256K endpoi
 ### Configured-three single-active target parity complete (2026-12-13)
 
 Both 32-point A/B trajectories pass through the natural near-256K endpoint with all 32,768 candidate IDs/counts exact at the common 2,950 MiB arena. Worst configured-one retention is 98.48%. This is one-active-request parity, not three-request aggregate throughput. See the [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-three-parity-20261213.json); other release gates remain separate.
+
+### Configured-four single-active target parity complete (2026-12-13)
+
+Both 32-point A/B trajectories pass through the natural near-256K endpoint with all 32,768 candidate IDs/counts exact at the common 2,950 MiB arena. Worst configured-one retention is 98.71%. This is one-active-request parity, not four-request aggregate throughput. See the [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-four-parity-20261213.json); other release gates remain separate.

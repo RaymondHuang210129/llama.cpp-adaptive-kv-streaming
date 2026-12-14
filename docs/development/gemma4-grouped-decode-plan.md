@@ -748,7 +748,7 @@ Evidence: [single-target page pilot](../../benchmarks/blackwell-grouped-decode/g
 
 - [x] Complete configured-two A/B at every 8K step through the natural near-256K endpoint, with one active request, a common 2,950 MiB arena and 512 outputs. All 64 points and 32,768 IDs/counts pass; [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-two-parity-20261213.json).
 - [x] Complete the corresponding configured-three A/B matrix: all 64 points and 32,768 IDs/counts pass. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-three-parity-20261213.json).
-- [ ] Complete the corresponding configured-four A/B matrix with the same pointwise protocol.
+- [x] Complete the corresponding configured-four A/B matrix: all 64 points and 32,768 IDs/counts pass. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-four-parity-20261213.json).
 - [ ] Preserve every accepted and failed timing and require exact IDs/work counts plus the 97% floor at each point. Reuse completed MTP component records only with their original runtime identities and scopes.
 - [ ] Investigate remaining misses before closing G5; finish the final Qwen/build/lifecycle/parallel-sweep gates separately.
 
