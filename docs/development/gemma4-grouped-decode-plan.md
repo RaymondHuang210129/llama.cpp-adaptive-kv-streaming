@@ -767,7 +767,7 @@ Evidence: [fresh target control](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Preserve the new sparse slot-3 episode: three 8K requests, then cached A at 16K. The serial-reference token comparison fails from generated index 32 even though counts/settings match and speed retains 97.24%.
 - [x] Compare the same episode with the older native CUDA backend and the identical host. Require all 2,048 setup/continuation IDs and integer work/sampler settings to match; retain the unscored diagnostic separately.
 - [x] Check that A already diverges from the serial reference during the parallel setup (index 39), before the transition under investigation. Do not attribute that difference to the new attention kernels.
-- [ ] Complete the explicit canonical-prefix diagnostic and resolve the appropriate matched-state and same-episode qualification scopes before closing the parent gate. Longer contexts and MTP remain separate.
+- [x] Complete the explicit canonical-prefix diagnostic and source-isolation check. Preserve distinct same-episode and matched-prefix scopes; fresh cross-batch bit invariance remains unclaimed. [Evidence](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-prefix-isolation-20261213.json).
 
 Evidence: [post-parallel native triage](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-native-triage-20261213.json). Both backends match the same episode exactly. The failed cross-trajectory comparison is preserved and is not silently relabeled as a serial numerical pass; unmodified-stock behavior and remaining host/state attribution are not established by this control.
 
@@ -776,7 +776,7 @@ Evidence: [post-parallel native triage](../../benchmarks/blackwell-grouped-decod
 - [x] Preserve the original unprimed mismatch and native-CUDA triage; define the additional canonical-prefix setup explicitly, using natural model output rather than forced tokens.
 - [x] After a genuine three-request episode, continue A in nonzero slot 3 with one selected request. Match all 8,192 target continuation IDs/settings/work counts through 136K.
 - [x] Pass all 15 new target performance points (24K-136K). Keep the completed 16K diagnostic's deterministic reconstruction unscored, without replacing or promoting its timing.
-- [ ] Complete the separate MTP trajectory and retain other lifecycle/format/platform and release scopes.
+- [x] Complete all 16 MTP points through 136K with 8,192 exact IDs/settings/draft/work counts and the 97% floor. Retain other lifecycle/format/platform and release scopes. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-mtp-20261213.json).
 
 Evidence: [canonical-prefix target continuation](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-target-20261213.json). This isolates the phase/cache transition from different initial prefix-evaluation histories. It does not assert universal bit-invariance across fresh serial and batched prefill, or relabel the preserved unprimed comparison as a pass.
 

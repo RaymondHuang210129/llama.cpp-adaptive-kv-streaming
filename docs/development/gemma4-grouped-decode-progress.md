@@ -734,3 +734,7 @@ The sparse slot-3 continuation at 16K retains 97.24% of serial speed but differs
 ### Canonical-prefix post-parallel target passes (2026-12-13)
 
 A canonical A prefix is first evaluated alone, then cached A participates in a genuine three-request episode before continuing alone in nonzero slot 3. All 8,192 target continuation IDs/settings/work counts match the preserved configured-one references through 136K. All 15 new scored points pass the 97% floor; 16K is an explicitly unscored reconstruction of its earlier diagnostic. The original fresh-batched-prefix result remains preserved, and MTP is still running. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-target-20261213.json).
+
+### Canonical-prefix post-parallel MTP passes (2026-12-13)
+
+All 16 MTP3 continuations through 136K match 8,192 configured-one IDs, settings and draft/integer work counts after the explicit canonical-prefix and genuine three-request setup. Every point passes the 97% floor. Source-isolation checks also preserve all 512 A outputs when the other histories change. The original fresh-batched-prefix comparison remains recorded with its native-control and scope limits; diagnostic timings are not promoted. [MTP receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-mtp-20261213.json), [diagnosis](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-prefix-isolation-20261213.json).
