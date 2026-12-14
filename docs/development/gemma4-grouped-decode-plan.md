@@ -850,6 +850,14 @@ Evidence: [no-Flash-Attention build receipt](../../benchmarks/blackwell-grouped-
 
 Evidence: [test-registration receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-identity-test-registration-20261213.json). Both registered tests pass on the qualified card. Inference, CUDA instructions and arena sizes are unchanged; final release gates remain separate.
 
+#### G6.1h - Rebuild the final host without CUDA
+
+- [x] Build fresh Release and Debug ASAN/UBSAN servers after the single-target admission and test-entry changes.
+- [x] Pass all 17 adjacent memory/KV-stream suites in each build, without a visible GPU. Halt on memory/undefined-behavior errors; retain the disabled leak-check scope.
+- [x] Keep CUDA backend, Windows, physical-device and lifecycle qualification separate.
+
+Evidence: [final CPU builds](../../benchmarks/blackwell-grouped-decode/gemma4-g6-final-cpu-builds-20261213.json). Both fresh builds and all 34 suite executions pass. This checks the changed host/test source without adding a CUDA dependency to CPU-only builds.
+
 #### G6.2 - Define the workload and feature matrix
 
 | Dimension | Required coverage | Evidence |

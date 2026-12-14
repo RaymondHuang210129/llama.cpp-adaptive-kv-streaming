@@ -1,0 +1,44 @@
+{
+  "phase": "G6 final CPU host rebuild after single-target page admission",
+  "status": "complete_scoped_CPU_Release_ASAN_UBSAN",
+  "source_sha256": {
+    "src/llama-kv-stream-resident.cpp": "d687b752998b615b5d32f17aadc1db1fda4bf34244c5b8555f95ebcf61c0ec00",
+    "tests/test-kv-stream-vector-spans.cpp": "e50b914260e860babf74f23fb8790457de9bb7fed64ec423ee5dc18c958d7f7f",
+    "tests/CMakeLists.txt": "adad4a2e030cc2fd88a4095b5e996a69a14c66739a49d31c5258f4b018279d4c",
+    "ggml/src/ggml-cuda/CMakeLists.txt": "78fc5dd95fe5f608f5051244ea96de6d4a5c5341aa5a7df7142eebb1e499a374"
+  },
+  "builds": [
+    {
+      "build": "release",
+      "GGML_CUDA": false,
+      "suites": 17,
+      "passed": true
+    },
+    {
+      "build": "asan-ubsan",
+      "GGML_CUDA": false,
+      "suites": 17,
+      "passed": true
+    }
+  ],
+  "fresh_server_builds": 2,
+  "suite_executions": 34,
+  "CUDA_enabled": false,
+  "visible_devices": "none",
+  "ASAN_OPTIONS": "detect_leaks=0:halt_on_error=1",
+  "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1",
+  "log_sha256": {
+    "release-configure": "ac6efbb0dbccc54ed185969a77ba66427cf7639336e9d1eee48784e31694e43f",
+    "release-build": "2f2483cdf1c86fe6ee15ae8414d9c49a6980151fcf7c206271b57b5492e94c7a",
+    "release-tests": "1ab095d79ad2c95eae3970ba6efc6968345065c4dbc4d2cebf802eb661292e8f",
+    "asan-ubsan-configure": "240140e07a7da961cbed5b324d9036308b24e486db64b93e02342d4a84b63dad",
+    "asan-ubsan-build": "3376835f146b03462e12b4202bba70b73322d2005a70e680ffef54b601450253",
+    "asan-ubsan-tests": "ddf8aae32bcc8aa9882bb9b29470515371d2c67a32f8474ceaf6b768505ea762"
+  },
+  "raw_root": "/home/raymond/LLM/gemma4-production-20261209/g6-identity-cpu-build-gates",
+  "limits": [
+    "CPU-only CMake server/test builds, not a new CUDA backend or Windows build.",
+    "Leak detection is disabled; memory and undefined-behavior errors are fatal.",
+    "GPU registration/device checks, performance and request lifecycle retain their separate receipts."
+  ]
+}

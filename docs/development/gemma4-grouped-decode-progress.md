@@ -722,3 +722,7 @@ The new page-admission implementation passes the fresh 136K configured-four cont
 ### Qualified identity-page tests registered (2026-12-13)
 
 Both new GPU modes now run through CTest on the backend's existing qualified all-quant build. Actual device checks and skip status protect CPU/unqualified builds; a broken qualified factory still fails. The normal CMake C++ command compiles, all four skip controls pass, and both physical CTests pass without skips. The independent native reference object and qualified CUDA runtime are reused unchanged. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-identity-test-registration-20261213.json).
+
+### Final host CPU builds pass (2026-12-13)
+
+Fresh CUDA-disabled Release and Debug ASAN/UBSAN servers build after the single-target admission and test-entry changes. All 17 adjacent suites pass in each build. Leak detection is disabled; memory and undefined-behavior errors remain fatal. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-final-cpu-builds-20261213.json). GPU/Windows/lifecycle and remaining release gates stay separate.
