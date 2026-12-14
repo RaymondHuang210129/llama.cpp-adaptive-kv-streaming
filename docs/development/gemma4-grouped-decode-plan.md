@@ -816,6 +816,14 @@ Evidence: [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/ge
 
 Evidence: [final-host Qwen receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-20261213.json). Worst retention is 98.55%; all modes pass. These controls use temperature 1 and a common 2,292 MiB arena, distinct from the greedy Gemma prefix/parity sweeps.
 
+#### G5.3c - Recheck Qwen after single-target Gemma admission
+
+- [x] Run all eight normal IQ4_XS/Q8V4/compact controls with the projector loaded across target-only, MTP3, DFlash7 and DFlash7+K4V, including single, pair and four-request cases.
+- [x] Preserve all 8,704 candidate IDs, sampler/input identity and draft/integer work counts. Pass every 97% floor without warmups, retries, observers or compiler/profiler/GPU co-tenants.
+- [x] Keep sampled-control, full-context, rollback-placement and real-image scopes distinct; the new D512-only admission excludes Qwen D256.
+
+Evidence: [final Qwen identity controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-identity-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-identity-20261213.csv). Worst retention is 98.31%; all four modes pass. This is separate from the greedy Gemma context and parallel sweeps.
+
 ### G6 - Formats, architectures, sweeps and release qualification
 
 **Result:** reproducible results and an explicit supported/accelerated/fallback matrix, with no reliance on private paths or an untested production toggle.

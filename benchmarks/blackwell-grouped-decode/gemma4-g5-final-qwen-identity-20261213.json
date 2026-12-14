@@ -1,0 +1,160 @@
+{
+  "phase": "G5 final Qwen controls after Gemma single-target admission",
+  "status": "complete_scoped_eight_mode_controls",
+  "model": "Qwen3.8-27B IQ4_XS",
+  "projector": "Matching vision projector loaded; text-only requests",
+  "KV": "Q8V4",
+  "rollback": "compact",
+  "configured_slots": 4,
+  "active_slots": [
+    1,
+    2,
+    4
+  ],
+  "context_budget": 262144,
+  "common_arena_MiB": 2292,
+  "outputs_each": 512,
+  "window": [
+    32,
+    480
+  ],
+  "sampler": "temperature=1, seed=1234, top_k=20, top_p=0.95, ignore_eos",
+  "warmups": 0,
+  "successful_timing_retries": 0,
+  "observers": false,
+  "compiler_profiler_GPU_cotenants": false,
+  "runtime": {
+    "app": "/home/raymond/LLM/gemma4-production-20261209/g5-target-identity-pages-tdd/candidate-app-v2",
+    "host_sha256": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+    "CUDA_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "scope": "CPU-only admission change for existing D512 Q8V4 whole-ready single-target page kernel; functional and throughput qualification pending. Rejected next-append state/API absent.",
+    "test_source_sha256": "890479c7cf4299c0d3e2e5b775289c60b20ab6572be05f3aa1d39e01be8575e0"
+  },
+  "candidate_ids_exact": 8704,
+  "all_draft_and_integer_timing_counts_exact": true,
+  "minimum_retention": 0.9830541299757651,
+  "maximum_retention": 1.0128688160390087,
+  "controls": [
+    {
+      "case": "target-two4k",
+      "mode": "target",
+      "histories": [
+        4096,
+        4096
+      ],
+      "reference_tps": 77.46738307055067,
+      "new_tps": 77.40403376245895,
+      "retention": 0.9991822454098647,
+      "exact_all_ids_counts": true,
+      "passed": true,
+      "result_sha256": "29f170a12181f4c7aed127c4ff5971fe496ddc5ed09dee7e87e8aec89f8f405e"
+    },
+    {
+      "case": "target-two32k",
+      "mode": "target",
+      "histories": [
+        32768,
+        32768
+      ],
+      "reference_tps": 39.5745525234139,
+      "new_tps": 38.903927300084874,
+      "retention": 0.9830541299757651,
+      "exact_all_ids_counts": true,
+      "passed": true,
+      "result_sha256": "20095d9d7776588adaee68d601492e53cfbe98ce4204525d348aa25655224b6b"
+    },
+    {
+      "case": "mtp-single8k",
+      "mode": "mtp",
+      "histories": [
+        8192
+      ],
+      "reference_tps": 112.1764667638616,
+      "new_tps": 113.6200450785517,
+      "retention": 1.0128688160390087,
+      "exact_all_ids_counts": true,
+      "passed": true,
+      "result_sha256": "23071d735b26b08bb968e2a2dc8903b28d216fd4ed8d6d2e14232bfc707f4eeb"
+    },
+    {
+      "case": "mtp-two32k",
+      "mode": "mtp",
+      "histories": [
+        32768,
+        32768
+      ],
+      "reference_tps": 127.94327925582789,
+      "new_tps": 127.08911135133363,
+      "retention": 0.9933238548405007,
+      "exact_all_ids_counts": true,
+      "passed": true,
+      "result_sha256": "860af99a99d4f604d6e492f49fe4d947c3a240e9f780220acfeb28d160647541"
+    },
+    {
+      "case": "dflash-single64k",
+      "mode": "dflash",
+      "histories": [
+        65536
+      ],
+      "reference_tps": 79.5058738052898,
+      "new_tps": 80.19242131167226,
+      "retention": 1.0086351796857653,
+      "exact_all_ids_counts": true,
+      "passed": true,
+      "result_sha256": "5c84bb4b57b681692ef11793ee82e2fca5704dad91a3b1bfa0df25c744b6f521"
+    },
+    {
+      "case": "dflash-four16k",
+      "mode": "dflash",
+      "histories": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "reference_tps": 217.28992213004034,
+      "new_tps": 216.87083614657573,
+      "retention": 0.998071305013337,
+      "exact_all_ids_counts": true,
+      "passed": true,
+      "result_sha256": "84b4c8a85cff10d97c40fc09c8ffb74d3a0a9b6f935ad0672c88629a30cc955b"
+    },
+    {
+      "case": "k4v-single8k",
+      "mode": "dflash-k4v",
+      "histories": [
+        8192
+      ],
+      "reference_tps": 143.4718425236222,
+      "new_tps": 144.30310222311152,
+      "retention": 1.0057938873918932,
+      "exact_all_ids_counts": true,
+      "passed": true,
+      "result_sha256": "9c5207dd4442654f2986d413b74942cd8b0288110b5478a862aef80520a0ecbe"
+    },
+    {
+      "case": "k4v-four16k",
+      "mode": "dflash-k4v",
+      "histories": [
+        16384,
+        16384,
+        16384,
+        16384
+      ],
+      "reference_tps": 217.56120876600545,
+      "new_tps": 216.96540632733232,
+      "retention": 0.9972614491248118,
+      "exact_all_ids_counts": true,
+      "passed": true,
+      "result_sha256": "413f4f772eef3d45bc443ab66eb9f2112d9cd22160a693ef70a2e0529a7fc148"
+    }
+  ],
+  "raw_root": "/home/raymond/LLM/gemma4-production-20261209/g5-identity-final-qwen-controls",
+  "raw_state_sha256": "11a27cab61f70467b5816e849e3b1f9ebd9f1271cd6f01c119fded1553041601",
+  "limits": [
+    "Eight sampled normal mode controls, not a new full-context or all-rollback Qwen sweep.",
+    "Projector loaded but no real image request is claimed in these controls.",
+    "The D512-only admission excludes Qwen D256; other operator/format, cached/sparse and real-vision receipts retain their own scopes.",
+    "Parallel Gemma sweeps and final attribution/release qualification remain separate."
+  ]
+}

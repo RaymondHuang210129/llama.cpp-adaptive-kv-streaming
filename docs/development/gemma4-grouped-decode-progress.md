@@ -742,3 +742,7 @@ All 16 MTP3 continuations through 136K match 8,192 configured-one IDs, settings 
 ### Nine-slot model cohort and lifecycle audit complete (2026-12-13)
 
 Target-only and MTP3 each execute nine distinct short requests concurrently in a configured-nine server. All 576 candidate IDs, sampler settings and integer counts match the same-host native CUDA controls, and a positive common decode interval plus actual selection nine are checked. Existing cached/vision/checkpoint/admission/cancellation and independent device receipts reconcile the G4.3 parent requirements at their actual scopes. Full nine-request contexts, strict full-model profiles beyond host RAM and performance/max-capacity claims remain unqualified. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-short-nine-model-20261213.json).
+
+### Final Qwen identity controls pass (2026-12-13)
+
+All eight current-runtime target/MTP3/DFlash7/DFlash7+K4V controls pass with 8,704 exact candidate IDs and all draft/integer work counts. The worst retention is 98.31%. These temperature-1 IQ4_XS/Q8V4/compact controls use the loaded projector and common 2,292 MiB arena; they are distinct from the greedy Gemma figures and do not claim a new all-context/rollback/image matrix. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-identity-20261213.json).
