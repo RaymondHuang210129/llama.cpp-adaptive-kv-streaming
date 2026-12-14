@@ -710,3 +710,7 @@ Both 32-point A/B trajectories pass through the natural near-256K endpoint with 
 ### Configured-four single-active target parity complete (2026-12-13)
 
 Both 32-point A/B trajectories pass through the natural near-256K endpoint with all 32,768 candidate IDs/counts exact at the common 2,950 MiB arena. Worst configured-one retention is 98.71%. This is one-active-request parity, not four-request aggregate throughput. See the [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-four-parity-20261213.json); other release gates remain separate.
+
+### Full target single-active context grid passes (2026-12-13)
+
+The new target-only matrix passes all 192 comparisons: A/B, configured capacities two/three/four, and 32 points from 8K to the natural near-256K endpoint. All 98,304 new candidate IDs and integer work counts match, with throughput retention 98.48%-109.32%. The unchanged 192-point MTP component retains its original provenance. The earlier 120K failure remains recorded and is resolved by the changed page-admission implementation. Fresh/post-parallel, final regression/build, parallel-sweep and release gates remain separate. See the [matrix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.json).

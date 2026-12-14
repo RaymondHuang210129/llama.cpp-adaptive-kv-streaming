@@ -749,8 +749,10 @@ Evidence: [single-target page pilot](../../benchmarks/blackwell-grouped-decode/g
 - [x] Complete configured-two A/B at every 8K step through the natural near-256K endpoint, with one active request, a common 2,950 MiB arena and 512 outputs. All 64 points and 32,768 IDs/counts pass; [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-two-parity-20261213.json).
 - [x] Complete the corresponding configured-three A/B matrix: all 64 points and 32,768 IDs/counts pass. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-three-parity-20261213.json).
 - [x] Complete the corresponding configured-four A/B matrix: all 64 points and 32,768 IDs/counts pass. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-four-parity-20261213.json).
-- [ ] Preserve every accepted and failed timing and require exact IDs/work counts plus the 97% floor at each point. Reuse completed MTP component records only with their original runtime identities and scopes.
-- [ ] Investigate remaining misses before closing G5; finish the final Qwen/build/lifecycle/parallel-sweep gates separately.
+- [x] Preserve every accepted and failed timing and require exact IDs/work counts plus the 97% floor at each point. Reuse completed MTP component records only with their original runtime identities and scopes.
+- [x] Resolve every remaining pointwise target-grid miss. Keep changed fresh-context, post-parallel/sparse, Qwen/build/lifecycle and final parallel-sweep gates separate from this completed matrix.
+
+Full-grid evidence: [192 new target comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.csv). All 98,304 new candidate IDs/counts match and every point retains at least 98.48% of configured-one speed. The completed MTP component is linked with its original runtime identities; it is not relabeled as new measurement. This closes the grid, not G5 or release qualification.
 
 #### G5.3 - Protect Qwen and the memory budget
 
