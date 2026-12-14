@@ -346,10 +346,12 @@ Evidence: [long-history decision](../../benchmarks/blackwell-grouped-decode/gemm
 
 #### G4.3 - Qualify changing requests and phases
 
-- [ ] Exercise append, rewind, cancellation, slot reuse, prompt-cache hit/miss, image -> prefill -> decode and prefill admission while another slot is prefilling.
-- [ ] Exercise selected cohorts 1 -> 3 -> 2 -> 1, sparse logical IDs and a single continuation after parallel prefill. Preserve sparse native coordinates instead of compacting them for speed.
-- [ ] Test more than four selected sources with short synthetic histories and larger configured capacities. Query-tile packing and physical thread count must not become a logical slot limit; unsupported shapes use valid native fallback.
-- [ ] Prove output, receipt, lease generation, arena canaries and original partial/checkpoint bytes through lifecycle tests and the existing sanitizer fixtures.
+- [x] Exercise append, rewind, cancellation, slot reuse, prompt-cache hit/miss, image -> prefill -> decode and prefill admission while another slot is prefilling.
+- [x] Exercise selected cohorts 1 -> 3 -> 2 -> 1, sparse logical IDs and a single continuation after parallel prefill. Preserve sparse native coordinates instead of compacting them for speed.
+- [x] Test more than four selected sources with short synthetic histories and larger configured capacities. Query-tile packing and physical thread count must not become a logical slot limit; unsupported shapes use valid native fallback.
+- [x] Prove output, receipt, lease generation, arena canaries and original partial/checkpoint bytes through lifecycle tests and the existing sanitizer fixtures.
+
+Parent reconciliation: the cached, real-vision, checkpoint-prefix and final admission/cancellation subphases below supply the corresponding lifecycle checks. The [real nine-slot short-cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-short-nine-model-20261213.json) adds actual configured-nine scheduling with 576 exact candidate IDs, supplementing the independent five-/nine-source device fixtures. Preserve each receipt's model, sanitizer and hardware scope; full nine-request contexts and strict full-model profiles beyond available RAM are not claimed.
 
 #### G4.3a - Qualify short source sets beyond four
 
@@ -397,6 +399,14 @@ Evidence: [paired-prefix receipt](../../benchmarks/blackwell-grouped-decode/gemm
 Evidence: [final-host lifecycle receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-final-lifecycle-20261213.json). These are short-history lifecycle checks, separate from large-context speed/parity and the final SWE curves.
 
 **Exit:** no stale read, early ring reuse, duplicate visibility or public mutation on rejection; adaptive capacity handles actual per-layer aggregate demand. Whole-ready and capacity-constrained paths both have numerical/lifetime receipts. No extra scheduler, authoritative host-history relocation or slot-specific ring policy is introduced.
+
+#### G4.3g - Qualify an actual nine-slot short model cohort
+
+- [x] Configure nine slots and require nine distinct 128-token prompts, a positive common decode interval and actual selection nine under target-only and MTP3.
+- [x] Match all 576 candidate IDs, sampler settings and integer work counts against the same-host native CUDA controls. Preserve clean teardown and finite probability checks.
+- [x] Keep the explicit short-context/text-only/common-arena scope separate from full-context performance or maximum capacity.
+
+Evidence: [nine-slot model cohort](../../benchmarks/blackwell-grouped-decode/gemma4-g4-short-nine-model-20261213.json). Both modes complete 32 outputs per request at a 4K combined budget. This closes the larger configured-server lifecycle check on this card without inferring that nine long contexts fit it.
 
 ### G5 - Attribute gains and enforce regression limits
 

@@ -738,3 +738,7 @@ A canonical A prefix is first evaluated alone, then cached A participates in a g
 ### Canonical-prefix post-parallel MTP passes (2026-12-13)
 
 All 16 MTP3 continuations through 136K match 8,192 configured-one IDs, settings and draft/integer work counts after the explicit canonical-prefix and genuine three-request setup. Every point passes the 97% floor. Source-isolation checks also preserve all 512 A outputs when the other histories change. The original fresh-batched-prefix comparison remains recorded with its native-control and scope limits; diagnostic timings are not promoted. [MTP receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-mtp-20261213.json), [diagnosis](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-prefix-isolation-20261213.json).
+
+### Nine-slot model cohort and lifecycle audit complete (2026-12-13)
+
+Target-only and MTP3 each execute nine distinct short requests concurrently in a configured-nine server. All 576 candidate IDs, sampler settings and integer counts match the same-host native CUDA controls, and a positive common decode interval plus actual selection nine are checked. Existing cached/vision/checkpoint/admission/cancellation and independent device receipts reconcile the G4.3 parent requirements at their actual scopes. Full nine-request contexts, strict full-model profiles beyond host RAM and performance/max-capacity claims remain unqualified. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-short-nine-model-20261213.json).
