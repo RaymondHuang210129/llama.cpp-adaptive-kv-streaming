@@ -762,6 +762,15 @@ Full-grid evidence: [192 new target comparisons](../../benchmarks/blackwell-grou
 
 Evidence: [fresh target control](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-fresh-target-20261213.json). The new page-admission implementation reaches 13.745 versus 13.400 tokens/s (102.58%), with `cache_n=0`. This qualifies the changed fresh path, not all lifecycle or release work.
 
+#### G5.2e - Attribute the post-parallel sparse-single comparison
+
+- [x] Preserve the new sparse slot-3 episode: three 8K requests, then cached A at 16K. The serial-reference token comparison fails from generated index 32 even though counts/settings match and speed retains 97.24%.
+- [x] Compare the same episode with the older native CUDA backend and the identical host. Require all 2,048 setup/continuation IDs and integer work/sampler settings to match; retain the unscored diagnostic separately.
+- [x] Check that A already diverges from the serial reference during the parallel setup (index 39), before the transition under investigation. Do not attribute that difference to the new attention kernels.
+- [ ] Complete the explicit canonical-prefix diagnostic and resolve the appropriate matched-state and same-episode qualification scopes before closing the parent gate. Longer contexts and MTP remain separate.
+
+Evidence: [post-parallel native triage](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-native-triage-20261213.json). Both backends match the same episode exactly. The failed cross-trajectory comparison is preserved and is not silently relabeled as a serial numerical pass; unmodified-stock behavior and remaining host/state attribution are not established by this control.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.

@@ -1,0 +1,98 @@
+{
+  "phase": "G5 post-parallel sparse-single triage",
+  "status": "cross_trajectory_serial_equivalence_not_qualified_same_episode_kernel_control_exact",
+  "model": "Gemma4-31B Q3_K_S",
+  "KV": "Q8V4",
+  "mode": "target-only",
+  "configured_slots": 4,
+  "setup": {
+    "histories": [
+      8192,
+      8192,
+      8192
+    ],
+    "logical_slots": [
+      3,
+      0,
+      2
+    ],
+    "outputs_each": 512,
+    "actual_selected": 3
+  },
+  "continuation": {
+    "history_tokens": 16384,
+    "logical_slot": 3,
+    "outputs": 512,
+    "cache_n": 8187,
+    "actual_selected": 1
+  },
+  "serial_reference_comparison": {
+    "mode": "target",
+    "case": "target-h16384-A",
+    "history_tokens": 16384,
+    "actual_slot": 3,
+    "selected": 1,
+    "native_tps": 39.45701726985903,
+    "candidate_tps": 38.36823908192037,
+    "retention": 0.9724059682339352,
+    "exact_ids": false,
+    "exact_integer_counts": true,
+    "exact_settings": true,
+    "cache_n": 8187,
+    "passed": false,
+    "reference_streams_sha256": "809934e5f88e0299adc9469494eac734bda4abefccf71fa3399602d5908bff0b",
+    "candidate_streams_sha256": "55c653122a362c058ffae9999c8be20e82718c11c1dcc0e4a4356daa2d9189fd"
+  },
+  "same_episode_native_CUDA_comparison": {
+    "mode": "target",
+    "case": "target-h16384-A",
+    "history_tokens": 16384,
+    "actual_slot": 3,
+    "selected": 1,
+    "native_tps": 39.45701726985903,
+    "candidate_tps": 38.36684020645747,
+    "retention": 0.9723705150861887,
+    "exact_ids": false,
+    "exact_integer_counts": true,
+    "exact_settings": true,
+    "cache_n": 8187,
+    "passed": false,
+    "reference_streams_sha256": "809934e5f88e0299adc9469494eac734bda4abefccf71fa3399602d5908bff0b",
+    "candidate_streams_sha256": "96f13a988916c7c9427603ac18265ee0c9cf96714f733181bc9fd41e28cb1a36",
+    "diagnostic_only": true,
+    "same_tokens_as_current": true,
+    "same_integer_counts_as_current": true,
+    "same_initial_tokens_as_current": [
+      true,
+      true,
+      true
+    ]
+  },
+  "exact_same_episode_ids": 2048,
+  "initial_A_first_difference_from_serial": 39,
+  "continuation_first_difference_from_serial": 32,
+  "runtime": {
+    "CPU_host_sha256": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+    "current_CUDA_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+    "native_CUDA_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f"
+  },
+  "findings": [
+    "Initial A already diverges from the serial reference during the parallel setup. Both CUDA backends reproduce the same initial 1,536 and continuation 512 tokens exactly, with sampler and work counts equal.",
+    "The current-versus-serial throughput ratio of 97.24% passes the speed threshold, but the original cross-trajectory exact-token gate fails and remains preserved.",
+    "The same-host native-CUDA control localizes this away from the optimized attention kernels. It does not establish behavior of an unmodified stock server or prove every host-cache transition correct.",
+    "Do not treat a different initial batched-prefix state as an identical serial-prefix input. An explicit canonical-prefix diagnostic is pending; no criterion or original observation is silently replaced."
+  ],
+  "raw_roots": [
+    "/home/raymond/LLM/gemma4-production-20261209/g5-identity-postparallel-controls",
+    "/home/raymond/LLM/gemma4-production-20261209/g5-postparallel-native-diagnostic/run"
+  ],
+  "raw_sha256": {
+    "current_state": "0e1042659e71944c22a4f8b0e053735b9ca6e6a33850c737d3036b8fba39a0aa",
+    "native_state": "1fd99440a2fb03272441c12964a4d2220dd5e0106babb7f5cb927e5f8f99975d"
+  },
+  "limits": [
+    "Native CUDA and current CUDA share the same host code. This is not an unmodified-upstream server qualification.",
+    "This is a reduced 16K target diagnostic; MTP and longer post-parallel trajectories are not qualified by it.",
+    "The original failed candidate timing is not repeated or promoted into a numerical pass."
+  ]
+}

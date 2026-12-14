@@ -726,3 +726,7 @@ Both new GPU modes now run through CTest on the backend's existing qualified all
 ### Final host CPU builds pass (2026-12-13)
 
 Fresh CUDA-disabled Release and Debug ASAN/UBSAN servers build after the single-target admission and test-entry changes. All 17 adjacent suites pass in each build. Leak detection is disabled; memory and undefined-behavior errors remain fatal. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-final-cpu-builds-20261213.json). GPU/Windows/lifecycle and remaining release gates stay separate.
+
+### Post-parallel comparison localized (2026-12-13)
+
+The sparse slot-3 continuation at 16K retains 97.24% of serial speed but differs in generated tokens. The older native CUDA backend, with the same host and episode, matches all 2,048 current setup/continuation IDs, sampler settings and integer counts. A already differs from serial during the initial parallel setup. This localizes the difference away from the optimized kernels without proving an unmodified stock server or waiving the cross-trajectory gate. A canonical-prefix diagnostic and remaining state attribution are pending. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-native-triage-20261213.json).
