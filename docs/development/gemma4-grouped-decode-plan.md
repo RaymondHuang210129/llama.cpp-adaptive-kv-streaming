@@ -841,6 +841,15 @@ Evidence: [seven-target fallback build receipt](../../benchmarks/blackwell-group
 
 Evidence: [no-Flash-Attention build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-no-fa-build-20261213.json). This is a complete Linux/CUDA13/SM120a build, not a model-throughput or Windows qualification.
 
+#### G6.1g - Register the qualified single-target identity tests
+
+- [x] Expose the backend's existing compiler/ISA qualification as target metadata without changing its admission or generated device code.
+- [x] Register both all-quant identity-page modes with GPU resource locking, timeout and skip status. Verify the normal CMake compile definitions and actual CTest commands.
+- [x] Return 77 on CPU/unqualified builds or unavailable/unsupported devices, while qualified missing factories remain hard failures. Pass all four skip controls and both physical GPU CTests without skips.
+- [x] Retain the build scope: normal CMake-generated C++ command, unchanged independent native reference object and frozen qualified CUDA runtime. Do not imply a new full backend rebuild.
+
+Evidence: [test-registration receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-identity-test-registration-20261213.json). Both registered tests pass on the qualified card. Inference, CUDA instructions and arena sizes are unchanged; final release gates remain separate.
+
 #### G6.2 - Define the workload and feature matrix
 
 | Dimension | Required coverage | Evidence |

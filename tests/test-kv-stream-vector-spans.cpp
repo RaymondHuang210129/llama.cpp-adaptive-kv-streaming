@@ -21,6 +21,10 @@
 #include <cstdlib>
 #include <new>
 
+#ifdef KV_STREAM_GEMMA_IDENTITY_TEST
+#include <cuda_runtime_api.h>
+#endif
+
 namespace {
 thread_local size_t watched_column_bytes=0,watched_column_allocations=0;
 struct column_allocation_probe {
@@ -1352,6 +1356,7 @@ struct resident_copy_probe {
 };
 resident_copy_probe * resident_copy_probe::active=nullptr;
 
+#ifdef KV_STREAM_GEMMA_IDENTITY_TEST
 static const char * identity_page_oracle=nullptr;
 static bool identity_page_record=false,identity_page_verify=false;
 
@@ -1488,6 +1493,8 @@ static void check_single_target_identity_pages(testing & t,uint32_t dimension,gg
 
     }
 }
+
+#endif
 
 static void check_readonly_ring_reuse(testing & t,uint32_t dimension,bool storage_proof=true,bool multiple_roles=false,bool eager=false,bool handoff=false,int handoff_case=0,
         ggml_type key=GGML_TYPE_Q8_0,ggml_type value=GGML_TYPE_Q4_0) {
@@ -3161,6 +3168,12 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 int main(int argc, char ** argv) {
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-reader-identity-pages") ||
             !std::strcmp(argv[1],"--cuda-gemma-reader-identity-pages"))) {
+#ifndef KV_STREAM_GEMMA_IDENTITY_TEST
+        return 77;
+#else
+        int major=0,minor=0;
+        if (cudaDeviceGetAttribute(&major,cudaDevAttrComputeCapabilityMajor,0)!=cudaSuccess ||
+                cudaDeviceGetAttribute(&minor,cudaDevAttrComputeCapabilityMinor,0)!=cudaSuccess || major!=12 || minor!=0) return 77;
         ggml_backend_load_all();if (!ggml_backend_dev_by_name("CUDA0")) return 77;
         identity_page_oracle=argc>2 ? argv[2] : nullptr;
         identity_page_record=argc>3 && !std::strcmp(argv[3],"--record-native");
@@ -3180,6 +3193,7 @@ int main(int argc, char ** argv) {
             }
         });
         return t.summary();
+#endif
     }
 
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-reader-append-handoff") || !std::strcmp(argv[1],"--cuda-gemma-reader-append-handoff"))) {

@@ -461,6 +461,19 @@ if (GGML_CUDA AND GGML_CUDA_FA)
     get_target_property(FATTN_TEST_ARCHITECTURES ggml-cuda CUDA_ARCHITECTURES)
     # skipped on Windows shared builds where the kv-stream test targets are not created
     if (TARGET test-kv-stream-vector-spans)
+        get_target_property(GEMMA_IDENTITY_QUALIFIED ggml-cuda GGML_CUDA_GEMMA_SM120_QUALIFIED)
+        string(TOLOWER "${GGML_CUDA_FA_QUANTS}" GEMMA_IDENTITY_QUANTS)
+        string(STRIP "${GEMMA_IDENTITY_QUANTS}" GEMMA_IDENTITY_QUANTS)
+        if (GEMMA_IDENTITY_QUALIFIED AND (GGML_CUDA_FA_ALL_QUANTS OR GEMMA_IDENTITY_QUANTS STREQUAL "all"))
+            target_compile_definitions(test-kv-stream-vector-spans PRIVATE KV_STREAM_GEMMA_IDENTITY_TEST)
+            target_link_libraries(test-kv-stream-vector-spans PRIVATE CUDA::cudart)
+            foreach(MODE IN ITEMS reader-identity-pages gemma-reader-identity-pages)
+                add_test(NAME test-cuda-kv-${MODE}
+                    COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
+                set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
+                    SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
+            endforeach()
+        endif()
         foreach(MODE IN ITEMS reader-startup-feedback gemma-reader-startup-feedback
                 reader-readonly-cache gemma-reader-readonly-cache
                 reader-readonly-cache-multiple gemma-reader-readonly-cache-multiple

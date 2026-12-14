@@ -718,3 +718,7 @@ The new target-only matrix passes all 192 comparisons: A/B, configured capacitie
 ### Changed fresh long-context target passes (2026-12-13)
 
 The new page-admission implementation passes the fresh 136K configured-four control at 13.745 versus the preserved configured-one 13.400 tokens/s (102.58%). All 512 IDs, sampler settings and integer work counts match with zero cached tokens, warmups, retries or observers. This closes the changed fresh-path check; post-parallel/sparse and final release gates remain separate. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-fresh-target-20261213.json).
+
+### Qualified identity-page tests registered (2026-12-13)
+
+Both new GPU modes now run through CTest on the backend's existing qualified all-quant build. Actual device checks and skip status protect CPU/unqualified builds; a broken qualified factory still fails. The normal CMake C++ command compiles, all four skip controls pass, and both physical CTests pass without skips. The independent native reference object and qualified CUDA runtime are reused unchanged. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-identity-test-registration-20261213.json).
