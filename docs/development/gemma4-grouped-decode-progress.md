@@ -714,3 +714,7 @@ Both 32-point A/B trajectories pass through the natural near-256K endpoint with 
 ### Full target single-active context grid passes (2026-12-13)
 
 The new target-only matrix passes all 192 comparisons: A/B, configured capacities two/three/four, and 32 points from 8K to the natural near-256K endpoint. All 98,304 new candidate IDs and integer work counts match, with throughput retention 98.48%-109.32%. The unchanged 192-point MTP component retains its original provenance. The earlier 120K failure remains recorded and is resolved by the changed page-admission implementation. Fresh/post-parallel, final regression/build, parallel-sweep and release gates remain separate. See the [matrix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.json).
+
+### Changed fresh long-context target passes (2026-12-13)
+
+The new page-admission implementation passes the fresh 136K configured-four control at 13.745 versus the preserved configured-one 13.400 tokens/s (102.58%). All 512 IDs, sampler settings and integer work counts match with zero cached tokens, warmups, retries or observers. This closes the changed fresh-path check; post-parallel/sparse and final release gates remain separate. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-fresh-target-20261213.json).

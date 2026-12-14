@@ -754,6 +754,14 @@ Evidence: [single-target page pilot](../../benchmarks/blackwell-grouped-decode/g
 
 Full-grid evidence: [192 new target comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.csv). All 98,304 new candidate IDs/counts match and every point retains at least 98.48% of configured-one speed. The completed MTP component is linked with its original runtime identities; it is not relabeled as new measurement. This closes the grid, not G5 or release qualification.
 
+#### G5.2d.14g.8 - Recheck the changed fresh long-context target
+
+- [x] Run one fresh 136K target-only request in configured-four at the common 2,950 MiB arena, with no cache, warmup, timing retry or observer.
+- [x] Match all 512 IDs, sampler settings and integer work counts against the preserved configured-one fresh reference; pass the 97% floor without rewriting that reference.
+- [x] Keep post-parallel/sparse and the other final regression/release gates separate.
+
+Evidence: [fresh target control](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-fresh-target-20261213.json). The new page-admission implementation reaches 13.745 versus 13.400 tokens/s (102.58%), with `cache_n=0`. This qualifies the changed fresh path, not all lifecycle or release work.
+
 #### G5.3 - Protect Qwen and the memory budget
 
 - [ ] Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.
