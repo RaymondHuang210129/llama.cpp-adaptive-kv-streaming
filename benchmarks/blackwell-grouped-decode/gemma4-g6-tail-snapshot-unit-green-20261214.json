@@ -1,0 +1,23 @@
+{
+  "phase": "G6.3g.2",
+  "status": "functional_green_model_qualification_pending",
+  "parent_regression_commit": "8514c197b61219f8d272e937144d11241231f3a4",
+  "normal_cpu_ctest": {
+    "tests": 9,
+    "assertions": 393,
+    "failures": 0,
+    "exceptions": 0,
+    "skipped": 0
+  },
+  "green_detail_sha256": "17382ff4f735a486fdd656f136ce113c5ae28373dbc7aefb626459a9c840e0c1",
+  "green_patch_sha256": "49df0a2180be89b564683e8e8fc367b8802d858e2492288ede7d072b74148335",
+  "selection": "One early tail opportunity per request and the final batch; mark the task only after successful checkpoint creation. Distinct user-message checkpoints retain existing admission. Invalid progress is rejected without mutation.",
+  "invariants": [
+    "Prompt filling and native tail split offsets are unchanged.",
+    "Native SWA/recurrent serializers, checkpoint format, logical KV ownership, rollback modes, arena fitting and CUDA kernels are unchanged.",
+    "The ephemeral tail marker resets on prompt clear/clone and is keyed by task identity.",
+    "The current task may keep its early and final snapshots regardless of configured/selected count."
+  ],
+  "follow_up": "Fresh real-model output/state/resource, placement, lifecycle and performance qualification remains in G6.3g.3. The export-before-eviction investigation remains G6.3h.",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-tail-snapshots-tdd"
+}

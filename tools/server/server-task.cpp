@@ -13,9 +13,10 @@
 #include <sstream>
 
 bool server_prompt::needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const {
-    GGML_UNUSED(task);
-    GGML_UNUSED(before);
-    return total - after < microbatch;
+    if (task < 0 || before < 0 || before >= after || after > total || microbatch <= 0) {
+        return false;
+    }
+    return total - after < microbatch && (after == total || tail_checkpoint_task != task);
 }
 
 //

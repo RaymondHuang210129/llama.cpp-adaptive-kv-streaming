@@ -1027,11 +1027,13 @@ The [tail-count RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6
 
 ##### G6.3g.2 - Select only the required per-request tail snapshots
 
-- [ ] Reuse the existing request progress, native tail offsets, checkpoint records and grouped export APIs. Add the smallest shared decision helper or state needed; avoid model-name gates, another scheduler or a new snapshot format.
-- [ ] Separate snapshot eligibility from prompt filling. Suppressing redundant exports must preserve the actual token batches, sequence masks, native coordinates and logits requests used by the matched parent.
-- [ ] Admit each intended tail opportunity once from actual per-slot progress. Keep distinct user-message checkpoints, explicit count limits and minimum-spacing behavior; handle joined/resumed slots without repeating an already represented frontier.
-- [ ] Preserve canonical host histories, SWA pruning/live headroom, Qwen recurrent materialization, speculative state capture and the existing checkpoint serialization/replay contracts. Do not alter arena sizing, rollback representations or CUDA kernels.
+- [x] Reuse the existing request progress, native tail offsets, checkpoint records and grouped export APIs. Add the smallest shared decision helper or state needed; avoid model-name gates, another scheduler or a new snapshot format.
+- [x] Separate snapshot eligibility from prompt filling. Suppressing redundant exports must preserve the actual token batches, sequence masks, native coordinates and logits requests used by the matched parent.
+- [x] Admit each intended tail opportunity once from actual per-slot progress. Keep distinct user-message checkpoints, explicit count limits and minimum-spacing behavior; handle joined/resumed slots without repeating an already represented frontier.
+- [x] Preserve canonical host histories, SWA pruning/live headroom, Qwen recurrent materialization, speculative state capture and the existing checkpoint serialization/replay contracts. Do not alter arena sizing, rollback representations or CUDA kernels.
 - [ ] Pass the RED/GREEN count tests and independent restored state/logit comparisons. Commit this completed subphase with a title-only message and retain parent/raw failure evidence.
+
+The [functional GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-unit-green-20261214.json) records all 393 assertions passing through the normal CPU CTest. Request-local scheduling state suppresses intermediate near-end exports after the first successful tail snapshot, while the final batch remains eligible. This is implementation and CPU qualification; fresh model/resource, restore and lifecycle gates remain open below.
 
 ##### G6.3g.3 - Qualify both models and measure memory/phase costs
 
