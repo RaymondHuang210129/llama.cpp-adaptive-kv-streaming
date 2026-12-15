@@ -67,7 +67,7 @@ static std::shared_ptr<llama_context_group_checkpoint> checkpoint_payload(size_t
 static std::vector<std::pair<int64_t, int64_t>> checkpoint_batch_trace(server_prompt & prompt, bool reference,
         int task, int64_t total, int64_t first, int64_t quota, int64_t step,
         const std::vector<int64_t> & users, bool enabled = true, bool image = false,
-        int64_t stop_after = std::numeric_limits<int64_t>::max()) {
+        int64_t stop_after = std::numeric_limits<int64_t>::max(), const std::vector<int64_t> & quotas = {}) {
     std::vector<std::pair<int64_t, int64_t>> batches;
     const auto last_user = users.empty() ? int64_t(-1) : users.back();
     const auto frontier = [&] {
@@ -76,7 +76,8 @@ static std::vector<std::pair<int64_t, int64_t>> checkpoint_batch_trace(server_pr
     };
     for (int64_t before = first; before < total;) {
         auto after = before;
-        while (after < total && after - before < quota) {
+        const auto available = quotas.empty() ? quota : quotas[batches.size() % quotas.size()];
+        while (after < total && after - before < available) {
             ++after;
             const auto last = frontier();
             if (enabled && std::binary_search(users.begin(), users.end(), after) &&
@@ -161,6 +162,40 @@ int main() {
         t.assert_true("a cancelled task's unmaterialized tail frontier still preserves later native batch cuts", expected == continued);
         candidate.clear();
         t.assert_equal(int64_t(-1), candidate.checkpoint_frontier_for_batching());
+    });
+    t.test("checkpoint_tail_and_user_boundaries_survive_changing_prefill_cohorts", [](testing & t) {
+        const std::vector<std::vector<int64_t>> quotas{
+            {256, 128, 85, 64, 28, 64, 256},
+            {28, 64, 85, 128, 256},
+            {64, 1, 256, 3, 85, 128, 2},
+        };
+        for (int64_t total : {4096, 8192, 12672}) for (bool cached : {false, true}) {
+            for (int64_t step : {0, 64, 8192}) for (const auto & schedule : quotas) {
+                for (bool messages : {false, true}) {
+                    server_prompt parent, candidate;
+                    const int64_t first = cached ? total - 257 : 0;
+                    if (cached) {
+                        parent.checkpoints.push_back(checkpoint_record(9, first));
+                        candidate.checkpoints.push_back(checkpoint_record(9, first));
+                    }
+                    const std::vector<int64_t> users = messages ?
+                        std::vector<int64_t>{total - 182, total - 132, total - 72} : std::vector<int64_t>{};
+                    const auto expected = checkpoint_batch_trace(parent, true, 10, total, first, 256, step,
+                        users, true, false, std::numeric_limits<int64_t>::max(), schedule);
+                    const auto actual = checkpoint_batch_trace(candidate, false, 10, total, first, 256, step,
+                        users, true, false, std::numeric_limits<int64_t>::max(), schedule);
+                    t.assert_true("joining or retiring slots preserves the native forward batch cuts", expected == actual);
+                    if (!messages) {
+                        t.assert_equal(size_t(cached ? 3 : 2), candidate.checkpoints.size());
+                    } else {
+                        t.assert_true("the last user message keeps its recovery checkpoint",
+                            std::any_of(candidate.checkpoints.begin(), candidate.checkpoints.end(), [&](const common_prompt_checkpoint & point) {
+                                return point.n_tokens == users.back();
+                            }));
+                    }
+                }
+            }
+        }
     });
     t.test("checkpoint_batch_frontier_is_metadata_not_a_restore_point", [](testing & t) {
         server_prompt prompt;

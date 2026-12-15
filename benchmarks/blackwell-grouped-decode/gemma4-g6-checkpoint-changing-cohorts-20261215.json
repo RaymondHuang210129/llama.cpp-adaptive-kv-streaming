@@ -1,0 +1,69 @@
+{
+  "phase": "G6.3g.1.changing-cohort-coverage",
+  "status": "normal_and_sanitizer_green",
+  "test_parent_commit": "b4793765456fc315db4c01196b9678db9162cfd3",
+  "test_source_sha256": "64650869bf436a95c740a403e3f7a54d62d622fa2683d74167bd7077e361c24d",
+  "tests": 18,
+  "assertions": 37362,
+  "failures": 0,
+  "exceptions": 0,
+  "skipped": 0,
+  "added_scenarios": 108,
+  "added_assertions": 216,
+  "normal_log_sha256": "22854155f031baf94890e1db3cb7307230268adbb22cb09cd209c9dd382cfc5c",
+  "asan_ubsan_pass": true,
+  "asan_log_sha256": "66e59852c048c2e7d6113ff76333c403a86313f53cf547b74f1dbc28791950e2",
+  "leak_detection": false,
+  "memory_and_ub_fatal": true,
+  "quota_schedules": [
+    [
+      256,
+      128,
+      85,
+      64,
+      28,
+      64,
+      256
+    ],
+    [
+      28,
+      64,
+      85,
+      128,
+      256
+    ],
+    [
+      64,
+      1,
+      256,
+      3,
+      85,
+      128,
+      2
+    ]
+  ],
+  "prompt_totals": [
+    4096,
+    8192,
+    12672
+  ],
+  "checkpoint_spacing": [
+    0,
+    64,
+    8192
+  ],
+  "cached_and_uncached": true,
+  "checks": [
+    "Exact native user-message batch-cut trace under changing per-slot quotas.",
+    "Two new tail records per plain request,plus an existing cached checkpoint where present.",
+    "Preserve the last user-message recovery point."
+  ],
+  "inference_source_unchanged_from_final_model_qualification": {
+    "tools/server/server-task.h": "1aefa696b051da08eb03d269140c637b1a478c3ffa5008568748657dd263aff9",
+    "tools/server/server-task.cpp": "17e0364b179c42e974617803f66abbfb4c7671de270d85b5498d8a5009db1038",
+    "tools/server/server-context.cpp": "3f60ff5ec273986de63edaa50cf75c83609ff839487862712dc4a2372ba939d7"
+  },
+  "model_qualification": "gemma4-g6-checkpoint-final-guard-models-20261215.json",
+  "scope": "Test-only coverage extension;no inference or CUDA code changes and no GPU timing repeated. This is a CPU scheduling test,not a nine-long-context model/VRAM qualification.",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-cohort-changes"
+}

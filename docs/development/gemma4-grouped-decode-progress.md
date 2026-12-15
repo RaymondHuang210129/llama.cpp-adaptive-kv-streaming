@@ -32,7 +32,7 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G6.3b - Aligned cohort figures/acceptance | Complete,CPU/layout tests | Aggregate/per-request figures,count-weighted acceptance and clean-clone four-mode rendering |
 | G6.3c - Shared target-only serial baseline | Complete, CPU tests | Measured A/B mean replaces redundant target-only C/D references; speculative cohorts unchanged |
 | G6.3d - Q8V4 context sweep measurements | Measurements complete; parity open | 245 checked executions and 132 context points across target/MTP3, 1-4 selected slots |
-| G6.3g - Shared tail snapshot deduplication | Implemented; scoped final guard controls pass | 37,146 assertions, ASAN/UBSAN, both model families and explicit broader lifecycle limits |
+| G6.3g - Shared tail snapshot deduplication | Implemented; scoped final guard controls pass | 37,362 assertions, ASAN/UBSAN, both model families and explicit broader lifecycle limits |
 | G6.3h - Checkpoint peak retention and missing endpoints | Retention and atomic16 endpoints complete at recorded scope | Independent policy/lifetime tests, lower RAM, preserved old samples and profiler-isolation audit |
 | G3.2b - Bounded SWA storage/shared reads | Complete on SM120a/Q8V4 | 32 profiles,384 exact reader outputs across 192 states,and all three device tools |
 | G5.1a - Two-slot kernel attribution | Complete at 32K each | Target/MTP3 four-way table,exact outputs/counters and separate final host/SWA column |
@@ -810,3 +810,7 @@ The exact cancelled-tail/custom-user-boundary case remains covered by the indepe
 ### Checkpoint export envelopes attributed (2026-12-15)
 
 Existing verbose resource logs bracket checkpoint export, including native capture, quiescence, allocation/serialization and publication. Previously queued forward/prefetch work may contribute to synchronization; this is an inclusive call envelope. The [envelope receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-export-envelopes-20261215.json) verifies 20 -> 8 exported records and five -> two export cohorts per four-slot request. At 24K each, target totals 3.741 -> 1.463 s and MTP3 3.885 -> 1.452 s. These are archival unscored observations with uncontrolled CPU/environment effects. They describe where checkpoint time is spent; they do not establish pure transfer latency, statistical prefill speedup or steady-decode gain. Native phase activation and park costs remain in the separate G5 capture.
+
+### Changing-cohort regression coverage passes (2026-12-15)
+
+The [test-only extension](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-changing-cohorts-20261215.json) adds 108 scenarios where per-request quotas change as peers join or retire, including one/two/three/four/nine-slot shares and nondivisible remainders. Native user-message cuts remain identical and plain requests keep two new tail records. All 18 tests/37,362 assertions pass, as does the updated ASAN/UBSAN queue suite. Inference source hashes remain identical to the final guard model qualification; no GPU measurement is repeated.

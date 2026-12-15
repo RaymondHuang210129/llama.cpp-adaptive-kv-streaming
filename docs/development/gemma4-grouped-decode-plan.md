@@ -1021,11 +1021,13 @@ This is shared server work. Gemma checkpoints contain bounded SWA KV; Qwen check
 ##### G6.3g.1 - Establish independent checkpoint-count and restore RED tests
 
 - [x] Extend existing server/prefill and context-checkpoint fixtures. Reproduce five tail snapshots per slot for a 256-token global batch split across four slots, with the intended two-tail contract failing before implementation.
-- [ ] Cover one/two/three/four/nine selected slots, nondivisible token budgets, asymmetric histories, changing cohorts and sparse logical IDs. Distinguish tail snapshots from user-message snapshots and prevent duplicate export at coincident frontiers.
+- [x] Cover one/two/three/four/nine selected slots, nondivisible token budgets, asymmetric histories, changing cohorts and sparse logical IDs. Distinguish tail snapshots from user-message snapshots and prevent duplicate export at coincident frontiers.
 - [ ] Cover short prompts, cached suffixes, retries, checkpoint limits zero/one/two/default, minimum spacing and image boundaries. Preserve required user-message checkpoints and rejection of unsupported restore positions.
 - [x] Freeze native restore/logit/state references for Gemma SWA and Qwen recurrent checkpoints. A lower count alone cannot establish correctness; do not disable checkpointing to make the RAM test pass.
 
 The [tail-count RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-red-20261214.json) records 66 intended assertion failures and zero exceptions in the normal CPU-only build. The mechanically extracted legacy condition still produces five four-slot and eleven nine-slot snapshots. No compilation failure is counted as RED. Broader lifecycle/model qualification remains open.
+
+The [changing-cohort extension](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-changing-cohorts-20261215.json) adds 108 native-reference trace scenarios and 216 assertions. Per-slot quotas vary through 1/2/3/4/9-slot shares and nondivisible remainders across uncached/cached histories, three prompt totals and spacing values 0/64/8192. Tail-only requests retain two new records; user-message traces and required recovery points match. All 18 tests/37,362 assertions and the updated ASAN/UBSAN queue suite pass. Sparse model IDs, byte/format and image/lifecycle components retain their separately recorded scopes; no nine-long-context weight-loaded claim is added.
 
 ##### G6.3g.2 - Select only the required per-request tail snapshots
 
