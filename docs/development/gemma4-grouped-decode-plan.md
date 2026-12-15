@@ -1049,6 +1049,14 @@ The [CPU GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-b
 
 The [final-server controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-models-20261214.json) preserve 8,192 exact IDs/settings/work counts across six Qwen/Gemma cases, with every throughput floor passing. These temperature-1 controls exercise the final scheduling metadata; the 432-case CPU trace matrix supplies the custom-spacing/user-boundary coverage. A full weight-loaded custom-boundary matrix is not claimed. The controller exits successfully and restores the original production identity and health.
 
+##### G6.3g.2b - Invalidate virtual frontiers after a cancelled-prefix rewind
+
+- [x] Reproduce a future scheduling frontier surviving a shortened prefix when no retained snapshot is erased. Keep the original batching reference and actual assertion RED.
+- [ ] Reset scheduling metadata beyond the retained token count before filling a new request. Keep equal/older frontiers, recovery payloads and serialization unchanged.
+- [ ] Pass the native batch-trace regression and adjacent sanitizer suites. Keep the running atomic sweep's original application identity; its default growing-prefix episode is separate from this cancellation edge.
+
+The [rewind RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-red-20261214.json) records two intended failures among 37,146 assertions. The request is cancelled inside the tail, rewound to 8,020 tokens and extended; a removed virtual frontier must not suppress the original cut at 8,090.
+
 ##### G6.3g.3 - Qualify both models and measure memory/phase costs
 
 - [x] Repeat the explicitly unscored Gemma four-slot 8K/16K/24K resource trajectory using target-only and MTP3. Require the two-tail contract, exact matched output IDs/settings/work counts and lower retained checkpoint payload; record checkpoint counts, payload, allocation peak, process RSS and canonical KV separately.

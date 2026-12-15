@@ -1,0 +1,15 @@
+{
+  "phase": "G6.3g.2b",
+  "status": "intended_cancel_rewind_frontier_red",
+  "parent_commit": "f0806542281120810873e4762e1fac701029bfef",
+  "tests": 17,
+  "assertions": 37146,
+  "failures": 2,
+  "exceptions": 0,
+  "skipped": 0,
+  "log_sha256": "40ca22146ef8c54e4b22cdfe046ec93b81a8a2b219cc4322f2177b57b8ca7c76",
+  "patch_sha256": "302b98092644482d378f32681e4553e9a5d8c58588808f8ad3f1404a9ab92e63",
+  "counterexample": "Cancel after entering the 8192-token tail, keep a prefix of 8020 tokens and grow a new request. No retained candidate checkpoint is removed, but a virtual frontier beyond 8020 suppresses the native cut at8090.",
+  "scope": "A no-op rewind hook preserves parent behavior. Both failures are normal CPU assertion failures, not compilation/exception/OOM failures.",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-frontier-rewind-tdd"
+}

@@ -22,6 +22,9 @@ void server_prompt::note_checkpoint_for_batching(int64_t frontier) {
     scheduled_checkpoint_frontier = frontier;
 }
 
+void server_prompt::rewind_checkpoint_frontier(int64_t) {
+}
+
 bool server_prompt::needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const {
     if (task < 0 || before < 0 || before >= after || after > total || microbatch <= 0) {
         return false;

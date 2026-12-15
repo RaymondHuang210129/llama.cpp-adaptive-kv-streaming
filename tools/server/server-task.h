@@ -623,6 +623,7 @@ struct server_prompt {
     size_t trim_checkpoints(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing = false);
     int64_t checkpoint_frontier_for_batching() const;
     void note_checkpoint_for_batching(int64_t frontier);
+    void rewind_checkpoint_frontier(int64_t retained_tokens);
 
     void clear() {
         tokens.clear();

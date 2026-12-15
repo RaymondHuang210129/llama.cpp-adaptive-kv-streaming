@@ -4850,6 +4850,7 @@ private:
                         metrics.add_prompt_cached(n_past);
 
                         slot.prompt.tokens.keep_first(n_past);
+                        slot.prompt.rewind_checkpoint_frontier(n_past);
 
                         // this is to signal the client that the request has started processing
                         if (slot.task->params.stream) {

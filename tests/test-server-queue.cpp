@@ -179,6 +179,30 @@ int main() {
         prompt.note_checkpoint_for_batching(-1);
         t.assert_equal(int64_t(20), prompt.checkpoint_frontier_for_batching());
     });
+    t.test("checkpoint_batch_frontier_rewinds_even_if_no_retained_snapshot_is_erased", [](testing & t) {
+        server_prompt parent, candidate;
+        const std::vector<int64_t> users{8010, 8060, 8120};
+        checkpoint_batch_trace(parent, true, 10, 8192, 0, 64, 64, users, true, false, 8100);
+        checkpoint_batch_trace(candidate, false, 10, 8192, 0, 64, 64, users, true, false, 8100);
+        const int64_t retained = 8020;
+        const auto prune = [&](server_prompt & prompt) {
+            prompt.checkpoints.remove_if([&](const common_prompt_checkpoint & point) {
+                return point.n_tokens > retained;
+            });
+            prompt.rewind_checkpoint_frontier(retained);
+        };
+        const auto count = candidate.checkpoints.size();
+        prune(parent);
+        prune(candidate);
+        t.assert_equal(count, candidate.checkpoints.size());
+        t.assert_equal(parent.checkpoints.back().n_tokens, candidate.checkpoint_frontier_for_batching());
+        const auto expected = checkpoint_batch_trace(parent, true, 11, 9000, retained, 64, 64, {8090, 8990});
+        const auto actual = checkpoint_batch_trace(candidate, false, 11, 9000, retained, 64, 64, {8090, 8990});
+        t.assert_true("a removed virtual frontier must not suppress a later native user-message cut", expected == actual);
+        candidate.note_checkpoint_for_batching(8950);
+        candidate.rewind_checkpoint_frontier(8950);
+        t.assert_equal(int64_t(8950), candidate.checkpoint_frontier_for_batching());
+    });
     t.test("checkpoint_retirement_releases_eligible_payload_before_export", [](testing & t) {
         size_t live = 0;
         server_prompt prompt;
