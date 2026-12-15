@@ -32,6 +32,8 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G6.3b - Aligned cohort figures/acceptance | Complete,CPU/layout tests | Aggregate/per-request figures,count-weighted acceptance and clean-clone four-mode rendering |
 | G6.3c - Shared target-only serial baseline | Complete, CPU tests | Measured A/B mean replaces redundant target-only C/D references; speculative cohorts unchanged |
 | G6.3d - Q8V4 context sweep measurements | Measurements complete; parity open | 245 checked executions and 132 context points across target/MTP3, 1-4 selected slots |
+| G6.3g - Shared tail snapshot deduplication | Planned; implementation not started | Parent count RED, unchanged forward batches, Gemma SWA and Qwen recurrent restore/numerical/resource gates |
+| G6.3h - Checkpoint peak retention and missing endpoints | Planned; follows G6.3g | Export/eviction allocation peak, conditional byte-aware retention and four missing final-sweep points |
 | G3.2b - Bounded SWA storage/shared reads | Complete on SM120a/Q8V4 | 32 profiles,384 exact reader outputs across 192 states,and all three device tools |
 | G5.1a - Two-slot kernel attribution | Complete at 32K each | Target/MTP3 four-way table,exact outputs/counters and separate final host/SWA column |
 | G4.3b - Cached nonzero-slot model continuation | Complete on SM120a/Q8V4 | Three 8K setup requests then slot 3 continuation; all 2,048 IDs/counts exact and 8,703 cached tokens |

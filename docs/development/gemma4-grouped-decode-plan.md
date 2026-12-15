@@ -1010,6 +1010,48 @@ Evidence: [interrupted-prefix receipt](../../benchmarks/blackwell-grouped-decode
 
 Evidence: [host-memory attribution](../../benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.json), [measurements](../../benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.csv). The 256-token global microbatch is divided into roughly 64 tokens per slot, but near-end checkpoint eligibility still uses 256. Each request creates five overlapping 325 MiB SWA snapshots per slot; minimum checkpoint spacing is bypassed near the end. The three-point trajectory retains 20/40/60 checkpoints and consumes 10.43/18.10/25.81 GiB RSS. Canonical full KV is referenced rather than copied by these snapshots. Count-based retention permits up to 32 per slot, and new snapshots are exported before old entries are pruned. This explains the dominant RAM growth; it is not a memory fix or new throughput qualification.
 
+#### G6.3g - Remove redundant tail snapshots in the shared server path
+
+**Target:** checkpoint creation follows the request's intended tail frontiers rather than the number of grouped prefill batches inside the global tail window. For a plain text request with both native tail opportunities available, retain at most two tail snapshots regardless of selected-slot count. Required user-message checkpoints remain separate; short prompts, coincident frontiers and explicit checkpoint limits may produce fewer snapshots. Preserve forward microbatch geometry, native checkpoint contents and restore semantics.
+
+This is shared server work. Gemma checkpoints contain bounded SWA KV; Qwen checkpoints contain recurrent state. Both pass the same checkpoint eligibility and grouped export path in `tools/server/server-context.cpp`. Fewer unnecessary exports should reduce host retention and serialization in both models, and can avoid synchronization, state materialization or device-to-host copies depending on the storage path. The measured 325 MiB snapshot and five-per-slot growth apply to the recorded Gemma Q8V4 configuration only. Qwen's payload and benefit require their own measurement. Server context checkpoints remain distinct from speculative recurrent rollback storage; `ram`, `vram` and `compact` must keep their existing meaning.
+
+##### G6.3g.1 - Establish independent checkpoint-count and restore RED tests
+
+- [ ] Extend existing server/prefill and context-checkpoint fixtures. Reproduce five tail snapshots per slot for a 256-token global batch split across four slots, with the intended two-tail contract failing before implementation.
+- [ ] Cover one/two/three/four/nine selected slots, nondivisible token budgets, asymmetric histories, changing cohorts and sparse logical IDs. Distinguish tail snapshots from user-message snapshots and prevent duplicate export at coincident frontiers.
+- [ ] Cover short prompts, cached suffixes, retries, checkpoint limits zero/one/two/default, minimum spacing and image boundaries. Preserve required user-message checkpoints and rejection of unsupported restore positions.
+- [ ] Freeze native restore/logit/state references for Gemma SWA and Qwen recurrent checkpoints. A lower count alone cannot establish correctness; do not disable checkpointing to make the RAM test pass.
+
+##### G6.3g.2 - Select only the required per-request tail snapshots
+
+- [ ] Reuse the existing request progress, native tail offsets, checkpoint records and grouped export APIs. Add the smallest shared decision helper or state needed; avoid model-name gates, another scheduler or a new snapshot format.
+- [ ] Separate snapshot eligibility from prompt filling. Suppressing redundant exports must preserve the actual token batches, sequence masks, native coordinates and logits requests used by the matched parent.
+- [ ] Admit each intended tail opportunity once from actual per-slot progress. Keep distinct user-message checkpoints, explicit count limits and minimum-spacing behavior; handle joined/resumed slots without repeating an already represented frontier.
+- [ ] Preserve canonical host histories, SWA pruning/live headroom, Qwen recurrent materialization, speculative state capture and the existing checkpoint serialization/replay contracts. Do not alter arena sizing, rollback representations or CUDA kernels.
+- [ ] Pass the RED/GREEN count tests and independent restored state/logit comparisons. Commit this completed subphase with a title-only message and retain parent/raw failure evidence.
+
+##### G6.3g.3 - Qualify both models and measure memory/phase costs
+
+- [ ] Repeat the explicitly unscored Gemma four-slot 8K/16K/24K resource trajectory using target-only and MTP3. Require the two-tail contract, exact matched output IDs/settings/work counts and lower retained checkpoint payload; record checkpoint counts, payload, allocation peak, process RSS and canonical KV separately.
+- [ ] Compare Qwen target-only, MTP3, DFlash7 and DFlash7+K4V with one and multiple selected slots. Include cached-prefix and post-parallel sparse continuations, with `ram`, full `vram` and `compact` recurrent rollback controls at profiles that fit the card.
+- [ ] Preserve append/rewind, cancellation, slot reuse, image/prefill/decode transitions and save/load behavior. Reuse existing lifecycle and format fixtures, including unsupported/rejected paths; a tail-only change must not discard a necessary user-message restore point.
+- [ ] Measure prefill/checkpoint-copy and phase-activation costs separately from fixed-plan decode. Require the existing 97% decode floor at every matched control; do not infer a steady-decode gain from lower RAM or shorter prefill.
+- [ ] Publish measured results for each model with unchanged protocol/runtime provenance. Five-to-two tail copies imply 60% less tail-snapshot payload for the same retained requests; treat that as a payload estimate, not a promised 60% RSS reduction or a measured Qwen speedup.
+- [ ] Commit the completed model/resource qualification separately with a title-only message. Leave missing hardware or memory-limited profiles explicitly unqualified.
+
+#### G6.3h - Bound checkpoint export peaks and finish the interrupted sweep
+
+This follows the tail-selection fix. Eliminating redundant copies reduces the observed accumulation but a 32-per-slot count limit still permits large retained histories in a long session. Keep this retention investigation separate from the proven tail-selection defect.
+
+- [ ] Add an allocation-peak RED showing that exporting replacement snapshots before pruning retains old and new payloads simultaneously. Reuse the existing checkpoint/container ownership and accounting rather than adding another allocator.
+- [ ] Determine eligible evictions before exporting replacements and bound staging lifetimes. Preserve required restore frontiers and all-or-nothing checkpoint publication; failed exports must leave valid recovery state without partially publishing a cohort.
+- [ ] Measure whether the tail fix plus earlier eviction meets the final sweep and long-session RAM target. If a byte-aware retention limit is still needed, specify its global/per-slot accounting, handling of one oversized indispensable snapshot, explicit configuration and eviction policy before implementing it. Keep it separately reviewable and preserve `--ctx-checkpoints` semantics.
+- [ ] Use the corrected finite memory monitor, preserve both original OOMs and validate production restoration. Keep metadata/container capacity, retained payload, transient copies, committed/pinned canonical KV and total process RSS separate in resource reports.
+- [ ] Reconstruct the necessary cached trajectories without scoring or replacing completed timings. Resume only target-only/MTP3 four-slot 56K and near-64K missing points; all 64 earlier accepted comparisons retain their original runtime identities and scores.
+- [ ] Require exact reconstruction outputs/work counts, genuine four-slot selection, complete 512-output requests and the aggregate-context speed target. A new-runtime matched sentinel is separate from a retry of an accepted historical timing.
+- [ ] Update the final figures/qualification manifest and close this subphase only after the RAM/restore gates and missing measurements pass. Make a title-only commit per completed retention/qualification subphase; keep the remaining G5/G6 release checks open.
+
 #### G6.4 - Close the phase and prepare release
 
 - [ ] Check the single-active 97% floor and the parallel-above-single target at each directly comparable measured point. List and investigate each miss; a correct fallback or an overall average does not close a performance failure.
