@@ -35,7 +35,13 @@ Fitting needs no prior experiment. To reuse completed fits on the same hardware,
 
 Before trusting a ceiling for prefix reuse, the script also qualifies native SWE prefixes in a fresh persistent session, with the requested decode length (up to 512 outputs). Normal profiles cover 8K and 16K; mixed K4V covers 8K, 16K, 24K, and 32K because its changing proposal lengths can instantiate additional CUDA graphs later. Smaller requested context ranges shorten these profiles. Matching completed prefix measurements can supply this proof without additional requests. If a candidate reports physical OOM, sizing searches for a lower measured ceiling and records the adjacent rejected size; it does not subtract a fixed VRAM margin. These resource probes are separate from the measured sweep and are retained under each fit's `prefix-probes` directory.
 
-Restarting the same command reuses completed samples. Each restarted server prefills its first missing point once, then resumes incremental reuse. It does not replay completed decode requests to rebuild a cache. Session logs, case log slices, raw streams, fit provenance, and native prompt-boundary hashes are retained in the output directory.
+Restarting the same command reuses completed samples. A partially completed cohort first reconstructs its accepted cached trajectory without scoring it, then resumes incremental reuse; reconstruction must match the original outputs and work counters. Session logs, case log slices, raw streams, fit provenance, and native prompt-boundary hashes are retained in the output directory.
+
+### Admit a complete parallel cohort together
+
+Append `--cohort-admission atomic` with `--reuse-prefill` to submit each parallel point as one vector-prompt request. Response indices keep A/B/C/D in dataset order; the server assigns the physical slots. The script records those IDs and requires the mapping to remain unchanged throughout that persistent cohort. It rejects late prefill admission, partial cohorts and a changed mapping, preserving failed raw evidence.
+
+This is the distinct `oceanus-swe-prefix-atomic-v3` protocol. Use a new output directory; its samples and fit proofs cannot replace the earlier asynchronous pinned-request results. Omitting the option retains the original `pinned` admission and compatible identities. Atomic submission controls cohort admission; it does not promise bit-identical outputs across arbitrary native batching geometries or restarted trajectories. Exact reconstruction checks still apply after interruption.
 
 ### Compare matching serial cohorts
 
@@ -121,6 +127,7 @@ Use these options to adjust the experiment:
 | `--arena-mib N` | Use an explicit fixed arena instead of fitting every path. |
 | `--arena-reserve-mib N` | Reserve after fitting and prefix qualification; default: 16 MiB. Use 0 for the published V3.2 prefix charts. |
 | `--reuse-prefill` | Keep one server per configuration and grow native SWE prefixes in ascending order with verified cache reuse. |
+| `--cohort-admission pinned\|atomic` | Keep concurrent pinned requests (default), or admit one vector-prompt cohort with a separate protocol identity. Requires prefix reuse for `atomic`. |
 | `--arena-fits-from DIR` | Optionally reuse compatible, completed fits from another sweep output; missing paths are fitted. |
 | `--decode-tokens N`, `--window-start N`, `--window-end N` | Change output length and the common token window. Default end is output length minus 32. |
 | `--dataset-cache DIR` | Share the verified download cache across configurations. |

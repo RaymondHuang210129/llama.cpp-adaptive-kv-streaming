@@ -1,0 +1,28 @@
+{
+  "phase": "G6.3h.atomic-admission",
+  "status": "cpu_green_model_sweep_pending",
+  "protocol": "oceanus-swe-prefix-atomic-v3",
+  "default_protocol_unchanged": "oceanus-swe-prefix-v2",
+  "red": {
+    "tests": 17,
+    "failures": 2,
+    "errors": 1,
+    "reason": "The extracted legacy transport issues separate requests and rejects sparse atomic slot IDs; the missing protocol identity is an assertion failure. The error is the expected native legacy slot-validation rejection, not a build/tool failure.",
+    "log_sha256": "5a8267c98053b46d281ce3e3750df2df6de8ba56f4a854fdcd164cb93705fdb4",
+    "patch_sha256": "fc2d9148cb33f991fe88461c87736b564a537c5326e0fa1d06a674dffc06f24b"
+  },
+  "green": {
+    "tests": 43,
+    "failures": 0,
+    "errors": 0,
+    "log_sha256": "08422be27beb6bac4a4ce021207b70fa5e05a0978e10b95a9d4d7ca208697561"
+  },
+  "contracts": [
+    "One vector-prompt request; stream index preserves dataset order and actual slot IDs are recorded.",
+    "One stable dataset-to-slot mapping per persistent cohort; a change preserves raw evidence and stops before publication.",
+    "Reject partial/late prefill admission, duplicate/foreign slot IDs and partial decode selection.",
+    "Changed admission has a distinct run identity and prefix-fit fingerprint. Default identities and pinned admission remain compatible.",
+    "Existing exact reconstruction gates and immutable completed samples remain in force."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-batching-tdd"
+}

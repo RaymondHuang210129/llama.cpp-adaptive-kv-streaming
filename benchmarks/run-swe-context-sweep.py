@@ -86,7 +86,14 @@ def identity_arguments(args):
                 'follow_logs', 'log_lines', 'arena_fits_from', 'target_serial_reference'}
     return {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
             if key not in excluded and not key.startswith('_') and not (key in ('reuse_prefill', 'cohort_references') and not value)
-            and not (key == 'configured_slots' and value is None)}
+            and not (key == 'configured_slots' and value is None)
+            and not (key == 'cohort_admission' and value == 'pinned')}
+
+
+def measurement_protocol(args):
+    if getattr(args, 'cohort_admission', 'pinned') == 'atomic':
+        return 'oceanus-swe-prefix-atomic-v3'
+    return 'oceanus-swe-prefix-v2' if args.reuse_prefill else 'oceanus-swe-slots-v1'
 
 
 def write_json(path, value):
@@ -140,6 +147,7 @@ def arguments(argv=None):
     parser.add_argument('--arena-reserve-mib', type=int, default=16, help='VRAM left for CUDA graphs after the final fitted maximum (default: 16 MiB; 0 reproduces earlier sweeps)')
     parser.add_argument('--arena-fits-from', type=Path, help='reuse compatible fits from an earlier sweep directory')
     parser.add_argument('--reuse-prefill', action='store_true', help='grow SWE prefixes with one persistent server per mode/slot count')
+    parser.add_argument('--cohort-admission', choices=('pinned', 'atomic'), default='pinned', help='persistent prefix requests: concurrent pinned requests or one vector-prompt submission')
     parser.add_argument('--cohort-references', action='store_true', help='measure A/B/C/D serial references at matching per-request and aggregate histories; cap endpoints to natural token availability')
     parser.add_argument('--target-serial-reference', choices=('cohort', 'ab'), default='cohort', help='with --cohort-references, use ab to share the measured A/B serial mean across target-only cohorts; speculative references remain cohort-matched')
     parser.add_argument('--dataset-cache', type=Path, default=Path('swe-dataset-cache'))
@@ -166,6 +174,8 @@ def arguments(argv=None):
         parser.error('--configured-slots must cover every selected --slots count')
     if args.target_serial_reference != 'cohort' and not args.cohort_references:
         parser.error('--target-serial-reference requires --cohort-references')
+    if args.cohort_admission == 'atomic' and not args.reuse_prefill:
+        parser.error('--cohort-admission atomic requires --reuse-prefill')
     if not 512 <= args.context_size <= 262144 or not 1 <= args.context_step <= args.max_history <= args.context_size:
         parser.error('invalid context grid; supported combined budget: 512-262144 tokens')
     if not 1 <= args.window_start < args.window_end <= args.decode_tokens or args.decode_tokens + 16 >= args.context_size:
@@ -318,6 +328,18 @@ def stream_pinned_cohort(url, prompts, payload, timeout):
     window = decode_window(rows)
     for row in rows:
         row['common_decode_window'] = window
+    return rows
+
+
+def stream_prefix_cohort(args, url, prompts, payload, timeout):
+    if getattr(args, 'cohort_admission', 'pinned') == 'pinned':
+        return stream_pinned_cohort(url, prompts, payload, timeout)
+    body = dict(payload, prompt=prompts[0] if len(prompts) == 1 else prompts)
+    rows = stream_completions(url, body, len(prompts), timeout)
+    if len(rows) != len(prompts):
+        raise ValueError('atomic admission returned a different cohort size')
+    for prompt, row in zip(prompts, rows):
+        row['prompt_tokens_sha256'] = hashlib.sha256(canonical(prompt)).hexdigest()
     return rows
 
 
@@ -672,6 +694,8 @@ def reused_fit(args, mode, slots):
     for key in keys:
         if previous['arguments'].get(key) != current['arguments'].get(key):
             raise ValueError('reused arena configuration differs: ' + key)
+    if previous['arguments'].get('cohort_admission', 'pinned') != getattr(args, 'cohort_admission', 'pinned'):
+        raise ValueError('reused arena cohort admission differs')
     return path
 
 
@@ -693,6 +717,8 @@ def prefix_fit_fingerprint(args, mode, slots):
              'inputs': args._fit_inputs}
     if getattr(args, 'configured_slots', None) is not None:
         value['settings']['configured_slots'] = args.configured_slots
+    if getattr(args, 'cohort_admission', 'pinned') == 'atomic':
+        value['settings']['cohort_admission'] = 'atomic'
     return hashlib.sha256(canonical(value)).hexdigest()
 
 
@@ -865,8 +891,16 @@ def fit_arena(args, mode, slots):
 
 def score_case(args, case, rows, text, cache_min=0):
     n = case['slots']
-    if len(rows) != n or {row['id_slot'] for row in rows} != set(range(n)):
+    atomic = getattr(args, 'cohort_admission', 'pinned') == 'atomic'
+    slots = [row['id_slot'] for row in rows]
+    if (len(rows) != n or len(set(slots)) != n or
+            any(type(slot) is not int or not 0 <= slot < server_slots(args, n) for slot in slots) or
+            not atomic and set(slots) != set(range(n))):
         raise ValueError('completion streams did not use distinct requested slots')
+    if atomic:
+        prefill = re.findall(r'stream group bind: selected=(\d+) rows=\d+ phase=prefill', text)
+        if server_slots(args, n) > 1 and (not prefill or set(map(int, prefill)) != {n} or 'stream prefill join:' in text):
+            raise ValueError('atomic admission did not preserve the complete prefill cohort')
     for row in rows:
         timing = row['timings']
         cached = timing.get('cache_n', 0)
@@ -995,9 +1029,10 @@ def run_case(args, case, banks, arena, identity, session=None, replay_record=Non
             url, props = session['url'], session['props']
             if session['labels'] != case['labels']:
                 if session['previous']:
-                    for slot in range(case['slots']):
+                    for slot in session.get('cohort_slot_ids', range(case['slots'])):
                         request_json(url + f'/slots/{slot}?action=erase', {}, timeout=args.request_timeout)
                 session['previous'].clear()
+                session.pop('cohort_slot_ids', None)
                 session['labels'] = case['labels']
             if session['previous']:
                 cache_min = max(0, min(history - len(session['boundaries'][label]) - args.ubatch_size - 4
@@ -1015,7 +1050,7 @@ def run_case(args, case, banks, arena, identity, session=None, replay_record=Non
         write_json(folder / 'props.json', props)
         try:
             if session:
-                rows = stream_pinned_cohort(url + '/completion', prompts, payload, args.request_timeout)
+                rows = stream_prefix_cohort(args, url + '/completion', prompts, payload, args.request_timeout)
                 wait_releases(session, offset, case['slots'])
             else:
                 rows = stream_completions(url + '/completion', payload, case['slots'], args.request_timeout)
@@ -1024,6 +1059,11 @@ def run_case(args, case, banks, arena, identity, session=None, replay_record=Non
                 (folder / 'server.log').write_bytes(session_log(session, offset))
         # Absolute monotonic timestamps are local evidence; rate uses only differences.
         write_json(directory / 'streams.json', rows)
+        if session and getattr(args, 'cohort_admission', 'pinned') == 'atomic':
+            slots = [row['id_slot'] for row in rows]
+            if session.get('cohort_slot_ids', slots) != slots:
+                raise ValueError('atomic cohort changed the dataset-to-slot mapping')
+            session['cohort_slot_ids'] = slots
         if not replay:
             write_json(directory / 'streams-receipt.json', {'identity': identity,
                                                             'streams_sha256': digest(directory / 'streams.json'), 'artifact_directory': str(folder),
@@ -1322,7 +1362,7 @@ def main(argv=None):
         identity = {'arguments': identity_arguments(args),
                     'runtime': runtime_identity(args.server), 'models': {name: {'sha256': digest(path), 'bytes': path.stat().st_size}
                                                                          for name, path in paths.items()}, 'dataset': DATASET, 'revision': DATASET_REVISION,
-                    'hardware': hardware_identity(), 'protocol': 'oceanus-swe-prefix-v2' if args.reuse_prefill else 'oceanus-swe-slots-v1',
+                    'hardware': hardware_identity(), 'protocol': measurement_protocol(args),
                     'backend_environment': {key: value for key, value in os.environ.items() if key.startswith(('GGML_', 'CUDA_'))},
                     'measurement_sha256': digest(ROOT / 'recurrent_measurement.py')}
         previous = args.output / 'identity.json'

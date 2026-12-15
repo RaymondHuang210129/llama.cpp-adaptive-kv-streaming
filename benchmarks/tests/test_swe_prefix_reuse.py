@@ -43,6 +43,102 @@ class PrefixTests(unittest.TestCase):
         self.assertNotIn('arena_fits_from', values)
         self.assertTrue(SWEEP.identity_arguments(self.args())['reuse_prefill'])
 
+    def test_atomic_admission_has_a_distinct_protocol_and_fit_identity(self):
+        legacy = self.args()
+        atomic = self.args('--cohort-admission', 'atomic')
+        self.assertNotIn('cohort_admission', SWEEP.identity_arguments(legacy))
+        self.assertEqual(SWEEP.identity_arguments(atomic)['cohort_admission'], 'atomic')
+        self.assertEqual(SWEEP.measurement_protocol(legacy), 'oceanus-swe-prefix-v2')
+        self.assertEqual(SWEEP.measurement_protocol(atomic), 'oceanus-swe-prefix-atomic-v3')
+        for args in (legacy, atomic):
+            args._run_identity = dict(runtime={}, models={}, hardware={}, backend_environment={})
+            args._fit_inputs = {}
+        self.assertNotEqual(SWEEP.prefix_fit_fingerprint(legacy, 'target', 4),
+                            SWEEP.prefix_fit_fingerprint(atomic, 'target', 4))
+
+    def test_atomic_admission_submits_one_vector_and_preserves_logical_order(self):
+        args = self.args('--cohort-admission', 'atomic')
+        prompts = [[11, 12], [21, 22]]
+        rows = [{'id_slot': slot, 'tokens': [slot, slot], 'token_times': [1, 2]} for slot in (3, 1)]
+        with patch.object(SWEEP, 'stream_completions', return_value=rows) as submit, \
+                patch.object(SWEEP, 'stream_pinned_cohort', side_effect=AssertionError('asynchronous admission')):
+            actual = SWEEP.stream_prefix_cohort(args, 'http://local/completion', prompts,
+                                                {'cache_prompt': True, 'n_predict': 512}, 10)
+        self.assertEqual(submit.call_count, 1)
+        self.assertEqual(submit.call_args.args, ('http://local/completion',
+            {'cache_prompt': True, 'n_predict': 512, 'prompt': prompts}, 2, 10))
+        self.assertEqual([row['id_slot'] for row in actual], [3, 1])
+        self.assertEqual([row['prompt_tokens_sha256'] for row in actual],
+            [SWEEP.hashlib.sha256(SWEEP.canonical(prompt)).hexdigest() for prompt in prompts])
+        legacy = self.args()
+        with patch.object(SWEEP, 'stream_pinned_cohort', return_value=rows) as pinned:
+            self.assertIs(SWEEP.stream_prefix_cohort(legacy, 'url', prompts, {}, 10), rows)
+            pinned.assert_called_once_with('url', prompts, {}, 10)
+
+    def test_atomic_scoring_accepts_sparse_slots_but_rejects_duplicates_and_foreign_ids(self):
+        args = self.args('--modes', 'target', '--slots', '2', '--configured-slots', '4',
+                         '--max-history', '8192', '--cohort-admission', 'atomic')
+        case = SWEEP.make_plan(args)['cases'][0]
+        rows = [{'id_slot': slot, 'tokens': list(range(512)), 'token_times': list(range(512)),
+                 'timings': {'predicted_n': 512, 'prompt_n': 8192, 'cache_n': 0},
+                 'generation_settings': {'speculative.types': 'none'}} for slot in (3, 1)]
+        log = ('stream group bind: selected=2 rows=256 phase=prefill\n'
+               'stream group bind: selected=2 rows=2 phase=decode\nstop processing:\n')
+        self.assertEqual(SWEEP.score_case(args, case, rows, log)['decode_tps'], 2)
+        for slots in ((1, 1), (1, 4), (-1, 1), (True, 3)):
+            with self.subTest(slots=slots):
+                for row, slot in zip(rows, slots):
+                    row['id_slot'] = slot
+                with self.assertRaisesRegex(ValueError, 'distinct|slots'):
+                    SWEEP.score_case(args, case, rows, log)
+
+    def test_atomic_scoring_rejects_late_prefill_admission(self):
+        args = self.args('--modes', 'target', '--slots', '2', '--max-history', '8192',
+                         '--cohort-admission', 'atomic')
+        case = SWEEP.make_plan(args)['cases'][0]
+        rows = [{'id_slot': slot} for slot in (1, 0)]
+        for log in ('', 'stream group bind: selected=1 rows=256 phase=prefill\n',
+                    'stream group bind: selected=2 rows=256 phase=prefill\nstream prefill join:'):
+            with self.subTest(log=log), self.assertRaisesRegex(ValueError, 'prefill cohort'):
+                SWEEP.score_case(args, case, rows, log)
+        with self.assertRaises(SystemExit):
+            SWEEP.arguments(['--server', 's', '--model', 'm', '--modes', 'target',
+                             '--cohort-admission', 'atomic'])
+
+    def test_atomic_prefix_retains_slot_mapping_and_preserves_failed_raw_evidence(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self.args('--modes', 'target', '--slots', '2', '--configured-slots', '4',
+                             '--max-history', '16384', '--output', temporary, '--cohort-admission', 'atomic')
+            cases = [case for case in SWEEP.make_plan(args)['cases'] if case['slots'] == 2]
+            banks = {x: [i] * 20000 for i, x in enumerate('AB')}
+            folder = Path(temporary) / 'session'
+            folder.mkdir()
+            logfile = folder / 'server.log'
+            logfile.touch()
+            session = {'url': 'http://local', 'props': {'total_slots': 4,
+                       'stream_context_limits': {'selected_group': 262144}},
+                       'folder': folder, 'command': [], 'boundaries': {x: [90] for x in 'AB'},
+                       'labels': None, 'previous': {}}
+            def complete(url, payload, count, timeout):
+                history = len(payload['prompt'][0])
+                slots = [3, 1] if history == 8192 else [1, 3]
+                cached = 0 if history == 8192 else 7932
+                with logfile.open('a') as log:
+                    log.write('stream group bind: selected=2 rows=256 phase=prefill\n'
+                              'stream group bind: selected=2 rows=2 phase=decode\nstop processing:\nstop processing:\n')
+                return [{'id_slot': slot, 'tokens': list(range(512)), 'token_times': list(range(512)),
+                         'timings': {'predicted_n': 512, 'prompt_n': history - cached, 'cache_n': cached},
+                         'generation_settings': {'speculative.types': 'none'}} for slot in slots]
+            with patch.object(SWEEP, 'stream_completions', side_effect=complete):
+                record = SWEEP.run_case(args, cases[0], banks, 1000, {'same': True}, session)
+                self.assertEqual(session['cohort_slot_ids'], [3, 1])
+                self.assertEqual(record['cached_tokens'], [0, 0])
+                with self.assertRaisesRegex(ValueError, 'dataset-to-slot mapping'):
+                    SWEEP.run_case(args, cases[1], banks, 1000, {'same': True}, session)
+            failed = args.output / 'cases' / cases[1]['id']
+            self.assertTrue((failed / 'streams.json').is_file())
+            self.assertFalse((failed / 'complete.json').exists())
+
     def test_growing_prompts_preserve_native_assistant_boundary_and_reusable_prefix(self):
         args = self.args()
         bank = list(range(64))

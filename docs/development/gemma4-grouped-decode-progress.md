@@ -770,3 +770,7 @@ The new [batch-boundary RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6
 ### Final operator and phase attribution completed (2026-12-14)
 
 The [final capture](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-operator-attribution-20261214.json) separates D512 full attention, D256 SWA, attention fixups, matrix-multiply fixups, generic gathers, telemetry helpers, transfers and inclusive host waits. Target and MTP3 each preserve 1,024 exact IDs/settings/work counts at two 32K histories. The 2.513 s target window contains 2.268 s kernel-union activity; the 1.774 s MTP window contains 1.427 s. Matrix multiplication is the largest category in both. Actual committed layouts are stable and phase activation is outside both windows. These graph-disabled captures attribute the measured runtime; they do not replace graph-enabled throughput results.
+
+### Atomic final sweep protocol prepared (2026-12-14)
+
+The user selected a new 16-point four-slot target/MTP3 sweep with atomic cohort admission. All historical samples and the failed unchanged-parent reconstruction remain intact. The [public-script TDD](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-admission-tdd-20261214.json) passes 43 tests, including admission identity, a single vector submission, sparse IDs, stable slot mapping, late-admission rejection and immutable reconstruction. GPU execution and final endpoint qualification remain open.
