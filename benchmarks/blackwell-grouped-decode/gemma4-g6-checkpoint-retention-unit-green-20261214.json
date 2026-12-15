@@ -1,0 +1,27 @@
+{
+  "phase": "G6.3h",
+  "status": "functional_green_model_peak_qualification_pending",
+  "parent_regression_commit": "c728a26009eaf2d06f7622cab8157d6718c12210",
+  "normal_assertions": 36696,
+  "normal_failures": 0,
+  "parent_policy_cases": 36288,
+  "normal_log_sha256": "844272bb9b23401d9a29f1356f32cacd5b1fe7242ab393cee2a2062b0ab0648b",
+  "asan_ubsan_cpu_tests": [
+    "test-server-queue",
+    "test-server-vision",
+    "test-context-group-exports"
+  ],
+  "asan_passed": true,
+  "asan_log_sha256": "b57eadb2fbb668b246d6e8b4f4296ea7a182d0c28073ca37a5433df18caf1fb3",
+  "selection": "Plan only the parent-policy victims with small CPU metadata. Release eligible older payloads before grouped export while keeping the latest recovery. Complete normal parent-policy trimming after export succeeds.",
+  "duplicate_frontier": "Keep conservative post-export retirement for a duplicate replacement; a two-entry counterexample shows that early removal can otherwise change coalescing order.",
+  "capacity_one": "Keep the sole old recovery until replacement succeeds; one-old/one-new overlap is necessary and is not reported as zero peak.",
+  "format_or_policy_change": false,
+  "byte_budget_added": false,
+  "cuda_or_arena_change": false,
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-retention-tdd",
+  "limits": [
+    "Real-model peak/correctness, high-count lifecycle and final missing sweep points remain open.",
+    "The memory reduction does not establish production throughput improvement."
+  ]
+}

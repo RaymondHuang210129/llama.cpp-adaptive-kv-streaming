@@ -1058,6 +1058,8 @@ This follows the tail-selection fix. Eliminating redundant copies reduces the ob
 
 The [retention RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-red-20261214.json) preserves three intended payload-lifetime failures among 36,696 assertions. All 36,288 independent parent-policy cases pass, as do latest-recovery, capacity-one and duplicate-frontier safety controls. This establishes the export-peak defect without allocating model-sized buffers or counting build errors as RED.
 
+The [functional retention GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-unit-green-20261214.json) passes all 36,696 assertions and the three adjacent CPU ASAN/UBSAN suites. Metadata planning selects the existing policy's victims, retains the latest recovery while exporting and completes retirement only after success. Duplicate replacements conservatively retain post-export trimming so coalescing order stays unchanged. No byte budget or new snapshot format is introduced. Actual model peaks, failed-export/cohort lifecycle and final sweep completion remain required above.
+
 #### G6.4 - Close the phase and prepare release
 
 - [ ] Check the single-active 97% floor and the parallel-above-single target at each directly comparable measured point. List and investigate each miss; a correct fallback or an overall average does not close a performance failure.

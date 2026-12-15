@@ -10,6 +10,7 @@
 #include "speculative.h"
 #include "server-common.h"
 
+#include <algorithm>
 #include <sstream>
 
 bool server_prompt::needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const {
@@ -20,20 +21,36 @@ bool server_prompt::needs_tail_checkpoint(int task, int64_t total, int64_t befor
 }
 
 size_t server_prompt::trim_checkpoints(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing) {
-    if (preparing || task < 0 || frontier < 0 || capacity == 0 || min_step < 0) return 0;
+    if (task < 0 || frontier < 0 || capacity == 0 || min_step < 0) return 0;
+    // A duplicate replacement can change coalescing order; retain it until export succeeds.
+    if (preparing && std::any_of(checkpoints.begin(), checkpoints.end(), [&](const common_prompt_checkpoint & item) {
+            return item.n_tokens == frontier;
+        })) return 0;
     const size_t before = checkpoints.size();
+    // Select the original victims before protecting the latest recovery checkpoint.
+    std::vector<bool> retired(before, false);
+    size_t remaining = before, index = 0;
     int64_t last = -1;
-    for (auto it = checkpoints.begin(); checkpoints.size() >= capacity - 1 && it != checkpoints.end();) {
-        if (it->id_task != task && last >= 0 && (it->n_tokens <= last || it->n_tokens - last <= min_step)) {
-            it = checkpoints.erase(it);
-            continue;
+    for (const auto & item : checkpoints) {
+        if (remaining < capacity - 1) break;
+        if (item.id_task != task && last >= 0 && (item.n_tokens <= last || item.n_tokens - last <= min_step)) {
+            retired[index] = true;
+            --remaining;
+        } else {
+            last = item.n_tokens;
         }
-        last = it->n_tokens;
-        ++it;
+        ++index;
     }
-    while (checkpoints.size() >= capacity) checkpoints.pop_front();
-    for (auto it = checkpoints.begin(); it != checkpoints.end();) {
-        if (it->n_tokens == frontier) it = checkpoints.erase(it);
+    for (index = 0; remaining >= capacity; ++index) {
+        if (!retired[index]) {
+            retired[index] = true;
+            --remaining;
+        }
+    }
+    index = 0;
+    for (auto it = checkpoints.begin(); it != checkpoints.end(); ++index) {
+        if (it->n_tokens == frontier) retired[index] = true;
+        if (retired[index] && (!preparing || index + 1 < before)) it = checkpoints.erase(it);
         else ++it;
     }
     return before - checkpoints.size();
