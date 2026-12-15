@@ -32,8 +32,8 @@ The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `de
 | G6.3b - Aligned cohort figures/acceptance | Complete,CPU/layout tests | Aggregate/per-request figures,count-weighted acceptance and clean-clone four-mode rendering |
 | G6.3c - Shared target-only serial baseline | Complete, CPU tests | Measured A/B mean replaces redundant target-only C/D references; speculative cohorts unchanged |
 | G6.3d - Q8V4 context sweep measurements | Measurements complete; parity open | 245 checked executions and 132 context points across target/MTP3, 1-4 selected slots |
-| G6.3g - Shared tail snapshot deduplication | Scoped model controls pass; final batching/lifecycle gates open | Gemma/Qwen lower payload and exact matched controls; user-boundary RED/GREEN and final-server tests |
-| G6.3h - Checkpoint peak retention and missing endpoints | Retention implemented; final endpoints open | Independent policy/lifetime tests, early-retirement model controls and four missing final-sweep points |
+| G6.3g - Shared tail snapshot deduplication | Implemented; scoped final guard controls pass | 37,146 assertions, ASAN/UBSAN, both model families and explicit broader lifecycle limits |
+| G6.3h - Checkpoint peak retention and missing endpoints | Retention and atomic16 endpoints complete at recorded scope | Independent policy/lifetime tests, lower RAM, preserved old samples and profiler-isolation audit |
 | G3.2b - Bounded SWA storage/shared reads | Complete on SM120a/Q8V4 | 32 profiles,384 exact reader outputs across 192 states,and all three device tools |
 | G5.1a - Two-slot kernel attribution | Complete at 32K each | Target/MTP3 four-way table,exact outputs/counters and separate final host/SWA column |
 | G4.3b - Cached nonzero-slot model continuation | Complete on SM120a/Q8V4 | Three 8K setup requests then slot 3 continuation; all 2,048 IDs/counts exact and 8,703 cached tokens |
@@ -800,3 +800,9 @@ The controller exits successfully and restores the original production image/con
 ### Final profiler-isolation audit (2026-12-15)
 
 The final guard controller stops before either new performance case because an `nsys` collector is present. Both completed edited-model replays pass and are retained. The [audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-profiler-isolation-audit-20261215.json) identifies a 16-day orphan with no launch parent or live instrumented target and a capture unchanged since creation. Its preserved report contains no CUDA/GPU-metric/NVTX event tables. The collection is stopped and shut down with `--kill=none`, preserving its report and signalling no application. Effects on earlier timings remain unquantified; existing records and README disclose that limitation. Only the two never-started final-code timing cases resume after cleanup; no successful timing or replay is repeated.
+
+### Final rewind guard model controls pass (2026-12-15)
+
+The [final guard receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-final-guard-models-20261215.json) matches 7,296 candidate output IDs/settings/integer work counts on source `d716e97c4`: 4,224 from Gemma/Qwen edited-prefix replays and 3,072 from the two speculative controls. The replay work matches the earlier tail-deduplicated reference, including cached/evaluated counts. Qwen K4V four 16K delivers 218.01 tokens/s (100.48% retention); Gemma MTP3 two 32K delivers 75.79 tokens/s (101.43%). Both new timings run after the stale collector is shut down, with the historical-reference audit retained. The first isolation stop causes no timing retry or repeated replay. The resumed controller exits successfully and restores the original production configuration and health.
+
+The exact cancelled-tail/custom-user-boundary case remains covered by the independent CPU trace; these model controls do not claim a full weight-loaded cancellation matrix. The atomic16 plots retain the actual frozen-a8 runtime. Broader lifecycle/fault-injection/platform and arbitrary-long-session qualification remain explicit roadmap limits.

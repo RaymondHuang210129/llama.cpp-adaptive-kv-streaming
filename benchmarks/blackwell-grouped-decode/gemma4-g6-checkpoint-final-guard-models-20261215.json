@@ -1,0 +1,92 @@
+{
+  "phase": "G6.3g.2b.final-model-controls",
+  "status": "scoped_final_guard_controls_pass",
+  "source_commit": "d716e97c4dcb8d30b4b6e6713d73c2b05ec806a3",
+  "source_file_hashes": {
+    "tools/server/server-task.h": "1aefa696b051da08eb03d269140c637b1a478c3ffa5008568748657dd263aff9",
+    "tools/server/server-task.cpp": "17e0364b179c42e974617803f66abbfb4c7671de270d85b5498d8a5009db1038",
+    "tools/server/server-context.cpp": "3f60ff5ec273986de63edaa50cf75c83609ff839487862712dc4a2372ba939d7",
+    "tests/test-server-queue.cpp": "154d7320462e666538375c64a6d19c75186ff2715b5559f43a814c89478b4852"
+  },
+  "native_host_sha256": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+  "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+  "candidate_output_ids": 7296,
+  "replayed_output_ids": 4224,
+  "exact_ids_settings_integer_work": true,
+  "edited_replays": [
+    {
+      "model": "gemma",
+      "initial_output_ids": 2048,
+      "edited_output_ids": 64,
+      "exact_ids_settings_integer_work": true,
+      "additional_prefill_vs_tail_deduplicated_reference": 0,
+      "initial_sha256": "605c15aac9447e618c23f62e3d333221d015332c21ba0aadce20967855808571",
+      "edited_sha256": "c2d6daa0eefc1243b45228e49acb2b91ff84f077583e76c989af8006935f27c8",
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-retention-tdd/edited-tail/gemma-candidate"
+    },
+    {
+      "model": "qwen",
+      "initial_output_ids": 2048,
+      "edited_output_ids": 64,
+      "exact_ids_settings_integer_work": true,
+      "additional_prefill_vs_tail_deduplicated_reference": 0,
+      "initial_sha256": "da37003e4469f13ca2dcfc9d83bcd5693fb2864930ae59a087978ed9c4d4d493",
+      "edited_sha256": "6766ed3e4ed557cfef29f4ca4813466589ea9198b422de84215c7f419970251c",
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-retention-tdd/edited-tail/qwen-candidate"
+    }
+  ],
+  "performance_controls": [
+    {
+      "case": "qwen-k4v-four16k",
+      "parent_tps": 216.96540632733232,
+      "candidate_tps": 218.00721122736897,
+      "retention": 1.0048017097180224,
+      "exact_ids_settings_work": true,
+      "output_tokens": 2048,
+      "passed": true,
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g5-identity-final-qwen-controls/qwen-k4v-four16k",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-frontier-rewind-tdd/model-controls/qwen-k4v-four16k",
+      "result_sha256": "f3b9d17e64be9db68791e9e1c8af23e3ceb677f205c3d953a0d2fd8cd055dcd9"
+    },
+    {
+      "case": "gemma-mtp-two32k",
+      "parent_tps": 74.71579981537447,
+      "candidate_tps": 75.78729988661736,
+      "retention": 1.014341010521076,
+      "exact_ids_settings_work": true,
+      "output_tokens": 1024,
+      "passed": true,
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g3-op0-performance/two32k",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g0-profiles/g6-final-frontier-mtp-d716",
+      "result_sha256": "01d980c2ffd3cd0c991f9ff556c2985900ac1a4b4ee4ec3dcae78dae8aaadc40"
+    }
+  ],
+  "all_measured97_percent_floors_pass": true,
+  "normal_protocol": {
+    "configured_slots": 4,
+    "outputs_each": 512,
+    "temperature": 1,
+    "seed": 1234,
+    "top_k": 20,
+    "top_p": 0.95,
+    "throughput_window": [
+      32,
+      480
+    ],
+    "graphs_enabled": true,
+    "warmups": 0,
+    "successful_timing_retries": 0
+  },
+  "candidate_timing_isolation": "The two new-source performance cases ran after the stale Nsight collector was shut down; no compiler,profiler or other compute process was present at their start.",
+  "historical_reference_isolation": "Historical reference timings retain the separate orphan-profiler audit limitation. No effect on their timings is quantified or silently removed.",
+  "profiler_audit": "gemma4-g6-profiler-isolation-audit-20261215.json",
+  "original_controller_pause": "The first controller stopped on its isolation assertion before either performance job began. Completed replays were retained; the continuation runs only the two unstarted jobs.",
+  "final_controller_exit_success": true,
+  "original_production_identity_and_health_restored": true,
+  "limits": [
+    "The independent CPU native-batch trace covers the exact cancelled-tail/custom-spacing counterexample. These weight-loaded controls are focused edited-prefix and speculative regressions; a full weight-loaded custom-cancellation matrix is not claimed.",
+    "The atomic16 throughput sweep remains on its original frozen a8 application; its raw records are not relabeled as this later guard.",
+    "No host-memory byte budget,arbitrary-long-session bound,Windows or physical older-GPU qualification is implied."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-frontier-rewind-tdd"
+}
