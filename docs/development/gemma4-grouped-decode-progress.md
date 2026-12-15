@@ -774,3 +774,7 @@ The [final capture](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-op
 ### Atomic final sweep protocol prepared (2026-12-14)
 
 The user selected a new 16-point four-slot target/MTP3 sweep with atomic cohort admission. All historical samples and the failed unchanged-parent reconstruction remain intact. The [public-script TDD](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-admission-tdd-20261214.json) passes 43 tests, including admission identity, a single vector submission, sparse IDs, stable slot mapping, late-admission rejection and immutable reconstruction. GPU execution and final endpoint qualification remain open.
+
+### Final checkpoint scheduling controls pass (2026-12-14)
+
+The [six final-server controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-models-20261214.json) preserve all 8,192 candidate IDs, sampler settings and integer work counts. All four Qwen modes and Gemma target/MTP3 pass their pointwise 97% floors. The application source hashes match `a8f98d02a`, with unchanged native/CUDA libraries; the final controller exits successfully and restores the original production configuration. The new atomic four-slot sweep remains separate from these controls and from all historical scores.

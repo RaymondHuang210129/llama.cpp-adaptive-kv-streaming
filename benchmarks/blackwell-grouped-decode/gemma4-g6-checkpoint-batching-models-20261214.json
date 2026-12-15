@@ -1,0 +1,116 @@
+{
+  "phase": "G6.3g.2a",
+  "status": "focused_final_server_controls_pass",
+  "source_commit": "a8f98d02af185e857d7c49b2396c7e8eb3341e07",
+  "verified_source_files": {
+    "tools/server/server-task.h": "40720988cd2e08e3eeafa224596044bcf7a6fc549b76aee2b29eb4b5ee62b67b",
+    "tools/server/server-task.cpp": "4e7d0def736ccf179a1057b2cf9de4889010a00ea0115bc7aaa5f8303bffefb3",
+    "tools/server/server-context.cpp": "63b99000cf8f41cb20a1ddbcf6865b4fef556f7467ed9e09e7df4f7418281fe6",
+    "tests/test-server-queue.cpp": "d380289b0331edf45676dee30f2ebea614f849fa877d8638fa3cb3944a6ba40a"
+  },
+  "native_host_sha256": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+  "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+  "candidate_output_ids": 8192,
+  "exact_ids_settings_integer_work": true,
+  "all_pointwise_97_percent_gates_pass": true,
+  "runs": [
+    {
+      "case": "qwen-target-two32k",
+      "parent_tps": 38.903927300084874,
+      "candidate_tps": 38.905423113451015,
+      "retention": 1.000038448904004,
+      "output_tokens": 1024,
+      "exact_ids_counts_settings": true,
+      "passed": true,
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g5-identity-final-qwen-controls/qwen-target-two32k",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-batching-tdd/model-controls/qwen-target-two32k",
+      "result_sha256": "996da5b4f082348e87a3c41b09b348d1099e57ef577fc3def34a31c050da245d"
+    },
+    {
+      "case": "qwen-mtp-two32k",
+      "parent_tps": 127.08911135133363,
+      "candidate_tps": 128.1402814810527,
+      "retention": 1.0082711266019726,
+      "output_tokens": 1024,
+      "exact_ids_counts_settings": true,
+      "passed": true,
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g5-identity-final-qwen-controls/qwen-mtp-two32k",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-batching-tdd/model-controls/qwen-mtp-two32k",
+      "result_sha256": "e08f99644b873394778563d084bc8eabf57f7c06346eaffb3720cb3968beb4a5"
+    },
+    {
+      "case": "qwen-dflash-four16k",
+      "parent_tps": 216.87083614657573,
+      "candidate_tps": 217.31692206729844,
+      "retention": 1.0020569198175693,
+      "output_tokens": 2048,
+      "exact_ids_counts_settings": true,
+      "passed": true,
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g5-identity-final-qwen-controls/qwen-dflash-four16k",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-batching-tdd/model-controls/qwen-dflash-four16k",
+      "result_sha256": "90bb6e8cc29dadbe15345b7fa3a292e4da74e881ccf4ca15b0131468586ead3b"
+    },
+    {
+      "case": "qwen-k4v-four16k",
+      "parent_tps": 216.96540632733232,
+      "candidate_tps": 218.8470175856605,
+      "retention": 1.0086724021593074,
+      "output_tokens": 2048,
+      "exact_ids_counts_settings": true,
+      "passed": true,
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g5-identity-final-qwen-controls/qwen-k4v-four16k",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-batching-tdd/model-controls/qwen-k4v-four16k",
+      "result_sha256": "df18c5a808dc8e7c392c184843a1f22315693f97d891c032a573695d29ed7e08"
+    },
+    {
+      "case": "gemma-target",
+      "parent_tps": 51.614174154018436,
+      "candidate_tps": 51.66831692279851,
+      "retention": 1.0010489903145308,
+      "output_tokens": 1024,
+      "exact_ids_counts_settings": true,
+      "passed": true,
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g5-attribution-extension/two32k-target-retained",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g0-profiles/g6-batching-target-a8f",
+      "result_sha256": "6441b7f0aad70701f1ffbcc08e16aacab1fc6aa7d7d842b30f6e9ed3ccab28d1"
+    },
+    {
+      "case": "gemma-mtp",
+      "parent_tps": 74.71579981537447,
+      "candidate_tps": 75.84202046130686,
+      "retention": 1.0150733934283689,
+      "output_tokens": 1024,
+      "exact_ids_counts_settings": true,
+      "passed": true,
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g3-op0-performance/two32k",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g0-profiles/g6-batching-mtp-a8f",
+      "result_sha256": "5629e15bb26d3409f61706e8d0bb7645e887ffdb6fe235576e8f603018c3e640"
+    }
+  ],
+  "protocol": {
+    "configured_slots": 4,
+    "outputs_per_request": 512,
+    "temperature": 1,
+    "seed": 1234,
+    "top_k": 20,
+    "top_p": 0.95,
+    "throughput_window": [
+      32,
+      480
+    ],
+    "graphs_enabled": true,
+    "instrumented_server": false,
+    "warmups": 0,
+    "successful_timing_retries": 0,
+    "qwen": "IQ4_XS + loaded projector;Q8V4;compact;common2292MiB",
+    "gemma": "Q3_K_S + loaded Q8 projector;Q8V4;matching Q8 assistant for MTP3;common2464MiB"
+  },
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-batching-tdd/model-controls",
+  "production_original_identity_and_health_restored": true,
+  "limits": [
+    "These are focused final-server model/speed controls; the independent 432-case CPU trace matrix covers custom-spacing/user-boundary geometry. A full custom-boundary weight-loaded matrix is not claimed.",
+    "Earlier memory/placement/vision results keep their original application identities; they are not relabeled as this revision.",
+    "Edited prefixes may need more native prefill after removal of an intermediate checkpoint.",
+    "The new final atomic 16-point four-slot sweep is separate and pending."
+  ]
+}
