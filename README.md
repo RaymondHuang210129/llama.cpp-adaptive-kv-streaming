@@ -66,6 +66,20 @@ These matched **temperature-1** measurements use Gemma 4 31B Q3_K_S, Q8V4 KV and
 
 Each row uses the same inputs, sampler and 2,464 MiB arena before and after, with exact output tokens and draft counts. The native baseline is this fork's V3 implementation with the common allocator fix. The retained rates include page attention, committed-read transport and direct local-KV loads; they do not isolate register redistribution alone. [Kernel attribution](benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [asymmetric histories](benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) and the [Gemma qualification ledger](docs/development/gemma4-grouped-decode-qualification.md) record the settings and remaining limits. Full-context sweeps are separate from these matched controls.
 
+#### Shared prefill checkpoint memory
+
+Prefill saves recovery points so later prompt extensions or edits can reuse cached state. Grouped requests now retain up to two near-end snapshots per request, plus required user-message checkpoints. Small scheduling markers preserve the prefill batch boundaries when redundant snapshot payloads are omitted. This shared server change applies to Gemma's sliding-window state and Qwen's recurrent state.
+
+| Matched profile | Metric | Before | After |
+| --- | --- | ---: | ---: |
+| Gemma target, four histories grown through 8K/16K/24K | Process RSS after 24K | 25.81 GiB | 13.85 GiB |
+| Gemma MTP3, four histories grown through 8K/16K/24K | Process RSS after 24K | 26.25 GiB | 14.31 GiB |
+| Qwen DFlash7+K4V, four fresh 16K histories | Reported checkpoint payload | 3,337.22 MiB | 1,334.89 MiB |
+
+These profiles use Q8V4 and 512 outputs per request. [Gemma memory controls](benchmarks/blackwell-grouped-decode/gemma4-g6-tail-memory-models-20261214.json) and [Qwen controls](benchmarks/blackwell-grouped-decode/gemma4-g6-tail-qwen-performance-20261214.json) retain their actual input/runtime identities and exact output/work comparisons. RSS and checkpoint payload are different measurements. Separate [final-server controls](benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-models-20261214.json) preserve all 8,192 output IDs and work counts across six Gemma/Qwen cases, with every measured decode rate above the 97% retention floor.
+
+Context snapshots use system RAM. `--ctx-checkpoints` sets their per-slot count; `--cache-ram` controls the separate prompt cache and `--recurrent-rollback` controls speculative rollback storage. Keeping fewer recovery points can require more prefill after an edit: both [recorded edited-tail controls](benchmarks/blackwell-grouped-decode/gemma4-g6-tail-edited-replay-20261214.json) preserve the 64 output IDs while evaluating 128 additional input tokens. The count limit still applies to long sessions; this change introduces no host-memory byte budget.
+
 Both charts below were measured on one **RTX 5070 Ti (16 GB)** with **Qwen3.8-27B UD-IQ4_XS and Q8V4 KV**. Their horizontal axes show combined context across active slots; their vertical axes show aggregate decode throughput.
 
 ### Real workload: production traffic
