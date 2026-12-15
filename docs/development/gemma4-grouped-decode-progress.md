@@ -782,3 +782,7 @@ The [six final-server controls](../../benchmarks/blackwell-grouped-decode/gemma4
 ### Cancelled-prefix scheduling frontier fixed (2026-12-14)
 
 Two new assertion failures reproduce a virtual frontier surviving a rewind without any saved snapshot being erased. Resetting future scheduling metadata before refill restores the native batch trace. The [CPU GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-green-20261214.json) passes all 37,146 assertions and the three adjacent ASAN/UBSAN suites. The running atomic sweep keeps its frozen `a8` application identity; focused replay on this subsequent guard revision remains pending.
+
+### Atomic target four-slot endpoints pass (2026-12-15)
+
+All eight new [target-only points](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-target-sweep-20261215.json) pass the aggregate-context serial floor, delivering 16,384 new output tokens. Four 64,917-token histories complete 512 outputs each at 17.67 aggregate tokens/s versus 5.08 for the historical native serial A/B mean. The former four-slot 56K host-OOM point completes at 20.39 tokens/s. The raw arena ceiling is 2,980 MiB and the launch arena 2,964 MiB after the existing 16 MiB reserve. Sampled peak RSS is 33.69 GiB; the lowest sampled MemAvailable is 18.31 GiB. The [aggregate-context chart](../../media/gemma4-atomic-target-four-slot-aggregate-context.png) labels the historical serial reference. This is the new frozen-a8 atomic episode; all original asynchronous scores and failures remain intact. MTP3 remains in progress.
