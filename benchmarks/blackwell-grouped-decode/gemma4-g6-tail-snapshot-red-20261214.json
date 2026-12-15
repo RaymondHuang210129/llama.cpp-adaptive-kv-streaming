@@ -1,0 +1,47 @@
+{
+  "phase": "G6.3g.1",
+  "status": "intended_regression_reproduced",
+  "scope": "Behavior-preserving extraction of the shared valid-progress eligibility condition and new normal-CMake CPU tests. The regression commit intentionally retains the failing legacy predicate; no deduplication is claimed.",
+  "parent_commit": "272fe2ff491d07e70ff71efc8c1409e7f08e1723",
+  "parent_red": {
+    "status": "expected_count_and_eligibility_red",
+    "exit_code": 1,
+    "log_sha256": "170a358acf180f21d7820bf0aa32298f2bd7f8548e32d92ee6e0e8a426e2a341",
+    "test_binary_sha256": "eaf547e14163b618ab7e2662a7487e32ea0abc7b98a6c6f7c32e564ccdeb7ae6",
+    "scope": "Normal CPU-only CMake build; shared server checkpoint eligibility was mechanically extracted with the legacy valid-input condition unchanged. Intended count/invalid-progress/state RED assertions, not compiler/GPU/OOM failures."
+  },
+  "normal_cpu_build": true,
+  "parent_expected_tail_counts": {
+    "one_slot": 2,
+    "two_slots": 3,
+    "three_slots": 5,
+    "four_slots": 5,
+    "nine_slots": 11
+  },
+  "required_tail_count": 2,
+  "new_tests": [
+    "cohort-independent tail count and captured four-slot frontiers",
+    "checkpoint count limits and cached suffixes",
+    "short/odd/asymmetric prompts",
+    "request-local/read-only eligibility, user checkpoint preservation, cloning and clearing",
+    "invalid and overflowing progress boundaries"
+  ],
+  "independent_native_oracles": {
+    "independent_native_state_receipts": [
+      "benchmarks/blackwell-grouped-decode/gemma4-g5-checkpoint-prefix-primitive-20261209.json",
+      "benchmarks/blackwell-grouped-decode/gemma4-g5-checkpoint-prefix-restore-20261209.json",
+      "benchmarks/blackwell-grouped-decode/gemma4-g5-live-bounded-headroom-20261209.json"
+    ],
+    "pre_change_server": "/home/raymond/LLM/gemma4-production-20261209/g5-target-identity-pages-tdd/candidate-app-v2/llama-server",
+    "pre_change_runtime": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+    "scope": "Existing independent native state/logit fixtures and frozen parent application; future same-work model controls must retain exact outputs and original reference identities."
+  },
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-tail-snapshots-tdd",
+  "source_patch_sha256": "1b23af16651c15f83314bd199349b922ec58de8621a589a7f3821592cbb71a9d",
+  "prior_build_errors": "Imported-GGML test configuration lacked a normal CUDA target; not counted as RED. A fresh complete CPU-only CMake build supplies the actual assertion RED.",
+  "limits": [
+    "Production serializers/CUDA/state bytes are unchanged by the extraction.",
+    "Full model, image/cancellation and performance qualification remain in G6.3g.3.",
+    "Broader changing-cohort and restore cases remain explicit roadmap requirements."
+  ]
+}

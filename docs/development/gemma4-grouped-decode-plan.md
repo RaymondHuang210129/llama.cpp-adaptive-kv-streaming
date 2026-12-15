@@ -1018,10 +1018,12 @@ This is shared server work. Gemma checkpoints contain bounded SWA KV; Qwen check
 
 ##### G6.3g.1 - Establish independent checkpoint-count and restore RED tests
 
-- [ ] Extend existing server/prefill and context-checkpoint fixtures. Reproduce five tail snapshots per slot for a 256-token global batch split across four slots, with the intended two-tail contract failing before implementation.
+- [x] Extend existing server/prefill and context-checkpoint fixtures. Reproduce five tail snapshots per slot for a 256-token global batch split across four slots, with the intended two-tail contract failing before implementation.
 - [ ] Cover one/two/three/four/nine selected slots, nondivisible token budgets, asymmetric histories, changing cohorts and sparse logical IDs. Distinguish tail snapshots from user-message snapshots and prevent duplicate export at coincident frontiers.
 - [ ] Cover short prompts, cached suffixes, retries, checkpoint limits zero/one/two/default, minimum spacing and image boundaries. Preserve required user-message checkpoints and rejection of unsupported restore positions.
-- [ ] Freeze native restore/logit/state references for Gemma SWA and Qwen recurrent checkpoints. A lower count alone cannot establish correctness; do not disable checkpointing to make the RAM test pass.
+- [x] Freeze native restore/logit/state references for Gemma SWA and Qwen recurrent checkpoints. A lower count alone cannot establish correctness; do not disable checkpointing to make the RAM test pass.
+
+The [tail-count RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-red-20261214.json) records 66 intended assertion failures and zero exceptions in the normal CPU-only build. The mechanically extracted legacy condition still produces five four-slot and eleven nine-slot snapshots. No compilation failure is counted as RED. Broader lifecycle/model qualification remains open.
 
 ##### G6.3g.2 - Select only the required per-request tail snapshots
 

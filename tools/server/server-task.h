@@ -615,11 +615,15 @@ struct server_prompt {
 
     std::list<common_prompt_checkpoint> checkpoints;
     std::vector<uint8_t> speculative_state = {};
+    int tail_checkpoint_task = -1;
+
+    bool needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const;
 
     void clear() {
         tokens.clear();
         checkpoints.clear();
         speculative_state.clear();
+        tail_checkpoint_task = -1;
     }
 
     int n_tokens() const {

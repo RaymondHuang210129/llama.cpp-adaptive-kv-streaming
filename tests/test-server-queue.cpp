@@ -1,9 +1,32 @@
 #include "../tools/server/server-queue.h"
 #include "testing.h"
 
+#include <algorithm>
 #include <chrono>
 #include <future>
+#include <limits>
 #include <thread>
+#include <vector>
+
+static std::vector<int64_t> tail_checkpoints(server_prompt & prompt, int task, int64_t total,
+        int64_t first, int64_t quota, int64_t microbatch, size_t limit = 32) {
+    std::vector<int64_t> saved;
+    for (int64_t before = first; before < total;) {
+        auto after = before + std::min(quota, total - before);
+        if (before < total - 4 && after > total - 4) after = total - 4;
+        if (limit && before > 0 && prompt.needs_tail_checkpoint(task, total, before, after, microbatch)) {
+            common_prompt_checkpoint checkpoint;
+            checkpoint.id_task = task;
+            checkpoint.n_tokens = before;
+            while (prompt.checkpoints.size() >= limit) prompt.checkpoints.pop_front();
+            prompt.checkpoints.push_back(std::move(checkpoint));
+            prompt.tail_checkpoint_task = task;
+            saved.push_back(before);
+        }
+        before = after;
+    }
+    return saved;
+}
 
 static server_task_result_ptr result(int id) {
     struct response : server_task_result {
@@ -14,6 +37,75 @@ static server_task_result_ptr result(int id) {
 
 int main() {
     testing t;
+    t.test("prompt_tail_checkpoints_do_not_multiply_with_the_cohort", [](testing & t) {
+        for (int slots : {1, 2, 3, 4, 9}) {
+            server_prompt prompt;
+            const auto saved = tail_checkpoints(prompt, 10, 8192, 0, 256 / slots, 256);
+            t.assert_equal(size_t(2), saved.size());
+            if (saved.size() == 2) {
+                t.assert_true(saved.front() < saved.back());
+                t.assert_equal(int64_t(8188), saved.back());
+            }
+        }
+        server_prompt prompt;
+        const auto saved = tail_checkpoints(prompt, 10, 8192, 0, 64, 256);
+        t.assert_true("the recorded four-slot trajectory retains only its two tail frontiers",
+            saved == std::vector<int64_t>({7936, 8188}));
+    });
+    t.test("prompt_tail_checkpoint_limits_and_cached_suffixes", [](testing & t) {
+        for (size_t limit : {0, 1, 2, 32}) {
+            server_prompt prompt;
+            const auto first = tail_checkpoints(prompt, 10, 8192, 0, 64, 256, limit);
+            t.assert_equal(limit ? size_t(2) : size_t(0), first.size());
+            t.assert_equal(std::min(limit, size_t(2)), prompt.checkpoints.size());
+            const auto next = tail_checkpoints(prompt, 11, 16384, 8187, 64, 256, limit);
+            t.assert_equal(limit ? size_t(2) : size_t(0), next.size());
+            t.assert_equal(std::min(limit, size_t(4)), prompt.checkpoints.size());
+        }
+    });
+    t.test("prompt_tail_checkpoints_handle_short_odd_and_asymmetric_inputs", [](testing & t) {
+        for (int64_t quota : {1, 2, 3, 28, 64, 85, 128, 256}) {
+            for (int64_t total : {1, 2, 3, 4, 5, 63, 255, 256, 257, 1025, 8191, 8192}) {
+                server_prompt prompt;
+                const auto saved = tail_checkpoints(prompt, 10, total, 0, quota, 256);
+                t.assert_true("a shorter batch does not add tail opportunities", saved.size() <= 2);
+                t.assert_true(std::adjacent_find(saved.begin(), saved.end()) == saved.end());
+                for (auto frontier : saved) t.assert_true(frontier > 0 && frontier < total);
+            }
+        }
+    });
+    t.test("prompt_tail_checkpoint_state_is_request_local_and_read_only", [](testing & t) {
+        server_prompt prompt;
+        common_prompt_checkpoint user;
+        user.id_task = 10;
+        user.n_tokens = 7900;
+        prompt.checkpoints.push_back(std::move(user));
+        t.assert_true(prompt.needs_tail_checkpoint(10, 8192, 7936, 8000, 256));
+        t.assert_equal(-1, prompt.tail_checkpoint_task);
+        t.assert_true(prompt.needs_tail_checkpoint(10, 8192, 7936, 8000, 256));
+        prompt.tail_checkpoint_task = 10;
+        t.assert_true(!prompt.needs_tail_checkpoint(10, 8192, 8000, 8064, 256));
+        t.assert_true(prompt.needs_tail_checkpoint(11, 8192, 8000, 8064, 256));
+        t.assert_true(prompt.needs_tail_checkpoint(10, 8192, 8188, 8192, 256));
+        auto clone = prompt.clone();
+        t.assert_equal(-1, clone.tail_checkpoint_task);
+        t.assert_equal(size_t(1), clone.checkpoints.size());
+        prompt.clear();
+        t.assert_equal(-1, prompt.tail_checkpoint_task);
+        t.assert_true(prompt.checkpoints.empty());
+    });
+    t.test("prompt_tail_checkpoint_rejects_invalid_progress_without_mutation", [](testing & t) {
+        server_prompt prompt;
+        for (const auto & progress : std::vector<std::vector<int64_t>>{
+                {0, 0, 0, 256}, {8, -1, 1, 256}, {8, 4, 4, 256}, {8, 5, 4, 256},
+                {8, 4, 9, 256}, {8, 4, 8, 0}, {8, 4, 8, -1}}) {
+            t.assert_true(!prompt.needs_tail_checkpoint(10, progress[0], progress[1], progress[2], progress[3]));
+        }
+        t.assert_true(!prompt.needs_tail_checkpoint(-1, 8, 4, 8, 256));
+        const auto maximum = std::numeric_limits<int64_t>::max();
+        t.assert_true(prompt.needs_tail_checkpoint(10, maximum, maximum - 4, maximum, 256));
+        t.assert_equal(-1, prompt.tail_checkpoint_task);
+    });
     t.test("selection_can_observe_a_declined_mutation_without_consuming_it",[](testing & t) {
         server_queue queue;
         std::promise<void> initial_read,after_cancel;
