@@ -1,0 +1,28 @@
+{
+  "phase": "G6.3g.2a",
+  "status": "cpu_green_model_checks_pending",
+  "red_commit": "5d34e0dfe5743a06f8383294d72cf81c89950eda",
+  "tests": 16,
+  "assertions": 37142,
+  "failures": 0,
+  "exceptions": 0,
+  "skipped": 0,
+  "normal_log_sha256": "0bb07656180a8f03f865afdac5ce52ef58bea8813623ced84e67956ecb543c81",
+  "asan_ubsan_suites": [
+    "test-server-queue",
+    "test-server-vision",
+    "test-context-group-exports"
+  ],
+  "asan_passed": true,
+  "asan_log_sha256": "ca628efa49be6a9954f17b14622d939208f558de666fc62bd878b18b4ac59ac6",
+  "leak_detection": false,
+  "memory_and_ub_fatal": true,
+  "design": "One scalar frontier preserves historical checkpoint-dependent prefill cuts without retaining a recovery payload. Clone/prompt cache copy the scheduling marker; clear/load/invalidation reset it. Scheduling markers are never restore points.",
+  "native_host_sha256": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+  "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-batching-tdd",
+  "limits": [
+    "Focused real-model and performance controls for this final server revision remain pending.",
+    "Removing an intermediate recovery point can require more prefill after an edit; this metadata does not recreate missing KV."
+  ]
+}

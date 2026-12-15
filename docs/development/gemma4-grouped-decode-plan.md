@@ -1038,10 +1038,12 @@ The [functional GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-
 ##### G6.3g.2a - Preserve checkpoint-dependent prefill batch boundaries
 
 - [x] Reproduce a user-message boundary moving when an intermediate tail snapshot is suppressed. Freeze the original batch-cut predicate and retain an actual assertion RED.
-- [ ] Keep scheduling-frontier metadata separate from retained recovery payloads. Preserve cancellation/clone/cache behavior and reset invalid metadata on checkpoint invalidation/load.
+- [x] Keep scheduling-frontier metadata separate from retained recovery payloads. Preserve cancellation/clone/cache behavior and reset invalid metadata on checkpoint invalidation/load.
 - [ ] Pass the independent 432-case boundary matrix, adjacent ASAN/UBSAN suites and focused model controls on the final application.
 
 The [batch-boundary RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-red-20261214.json) records 15 intended failures among 37,142 assertions. With a 64-token slot quota and 64-token checkpoint spacing, the original batch runs from token 8,010 to 8,074, while using only retained snapshots cuts it at 8,060. This is a scheduling regression even when the saved snapshot contents remain correct.
+
+The [CPU GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-green-20261214.json) passes all 37,142 assertions and the three adjacent ASAN/UBSAN suites. One scalar records a scheduled frontier without a KV copy. Normal CMake also builds the final server against the unchanged native and CUDA libraries. Model controls on this server revision remain separate from the earlier resource measurements.
 
 ##### G6.3g.3 - Qualify both models and measure memory/phase costs
 

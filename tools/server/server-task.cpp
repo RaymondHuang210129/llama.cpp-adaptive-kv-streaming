@@ -14,11 +14,12 @@
 #include <sstream>
 
 int64_t server_prompt::checkpoint_frontier_for_batching() const {
+    if (scheduled_checkpoint_frontier >= 0) return scheduled_checkpoint_frontier;
     return checkpoints.empty() ? -1 : checkpoints.back().n_tokens;
 }
 
 void server_prompt::note_checkpoint_for_batching(int64_t frontier) {
-    GGML_UNUSED(frontier);
+    scheduled_checkpoint_frontier = frontier;
 }
 
 bool server_prompt::needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const {
