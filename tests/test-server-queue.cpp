@@ -64,6 +64,51 @@ static std::shared_ptr<llama_context_group_checkpoint> checkpoint_payload(size_t
     return {state, [&live](llama_context_group_checkpoint * value) { --live; delete value; }};
 }
 
+static std::vector<std::pair<int64_t, int64_t>> checkpoint_batch_trace(server_prompt & prompt, bool reference,
+        int task, int64_t total, int64_t first, int64_t quota, int64_t step,
+        const std::vector<int64_t> & users, bool enabled = true, bool image = false,
+        int64_t stop_after = std::numeric_limits<int64_t>::max()) {
+    std::vector<std::pair<int64_t, int64_t>> batches;
+    const auto last_user = users.empty() ? int64_t(-1) : users.back();
+    const auto frontier = [&] {
+        return reference ? (prompt.checkpoints.empty() ? int64_t(-1) : prompt.checkpoints.back().n_tokens) :
+            prompt.checkpoint_frontier_for_batching();
+    };
+    for (int64_t before = first; before < total;) {
+        auto after = before;
+        while (after < total && after - before < quota) {
+            ++after;
+            const auto last = frontier();
+            if (enabled && std::binary_search(users.begin(), users.end(), after) &&
+                    (after == last_user || last < 0 || (after > last && after - last > step))) break;
+            if (enabled && (total - after == 256 || total - after == 4)) break;
+        }
+        const bool user = std::binary_search(users.begin(), users.end(), before);
+        const bool legacy_tail = total - after < 256;
+        const bool tail = reference ? legacy_tail : prompt.needs_tail_checkpoint(task, total, before, after, 256);
+        const auto last = prompt.checkpoints.empty() ? int64_t(-1) : prompt.checkpoints.back().n_tokens;
+        const auto scheduled = frontier();
+        const bool valid = enabled && !image && before > 0;
+        const bool actual = valid && (after == total || user || tail) &&
+            (last < 0 || before == last_user || tail || (before > last && before - last > step));
+        const bool planned = valid && (after == total || user || legacy_tail) &&
+            (scheduled < 0 || before == last_user || legacy_tail ||
+                (before > scheduled && before - scheduled > step));
+        if (actual) {
+            while (prompt.checkpoints.size() >= 32) prompt.checkpoints.pop_front();
+            prompt.checkpoints.push_back(checkpoint_record(task, before));
+            if (tail) prompt.tail_checkpoint_task = task;
+            if (planned) prompt.note_checkpoint_for_batching(before);
+        } else if (planned && !reference) {
+            prompt.note_checkpoint_for_batching(before);
+        }
+        batches.emplace_back(before, after);
+        before = after;
+        if (after >= stop_after) break;
+    }
+    return batches;
+}
+
 static server_task_result_ptr result(int id) {
     struct response : server_task_result {
         json to_json() override { return json{{"id",id}}; }
@@ -73,6 +118,67 @@ static server_task_result_ptr result(int id) {
 
 int main() {
     testing t;
+    t.test("checkpoint_payload_retention_does_not_change_native_user_boundary_batches", [](testing & t) {
+        server_prompt parent, candidate;
+        const std::vector<int64_t> users{8010, 8060, 8120};
+        const auto expected = checkpoint_batch_trace(parent, true, 10, 8192, 0, 64, 64, users);
+        const auto actual = checkpoint_batch_trace(candidate, false, 10, 8192, 0, 64, 64, users);
+        t.assert_true("the native batch crosses 8060 after starting at 8010",
+            expected.at(126) == std::make_pair(int64_t(8010), int64_t(8074)));
+        t.assert_true("suppressing a payload cannot move the next user-message batch cut", expected == actual);
+        t.assert_true(candidate.checkpoints.size() < parent.checkpoints.size());
+        t.assert_true("the last user message still has a real checkpoint",
+            std::any_of(candidate.checkpoints.begin(), candidate.checkpoints.end(), [](const common_prompt_checkpoint & item) {
+                return item.n_tokens == 8120;
+            }));
+    });
+    t.test("checkpoint_batch_geometry_matches_native_spacing_and_cache_controls", [](testing & t) {
+        const std::vector<int64_t> users{8010, 8060, 8120};
+        for (int64_t quota : {1, 2, 3, 28, 64, 85, 128, 256}) for (int64_t step : {0, 1, 32, 64, 256, 8192}) {
+            for (int64_t first : {0, 7935, 8000}) for (int mode : {0, 1, 2}) {
+                server_prompt parent, candidate;
+                if (first) {
+                    parent.checkpoints.push_back(checkpoint_record(9, first));
+                    candidate.checkpoints.push_back(checkpoint_record(9, first));
+                }
+                const bool enabled = mode != 1, image = mode == 2;
+                const auto expected = checkpoint_batch_trace(parent, true, 10, 8192, first, quota, step, users, enabled, image);
+                const auto actual = checkpoint_batch_trace(candidate, false, 10, 8192, first, quota, step, users, enabled, image);
+                t.assert_true(expected == actual);
+            }
+        }
+    });
+    t.test("checkpoint_batch_frontier_survives_partial_requests_and_cloning", [](testing & t) {
+        server_prompt parent, candidate;
+        const std::vector<int64_t> users{8010, 8060, 8120};
+        const auto first = checkpoint_batch_trace(parent, true, 10, 8192, 0, 64, 64, users, true, false, 8100);
+        const auto actual = checkpoint_batch_trace(candidate, false, 10, 8192, 0, 64, 64, users, true, false, 8100);
+        t.assert_true(first == actual);
+        auto clone = candidate.clone();
+        t.assert_equal(parent.checkpoints.back().n_tokens, clone.checkpoint_frontier_for_batching());
+        const auto expected = checkpoint_batch_trace(parent, true, 11, 20000, first.back().second, 64, 8192, {16240, 19900});
+        const auto continued = checkpoint_batch_trace(candidate, false, 11, 20000, actual.back().second, 64, 8192, {16240, 19900});
+        t.assert_true("a cancelled task's unmaterialized tail frontier still preserves later native batch cuts", expected == continued);
+        candidate.clear();
+        t.assert_equal(int64_t(-1), candidate.checkpoint_frontier_for_batching());
+    });
+    t.test("checkpoint_batch_frontier_is_metadata_not_a_restore_point", [](testing & t) {
+        server_prompt prompt;
+        for (int i = 0; i < 128; ++i) prompt.tokens.push_back(i);
+        prompt.checkpoints.push_back(checkpoint_record(1, 20));
+        prompt.note_checkpoint_for_batching(96);
+        t.assert_equal(int64_t(96), prompt.checkpoint_frontier_for_batching());
+        t.assert_equal(int64_t(20), prompt.checkpoints.back().n_tokens);
+        prompt.speculative_state = {7};
+        server_prompt_cache cache(1, 0);
+        auto * saved = cache.alloc(prompt, 16, 0);
+        if (t.assert_true(saved != nullptr)) {
+            t.assert_equal(int64_t(96), saved->prompt.checkpoint_frontier_for_batching());
+            t.assert_true(saved->prompt.speculative_state.empty());
+        }
+        prompt.note_checkpoint_for_batching(-1);
+        t.assert_equal(int64_t(20), prompt.checkpoint_frontier_for_batching());
+    });
     t.test("checkpoint_retirement_releases_eligible_payload_before_export", [](testing & t) {
         size_t live = 0;
         server_prompt prompt;

@@ -2758,7 +2758,7 @@ private:
 
     // n_tokens_cur: the number of tokens added to the batch for the current slot
     void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
-            std::shared_ptr<llama_context_group_checkpoint> snapshot = {}, bool tail = false) {
+            std::shared_ptr<llama_context_group_checkpoint> snapshot = {}, bool tail = false, bool track_frontier = true) {
         const int id_task = slot.task->id;
 
         const auto removed = slot.prompt.trim_checkpoints(id_task, slot.prompt.n_tokens() - n_tokens_cur,
@@ -2784,6 +2784,7 @@ private:
         // stash the draft's speculative state with the checkpoint
         common_speculative_get_state(spec.get(), slot.id, cur.data_spec);
         if (tail) slot.prompt.tail_checkpoint_task = id_task;
+        if (track_frontier) slot.prompt.note_checkpoint_for_batching(cur.n_tokens);
 
         SLT_TRC(slot,
                 "created context checkpoint %d of %d (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", size = %.3f MiB)\n",
@@ -3045,6 +3046,7 @@ private:
             }
         }
         slot.prompt.checkpoints = std::move(checkpoints);
+        slot.prompt.note_checkpoint_for_batching(-1);
         SLT_INF(slot, "restored %zu context checkpoint(s) from '%s'\n", slot.prompt.checkpoints.size(), filepath.c_str());
         return n_read;
     }
@@ -4266,6 +4268,7 @@ private:
             int64_t pending_tokens;
             llama_pos pos_min,pos_max;
             bool tail;
+            bool track_frontier;
         };
         std::vector<pending_checkpoint> checkpoints;
         prepare_stream_slots();
@@ -4819,15 +4822,18 @@ private:
 
                             {
                                 // erase any checkpoints with pos_max > pos_next
+                                bool invalidated = false;
                                 for (auto it = slot.prompt.checkpoints.begin(); it != slot.prompt.checkpoints.end();) {
                                     const auto & cur = *it;
                                     if (cur.pos_max > pos_next) {
                                         SLT_TRC(slot, "erased invalidated context checkpoint (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", n_swa = %d, pos_next = %d, size = %.3f MiB)\n", cur.pos_min, cur.pos_max, cur.n_tokens, n_swa, pos_next, (float) cur.size() / 1024 / 1024);
                                         it = slot.prompt.checkpoints.erase(it);
+                                        invalidated = true;
                                     } else {
                                         ++it;
                                     }
                                 }
+                                if (invalidated) slot.prompt.note_checkpoint_for_batching(-1);
                             }
                         }
 
@@ -5039,9 +5045,10 @@ private:
                         // break at the last user message, or at user messages at least min step past the last checkpoint
                         if (do_checkpoint && spans.is_user_start(slot.prompt.n_tokens())) {
                             const auto pos = slot.prompt.n_tokens();
-                            const auto & checkpoints = slot.prompt.checkpoints;
+                            const auto frontier = slot.prompt.checkpoint_frontier_for_batching();
 
-                            if (pos == last_user_pos || checkpoints.empty() || pos > checkpoints.back().n_tokens + params_base.checkpoint_min_step) {
+                            if (pos == last_user_pos || frontier < 0 ||
+                                    (pos > frontier && pos - frontier > params_base.checkpoint_min_step)) {
                                 break;
                             }
                         }
@@ -5072,6 +5079,9 @@ private:
                     const auto n_tokens_cur = batch.size() - n_tokens_prev;
 
                     const auto n_tokens_start = slot.prompt.n_tokens() - n_tokens_cur;
+                    const bool checkpoint_candidate = do_checkpoint;
+                    const auto scheduled = slot.prompt.checkpoint_frontier_for_batching();
+                    const bool legacy_tail = slot.task->n_tokens() - slot.prompt.n_tokens() < n_ubatch;
 
                     const bool near_prompt_end = slot.prompt.needs_tail_checkpoint(slot.task->id,
                         slot.task->n_tokens(), n_tokens_start, slot.prompt.n_tokens(), n_ubatch);
@@ -5117,13 +5127,19 @@ private:
                             slot.prompt.checkpoints.empty() ||
                             is_last_user_message || near_prompt_end ||
                             n_tokens_start > slot.prompt.checkpoints.back().n_tokens + params_base.checkpoint_min_step);
+                    const bool track_frontier = checkpoint_candidate && pos_min >= 0 && !has_mtmd &&
+                        (slot.prompt.n_tokens() == slot.task->n_tokens() || is_user_start || legacy_tail) &&
+                        (scheduled < 0 || is_last_user_message || legacy_tail ||
+                            (n_tokens_start > scheduled && n_tokens_start - scheduled > params_base.checkpoint_min_step));
                     SLT_DBG(slot, "main/do_checkpoint = %s, pos_min = %d, pos_max = %d\n", do_checkpoint ? "yes" : "no", pos_min, pos_max);
 
                     // note: we create the checkpoint before calling llama_decode(), so the current batch is not
                     //       yet processed and therefore it is not part of the checkpoint.
                     if (do_checkpoint) {
-                        if (stream_contexts) checkpoints.push_back({uint32_t(slot.id),slot.task->id,int64_t(n_tokens_cur),pos_min,pos_max,near_prompt_end});
-                        else create_checkpoint(slot, n_tokens_cur, pos_min, pos_max, {}, near_prompt_end);
+                        if (stream_contexts) checkpoints.push_back({uint32_t(slot.id),slot.task->id,int64_t(n_tokens_cur),pos_min,pos_max,near_prompt_end,track_frontier});
+                        else create_checkpoint(slot, n_tokens_cur, pos_min, pos_max, {}, near_prompt_end, track_frontier);
+                    } else if (track_frontier) {
+                        slot.prompt.note_checkpoint_for_batching(n_tokens_start);
                     }
                 }
 
@@ -5155,7 +5171,7 @@ private:
             }
             for (size_t i=0;i<checkpoints.size();++i) {
                 const auto & checkpoint=checkpoints[i];
-                create_checkpoint(slots[checkpoint.slot],checkpoint.pending_tokens,checkpoint.pos_min,checkpoint.pos_max,std::move(retained[i]),checkpoint.tail);
+                create_checkpoint(slots[checkpoint.slot],checkpoint.pending_tokens,checkpoint.pos_min,checkpoint.pos_max,std::move(retained[i]),checkpoint.tail,checkpoint.track_frontier);
             }
         }
     }

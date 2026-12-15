@@ -1,0 +1,33 @@
+{
+  "phase": "G6.3g.2a",
+  "status": "intended_batch_boundary_red",
+  "parent_commit": "8b4a0cb25c1c8b37c27ca3dd214d953481239d0f",
+  "tests": 16,
+  "assertions": 37142,
+  "failures": 15,
+  "exceptions": 0,
+  "skipped": 0,
+  "log_sha256": "6333a1fe51428d6d0abb2a997e14cd2ad70aa56be27a68441e838bbd198daf33",
+  "extraction_patch_sha256": "ae118930ba83ae31cac0336df915e055771570f2f8cfd21fddcb4cdc0f657f66",
+  "counterexample": {
+    "prompt_tokens": 8192,
+    "slot_quota": 64,
+    "global_ubatch": 256,
+    "checkpoint_min_step": 64,
+    "user_starts": [
+      8010,
+      8060,
+      8120
+    ],
+    "legacy_batch": [
+      8010,
+      8074
+    ],
+    "deduplicated_batch_without_scheduling_metadata": [
+      8010,
+      8060
+    ]
+  },
+  "scope": "Mechanically extracted last-stored-checkpoint batching and a no-op metadata hook reproduce the defect; no compiler/OOM failure is counted as RED. The 432-case trace matrix includes cached starts, checkpoint disabling, image exclusions and nondivisible quotas.",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-batching-tdd"
+}

@@ -13,6 +13,14 @@
 #include <algorithm>
 #include <sstream>
 
+int64_t server_prompt::checkpoint_frontier_for_batching() const {
+    return checkpoints.empty() ? -1 : checkpoints.back().n_tokens;
+}
+
+void server_prompt::note_checkpoint_for_batching(int64_t frontier) {
+    GGML_UNUSED(frontier);
+}
+
 bool server_prompt::needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const {
     if (task < 0 || before < 0 || before >= after || after > total || microbatch <= 0) {
         return false;
@@ -1827,6 +1835,9 @@ server_prompt_cache_state * server_prompt_cache::alloc(const server_prompt & pro
         /*.prompt =*/ {
             /*.tokens      =*/ prompt.tokens.clone(),
             /*.checkpoints =*/ prompt.checkpoints,
+            /*.speculative_state =*/ {},
+            /*.tail_checkpoint_task =*/ -1,
+            /*.scheduled_checkpoint_frontier =*/ prompt.scheduled_checkpoint_frontier,
         },
         /*.data   =*/ {
             /*.main =*/ std::move(state_data_tgt),
