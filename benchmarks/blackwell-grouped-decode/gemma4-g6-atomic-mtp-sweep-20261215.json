@@ -10400,5 +10400,10 @@
     "This eight-request growing-prefix trajectory does not establish a host-memory byte budget or an arbitrary-long-session memory bound.",
     "Both eight-point modes are complete; final guard replay and broader release qualification retain separate evidence."
   ],
-  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-atomic-four-slot-sweep-v3"
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-atomic-four-slot-sweep-v3",
+  "measurement_isolation_audit": {
+    "receipt": "gemma4-g6-profiler-isolation-audit-20261215.json",
+    "sha256": "c52e16a3277348b79069b904c1b4fe0d7c4fb30b15699ac900c429a14c51e3de",
+    "limitation": "The orphaned collector process predates the prior controls and sweeps. Its preserved report has no CUDA/GPU-metric/NVTX event tables, and no current instrumented target was found. Effects on earlier timings are not quantified. Original samples remain unchanged; a strict clean-session rerun of those samples is not claimed."
+  }
 }

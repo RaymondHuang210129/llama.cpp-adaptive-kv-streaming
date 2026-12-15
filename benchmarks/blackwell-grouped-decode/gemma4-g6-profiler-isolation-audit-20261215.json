@@ -1,0 +1,50 @@
+{
+  "phase": "G6.final.measurement-isolation-audit",
+  "status": "stale_collection_preserved_and_shut_down",
+  "discovery": "The final performance controller rejected a pre-existing nsys process before starting either new timing. Both completed model replays were retained.",
+  "session": "profile-3153188",
+  "launch_parent_absent": true,
+  "no_live_children": true,
+  "no_live_same_uid_instrumented_or_cupti_target_found": true,
+  "capture_inactive_seconds_before_stop": 1391953.6687438488,
+  "capture_before": [
+    {
+      "source": "/tmp/nsys-report-a8c1.qdstrm",
+      "bytes": 159744,
+      "mtime_ns": 1795928396228050725,
+      "sha256": "8e0b20a64b1a9410a68b711c41aa703e969b9e44ab3f82154df8b7b24b59bcc0"
+    }
+  ],
+  "final_report_bytes": 132105,
+  "final_report_sha256": "4a3e0bc3117ab6d26d855a01460c3c3cc73ef4600033c9add4e346621e22c8c5",
+  "trace_event_tables_present": {},
+  "report_tables": [
+    "StringIds",
+    "TARGET_INFO_SYSTEM_ENV",
+    "TARGET_INFO_SESSION_START_TIME",
+    "ANALYSIS_DETAILS",
+    "DIAGNOSTIC_EVENT",
+    "PROCESSES",
+    "ThreadNames",
+    "TARGET_INFO_GPU",
+    "ENUM_NSYS_EVENT_TYPE",
+    "ENUM_NSYS_EVENT_CLASS",
+    "ENUM_NSYS_GENERIC_EVENT_SOURCE",
+    "ENUM_NSYS_GENERIC_EVENT_GROUP",
+    "ENUM_NSYS_GENERIC_EVENT_FIELD_TYPE",
+    "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_PROPERTY",
+    "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_TYPE",
+    "ENUM_NSYS_GENERIC_EVENT_FIELD_ETW_FLAGS",
+    "ENUM_DIAGNOSTIC_SEVERITY_LEVEL",
+    "ENUM_DIAGNOSTIC_SOURCE_TYPE",
+    "ENUM_DIAGNOSTIC_TIMESTAMP_SOURCE",
+    "META_DATA_CAPTURE",
+    "META_DATA_EXPORT"
+  ],
+  "shutdown_target_policy": "none; no application process was signalled",
+  "preserved_raw_capture": true,
+  "original_controller_stop_state_sha256": "b37bd5a2db7e3a2025a13aa8684bd66485e4983ad61bc6e36ba3d8b1770a5140",
+  "historical_measurement_scope": "The orphaned collector process predates the prior controls and sweeps. Its preserved report has no CUDA/GPU-metric/NVTX event tables, and no current instrumented target was found. Effects on earlier timings are not quantified. Original samples remain unchanged; a strict clean-session rerun of those samples is not claimed.",
+  "new_control_scope": "Only the two final-code performance cases that had not started were resumed after shutdown. Completed replays and successful timings are not repeated.",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-frontier-rewind-tdd/stale-profiler-review"
+}

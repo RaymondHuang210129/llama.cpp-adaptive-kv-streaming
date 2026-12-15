@@ -2,6 +2,8 @@
 
 `run-swe-context-sweep.py` downloads the two pinned Open-SWE-Traces shards, selects four fixed SWE histories, renders/tokenizes them with your model, fits each execution path's arena, and produces aggregate decode-throughput charts. It runs on the caller's machine using a local Oceanus `llama-server`; it does not need systemd, Podman, or the original experiment directory.
 
+Stop active profiler sessions before timing; `nsys sessions list` shows Nsight collections when Nsight is installed.
+
 Use Python 3.10 or newer. Install the optional benchmark dependencies from the repository root:
 
 ```bash
