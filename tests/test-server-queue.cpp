@@ -1,10 +1,12 @@
 #include "../tools/server/server-queue.h"
+#include "../src/llama-context.h"
 #include "testing.h"
 
 #include <algorithm>
 #include <chrono>
 #include <future>
 #include <limits>
+#include <memory>
 #include <thread>
 #include <vector>
 
@@ -28,6 +30,40 @@ static std::vector<int64_t> tail_checkpoints(server_prompt & prompt, int task, i
     return saved;
 }
 
+using checkpoint_metadata = std::pair<int64_t, int>;
+
+static std::vector<checkpoint_metadata> legacy_retention(std::vector<checkpoint_metadata> saved,
+        int task, int64_t frontier, size_t capacity, int64_t min_step) {
+    int64_t last = -1;
+    for (size_t i = 0; saved.size() + 1 >= capacity && i < saved.size();) {
+        if (saved[i].second != task && last >= 0 && saved[i].first <= last + min_step) {
+            saved.erase(saved.begin() + i);
+        } else {
+            last = saved[i++].first;
+        }
+    }
+    while (saved.size() >= capacity) saved.erase(saved.begin());
+    saved.erase(std::remove_if(saved.begin(), saved.end(), [&](const checkpoint_metadata & item) {
+        return item.first == frontier;
+    }), saved.end());
+    return saved;
+}
+
+static common_prompt_checkpoint checkpoint_record(int task, int64_t frontier) {
+    common_prompt_checkpoint record;
+    record.id_task = task;
+    record.n_tokens = frontier;
+    record.pos_min = record.pos_max = 0;
+    return record;
+}
+
+static std::shared_ptr<llama_context_group_checkpoint> checkpoint_payload(size_t & live) {
+    auto * state = new llama_context_group_checkpoint;
+    state->target.bounded.assign(64, 0xa5);
+    ++live;
+    return {state, [&live](llama_context_group_checkpoint * value) { --live; delete value; }};
+}
+
 static server_task_result_ptr result(int id) {
     struct response : server_task_result {
         json to_json() override { return json{{"id",id}}; }
@@ -37,6 +73,73 @@ static server_task_result_ptr result(int id) {
 
 int main() {
     testing t;
+    t.test("checkpoint_retirement_releases_eligible_payload_before_export", [](testing & t) {
+        size_t live = 0;
+        server_prompt prompt;
+        std::vector<std::weak_ptr<llama_context_group_checkpoint>> original;
+        for (int i = 0; i < 31; ++i) {
+            auto record = checkpoint_record(10, 1 + 4 * i);
+            record.streamed = checkpoint_payload(live);
+            original.push_back(record.streamed);
+            prompt.checkpoints.push_back(std::move(record));
+        }
+        t.assert_equal(size_t(1), prompt.trim_checkpoints(11, 8192, 32, 8192, true));
+        t.assert_true("the eligible old payload is destroyed before allocating its replacement", original[1].expired());
+        t.assert_true(!original.back().expired());
+        auto pending = checkpoint_payload(live);
+        t.assert_true("replacement export does not overlap all 31 old payloads", live <= 31);
+        pending.reset();
+        t.assert_true("failed export keeps the latest recovery checkpoint", !original.back().expired());
+        t.assert_equal(int64_t(121), prompt.checkpoints.back().n_tokens);
+        t.assert_equal(-1, prompt.tail_checkpoint_task);
+    });
+    t.test("checkpoint_retirement_protects_a_single_recovery_and_duplicate_frontier", [](testing & t) {
+        size_t live = 0;
+        server_prompt prompt;
+        auto record = checkpoint_record(10, 100);
+        record.streamed = checkpoint_payload(live);
+        std::weak_ptr<llama_context_group_checkpoint> original = record.streamed;
+        prompt.checkpoints.push_back(std::move(record));
+        t.assert_equal(size_t(0), prompt.trim_checkpoints(11, 200, 1, 8192, true));
+        t.assert_true(!original.expired());
+        auto replacement = checkpoint_payload(live);
+        t.assert_equal(size_t(2), live);
+        t.assert_equal(size_t(1), prompt.trim_checkpoints(11, 200, 1, 8192));
+        t.assert_true(original.expired());
+        prompt.checkpoints.push_back(checkpoint_record(11, 200));
+        prompt.checkpoints.back().streamed = std::move(replacement);
+        t.assert_equal(size_t(1), live);
+
+        server_prompt duplicate;
+        duplicate.checkpoints.push_back(checkpoint_record(0, 10));
+        duplicate.checkpoints.push_back(checkpoint_record(0, 11));
+        t.assert_equal(size_t(0), duplicate.trim_checkpoints(1, 10, 2, 1, true));
+        duplicate.trim_checkpoints(1, 10, 2, 1);
+        t.assert_true("staging does not change the frozen duplicate/coalescing policy", duplicate.checkpoints.empty());
+    });
+    t.test("checkpoint_retirement_matches_the_frozen_parent_policy", [](testing & t) {
+        for (size_t n = 1; n <= 6; ++n) for (size_t mask = 0; mask < (size_t(1) << n); ++mask) {
+            for (int pattern = 0; pattern < 4; ++pattern) {
+                std::vector<checkpoint_metadata> saved;
+                for (size_t i = 0; i < n; ++i) {
+                    const auto position = pattern == 0 ? i : pattern == 1 ? i / 2 : pattern == 2 ? 10 * i : n - i - 1;
+                    saved.emplace_back(int64_t(position), int((mask >> i) & 1));
+                }
+                for (size_t capacity = 1; capacity <= 6; ++capacity) for (int64_t step : {0, 1, 10}) {
+                    for (int64_t frontier : {int64_t(0), int64_t(n / 2), int64_t(n), int64_t(100)}) {
+                        server_prompt prompt;
+                        for (const auto & item : saved) prompt.checkpoints.push_back(checkpoint_record(item.second, item.first));
+                        const auto expected = legacy_retention(saved, 1, frontier, capacity, step);
+                        prompt.trim_checkpoints(1, frontier, capacity, step, true);
+                        prompt.trim_checkpoints(1, frontier, capacity, step);
+                        std::vector<checkpoint_metadata> actual;
+                        for (const auto & item : prompt.checkpoints) actual.emplace_back(item.n_tokens, item.id_task);
+                        t.assert_true(expected == actual);
+                    }
+                }
+            }
+        }
+    });
     t.test("prompt_tail_checkpoints_do_not_multiply_with_the_cohort", [](testing & t) {
         for (int slots : {1, 2, 3, 4, 9}) {
             server_prompt prompt;

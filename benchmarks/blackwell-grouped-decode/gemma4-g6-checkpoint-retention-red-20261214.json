@@ -1,0 +1,23 @@
+{
+  "phase": "G6.3h",
+  "status": "intended_export_peak_red",
+  "parent_commit": "061a51b98",
+  "scope": "Normal CMake CPU lifetime test against an extracted unchanged legacy post-export retirement policy. The new pre-export hook intentionally retains the old no-op behavior in this regression commit.",
+  "assertions": 36696,
+  "expected_failures": 3,
+  "exceptions": 0,
+  "skips": 0,
+  "parent_policy_cases_passing": 36288,
+  "failing_contract": [
+    "eligible old payload is released before replacement allocation",
+    "replacement export does not overlap all 31 old payloads"
+  ],
+  "passing_safety_contract": [
+    "latest valid checkpoint survives a failed export",
+    "capacity-one keeps recovery until replacement succeeds",
+    "duplicate/coalescing order matches the frozen parent"
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-retention-tdd",
+  "red_log_sha256": "44951902f492550db7ea49c03d6df636246d436292a32b133b5c1c68982fd713",
+  "implementation_qualification": "pending"
+}

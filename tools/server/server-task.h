@@ -618,6 +618,7 @@ struct server_prompt {
     int tail_checkpoint_task = -1;
 
     bool needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const;
+    size_t trim_checkpoints(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing = false);
 
     void clear() {
         tokens.clear();

@@ -19,6 +19,26 @@ bool server_prompt::needs_tail_checkpoint(int task, int64_t total, int64_t befor
     return total - after < microbatch && (after == total || tail_checkpoint_task != task);
 }
 
+size_t server_prompt::trim_checkpoints(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing) {
+    if (preparing || task < 0 || frontier < 0 || capacity == 0 || min_step < 0) return 0;
+    const size_t before = checkpoints.size();
+    int64_t last = -1;
+    for (auto it = checkpoints.begin(); checkpoints.size() >= capacity - 1 && it != checkpoints.end();) {
+        if (it->id_task != task && last >= 0 && (it->n_tokens <= last || it->n_tokens - last <= min_step)) {
+            it = checkpoints.erase(it);
+            continue;
+        }
+        last = it->n_tokens;
+        ++it;
+    }
+    while (checkpoints.size() >= capacity) checkpoints.pop_front();
+    for (auto it = checkpoints.begin(); it != checkpoints.end();) {
+        if (it->n_tokens == frontier) it = checkpoints.erase(it);
+        else ++it;
+    }
+    return before - checkpoints.size();
+}
+
 //
 // task_params
 //

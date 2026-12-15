@@ -1048,13 +1048,15 @@ The [functional GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-
 
 This follows the tail-selection fix. Eliminating redundant copies reduces the observed accumulation but a 32-per-slot count limit still permits large retained histories in a long session. Keep this retention investigation separate from the proven tail-selection defect.
 
-- [ ] Add an allocation-peak RED showing that exporting replacement snapshots before pruning retains old and new payloads simultaneously. Reuse the existing checkpoint/container ownership and accounting rather than adding another allocator.
+- [x] Add an allocation-peak RED showing that exporting replacement snapshots before pruning retains old and new payloads simultaneously. Reuse the existing checkpoint/container ownership and accounting rather than adding another allocator.
 - [ ] Determine eligible evictions before exporting replacements and bound staging lifetimes. Preserve required restore frontiers and all-or-nothing checkpoint publication; failed exports must leave valid recovery state without partially publishing a cohort.
 - [ ] Measure whether the tail fix plus earlier eviction meets the final sweep and long-session RAM target. If a byte-aware retention limit is still needed, specify its global/per-slot accounting, handling of one oversized indispensable snapshot, explicit configuration and eviction policy before implementing it. Keep it separately reviewable and preserve `--ctx-checkpoints` semantics.
 - [ ] Use the corrected finite memory monitor, preserve both original OOMs and validate production restoration. Keep metadata/container capacity, retained payload, transient copies, committed/pinned canonical KV and total process RSS separate in resource reports.
 - [ ] Reconstruct the necessary cached trajectories without scoring or replacing completed timings. Resume only target-only/MTP3 four-slot 56K and near-64K missing points; all 64 earlier accepted comparisons retain their original runtime identities and scores.
 - [ ] Require exact reconstruction outputs/work counts, genuine four-slot selection, complete 512-output requests and the aggregate-context speed target. A new-runtime matched sentinel is separate from a retry of an accepted historical timing.
 - [ ] Update the final figures/qualification manifest and close this subphase only after the RAM/restore gates and missing measurements pass. Make a title-only commit per completed retention/qualification subphase; keep the remaining G5/G6 release checks open.
+
+The [retention RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-red-20261214.json) preserves three intended payload-lifetime failures among 36,696 assertions. All 36,288 independent parent-policy cases pass, as do latest-recovery, capacity-one and duplicate-frontier safety controls. This establishes the export-peak defect without allocating model-sized buffers or counting build errors as RED.
 
 #### G6.4 - Close the phase and prepare release
 
