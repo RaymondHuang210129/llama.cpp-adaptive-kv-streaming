@@ -778,3 +778,7 @@ The user selected a new 16-point four-slot target/MTP3 sweep with atomic cohort 
 ### Final checkpoint scheduling controls pass (2026-12-14)
 
 The [six final-server controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-models-20261214.json) preserve all 8,192 candidate IDs, sampler settings and integer work counts. All four Qwen modes and Gemma target/MTP3 pass their pointwise 97% floors. The application source hashes match `a8f98d02a`, with unchanged native/CUDA libraries; the final controller exits successfully and restores the original production configuration. The new atomic four-slot sweep remains separate from these controls and from all historical scores.
+
+### Cancelled-prefix scheduling frontier fixed (2026-12-14)
+
+Two new assertion failures reproduce a virtual frontier surviving a rewind without any saved snapshot being erased. Resetting future scheduling metadata before refill restores the native batch trace. The [CPU GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-green-20261214.json) passes all 37,146 assertions and the three adjacent ASAN/UBSAN suites. The running atomic sweep keeps its frozen `a8` application identity; focused replay on this subsequent guard revision remains pending.

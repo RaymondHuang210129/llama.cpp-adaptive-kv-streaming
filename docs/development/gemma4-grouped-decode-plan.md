@@ -1052,10 +1052,12 @@ The [final-server controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-
 ##### G6.3g.2b - Invalidate virtual frontiers after a cancelled-prefix rewind
 
 - [x] Reproduce a future scheduling frontier surviving a shortened prefix when no retained snapshot is erased. Keep the original batching reference and actual assertion RED.
-- [ ] Reset scheduling metadata beyond the retained token count before filling a new request. Keep equal/older frontiers, recovery payloads and serialization unchanged.
-- [ ] Pass the native batch-trace regression and adjacent sanitizer suites. Keep the running atomic sweep's original application identity; its default growing-prefix episode is separate from this cancellation edge.
+- [x] Reset scheduling metadata beyond the retained token count before filling a new request. Keep equal/older frontiers, recovery payloads and serialization unchanged.
+- [x] Pass the native batch-trace regression and adjacent sanitizer suites. Keep the running atomic sweep's original application identity; its default growing-prefix episode is separate from this cancellation edge.
 
 The [rewind RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-red-20261214.json) records two intended failures among 37,146 assertions. The request is cancelled inside the tail, rewound to 8,020 tokens and extended; a removed virtual frontier must not suppress the original cut at 8,090.
+
+The [rewind CPU GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-green-20261214.json) passes all 37,146 assertions and three adjacent ASAN/UBSAN suites. Before refilling, a marker beyond the retained token count is reset; a marker at the retained frontier stays valid. Recovery data and serialization are unchanged. The rebuilt application has the same native/CUDA libraries; focused model replay remains separate.
 
 ##### G6.3g.3 - Qualify both models and measure memory/phase costs
 
