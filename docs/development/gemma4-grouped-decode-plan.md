@@ -1001,6 +1001,15 @@ Evidence: [sweep receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-sw
 
 Evidence: [interrupted-prefix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-prefix-resume-20261213.json). All 38 CPU tests and the real Gemma MTP3 interruption after the A-to-B switch pass. Seven requests produce four accepted points and three separate unscored reconstructions; all original accepted hashes remain unchanged.
 
+#### G6.3f - Attribute the four-slot host-memory failure
+
+- [x] Preserve both final-sweep host OOMs at four slots x 56K, the 64 completed comparisons and the failed memory-monitor parser. Keep the four missing measurements unqualified.
+- [x] Trace checkpoint geometry and retention before changing inference. Repeat only an explicitly unscored 8K/16K/24K diagnostic with the unchanged engine, 512 outputs per slot and a bounded host-memory monitor.
+- [x] Match all 6,144 diagnostic IDs and record checkpoint counts, payload and process RSS separately. Verify restoration of the original production image/configuration.
+- [x] Identify the global-microbatch/per-slot checkpoint mismatch and export-before-eviction peak. Keep checkpoint reduction, byte-aware retention and final sweep completion open pending TDD.
+
+Evidence: [host-memory attribution](../../benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.json), [measurements](../../benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.csv). The 256-token global microbatch is divided into roughly 64 tokens per slot, but near-end checkpoint eligibility still uses 256. Each request creates five overlapping 325 MiB SWA snapshots per slot; minimum checkpoint spacing is bypassed near the end. The three-point trajectory retains 20/40/60 checkpoints and consumes 10.43/18.10/25.81 GiB RSS. Canonical full KV is referenced rather than copied by these snapshots. Count-based retention permits up to 32 per slot, and new snapshots are exported before old entries are pruned. This explains the dominant RAM growth; it is not a memory fix or new throughput qualification.
+
 #### G6.4 - Close the phase and prepare release
 
 - [ ] Check the single-active 97% floor and the parallel-above-single target at each directly comparable measured point. List and investigate each miss; a correct fallback or an overall average does not close a performance failure.

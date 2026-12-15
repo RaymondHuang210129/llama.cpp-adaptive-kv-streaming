@@ -746,3 +746,9 @@ Target-only and MTP3 each execute nine distinct short requests concurrently in a
 ### Final Qwen identity controls pass (2026-12-13)
 
 All eight current-runtime target/MTP3/DFlash7/DFlash7+K4V controls pass with 8,704 exact candidate IDs and all draft/integer work counts. The worst retention is 98.31%. These temperature-1 IQ4_XS/Q8V4/compact controls use the loaded projector and common 2,292 MiB arena; they are distinct from the greedy Gemma figures and do not claim a new all-context/rollback/image matrix. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-identity-20261213.json).
+
+### Four-slot host RAM attributed (2026-12-14)
+
+The final retained-runtime sweep completes 64 of 68 parallel comparisons, all above their matching aggregate-context serial references. Target-only and MTP3 both encounter Linux host OOM at four slots x 56K; those points and the near-64K endpoints remain unqualified. No CUDA failure is identified.
+
+An unchanged-engine, unscored four-slot trajectory at 8K/16K/24K matches all 6,144 original output IDs. Each request adds five roughly 325 MiB SWA checkpoints per slot because near-end eligibility uses the global 256-token microbatch while each slot receives roughly 64 tokens. Retention grows to 20/40/60 checkpoints, with 10.43/18.10/25.81 GiB process RSS. The default 32-per-slot limit is count-based, and checkpoint export precedes eviction. The first memory guard's empty-field parser failure is preserved; the corrected bounded diagnostic completes without triggering its limit. Production is restored with its original image/configuration. [Attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.json). A TDD checkpoint/retention fix and the four missing measurements remain open; no inference implementation changes are included in this investigation.
