@@ -786,3 +786,7 @@ Two new assertion failures reproduce a virtual frontier surviving a rewind witho
 ### Atomic target four-slot endpoints pass (2026-12-15)
 
 All eight new [target-only points](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-target-sweep-20261215.json) pass the aggregate-context serial floor, delivering 16,384 new output tokens. Four 64,917-token histories complete 512 outputs each at 17.67 aggregate tokens/s versus 5.08 for the historical native serial A/B mean. The former four-slot 56K host-OOM point completes at 20.39 tokens/s. The raw arena ceiling is 2,980 MiB and the launch arena 2,964 MiB after the existing 16 MiB reserve. Sampled peak RSS is 33.69 GiB; the lowest sampled MemAvailable is 18.31 GiB. The [aggregate-context chart](../../media/gemma4-atomic-target-four-slot-aggregate-context.png) labels the historical serial reference. This is the new frozen-a8 atomic episode; all original asynchronous scores and failures remain intact. MTP3 remains in progress.
+
+### Checkpoint source checks pass (2026-12-15)
+
+A new clean tracked clone passes full typing, 43 sweep/prefix tests, five prefill-harness tests, 46 Gemma-harness tests and editorconfig with the existing pinned CI environment and CUDA hidden. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-source-checks-20261215.json) identifies the source commit and logs. This supplements the normal/ASAN C++ checkpoint tests; it does not claim hosted Windows or additional GPU qualification.
