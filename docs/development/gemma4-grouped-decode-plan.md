@@ -416,8 +416,10 @@ Evidence: [nine-slot model cohort](../../benchmarks/blackwell-grouped-decode/gem
 
 - [x] At the same arena, compare V3, zero-only, page-only and combined for the approximately 64K aggregate point, now including two slots and both target-only/MTP3.
 - [x] Add 32K+96K, 1K+128K and 32K+32K+64K workloads when their combined budget permits. Use A/B/C/D prefixes and identical inputs within each before/after pair.
-- [ ] Record full/SWA attention time, total helper/metadata/fixup time, gathers, native blocks, page calls, transfers and host waits in separate attribution captures. Scored throughput stays uninstrumented.
-- [ ] Report phase/arena activation time separately from fixed-plan decode time. Split intervals whenever selected slots, decode parallelism or the arena plan changes.
+- [x] Record full/SWA attention time, total helper/metadata/fixup time, gathers, native blocks, page calls, transfers and host waits in separate attribution captures. Scored throughput stays uninstrumented.
+- [x] Report phase/arena activation time separately from fixed-plan decode time. Split intervals whenever selected slots, decode parallelism or the arena plan changes.
+
+The [final operator/phase capture](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-operator-attribution-20261214.json) and [table](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-operator-attribution-20261214.csv) qualify this attribution at two 32K histories on the recorded 5bb application. Both graph-disabled profiles preserve all 1,024 output IDs/settings/work counts. Actual committed layout snapshots remain stable throughout each sampled decode interval; no phase activation occurs inside it. Kernel/copy interval unions, inclusive CUDA waits and whole-request activation/park envelopes are reported separately. Generic row/rectangle and sampling gathers are not mislabeled as streamed-KV gathers. This capture is not a new production throughput measurement.
 
 #### G5.1a - Complete the two-slot kernel attribution table
 

@@ -1,0 +1,878 @@
+{
+  "phase": "G5.1",
+  "status": "scoped_final_operator_and_phase_attribution_complete",
+  "protocol": {
+    "model": "Gemma4-31B Q3_K_S",
+    "assistant": "matching Q8 MTP3 when enabled",
+    "kv": "Q8V4",
+    "projector": "loaded; text inputs",
+    "configured_slots": 4,
+    "selected_slots": 2,
+    "histories": [
+      32768,
+      32768
+    ],
+    "arena_mib": 2464,
+    "combined_context_budget": 262144,
+    "outputs_each": 512,
+    "temperature": 1,
+    "seed": 1234,
+    "top_k": 20,
+    "top_p": 0.95,
+    "cuda_graphs_enabled": false,
+    "scope": "Unscored graph-disabled Nsight captures with forwarding-only observers. Production throughput is measured by separate graphs-on controls."
+  },
+  "native_host_sha256": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+  "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+  "profiles": [
+    {
+      "mode": "target",
+      "source_commit": "5bb1acf9e53ee7558f59183ad04a5958ca3b3718",
+      "exact_output_ids": 1024,
+      "exact_settings_and_integer_work": true,
+      "profile_window_ms": 2512.679991,
+      "kernels": 126528,
+      "kernel_sum_ms": 2611.861666,
+      "kernel_union_ms": 2268.163244,
+      "copy_union_ms": 611.523566,
+      "kernel_or_copy_union_ms": 2353.33404,
+      "operators": [
+        {
+          "category": "weight_matrix_multiply",
+          "calls": 26304,
+          "sum_ms": 1280.978299,
+          "union_ms": 1280.978299,
+          "registers_per_thread": [
+            80
+          ],
+          "block_threads": [
+            128
+          ],
+          "grid_blocks": [
+            1024,
+            2048,
+            2688,
+            4096,
+            8192,
+            10752,
+            131072
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            1536
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "full_attention_D512_C2_pages",
+          "calls": 640,
+          "sum_ms": 727.324315,
+          "union_ms": 727.324315,
+          "registers_per_thread": [
+            250
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            68
+          ],
+          "dynamic_shared_bytes": [
+            67584
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "other_compute",
+          "calls": 84160,
+          "sum_ms": 325.578027,
+          "union_ms": 210.527718,
+          "registers_per_thread": [
+            16,
+            18,
+            20,
+            22,
+            24,
+            38,
+            40,
+            47,
+            48
+          ],
+          "block_threads": [
+            128,
+            256,
+            1024
+          ],
+          "grid_blocks": [
+            1,
+            2,
+            8,
+            16,
+            32,
+            42,
+            44,
+            64,
+            128,
+            168,
+            2048
+          ],
+          "dynamic_shared_bytes": [
+            0,
+            128
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "SWA_D256_combine",
+          "calls": 3200,
+          "sum_ms": 133.26714,
+          "union_ms": 133.26714,
+          "registers_per_thread": [
+            40
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            64
+          ],
+          "dynamic_shared_bytes": [
+            32
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "SWA_D256_vector",
+          "calls": 3200,
+          "sum_ms": 130.489495,
+          "union_ms": 130.489495,
+          "registers_per_thread": [
+            254
+          ],
+          "block_threads": [
+            128
+          ],
+          "grid_blocks": [
+            128
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            4608
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "stream_telemetry_helpers",
+          "calls": 8256,
+          "sum_ms": 12.395555,
+          "union_ms": 12.390403,
+          "registers_per_thread": [
+            16
+          ],
+          "block_threads": [
+            1
+          ],
+          "grid_blocks": [
+            1
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "attention_fixup",
+          "calls": 640,
+          "sum_ms": 1.407561,
+          "union_ms": 1.407561,
+          "registers_per_thread": [
+            40
+          ],
+          "block_threads": [
+            512
+          ],
+          "grid_blocks": [
+            64
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "generic_get_rows",
+          "calls": 128,
+          "sum_ms": 0.421274,
+          "union_ms": 0.421274,
+          "registers_per_thread": [
+            40
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            42
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        }
+      ],
+      "transfers": [
+        {
+          "direction": "H2D",
+          "calls": 10816,
+          "bytes": 28914690560,
+          "sum_ms": 606.323586,
+          "union_ms": 606.025566
+        },
+        {
+          "direction": "D2H",
+          "calls": 2816,
+          "bytes": 138481664,
+          "sum_ms": 4.692359,
+          "union_ms": 4.692359
+        },
+        {
+          "direction": "D2D",
+          "calls": 640,
+          "bytes": 83886080,
+          "sum_ms": 0.805641,
+          "union_ms": 0.805641
+        }
+      ],
+      "cpu_cuda_waits": [
+        {
+          "name": "cudaEventSynchronize_v3020",
+          "calls": 2560,
+          "inclusive_sum_ms": 1.150497,
+          "union_ms": 1.150497
+        },
+        {
+          "name": "cudaStreamSynchronize_v3020",
+          "calls": 3584,
+          "inclusive_sum_ms": 605.49468,
+          "union_ms": 605.49468
+        }
+      ],
+      "actual_fixed_plan": {
+        "owner_id": 2,
+        "pool_bytes": 1789132800,
+        "resident": 204,
+        "ring": 60,
+        "active": 258,
+        "spread": 1
+      },
+      "actual_layout_observations": 63,
+      "readonly_layout_observations": 0,
+      "phase_envelopes": [
+        {
+          "event": "activate",
+          "success": true,
+          "begin_ns": 1986018610708103,
+          "end_ns": 1986018664010072,
+          "milliseconds": 53.301969,
+          "phase": 1,
+          "revision": 1,
+          "slots": [
+            2,
+            3
+          ],
+          "history": 0
+        },
+        {
+          "event": "park",
+          "success": true,
+          "begin_ns": 1986156161778469,
+          "end_ns": 1986156409799620,
+          "milliseconds": 248.021151,
+          "payload_bytes": 682133928
+        },
+        {
+          "event": "activate",
+          "success": true,
+          "begin_ns": 1986156494265400,
+          "end_ns": 1986156825304762,
+          "milliseconds": 331.039362,
+          "phase": 2,
+          "revision": 2,
+          "slots": [
+            2,
+            3
+          ],
+          "history": 65538
+        },
+        {
+          "event": "park",
+          "success": true,
+          "begin_ns": 1986177036794513,
+          "end_ns": 1986177920205455,
+          "milliseconds": 883.410942,
+          "payload_bytes": 682142104
+        }
+      ],
+      "all_native_phase_calls_inside_server_envelopes": true,
+      "native_phase_calls_inside_decode_sample": 0,
+      "hashes": {
+        "trace.nsys-rep": "d3b8ee481188f413145e15a0ff59f2d3564ffeeada4ec7c25e12a56ff224efb5",
+        "trace.sqlite": "89dc518ecdd98f1e0b398b705986c65fb250041ac3564e8e94dc1d35dd6367f3",
+        "layout.json": "6e63eeb9a2fea26abbedfe31c0615493b2ed8bdb16585dbabe25d69fea35ec5b",
+        "phase.jsonl": "4b26506f6357bc9b57ec0f7101524d96b9852f7de19155586fb1668d815af873",
+        "server-phase.jsonl": "a229bedf6ea7043cec1df1059913eb4210d018aca4ec8fc274e18977fcde9a54",
+        "policy.json": "9e5b81e64c10d150601336d6600ec81a1c33417824d2a50db4e81a5837f4eea1"
+      },
+      "result_sha256": "193098fadd7d4e23d982bdfa958082fad7c5a3221c198cb42b150e9cff3162c6"
+    },
+    {
+      "mode": "mtp",
+      "source_commit": "5bb1acf9e53ee7558f59183ad04a5958ca3b3718",
+      "exact_output_ids": 1024,
+      "exact_settings_and_integer_work": true,
+      "profile_window_ms": 1773.972617,
+      "kernels": 80400,
+      "kernel_sum_ms": 1477.452222,
+      "kernel_union_ms": 1426.776831,
+      "copy_union_ms": 317.477797,
+      "kernel_or_copy_union_ms": 1487.114345,
+      "operators": [
+        {
+          "category": "weight_matrix_multiply",
+          "calls": 14400,
+          "sum_ms": 763.936306,
+          "union_ms": 763.936306,
+          "registers_per_thread": [
+            48,
+            142
+          ],
+          "block_threads": [
+            128,
+            256
+          ],
+          "grid_blocks": [
+            64,
+            70,
+            128,
+            512,
+            2048,
+            2688,
+            4096,
+            8192,
+            131072
+          ],
+          "dynamic_shared_bytes": [
+            0,
+            45088
+          ],
+          "static_shared_bytes": [
+            0,
+            1536
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "full_attention_D512_role_pages",
+          "calls": 300,
+          "sum_ms": 344.838128,
+          "union_ms": 344.838128,
+          "registers_per_thread": [
+            128
+          ],
+          "block_threads": [
+            512
+          ],
+          "grid_blocks": [
+            68
+          ],
+          "dynamic_shared_bytes": [
+            83584
+          ],
+          "static_shared_bytes": [
+            16384
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "other_compute",
+          "calls": 46980,
+          "sum_ms": 147.040118,
+          "union_ms": 115.246272,
+          "registers_per_thread": [
+            16,
+            18,
+            20,
+            22,
+            24,
+            26,
+            28,
+            34,
+            37,
+            38,
+            40,
+            47,
+            48
+          ],
+          "block_threads": [
+            128,
+            256,
+            1024
+          ],
+          "grid_blocks": [
+            1,
+            2,
+            4,
+            8,
+            16,
+            32,
+            42,
+            64,
+            84,
+            88,
+            128,
+            168,
+            256,
+            336,
+            512,
+            672,
+            3072,
+            8192
+          ],
+          "dynamic_shared_bytes": [
+            0,
+            128
+          ],
+          "static_shared_bytes": [
+            0,
+            1024
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "full_attention_D512_C2_pages",
+          "calls": 90,
+          "sum_ms": 101.842667,
+          "union_ms": 101.842667,
+          "registers_per_thread": [
+            250
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            68
+          ],
+          "dynamic_shared_bytes": [
+            67584
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "SWA_D256_direct_encoded",
+          "calls": 1500,
+          "sum_ms": 62.836515,
+          "union_ms": 62.836515,
+          "registers_per_thread": [
+            220
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            70
+          ],
+          "dynamic_shared_bytes": [
+            67584
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "matrix_multiply_fixup",
+          "calls": 10500,
+          "sum_ms": 20.281838,
+          "union_ms": 20.281838,
+          "registers_per_thread": [
+            32
+          ],
+          "block_threads": [
+            128
+          ],
+          "grid_blocks": [
+            280
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            32
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "SWA_D256_combine",
+          "calls": 270,
+          "sum_ms": 10.708929,
+          "union_ms": 10.708929,
+          "registers_per_thread": [
+            40
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            64
+          ],
+          "dynamic_shared_bytes": [
+            32
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "SWA_D256_vector",
+          "calls": 270,
+          "sum_ms": 10.471069,
+          "union_ms": 10.471069,
+          "registers_per_thread": [
+            254
+          ],
+          "block_threads": [
+            128
+          ],
+          "grid_blocks": [
+            128
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            4608
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "attention_fixup",
+          "calls": 1890,
+          "sum_ms": 8.01431,
+          "union_ms": 8.01431,
+          "registers_per_thread": [
+            38,
+            40
+          ],
+          "block_threads": [
+            256,
+            512
+          ],
+          "grid_blocks": [
+            64,
+            256,
+            1120
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "stream_telemetry_helpers",
+          "calls": 3510,
+          "sum_ms": 5.841495,
+          "union_ms": 5.839991,
+          "registers_per_thread": [
+            16
+          ],
+          "block_threads": [
+            1
+          ],
+          "grid_blocks": [
+            1
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "generic_get_rows",
+          "calls": 390,
+          "sum_ms": 0.832613,
+          "union_ms": 0.831781,
+          "registers_per_thread": [
+            40
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            8,
+            10,
+            168
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "sampling_gather",
+          "calls": 180,
+          "sum_ms": 0.643464,
+          "union_ms": 0.643464,
+          "registers_per_thread": [
+            22
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            64
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        },
+        {
+          "category": "generic_rectangle_gather",
+          "calls": 120,
+          "sum_ms": 0.16477,
+          "union_ms": 0.16477,
+          "registers_per_thread": [
+            32
+          ],
+          "block_threads": [
+            256
+          ],
+          "grid_blocks": [
+            1
+          ],
+          "dynamic_shared_bytes": [
+            0
+          ],
+          "static_shared_bytes": [
+            0
+          ],
+          "local_bytes_per_thread": [
+            0
+          ]
+        }
+      ],
+      "transfers": [
+        {
+          "direction": "H2D",
+          "calls": 5850,
+          "bytes": 14848088160,
+          "sum_ms": 311.019476,
+          "union_ms": 310.91682
+        },
+        {
+          "direction": "D2H",
+          "calls": 1800,
+          "bytes": 268696320,
+          "sum_ms": 6.062413,
+          "union_ms": 6.062413
+        },
+        {
+          "direction": "D2D",
+          "calls": 390,
+          "bytes": 169082880,
+          "sum_ms": 0.539685,
+          "union_ms": 0.539685
+        }
+      ],
+      "cpu_cuda_waits": [
+        {
+          "name": "cudaEventSynchronize_v3020",
+          "calls": 1200,
+          "inclusive_sum_ms": 0.5908,
+          "union_ms": 0.5908
+        },
+        {
+          "name": "cudaStreamSynchronize_v3020",
+          "calls": 6118,
+          "inclusive_sum_ms": 498.504474,
+          "union_ms": 498.504474
+        }
+      ],
+      "actual_fixed_plan": {
+        "owner_id": 2,
+        "pool_bytes": 1765277696,
+        "resident": 200,
+        "ring": 72,
+        "active": 258,
+        "spread": 0
+      },
+      "actual_layout_observations": 120,
+      "readonly_layout_observations": 90,
+      "phase_envelopes": [
+        {
+          "event": "activate",
+          "success": true,
+          "begin_ns": 1986224828593235,
+          "end_ns": 1986224988120849,
+          "milliseconds": 159.527614,
+          "phase": 1,
+          "revision": 1,
+          "slots": [
+            2,
+            3
+          ],
+          "history": 0
+        },
+        {
+          "event": "park",
+          "success": true,
+          "begin_ns": 1986363694384464,
+          "end_ns": 1986363945846580,
+          "milliseconds": 251.462116,
+          "payload_bytes": 682133928
+        },
+        {
+          "event": "activate",
+          "success": true,
+          "begin_ns": 1986364068390121,
+          "end_ns": 1986364500793750,
+          "milliseconds": 432.403629,
+          "phase": 2,
+          "revision": 2,
+          "slots": [
+            2,
+            3
+          ],
+          "history": 65538
+        },
+        {
+          "event": "park",
+          "success": true,
+          "begin_ns": 1986376067260769,
+          "end_ns": 1986376561074244,
+          "milliseconds": 493.813475,
+          "payload_bytes": 682140752
+        },
+        {
+          "event": "activate",
+          "success": true,
+          "begin_ns": 1986376583435590,
+          "end_ns": 1986376758446860,
+          "milliseconds": 175.01127,
+          "phase": 2,
+          "revision": 3,
+          "slots": [
+            2
+          ],
+          "history": 33111
+        },
+        {
+          "event": "park",
+          "success": true,
+          "begin_ns": 1986382330157454,
+          "end_ns": 1986382472059098,
+          "milliseconds": 141.901644,
+          "payload_bytes": 738388008
+        }
+      ],
+      "all_native_phase_calls_inside_server_envelopes": true,
+      "native_phase_calls_inside_decode_sample": 0,
+      "hashes": {
+        "trace.nsys-rep": "5bebe98fb82165cdf2c9c4e51297cfa54ac765323124a600a0a05a7b3609b5fd",
+        "trace.sqlite": "d7d04076352452159ce153bb99267d9ef4efa363f470e0f6bd46317bcf3e7372",
+        "layout.json": "c2a9a973839a41d252a67a26ee408a60b3313f477688430e7fc9a20136511152",
+        "phase.jsonl": "dc96a626c551397e10c4fb2f77fa14a5ce7225a40ef5dc5c33efebe9b8140c01",
+        "server-phase.jsonl": "9619b669c459e60146bcd2804eea6055a7ed6914be10e932582ef2285a852589",
+        "policy.json": "12a3a8ee30c17cdee02728b828bfcac8e0951106f96cef9221a0d9259ea66762"
+      },
+      "result_sha256": "95d438366cb6fd5bb2c0f1072a9fcb2302a012809f51820c20ff0af9560a61b5"
+    }
+  ],
+  "limits": [
+    "Summed operator/copy durations overlap; union times are reported separately and must not be added as wall-time fractions.",
+    "CUDA synchronization times include GPU/copy waits and are not CPU computation time.",
+    "Transfer totals cover all CUDA copies, not only KV streaming. Generic row/rectangle gathers and sampling gathers are not identified as full-KV gathers.",
+    "CUPTI reports zero local bytes per thread for these attention launches; localMemoryTotal is not treated as evidence of register spilling. Compiler zero-spill receipts remain separate; achieved occupancy is not measured here.",
+    "Whole-request activation/park envelopes include checkpoint materialization/retirement, not just the fixed-plan decode sample. Server envelopes are inclusive and must not be summed with nested native calls.",
+    "No arena-plan change or phase activation occurs inside either selected decode sample. Layout records, not policy proposals, establish the committed plan.",
+    "Only the measured two-slot 32K profiles are attributed; other contexts, slots, architectures and production graphs remain outside this capture."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g5-final-attribution/captures"
+}
