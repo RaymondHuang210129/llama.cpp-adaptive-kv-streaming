@@ -1,0 +1,213 @@
+{
+  "phase": "G6.3g.3",
+  "status": "all_14_scoped_placement_and_cached_replay_profiles_pass",
+  "scope": "Matched unscored Qwen IQ4_XS/Q8V4 controls, projector loaded. Canonical priming uses one natural output per initial request; it is functional state setup, not a timing warmup.",
+  "source_commit": "5bb1acf9e",
+  "context_budget": 262144,
+  "checkpoint_limit": 4,
+  "modes": [
+    "target-only",
+    "MTP3",
+    "DFlash7",
+    "DFlash7+K4V"
+  ],
+  "placements": [
+    "ram",
+    "vram",
+    "compact"
+  ],
+  "profiles": [
+    {
+      "placement": "ram",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Sparse canonical-prefix 1->2->1 cohort with four configured slots.",
+      "mode": "none",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "a5ca225d59a4770814f922904e49921c930f144ee0b94ff8033704c2483111fc"
+    },
+    {
+      "placement": "ram",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Sparse canonical-prefix 1->2->1 cohort with four configured slots.",
+      "mode": "mtp",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "ec90af87352e42be31633da5327874912f3e4eb9ce634e496c3cb58f0d6dff1b"
+    },
+    {
+      "placement": "compact",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Sparse canonical-prefix 1->2->1 cohort with four configured slots.",
+      "mode": "none",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "1a4385a46faa8b37b3b421e06a748e1e8911524fcf64b002dda6af5ab7755233"
+    },
+    {
+      "placement": "compact",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Sparse canonical-prefix 1->2->1 cohort with four configured slots.",
+      "mode": "mtp",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "3a970d8cc1ff02ad3162d1f1140f4b22b40e6375f722a4cf0af77e7af49e3328"
+    },
+    {
+      "placement": "compact",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Sparse canonical-prefix 1->2->1 cohort with four configured slots.",
+      "mode": "dflash",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "fcc8d29ce23adc838af024b2de4794f1f2cd9a71342f0cca335929d2e75ee394"
+    },
+    {
+      "placement": "compact",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Sparse canonical-prefix 1->2->1 cohort with four configured slots.",
+      "mode": "dflash-k4v",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "a45c69628de77ec8e0bf906f82d77f29a3489b0d6550cdfa417c2c7c2b84c51e"
+    },
+    {
+      "placement": "vram",
+      "configured": 1,
+      "selected": 1,
+      "scope": "Full VRAM uses a single active/configured slot; this does not qualify multi-slot full rollback.",
+      "mode": "none",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 193,
+      "responses_sha256": "e778f206c8cebce3706b0c18327281cdb2b149d63aee23ed80065ff9b70e7474"
+    },
+    {
+      "placement": "vram",
+      "configured": 1,
+      "selected": 1,
+      "scope": "Full VRAM uses a single active/configured slot; this does not qualify multi-slot full rollback.",
+      "mode": "mtp",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 193,
+      "responses_sha256": "a70c0e59197acb2ac968d39fb21fd5fe49f3061820980606312616617873cdef"
+    },
+    {
+      "placement": "vram",
+      "configured": 1,
+      "selected": 1,
+      "scope": "Full VRAM uses a single active/configured slot; this does not qualify multi-slot full rollback.",
+      "mode": "dflash",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 193,
+      "responses_sha256": "d166c5e1a2fff21b9e2002528f942d4171785f8dbd3e1bce3dae382cde3aaea0"
+    },
+    {
+      "placement": "vram",
+      "configured": 1,
+      "selected": 1,
+      "scope": "Full VRAM uses a single active/configured slot; this does not qualify multi-slot full rollback.",
+      "mode": "dflash-k4v",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 193,
+      "responses_sha256": "de118293fd8130dcc84db01325a130c885aba5b00cfca752de4feaf5f2fc8576"
+    },
+    {
+      "placement": "vram",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Full VRAM with two active sparse slots in a configured-four server; target-only and MTP3, fixed2292MiBarena",
+      "mode": "none",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "84c46b2cf190da7b2a85faa28255ecaddd126ea5d891ba43c82184265bfb5a5d"
+    },
+    {
+      "placement": "vram",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Full VRAM with two active sparse slots in a configured-four server; target-only and MTP3, fixed2292MiBarena",
+      "mode": "mtp",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "51e37ab7ffa329947463d1270bde2157ebc6bf0fb193e3aa6dd3813d28739701"
+    },
+    {
+      "placement": "ram",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Exact sparse RAM/DFlash episode,ctx262144,configured4/selected2,arena2264",
+      "mode": "dflash",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "fc95876aaa8aa8e180c78ebd8451bdda4950afb2efc149058d2016d31c73926f",
+      "maximum_fitted_arena_mib": 2280,
+      "graph_reserve_mib": 16,
+      "launch_arena_mib": 2264,
+      "reference_sha256": "9b534d5b1311f9e80cdb2850769fd91e6e04404670e558fa94baf0d309f8167e"
+    },
+    {
+      "placement": "ram",
+      "configured": 4,
+      "selected": 2,
+      "scope": "Exact sparse RAM/DFlash episode,ctx262144,configured4/selected2,arena2264",
+      "mode": "dflash-k4v",
+      "variant": "candidate",
+      "status": "passed",
+      "exact_parent_ids_counts_settings": true,
+      "outputs": 258,
+      "responses_sha256": "04a8c2e0faa2298dbaa926ffeb1f5047d3134ed4c10ee0b5db796a7d68f2c2c3",
+      "maximum_fitted_arena_mib": 2280,
+      "graph_reserve_mib": 16,
+      "launch_arena_mib": 2264,
+      "reference_sha256": "96065b24940db182f72568f763857e8ca11546a671324459f1d190eaddaa97fa"
+    }
+  ],
+  "exact_candidate_ids": 3352,
+  "source_helpers_unchanged": "The native llama and CUDA libraries are byte-identical to the parent.",
+  "fit_correction": {
+    "original_common_arena_mib": 2292,
+    "observed_failure": "Unchanged parent RAM+DFlash2-slot profiles hit CUDA graph-instantiation OOM. The compact-mode arena was not a valid sizing result for this path.",
+    "corrected": "Fit the exact sparse canonical-prime,2x8K,append16K,retry workload using the existing maximum-arena search. Both modes have maximum2280MiB and launch2264MiB after16MiB once. Reuse that immutable launch probe as the parent oracle, then execute the final candidate once.",
+    "raw": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-retention-tdd/ram-sparse-fit",
+    "fit_state_sha256": "1136643663da3d9f8e11274acce10dbd3e3642bc1afe9d87fdbf6cea943335a8",
+    "extra_reserve_mib": 0
+  },
+  "coverage_limits": [
+    "Full VRAM DFlash7/K4V is measured with one active/configured slot. Full VRAM target/MTP3 additionally passes two sparse active slots in a configured-four server.",
+    "RAM and compact modes pass two sparse active slots in configured-four servers for all four modes; tested arenas differ explicitly.",
+    "This does not certify maximum context, all possible selections, image execution or performance in these placement profiles.",
+    "The original2292MiB and32K-context failed RAM attempts are preserved; they do not establish physical card limits."
+  ]
+}
