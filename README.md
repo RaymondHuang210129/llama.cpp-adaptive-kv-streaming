@@ -66,6 +66,16 @@ These matched **temperature-1** measurements use Gemma 4 31B Q3_K_S, Q8V4 KV and
 
 Each row uses the same inputs, sampler and 2,464 MiB arena before and after, with exact output tokens and draft counts. The native baseline is this fork's V3 implementation with the common allocator fix. The retained rates include page attention, committed-read transport and direct local-KV loads; they do not isolate register redistribution alone. [Kernel attribution](benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [asymmetric histories](benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) and the [Gemma qualification ledger](docs/development/gemma4-grouped-decode-qualification.md) record the settings and remaining limits. Full-context sweeps are separate from these matched controls.
 
+#### Four-slot context sweep
+
+This separate **greedy-decode** SWE sweep measures four growing A/B/C/D histories in 8K steps per slot, with 512 outputs per request and Q8V4 KV. The final point uses 64,917 tokens per slot. Solid curves show combined four-slot throughput; dashed curves show the historical single-slot mean at the **same aggregate context**. Target-only uses the shared A/B serial mean; MTP3 uses A/B/C/D. The serial samples retain their original fitted arenas and runtime identities.
+
+![Gemma target: four-slot aggregate decode throughput versus the historical serial mean at matching aggregate context.](media/gemma4-atomic-target-four-slot-aggregate-context.png)
+
+![Gemma MTP3: four-slot aggregate decode throughput and aligned draft acceptance versus the historical serial cohort mean.](media/gemma4-atomic-mtp-four-slot-aggregate-context.png)
+
+All 16 points exceed their aggregate-context serial references: 2.39-3.48x for target-only and 2.14-3.01x for MTP3. The fitted launch arenas are 2,964/2,482 MiB respectively, each after one 16 MiB graph reserve. The four-slot 56K and near-64K endpoints complete after the checkpoint-memory fix. [Full results and provenance](benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.json), [CSV](benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.csv) and [reproduction instructions](benchmarks/SWE-CONTEXT-SWEEP.md) distinguish this atomic-admission protocol from the earlier asynchronous measurements. Draft acceptance uses whole-response accepted/proposed counts. These throughput comparisons complement the independent numerical controls; their serial and parallel requests have different per-request histories.
+
 #### Shared prefill checkpoint memory
 
 Prefill saves recovery points so later prompt extensions or edits can reuse cached state. Grouped requests now retain up to two near-end snapshots per request, plus required user-message checkpoints. Small scheduling markers preserve the prefill batch boundaries when redundant snapshot payloads are omitted. This shared server change applies to Gemma's sliding-window state and Qwen's recurrent state.

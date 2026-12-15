@@ -790,3 +790,9 @@ All eight new [target-only points](../../benchmarks/blackwell-grouped-decode/gem
 ### Checkpoint source checks pass (2026-12-15)
 
 A new clean tracked clone passes full typing, 43 sweep/prefix tests, five prefill-harness tests, 46 Gemma-harness tests and editorconfig with the existing pinned CI environment and CUDA hidden. The [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-source-checks-20261215.json) identifies the source commit and logs. This supplements the normal/ASAN C++ checkpoint tests; it does not claim hosted Windows or additional GPU qualification.
+
+### Atomic four-slot sweep completed (2026-12-15)
+
+All [16 new points](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.json) pass the aggregate-context serial target, with 32,768 delivered output tokens and genuine four-slot admission/decode. Target-only gains are 2.39-3.48x and MTP3 gains 2.14-3.01x against their historical native serial references. At four 64,917-token histories, MTP3 delivers 39.26 tokens/s versus 14.47 serial with 74.0% whole-response draft acceptance. Its prefix-qualified raw ceiling is 2,498 MiB and launch arena 2,482 MiB after one 16 MiB reserve; 2,499 MiB is rejected. The MTP session's sampled RSS peak is 34.14 GiB, with 18.03 GiB lowest sampled MemAvailable. Both former 56K host-OOM cases and near-64K endpoints complete.
+
+The controller exits successfully and restores the original production image/configuration and health. Both new charts are in the README. The new sweep keeps the frozen `a8` application and original native-reference identities; all 64 old asynchronous scores remain intact. Focused model replay/performance qualification of the subsequent rewind guard and broader release/lifecycle limits remain separate.
