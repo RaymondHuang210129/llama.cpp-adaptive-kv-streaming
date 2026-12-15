@@ -88,5 +88,23 @@
     "The atomic16 throughput sweep remains on its original frozen a8 application; its raw records are not relabeled as this later guard.",
     "No host-memory byte budget,arbitrary-long-session bound,Windows or physical older-GPU qualification is implied."
   ],
-  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-frontier-rewind-tdd"
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-frontier-rewind-tdd",
+  "edited_replay_protocol": {
+    "mode": "target-only",
+    "configured_slots": 4,
+    "initial_histories_each": 8192,
+    "initial_outputs_each": 512,
+    "edited_outputs": 64,
+    "common_prefix": 8064,
+    "temperature": 0,
+    "top_k": 1,
+    "seed": 1234,
+    "cache_prompt": true,
+    "ignore_eos": true,
+    "combined_context_budget": 262144,
+    "gemma_arena_mib": 2464,
+    "qwen_arena_mib": 2292,
+    "projectors_loaded": true,
+    "scope": "Unscored exact-work replay against the existing tail-deduplicated candidate; this is separate from the temperature-1 performance controls."
+  }
 }

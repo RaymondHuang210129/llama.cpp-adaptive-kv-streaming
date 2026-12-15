@@ -814,3 +814,9 @@ Existing verbose resource logs bracket checkpoint export, including native captu
 ### Changing-cohort regression coverage passes (2026-12-15)
 
 The [test-only extension](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-changing-cohorts-20261215.json) adds 108 scenarios where per-request quotas change as peers join or retire, including one/two/three/four/nine-slot shares and nondivisible remainders. Native user-message cuts remain identical and plain requests keep two new tail records. All 18 tests/37,362 assertions pass, as does the updated ASAN/UBSAN queue suite. Inference source hashes remain identical to the final guard model qualification; no GPU measurement is repeated.
+
+### Checkpoint implementation and scoped final review (2026-12-15)
+
+The [final review](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-final-review-20261215.json) records 18 CPU tests/37,362 assertions, updated ASAN/UBSAN coverage, the clean 94 Python tests/full typing, and final tracked-source editorconfig/hash/link checks. The test-only cohort extension leaves all three inference source files identical to the qualified guard build. Both model families pass exact replay and the two final speculative controls; all 16 atomic context points complete with source and profiler provenance preserved. Production is restored to its original image/configuration and health. No push or deployment of the new branch is performed.
+
+The checkpoint implementation and these scoped controls are complete. Full weight-loaded custom-cancellation/fault-injection, stricter fresh clean-session sweep qualification, platform/card limits and arbitrary-long-session memory bounds remain explicit limits of the broader roadmap. They are not silently checked off by these results.
