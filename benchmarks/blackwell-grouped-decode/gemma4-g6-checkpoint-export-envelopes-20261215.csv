@@ -1,0 +1,13 @@
+mode,variant,history_each,snapshot_records_exported,capture_groups,inclusive_export_envelope_ms,max_reported_prompt_ms
+target,parent,8192,20,5,2385.579,50649.523
+target,parent,16384,20,5,2968.114,96118.935
+target,parent,24576,20,5,3741.432,140921.837
+target,candidate,8192,8,2,956.113,49273.622
+target,candidate,16384,8,2,1180.7930000000001,94335.876
+target,candidate,24576,8,2,1462.721,138647.562
+mtp,parent,8192,20,5,2397.689,51869.129
+mtp,parent,16384,20,5,2967.811,98003.521
+mtp,parent,24576,20,5,3885.257,143034.682
+mtp,candidate,8192,8,2,958.7339999999999,50455.954
+mtp,candidate,16384,8,2,1176.295,96277.738
+mtp,candidate,24576,8,2,1452.402,140589.675
