@@ -1,0 +1,105 @@
+{
+  "phase": "G6.4.final-persistence-vision",
+  "status": "passed",
+  "inference_source_commit": "4fc89d800766d686fc91822eb9f3eb3f13f9d887",
+  "checkpoint_limit_each": 8,
+  "unchanged_native_libllama_sha256": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+  "candidate_cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+  "original_attention_cuda_sha256": "7d43ec210c3bd66364f5514de73c011e48594203aaed7a9b0531f0844d85eb5f",
+  "persistence": {
+    "public_harness": "tools/server/tests/test_adaptive_gemma.py",
+    "modes": [
+      "target",
+      "MTP3"
+    ],
+    "configured_slots": 1,
+    "context_budget": 16384,
+    "high_history": 8192,
+    "low_history": 64,
+    "outputs_each": 64,
+    "startup_warmup": false,
+    "cases_per_path_and_mode": 10,
+    "state_actions": 16,
+    "candidate_output_tokens": 1280,
+    "exact_native_tokens_prompt_and_draft_work": true,
+    "cases": [
+      "cancel-recovery",
+      "high-cached",
+      "high-fresh",
+      "low-after-high",
+      "low-cached",
+      "low-fresh",
+      "restarted-fresh",
+      "restarted-low",
+      "restarted-restored",
+      "restored-high"
+    ],
+    "results_sha256": "c219ed784638dbe70fcccc9d1eefb800b5c60adb8634aee45c1f3768e5858791",
+    "actions_sha256": "856d888a11db1b17dcd55f33a55d11844c3c9e7aef48c4fa5b7587148153e4ff"
+  },
+  "vision": [
+    {
+      "mode": "target",
+      "candidate_tokens": 3584,
+      "selected_cohorts": [
+        1,
+        3,
+        2,
+        1
+      ],
+      "exact_tokens_settings_integer_work": true,
+      "result_sha256": "ce29e764f6cb47b43587c4a087cf29e1719f5b6e0aa10e2e24b76940c7ea7557",
+      "source_image_size": [
+        128,
+        128
+      ],
+      "actual_encoder_size": [
+        768,
+        768
+      ],
+      "image_tokens_each": 256
+    },
+    {
+      "mode": "mtp",
+      "candidate_tokens": 3584,
+      "selected_cohorts": [
+        1,
+        3,
+        2,
+        1
+      ],
+      "exact_tokens_settings_integer_work": true,
+      "result_sha256": "09222f7d9cb54c7809769b6728ed6e29f78b2321151f8e41897524605ce1900a",
+      "source_image_size": [
+        128,
+        128
+      ],
+      "actual_encoder_size": [
+        768,
+        768
+      ],
+      "image_tokens_each": 256
+    }
+  ],
+  "candidate_output_tokens": 8448,
+  "unscored": true,
+  "controller_exit_success": true,
+  "production_restored_exact_original": true,
+  "interruption": {
+    "original_controller_exit": 143,
+    "cuda_error_or_model_assertion_observed": false,
+    "completed_persistence_not_repeated": true,
+    "three_saved_native_vision_cases_reconstructed_exactly": true,
+    "original_saved_observations_preserved": true,
+    "interrupted_partial_case_not_promoted": true
+  },
+  "source_harness_sha256": "e9a78a875c43a42a9067ad8f4be0f2d086fae98d68cefd5339027236e11af9cb",
+  "limits": [
+    "Unscored correctness controls,not new throughput/arena-ceiling measurements.",
+    "The native-vs-streamed persistence comparison uses one selected slot at a16Kbudget so complete native allocation fits the card.",
+    "Vision compares original and retained CUDA attention under the same final4fc host;not an unmodified upstream scheduler.",
+    "Vision covers the stated encoder geometry;maximum aspect/budget combinations remain unqualified.",
+    "Final sparse admission/cancellation tests are recorded separately."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-release-finalization/models"
+}

@@ -1183,3 +1183,12 @@ Evidence: [final boundary tests](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Retain profiler-isolation limits and keep the count-8 resource qualification separate. Do not repeat or relabel accepted timing samples.
 
 Evidence: [pointwise performance audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-performance-audit-20261215.json). The historical and atomic four-slot episodes remain distinct. This closes the recorded performance/plot audit, not a claim of new full-grid timings on the checkpoint-publication source.
+
+#### G6.4e - Qualify final-source count-8 persistence and vision
+
+- [x] Use the public Gemma lifecycle harness with explicit count 8 and no warmup. Match native target-only/MTP3 fresh/cached, save/erase/restore, cancellation recovery and process-restart cases.
+- [x] Compare original and retained attention under the same final host through actual image encoding and selected cohorts 1 -> 3 -> 2 -> 1. Preserve exact output IDs, settings and all reported integer work.
+- [x] Preserve the SIGTERM-interrupted attempt and completed observations. Reconstruct all three saved native vision cases exactly before completing the missing case; do not score reconstruction as throughput.
+- [x] Pass clean-checkout typing, 123 related Python tests, editorconfig and all 155 model mappings.
+
+Evidence: [final persistence/vision](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-persistence-vision-20261215.json) and [source checks](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-source-checks-20261215.json). All 8,448 candidate IDs match. The one-slot 16K persistence and four-slot one-image-geometry vision scopes are explicit; source/native/CUDA identities are unchanged. Final sparse admission/cancellation remains separate.

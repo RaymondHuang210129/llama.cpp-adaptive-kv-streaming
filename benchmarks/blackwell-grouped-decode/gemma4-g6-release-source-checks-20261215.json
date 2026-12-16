@@ -1,0 +1,62 @@
+{
+  "phase": "G6.4.release-source-checks",
+  "status": "passed_clean_checkout",
+  "source_commit": "c0f055b97c7707a4a53cc297a2fb6a2d131128ca",
+  "python_tests": {
+    "sweep-tests": 47,
+    "finder-tests": 22,
+    "prefill-harness-tests": 5,
+    "Gemma-harness-tests": 49
+  },
+  "total_python_tests": 123,
+  "full_typing_pass": true,
+  "editorconfig_pass": true,
+  "model_mappings": 155,
+  "checks": [
+    {
+      "name": "clone",
+      "passed": true,
+      "log_sha256": "7bafa0e59bf1db805e56f9af6f41e4bca9040b7dd542b961c4ab95599e3b0f71"
+    },
+    {
+      "name": "typing",
+      "passed": true,
+      "log_sha256": "2f0cbc3357daa6c90ef96e5caf9e30cada3e18a37ba6837c927b7d15cad4e67c"
+    },
+    {
+      "name": "sweep-tests",
+      "passed": true,
+      "log_sha256": "094d37a0e567862c110388e02d37d9c042c5dcb18e102c4463d8eaf4fcdd7cf8"
+    },
+    {
+      "name": "finder-tests",
+      "passed": true,
+      "log_sha256": "372cc389d88036e5d3d6c85d448a78b3281c34361b824dfeb77a28373445ca06"
+    },
+    {
+      "name": "prefill-harness-tests",
+      "passed": true,
+      "log_sha256": "6273232de4d3ef7acd4ecafa5c86beeeb974f56586b21089a2990b3f72facbe6"
+    },
+    {
+      "name": "Gemma-harness-tests",
+      "passed": true,
+      "log_sha256": "40cd20f6c73511decf662001cba6ef6f5844bf56b07879afe889b91ede11c2ff"
+    },
+    {
+      "name": "editorconfig",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "source_files_sha256": {
+    "tools/server/tests/test_adaptive_gemma.py": "e9a78a875c43a42a9067ad8f4be0f2d086fae98d68cefd5339027236e11af9cb",
+    "tools/server/tests/test_adaptive_gemma_harness.py": "770751c92c7348b8241ae183eb38ead133cb41721d3c713d302144861f3500e7",
+    "tests/test-server-queue.cpp": "842f29f77f156988629ec164c47486cc35f5ccf58cdb9f514e2f99307aa63152"
+  },
+  "limits": [
+    "Local clean-checkout checks in the pinned CI dependency environment,not a hosted GitHub/Windows run.",
+    "No inference source changed after frozen4fc application;native4a/C793component identities remain unchanged."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-release-finalization/source-checks"
+}
