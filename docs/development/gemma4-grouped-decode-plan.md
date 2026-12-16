@@ -441,9 +441,9 @@ Evidence: [asymmetric receipt](../../benchmarks/blackwell-grouped-decode/gemma4-
 
 #### G5.2 - Enforce single-active parity
 
-- [ ] Compare one active request in `--parallel 1` against one in configured-two/three/four servers at every qualified context. Include fresh, cached and post-parallel sparse continuations and nonzero slot IDs.
-- [ ] Use a common fitted arena for the parity test to isolate configuration overhead. Report each path's own fitted maximum separately for deployment capacity/performance.
-- [ ] Require exact output IDs/draft counters and at least 97% of configured-one throughput at every matched point. Do not compensate for a failing point with gains at another context.
+- [x] Compare one active request in `--parallel 1` against one in configured-two/three/four servers at every qualified context. Include fresh, cached and post-parallel sparse continuations and nonzero slot IDs.
+- [x] Use a common fitted arena for the parity test to isolate configuration overhead. Report each path's own fitted maximum separately for deployment capacity/performance.
+- [x] Require exact output IDs/draft counters and at least 97% of configured-one throughput at every matched point. Do not compensate for a failing point with gains at another context.
 - [ ] Record cold phase activation and graph/code preparation separately; no late loader allocation or repeated preparation should enter steady decode.
 
 #### G5.2a - Establish fresh single-active parity controls
@@ -604,10 +604,12 @@ Evidence: [safe prefix restoration](../../benchmarks/blackwell-grouped-decode/ge
 
 #### G5.2d.12c - Requalify the complete configured-capacity grid
 
-- [ ] Rerun the changed configured-two/three/four single-selected paths at every 8K step through the natural near-256K endpoint, for target-only/MTP3 and both frozen A/B inputs. Preserve 512 outputs and the 32-480 scoring window.
-- [ ] Reuse only independently identified unchanged native configured-one references, verifying raw hashes, input/sampler identities and the common 2,950/2,472 MiB arenas. Add no warmups, successful timing retries, compiler co-tenants or extra VRAM reserve.
-- [ ] Compare exact output IDs/draft counts and the 97% throughput floor point by point as records finish. Preserve and investigate every miss; keep changed or invalid work separate from unchanged successful measurements.
-- [ ] Retain fresh, cached, sparse/cohort and format qualifications at their actual scopes; do not infer final lifecycle or release closure solely from the grid.
+- [x] Rerun the changed configured-two/three/four single-selected paths at every 8K step through the natural near-256K endpoint, for target-only/MTP3 and both frozen A/B inputs. Preserve 512 outputs and the 32-480 scoring window.
+- [x] Reuse only independently identified unchanged native configured-one references, verifying raw hashes, input/sampler identities and the common 2,950/2,472 MiB arenas. Add no warmups, successful timing retries, compiler co-tenants or extra VRAM reserve.
+- [x] Compare exact output IDs/draft counts and the 97% throughput floor point by point as records finish. Preserve and investigate every miss; keep changed or invalid work separate from unchanged successful measurements.
+- [x] Retain fresh, cached, sparse/cohort and format qualifications at their actual scopes; do not infer final lifecycle or release closure solely from the grid.
+
+Closure evidence for this parent grid is in G5.2d.14f and G5.2d.14g.7: each mode completes 192 comparisons at its recorded component runtime. The later checkpoint tests do not relabel those source identities. Fresh/sparse controls and broader release limits remain separately scoped.
 
 #### G5.2d.12d - Preserve live bounded headroom before cache reuse
 
@@ -1083,7 +1085,7 @@ The [archival export-envelope measurements](../../benchmarks/blackwell-grouped-d
 This follows the tail-selection fix. Eliminating redundant copies reduces the observed accumulation but a 32-per-slot count limit still permits large retained histories in a long session. Keep this retention investigation separate from the proven tail-selection defect.
 
 - [x] Add an allocation-peak RED showing that exporting replacement snapshots before pruning retains old and new payloads simultaneously. Reuse the existing checkpoint/container ownership and accounting rather than adding another allocator.
-- [ ] Determine eligible evictions before exporting replacements and bound staging lifetimes. Preserve required restore frontiers and all-or-nothing checkpoint publication; failed exports must leave valid recovery state without partially publishing a cohort.
+- [x] Determine eligible evictions before exporting replacements and bound staging lifetimes. Preserve required restore frontiers and all-or-nothing checkpoint publication; failed exports must leave valid recovery state without partially publishing a cohort.
 - [ ] Measure whether the tail fix plus earlier eviction meets the final sweep and long-session RAM target. If a byte-aware retention limit is still needed, specify its global/per-slot accounting, handling of one oversized indispensable snapshot, explicit configuration and eviction policy before implementing it. Keep it separately reviewable and preserve `--ctx-checkpoints` semantics.
 - [ ] Use the corrected finite memory monitor, preserve both original OOMs and validate production restoration. Keep metadata/container capacity, retained payload, transient copies, committed/pinned canonical KV and total process RSS separate in resource reports.
 - [x] Preserve the 64 earlier accepted comparisons and the failed unchanged-parent asynchronous MTP reconstruction with their original identities. The user selected a new versioned atomic-admission 16-point four-slot sweep rather than treating a new episode as an exact replay of the old one.
@@ -1109,6 +1111,14 @@ The [publication RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkp
 The [functional publication GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-green-20261215.json) passes all 40,967 assertions and the adjacent ASAN/UBSAN suites, including successful retry after failure and failed preparation after real early retirement. Every payload, list node and retirement mask is staged before commit. The serial path also protects its latest recovery before capture. No CUDA code or snapshot format changes; weighted controls on this new source remain open.
 
 The [publication model controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-models-20261215.json) preserve all 5,504 candidate IDs/settings/work counts across serial capacity-one, four-slot capacity-four and normal speculative profiles. Clean matched Qwen K4V/Gemma MTP3 controls retain 99.62%/99.78% of their immediate references. Native/CUDA libraries are unchanged. The controller exits successfully and restores the original production configuration; this does not close the separate long-session RAM decision.
+
+##### G6.3h.2 - Qualify sustained retention and choose the host-memory policy
+
+- [x] Measure many small cached appends separately from the eight-point context sweep. Use the existing count limits, real four-slot allocation, natural outputs and a finite owned-process memory guard; retain guarded partial work as unqualified resource evidence.
+- [ ] Choose the finalization target: document/qualify the existing count-limit configuration, or specify a separate global byte budget before implementation. Preserve per-slot `--ctx-checkpoints` semantics and all measured scope limits.
+- [ ] Reflect the selected configuration in user commands/reproduction metadata and complete the final ledger. Do not present a count limit as a process-wide byte guarantee.
+
+The [sustained-retention probe](../../benchmarks/blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json) compares the same new publication build with per-slot limits 32 and 8. Limit 32 completes nine requests and reaches the 30 GiB diagnostic guard during request ten. Limit 8 completes all 40 requests, settles at seven retained records per slot, ends at 13.42 GiB RSS and has a sampled peak of 14.82 GiB. This is an unscored resource comparison at 8K-10,688 tokens per slot with 64 outputs per request; it is not a full near-64K, throughput, cross-policy numerical or arbitrary-session bound. The [chart](../../media/gemma4-checkpoint-retention-count-limits.png) preserves the guarded incomplete request explicitly. The configuration/budget decision is pending user preference.
 
 #### G6.4 - Close the phase and prepare release
 

@@ -2,6 +2,22 @@
 
 This ledger describes the retained implementation on `feature/gemma4-grouped-decode`. The [roadmap](gemma4-grouped-decode-plan.md) defines the remaining work; [progress](gemma4-grouped-decode-progress.md) records each completed subphase. A supported native fallback, a byte-exact operator check and a measured model speedup are different qualification levels.
 
+## Current finalization status (2026-12-15)
+
+The retained CUDA binary remains `c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a`. Later checkpoint changes affect server-side capture/publication and preserve the native snapshot format. Completed component measurements keep their actual runtime identities.
+
+| Gate | Current evidence | Remaining scope |
+| --- | --- | --- |
+| Single-active context parity | [Target](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.json): all 192 points pass, minimum 98.48%. [MTP3 component](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.json): all 192 points pass, minimum 98.23%. | MTP component runtimes are retained as measured; this is not a relabeled latest-host full grid. |
+| Sparse continuation | Canonical-prefix target/MTP3 controls pass through 136K. The earlier unprimed cross-trajectory mismatch stays preserved. | No universal bit-invariance across different serial/batched prefill trajectories is claimed. |
+| Four-slot long-context sweep | [Atomic16](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.json) completes target/MTP3 through 64,917 tokens per slot, including the former 56K host-OOM cases. | Saved speed observations retain the [profiler audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-profiler-isolation-audit-20261215.json). |
+| Checkpoint eligibility and scheduling | Independent RED/GREEN tests cover tail counts, native user-message cuts, cancellation/rewind and changing quotas. | Model/data/profile scopes remain those in each receipt. |
+| Checkpoint publication | [Atomic preparation](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-green-20261215.json): 23 tests/40,967 assertions and host sanitizers pass. [Weighted controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-models-20261215.json): 5,504 exact candidate IDs/settings/work; clean matched Qwen/Gemma throughput retention 99.62%/99.78%. | Arbitrary CUDA-context-loss recovery is outside the host publication contract. |
+| Sustained checkpoint retention | [Short-append resource comparison](../../benchmarks/blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json): limit 32 reaches the early diagnostic guard in request 10; limit 8 completes 40 requests at 13.42 GiB final RSS. | Decision pending its complete results; no automatic byte budget or unbounded-session RAM claim. |
+| Builds and fallback | CPU Release/ASAN/UBSAN, full no-Flash-Attention CUDA build, all-format operator/reader checks and seven targeted fallback factory builds are recorded below. | Windows, physical older GPUs and profiles beyond this card's capacity remain unqualified. |
+
+Earlier findings below are retained chronologically. Statements about an open historical miss describe that subphase; this current table and later receipts supersede them. The original REDs and rejected experiments are not rewritten as passes.
+
 ## Implementation and build scope
 
 | Path | Accelerated scope | Other configurations |
@@ -45,7 +61,7 @@ The pinned Gemma model controls use the Q3_K_S target, matching Q8 MTP assistant
 | Gemma modes | Target-only and MTP3 matched controls; exact per-request outputs/draft counts | Smaller MTP lengths have operator geometry coverage, not a new complete model matrix; Gemma DFlash/K4V pairings are unsupported |
 | KV formats | Target-only/MTP3 sparse/cohort/cached-continuation model checks for Q8V4/Q8V8/Q4V4; 43,008 exact candidate IDs and all integer counters | Q8V8/Q4V4 retain native fallback; no new complete per-format throughput matrix |
 | Selected slots | Actual one/two/three/four-slot Gemma controls | Five/nine-source units do not qualify large full-model selections on this card |
-| Single-active parity | MTP3: all 192 configured-2/3/4 A/B comparisons through near256K pass exact IDs/counts and the 97% floor | Target-only retains a 120K/configured-two 94.22% speed RED; its full matrix and final sparse/feature sentinels remain open |
+| Single-active parity | Target-only and MTP3 each complete 192 configured-2/3/4 A/B comparisons through near-256K, with exact IDs/counts and every 97% floor | Component runtime identities and earlier REDs remain explicit; latest checkpoint controls are separate |
 | Cache reuse | Nonzero-slot continuation plus final-host sparse paired 8K-to-16K replay across all three KV formats and both modes | Complete cache/rewind/cancellation matrix and final throughput remain separate |
 | Late admission/cancellation | Sixteen final-host target/MTP reference/candidate runs; 9,216 completed IDs, 64 cancelled-prefix IDs and four exact 16-token retries | Short sparse-slot histories; cancellation work differences remain explicit and unscored |
 | Vision | Final-host native-attention/retained comparison for both modes, cohorts 1/3/2/1; 7,168 exact candidate IDs/settings/integer counts and six returned encoder grants | One image geometry: 128px input, 768px encoder, 256 image tokens; maximum budgets/aspect ratios are not covered |
