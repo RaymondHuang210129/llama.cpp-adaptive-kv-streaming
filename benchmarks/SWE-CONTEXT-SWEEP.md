@@ -39,6 +39,29 @@ Before trusting a ceiling for prefix reuse, the script also qualifies native SWE
 
 Restarting the same command reuses completed samples. A partially completed cohort first reconstructs its accepted cached trajectory without scoring it, then resumes incremental reuse; reconstruction must match the original outputs and work counters. Session logs, case log slices, raw streams, fit provenance, and native prompt-boundary hashes are retained in the output directory.
 
+### Build the qualified Gemma path
+
+The measured acceleration uses Linux, NVCC 13.0.88, Release defaults and `120a-real` on an RTX 5070 Ti. With that toolkit selected, build from the repository root:
+
+```bash
+cmake -S . -B build-gemma \
+  -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CUDA_ARCHITECTURES=120a-real \
+  -DGGML_CUDA_FA=ON -DGGML_CUDA_FA_QUANTS=all \
+  -DGGML_NATIVE=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF
+cmake --build build-gemma --parallel 4 --target llama-server
+```
+
+Use `./build-gemma/bin/llama-server` in the commands below. The build selects the qualified kernels automatically; it needs no experiment loader or runtime opt-in. Other compiler/target configurations retain their native paths. Fit your own arena with your selected model, projector, mode, slot count, KV format and checkpoint limit; the published arena values are measurements on the original card.
+
+To redraw the committed historical figures without loading a model or downloading data:
+
+```bash
+python benchmarks/plot_gemma_grouped_decode.py --output ./gemma-plots
+```
+
+This writes target-only/MTP3 aggregate-context and per-request-context views as PNG/SVG, using the committed 132-row CSV. It preserves the recorded count-32 identities and separate pinned/atomic episodes. The [reproduction check](blackwell-grouped-decode/gemma4-g6-release-plot-reproduction-20261215.json) verifies all four PNGs against the published files. Use the sweep commands to measure a new hardware/configuration profile; redrawing old data is separate from benchmarking.
+
 ### Set the checkpoint count for Gemma multi-slot runs
 
 For the qualified Gemma multi-slot configuration, append `--ctx-checkpoints 8`. The same count reaches arena probes, persistent servers and emitted launch commands. It is part of sample identity and prefix-fit fingerprints; fits from a different count are rejected. Use a new output directory when changing it. Omitting the option keeps the server default and earlier identities.
