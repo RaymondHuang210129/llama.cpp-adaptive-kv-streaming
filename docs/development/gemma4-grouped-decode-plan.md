@@ -1174,3 +1174,12 @@ The production G1/G2/G4.0 receipts supersede the private prototype for their sta
 - [x] Require actual forwarding assertion REDs, all 49 Python harness tests and 19 Release plus 19 ASAN/UBSAN suites.
 
 Evidence: [final boundary tests](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-boundary-tests-20261215.json). The 24 C++ tests pass 44,831 assertions. This test/tool change leaves inference code and frozen CUDA/native libraries unchanged. Final weight-loaded persistence and image/cohort sentinels remain separate.
+
+#### G6.4d - Audit recorded performance and publish all slot-count views
+
+- [x] Check both 192-point single-active grids directly from their committed CSVs. Every exact-ID/count comparison passes the 97% floor.
+- [x] Check all 132 historical chart comparisons, including 68 parallel points, and all 16 new atomic four-slot comparisons. Every directly measured aggregate-context floor passes.
+- [x] Publish aggregate-context and per-request-context views for target-only and MTP3, with matching cohort serial means, aligned acceptance and raw CSV. Preserve runtime, arena, protocol and checkpoint-count provenance.
+- [x] Retain profiler-isolation limits and keep the count-8 resource qualification separate. Do not repeat or relabel accepted timing samples.
+
+Evidence: [pointwise performance audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-performance-audit-20261215.json). The historical and atomic four-slot episodes remain distinct. This closes the recorded performance/plot audit, not a claim of new full-grid timings on the checkpoint-publication source.

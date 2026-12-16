@@ -844,3 +844,7 @@ The finder and SWE script now accept/forward the same explicit count, record it 
 ### Final checkpoint boundary and public lifecycle controls pass
 
 The count-8 configuration is now selectable in the public Gemma lifecycle harness, including explicit no-warmup controls with earlier defaults preserved. Twenty intended forwarding assertions fail before the command fix; all 49 harness tests pass afterward. The expanded native-reference short/image/limit/retry/rewind matrix passes 24 tests and 44,831 assertions. Nineteen Release and nineteen ASAN/UBSAN suites pass on the current inference source. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-boundary-tests-20261215.json).
+
+### Final recorded performance and plot audit passes
+
+All 384 configured-capacity parity comparisons pass exact IDs/counts and their pointwise 97% floors. All 68 historical parallel comparisons and 16 atomic four-slot comparisons exceed the corresponding aggregate-context serial means. Four PNG/SVG views and their 132-row CSV publish target-only/MTP3 scaling at aggregate and per-request context, with aligned acceptance. Original source/admission/checkpoint identities and profiler-isolation limits remain explicit. No accepted timing is repeated. [Audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-performance-audit-20261215.json).
