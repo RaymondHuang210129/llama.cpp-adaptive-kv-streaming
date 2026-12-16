@@ -2,7 +2,21 @@
 
 The implementation branch is `feature/gemma4-grouped-decode`, starting at V3 `defeec14a`. The [roadmap](gemma4-grouped-decode-plan.md) defines phase completion; the earlier private experiments are retained as evidence rather than production passes.
 
-## Phase status
+## Final qualified status
+
+G0-G6 are finalized for the tested Linux/CUDA 13.0.88/SM120a Q8V4 profile. The [closure audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-closure-20261215.json) reconciles the last 36 historical parent items with their later evidence. Three unavailable hardware/platform qualification items remain explicitly unchecked in the [roadmap](gemma4-grouped-decode-plan.md); they are not reported as passes. The detailed subphase records below are chronological and retain their original measurements and status wording.
+
+| Phase | Final disposition |
+| --- | --- |
+| G0 | References, independent numerical oracles and role profiles complete |
+| G1/G2 | Normal-dispatch native-geometry spans/pages, resource preparation and device checks complete at the qualified compiler/ISA/KV scope |
+| G3/G4 | Bounded local-KV choice, readiness/capacity, shared readers, real images and final-source request lifecycle qualified at recorded scopes |
+| G5 | Both 192-point single-active grids and all recorded aggregate-context comparisons pass; runtime identities and historical profiling limits remain explicit |
+| G6 | Formats/native fallback, count-8 memory, reproduction, final-source lifecycle and local release checks complete; unavailable platform/hardware tests deferred |
+
+Final checks include 24 C++ tests/44,831 assertions, 19 Release plus 19 ASAN/UBSAN suites, 123 related Python tests, full typing, editorconfig, 155 model mappings and 17,792 newly compared model output IDs. The original production container/image/command/environment is restored and healthy. No push or deployment occurred.
+
+## Chronological subphase record
 
 | Subphase | Status | Evidence |
 | --- | --- | --- |
@@ -860,3 +874,7 @@ The standalone archived-CSV plot command uses the existing optional Matplotlib d
 ### Final sparse admission and cancellation pass
 
 All sixteen final-host/count-8 native/retained target/MTP3 controls pass. Sparse late prefill/decode admission, cancellation in prefill and after32decode outputs, surviving siblings and16token retries preserve9,344compared IDs. Probabilities remain finite; uncancelled integer work is exact and cancellation workload differences remain unscored. The finite controller exits successfully and restores original production. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-admission-cancellation-20261215.json).
+
+### Qualified release closure
+
+The final audit reconciles all historical parent requirements without rewriting raw data or successful timings. New target-only/MTP3 aggregate/per-request plots retain their count-32/historical/atomic provenance; the explicit count-8 resource and final lifecycle controls remain separate. Final clean-checkout typing/editorconfig/branch whitespace checks and all 140 then-tracked benchmark JSON files pass. SVG exporter trailing spaces are normalized with original exports preserved and no change to geometry, labels, PNGs or measurements. Windows/full legacy backend, physical older-GPU and beyond-card native profiles remain deferred. [Closure](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-closure-20261215.json).

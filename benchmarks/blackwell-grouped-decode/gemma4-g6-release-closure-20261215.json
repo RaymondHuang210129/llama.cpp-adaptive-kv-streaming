@@ -1,0 +1,593 @@
+{
+  "phase": "G6.4.qualified-release-closure",
+  "status": "finalized_qualified_scope_with_explicit_deferred_qualification",
+  "inference_source_commit": "4fc89d800766d686fc91822eb9f3eb3f13f9d887",
+  "base_commit": "defeec14a",
+  "scope": "Linux,NVCC13.0.88,SM120a,RTX5070Ti16GB,Gemma4Q3_K_S,Q8V4,target/MTP3;other formats/builds retain recorded native fallback.",
+  "historical_requirements_reconciled": 36,
+  "resolution_records": [
+    {
+      "original_line": 61,
+      "section": "Completed D512 page experiment",
+      "original_requirement": "Replace the private module/span launch interceptor with normal production dispatch and finish G1-G6 qualification.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g1-span-qualification-20261209.json",
+        "gemma4-g2-device-qualification-20261209.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json"
+      ]
+    },
+    {
+      "original_line": 189,
+      "section": "G1.2 - Quote and prepare the complete kernel",
+      "original_requirement": "Build unsupported compiled targets through existing guards/fallbacks. Do not emit SM120a-only instructions into generic or older kernels.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-fallback-builds-20261213.json",
+        "gemma4-g2-build-gates-20261209.json"
+      ]
+    },
+    {
+      "original_line": 447,
+      "section": "G5.2 - Enforce single-active parity",
+      "original_requirement": "Record cold phase activation and graph/code preparation separately; no late loader allocation or repeated preparation should enter steady decode.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-final-operator-attribution-20261214.json",
+        "gemma4-g1-resources-20261209.json"
+      ]
+    },
+    {
+      "original_line": 482,
+      "section": "G5.2d - Qualify cached-prefix numerics and fix single-active overhead",
+      "original_requirement": "Pass new GREEN/native state and model-token tests, then rerun changed or invalid failing cases with exact IDs/draft counts and the 97% throughput floor. Keep all unchanged successful measurements intact.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-checkpoint-prefix-restore-20261209.json",
+        "gemma4-g5-target-single-parity-20261213.json",
+        "gemma4-g5-mtp-single-parity-20261213.json",
+        "gemma4-g6-release-performance-audit-20261215.json"
+      ]
+    },
+    {
+      "original_line": 483,
+      "section": "G5.2d - Qualify cached-prefix numerics and fix single-active overhead",
+      "original_requirement": "Investigate any remaining fresh/cached speed misses individually before G5/G6 closure; keep Qwen, sparse continuations, vision and multiple-selected-slot regression checks explicit.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-checkpoint-prefix-restore-20261209.json",
+        "gemma4-g5-target-single-parity-20261213.json",
+        "gemma4-g5-mtp-single-parity-20261213.json",
+        "gemma4-g6-release-performance-audit-20261215.json"
+      ]
+    },
+    {
+      "original_line": 645,
+      "section": "G5.2d.14b - Measure the selected-staging candidate",
+      "original_requirement": "Recheck the changed cached MTP path through 112K at the common arena, with exact native IDs/counts and the 97% floor. Preserve every point without warmups, successful timing retries or observers.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-copy-submission-triage-20261212.json",
+        "gemma4-g5-mtp-single-parity-20261213.json",
+        "gemma4-g5-final-qwen-identity-20261213.json",
+        "gemma4-g6-format-qualification-20261209.json"
+      ]
+    },
+    {
+      "original_line": 646,
+      "section": "G5.2d.14b - Measure the selected-staging candidate",
+      "original_requirement": "If the reduced gate passes, continue the complete A/B context/configuration matrix. If it fails, preserve the completed prefix and investigate the remaining copy/overlap/host gaps before more configurations.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-copy-submission-triage-20261212.json",
+        "gemma4-g5-mtp-single-parity-20261213.json",
+        "gemma4-g5-final-qwen-identity-20261213.json",
+        "gemma4-g6-format-qualification-20261209.json"
+      ]
+    },
+    {
+      "original_line": 647,
+      "section": "G5.2d.14b - Measure the selected-staging candidate",
+      "original_requirement": "Revalidate changed Qwen paths and remaining memory/lifecycle/format controls before closing the broader G5/G6 gates.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-copy-submission-triage-20261212.json",
+        "gemma4-g5-mtp-single-parity-20261213.json",
+        "gemma4-g5-final-qwen-identity-20261213.json",
+        "gemma4-g6-format-qualification-20261209.json"
+      ]
+    },
+    {
+      "original_line": 677,
+      "section": "G5.2d.14d - Move the first historical transfer ahead of leading layers",
+      "original_requirement": "Complete the remaining Qwen, D512-format, lifecycle, full-race and context/release gates on the final candidate; this subphase does not close them.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-first-layer-prefetch-20261212.json",
+        "gemma4-g6-format-qualification-20261209.json",
+        "gemma4-g6-release-persistence-vision-20261215.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json"
+      ]
+    },
+    {
+      "original_line": 705,
+      "section": "G5.2d.14g - Resolve the residual cached target-only speed miss",
+      "original_requirement": "Reproduce the proven mechanism with a functional test before changing implementation. Preserve native arithmetic, ownership, original serial behavior and the completed MTP3 component qualification.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-single-target-pages-20261213.json",
+        "gemma4-g5-target-single-parity-20261213.json",
+        "gemma4-g5-final-qwen-identity-20261213.json"
+      ]
+    },
+    {
+      "original_line": 706,
+      "section": "G5.2d.14g - Resolve the residual cached target-only speed miss",
+      "original_requirement": "Recheck changed failing paths and finish the remaining target/configuration context gates. Keep every original accepted and failed sample; do not use a successful timing retry to hide the RED.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-single-target-pages-20261213.json",
+        "gemma4-g5-target-single-parity-20261213.json",
+        "gemma4-g5-final-qwen-identity-20261213.json"
+      ]
+    },
+    {
+      "original_line": 799,
+      "section": "G5.3 - Protect Qwen and the memory budget",
+      "original_requirement": "Run current-V3 Qwen D256/GQA6/GQA8 native/page/checkpoint controls for Q8V4/Q8V8/Q4V4. The older private forwarding test cannot qualify these current all-format paths.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-qwen-regressions-20261209.json",
+        "gemma4-g5-final-qwen-identity-20261213.json",
+        "gemma4-g6-tail-qwen-placements-20261214.json",
+        "gemma4-g6-checkpoint-publication-models-20261215.json"
+      ]
+    },
+    {
+      "original_line": 800,
+      "section": "G5.3 - Protect Qwen and the memory budget",
+      "original_requirement": "Check Qwen two-slot target-only native-vector fallback, speculative verification pages, ordinary single requests and sparse single continuations. Keep existing DFlash/K4V graph/lifetime behavior unchanged.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-qwen-regressions-20261209.json",
+        "gemma4-g5-final-qwen-identity-20261213.json",
+        "gemma4-g6-tail-qwen-placements-20261214.json",
+        "gemma4-g6-checkpoint-publication-models-20261215.json"
+      ]
+    },
+    {
+      "original_line": 801,
+      "section": "G5.3 - Protect Qwen and the memory budget",
+      "original_requirement": "At the final prepared kernel set, check code/module, operator/library and CUDA-graph allocation lifetimes; require a correctly fitted arena with the existing once-applied graph reserve.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-qwen-regressions-20261209.json",
+        "gemma4-g5-final-qwen-identity-20261213.json",
+        "gemma4-g6-tail-qwen-placements-20261214.json",
+        "gemma4-g6-checkpoint-publication-models-20261215.json"
+      ]
+    },
+    {
+      "original_line": 802,
+      "section": "G5.3 - Protect Qwen and the memory budget",
+      "original_requirement": "Retain phase/task logs, actual selected counts and dispatch receipts so a serialized run, accidental fallback or allocation failure cannot be scored as a parallel kernel gain.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g5-qwen-regressions-20261209.json",
+        "gemma4-g5-final-qwen-identity-20261213.json",
+        "gemma4-g6-tail-qwen-placements-20261214.json",
+        "gemma4-g6-checkpoint-publication-models-20261215.json"
+      ]
+    },
+    {
+      "original_line": 837,
+      "section": "G6.1 - Complete format and architecture admission",
+      "original_requirement": "Qualify Gemma Q8V4, Q8V8 and Q4V4 under native column geometry. Add only useful specializations and test both feature halves, conversion modes, masks, layout and resource failure per pair.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-format-qualification-20261209.json",
+        "gemma4-g6-fallback-builds-20261213.json",
+        "gemma4-g6-final-cpu-builds-20261213.json",
+        "gemma4-g6-no-fa-build-20261213.json"
+      ]
+    },
+    {
+      "original_line": 838,
+      "section": "G6.1 - Complete format and architecture admission",
+      "original_requirement": "Gate the 512-thread register-redistribution kernel by actual compiled features and qualified hardware, initially SM120a. Ordinary page/native fallbacks must remain valid on their existing supported targets; zero spills on one target does not establish zero spills or benefit on another.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-format-qualification-20261209.json",
+        "gemma4-g6-fallback-builds-20261213.json",
+        "gemma4-g6-final-cpu-builds-20261213.json",
+        "gemma4-g6-no-fa-build-20261213.json"
+      ]
+    },
+    {
+      "original_line": 839,
+      "section": "G6.1 - Complete format and architecture admission",
+      "original_requirement": "Compile native-MMA page candidates on existing CUDA architecture jobs. Use synchronous copies before Ampere and `cp.async` on Ampere and later only where supported by the compiled loader; preserve older-toolchain/native fallback builds.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-format-qualification-20261209.json",
+        "gemma4-g6-fallback-builds-20261213.json",
+        "gemma4-g6-final-cpu-builds-20261213.json",
+        "gemma4-g6-no-fa-build-20261213.json"
+      ]
+    },
+    {
+      "original_line": 840,
+      "section": "G6.1 - Complete format and architecture admission",
+      "original_requirement": "Cover Linux/Windows builds and builds with Flash Attention or CUDA disabled. Preserve current CPU/other-backend behavior without introducing unconditional CUDA dependencies.",
+      "resolution": "qualified_Linux_builds_Windows_deferred",
+      "evidence": [
+        "gemma4-g6-format-qualification-20261209.json",
+        "gemma4-g6-fallback-builds-20261213.json",
+        "gemma4-g6-final-cpu-builds-20261213.json",
+        "gemma4-g6-no-fa-build-20261213.json"
+      ]
+    },
+    {
+      "original_line": 841,
+      "section": "G6.1 - Complete format and architecture admission",
+      "original_requirement": "Label compiler/PTX-on-SM120 checks separately from physical older-GPU correctness/performance. Unsupported/unmeasured acceleration stays on qualified native fallback.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-format-qualification-20261209.json",
+        "gemma4-g6-fallback-builds-20261213.json",
+        "gemma4-g6-final-cpu-builds-20261213.json",
+        "gemma4-g6-no-fa-build-20261213.json"
+      ]
+    },
+    {
+      "original_line": 953,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "Extend the existing `benchmarks/run-swe-context-sweep.py` workflow and its plotting/output support; retain dataset download and deterministic A/B/C/D selection for a clean clone. Runtime commands must not depend on a private overlay or `/dev/shm` experiment application.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 954,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "Fit at the 256K combined limit once per final mode/slot/quant/feature configuration. Use the complete prepared kernel set and subtract the current 16 MiB graph reserve once. Launch one persistent server for that fitted configuration.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 955,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "Grow each prompt by keeping its beginning and appending a suffix. Reuse cached prefill rather than selecting changing trailing windows or fitting/restarting for every context point.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 956,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "Sweep 8K increments per request: single through near 256K, two through near 128K each, three through 80K each and four through near 64K each. Leave room for 512 outputs per request and mode-specific verification; record actual endpoint/native extents and genuine selected counts.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 957,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "Run matching serial A/B/C/D references for speculative modes. For AB/ABC/ABCD parallel histories of H per request, use mean(A,B), mean(A,B,C) or mean(A,B,C,D) at total history N*H for the aggregate-context view, and at H for the per-request-context view. Target-only shares the measured A/B mean as requested; label that reference explicitly. Retain individual serial curves and the established A/B mean.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 958,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "Validate natural token availability for every cohort reference before scheduling endpoints. The frozen Gemma D bank has 259,670 tokens, below a nominal 256 Ki-token serial prompt. Cap the final common endpoint by the shortest bank, generation boundaries and output/verification budget, or version an explicit natural trajectory extension. Do not pad, repeat or silently replace frozen prompts to fill the endpoint.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 959,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "For each parallel context, finish the matching serial references and publish that comparison before moving to the next point. Preserve completed points, fix crashes and resume missing/invalid points without repeating successful timings.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 960,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "Plot aggregate throughput versus aggregate history and per-request history, with aligned draft-acceptance panels and raw CSV/JSON. Include actual prompts/output lengths, sampler, arena, selected count, native/page status and failure reasons.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 961,
+      "section": "G6.3 - Run reproducible SWE sweeps",
+      "original_requirement": "Reproduce greedy SWE figures and temperature-1 controls separately. Annotate acceptance differences; do not attribute a cross-cohort rate difference entirely to batching or compare interpolated points as measured evidence.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-cohort-plan-20261209.json",
+        "gemma4-g6-cohort-plots-20261209.json",
+        "gemma4-g6-swe-q8v4-20261209.json",
+        "gemma4-g6-prefix-resume-20261213.json",
+        "gemma4-g6-atomic-four-slot-sweep-20261215.json",
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 1072,
+      "section": "G6.3g.3 - Qualify both models and measure memory/phase costs",
+      "original_requirement": "Preserve append/rewind, cancellation, slot reuse, image/prefill/decode transitions and save/load behavior. Reuse existing lifecycle and format fixtures, including unsupported/rejected paths; a tail-only change must not discard a necessary user-message restore point.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-release-boundary-tests-20261215.json",
+        "gemma4-g6-release-persistence-vision-20261215.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json",
+        "gemma4-g6-checkpoint-export-envelopes-20261215.json",
+        "gemma4-g5-final-operator-attribution-20261214.json",
+        "gemma4-g6-checkpoint-publication-models-20261215.json"
+      ]
+    },
+    {
+      "original_line": 1073,
+      "section": "G6.3g.3 - Qualify both models and measure memory/phase costs",
+      "original_requirement": "Measure prefill/checkpoint-copy and phase-activation costs separately from fixed-plan decode. Require the existing 97% decode floor at every matched control; do not infer a steady-decode gain from lower RAM or shorter prefill.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-release-boundary-tests-20261215.json",
+        "gemma4-g6-release-persistence-vision-20261215.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json",
+        "gemma4-g6-checkpoint-export-envelopes-20261215.json",
+        "gemma4-g5-final-operator-attribution-20261214.json",
+        "gemma4-g6-checkpoint-publication-models-20261215.json"
+      ]
+    },
+    {
+      "original_line": 1127,
+      "section": "G6.4 - Close the phase and prepare release",
+      "original_requirement": "Check the single-active 97% floor and the parallel-above-single target at each directly comparable measured point. List and investigate each miss; a correct fallback or an overall average does not close a performance failure.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-boundary-tests-20261215.json",
+        "gemma4-g6-release-persistence-vision-20261215.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json",
+        "gemma4-g6-release-source-checks-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 1128,
+      "section": "G6.4 - Close the phase and prepare release",
+      "original_requirement": "Keep historical runtime, current native baseline and final candidate results separately identified. Record maximum fitted and chosen launch arenas so capacity changes are not mistaken for kernel gains.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-boundary-tests-20261215.json",
+        "gemma4-g6-release-persistence-vision-20261215.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json",
+        "gemma4-g6-release-source-checks-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 1129,
+      "section": "G6.4 - Close the phase and prepare release",
+      "original_requirement": "Run the required repository/CI checks and final numerical/lifecycle/initialization sentinels on the exact release build. Retain qualification limits for hardware/model combinations that cannot be tested.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-boundary-tests-20261215.json",
+        "gemma4-g6-release-persistence-vision-20261215.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json",
+        "gemma4-g6-release-source-checks-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 1130,
+      "section": "G6.4 - Close the phase and prepare release",
+      "original_requirement": "Update README/feature tables with the actual accelerated shapes/formats and fallback behavior, reproduction commands and measured plots. Remove temporary hot-path logging/private toggles; retain optional diagnostics with negligible disabled cost.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-boundary-tests-20261215.json",
+        "gemma4-g6-release-persistence-vision-20261215.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json",
+        "gemma4-g6-release-source-checks-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    },
+    {
+      "original_line": 1131,
+      "section": "G6.4 - Close the phase and prepare release",
+      "original_requirement": "Close only completed checklist items and retain deferred work with its measured reason. A later production rollout uses the qualified commit/configuration and explicit deployment instruction; it is separate from completing this plan.",
+      "resolution": "complete_at_recorded_scope",
+      "evidence": [
+        "gemma4-g6-release-performance-audit-20261215.json",
+        "gemma4-g6-release-boundary-tests-20261215.json",
+        "gemma4-g6-release-persistence-vision-20261215.json",
+        "gemma4-g6-release-admission-cancellation-20261215.json",
+        "gemma4-g6-release-source-checks-20261215.json",
+        "gemma4-g6-release-plot-reproduction-20261215.json"
+      ]
+    }
+  ],
+  "deferred_qualification": [
+    {
+      "id": "D1",
+      "work": "Windows CUDA and complete legacy-backend builds",
+      "reason": "No Windows runner used; only targeted legacy-factory compilation is recorded.",
+      "status": "deferred_not_passed"
+    },
+    {
+      "id": "D2",
+      "work": "Physical older-GPU correctness and performance",
+      "reason": "Only RTX5070Ti available; other devices retain native fallback.",
+      "status": "deferred_not_passed"
+    },
+    {
+      "id": "D3",
+      "work": "Strict full-native/long-many-source profiles beyond card capacity",
+      "reason": "16GB capacity; bounded operator and model receipts remain separate.",
+      "status": "deferred_not_passed"
+    }
+  ],
+  "final_checks": {
+    "stage": "complete",
+    "checks": [
+      {
+        "name": "clone",
+        "exit_code": 0,
+        "passed": true,
+        "log_sha256": "216cd3b90ed9467105aaf4a62bb9836d60bff9a22a26850a320843321ca3e9be"
+      },
+      {
+        "name": "full-typing",
+        "exit_code": 0,
+        "passed": true,
+        "log_sha256": "bd6b81b340e01265314cdc51cec0572a5e39098dbea0defd6cd20f04a85fcb52"
+      },
+      {
+        "name": "editorconfig",
+        "exit_code": 0,
+        "passed": true,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "full-branch-diff-check",
+        "exit_code": 0,
+        "passed": true,
+        "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    ],
+    "current": "full-branch-diff-check",
+    "source_commit": "b9e9707de7deb1e95121a67ea4e8bbe5f4a20e2b",
+    "parsed_benchmark_json_files": 140,
+    "no_inference_change_since_frozen4fc": true
+  },
+  "final_model_exact_compared_ids": 17792,
+  "checkpoint_configuration": "Existing --ctx-checkpoints 8; server default32 unchanged; no automatic byte budget.",
+  "performance_scope": "Recorded component grids and historical/atomic curves retain actual runtime/count/profiler identities; clean focused final publication pairs pass separately.",
+  "code_review": {
+    "scope": [
+      "CUDA/backend",
+      "server checkpoint ownership/publication",
+      "test and benchmark tools",
+      "security/lifetime/initialization"
+    ],
+    "new_hot_path_trace_or_private_runtime_opt_in": false,
+    "added_runtime_logs": "Failure diagnostics only",
+    "unresolved_confirmed_local_numerical_or_performance_miss": false,
+    "unsupported_platforms_not_counted_as_passes": true
+  },
+  "production_original_restored": true,
+  "remote_push_or_deploy": false,
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-release-finalization",
+  "evidence_sha256": {
+    "gemma4-g1-span-qualification-20261209.json": "ebfecc51060c3a904a5ce2efb92d09c9c45327eeb2da6f9a0bb6221012a48520",
+    "gemma4-g2-device-qualification-20261209.json": "4e063d43b137836e388e160b8697e2df1fe1e0fc45926018934c97d06519e74d",
+    "gemma4-g6-release-admission-cancellation-20261215.json": "9c0de89798690ca31d8dcc067e7a5166c6d1a0cf8199b0e39ea3b91a6fcc1fcb",
+    "gemma4-g6-fallback-builds-20261213.json": "bbe31be6a8e7a0b2b29d816b399f25b9c7d8daa8f1a17bde250b8169e4307957",
+    "gemma4-g2-build-gates-20261209.json": "74fbe184e81e646cd8fbfe2456f30cfa8143d57f4f3225f09c6a464479a2031c",
+    "gemma4-g5-final-operator-attribution-20261214.json": "2eee181bd070d30248bfcc7acdae9f040eb523ce0bd379aabc9fa163dfb3d4e5",
+    "gemma4-g1-resources-20261209.json": "29cb85df4bfd110a1af68e5e41c81f0ab9169ef45f7d7a96bafd6cd0cfbf4fc3",
+    "gemma4-g5-checkpoint-prefix-restore-20261209.json": "6439ff110a857995ee86de77aa86a22ec612469e415a6b306460408feafeb5bb",
+    "gemma4-g5-target-single-parity-20261213.json": "6286b39109a4bf3f374f8f9d48c0baedc7fb1ca42d754c73564dd9fe72ca16f3",
+    "gemma4-g5-mtp-single-parity-20261213.json": "eaa683e49acc19894c1408424b1268f654f9876542f209389e8294b107bddc69",
+    "gemma4-g6-release-performance-audit-20261215.json": "ba925261fb4f7a334cea008017f20f123a9f62851b992483e6012740bfabc13e",
+    "gemma4-g5-copy-submission-triage-20261212.json": "f6c80e4620a101af5b73043f04b8afc61ec4e62e3b9ba0dddce4805d9174356b",
+    "gemma4-g5-final-qwen-identity-20261213.json": "b55eb80e32c08074b8b993a91481e7167feac552956aa0be8b21925b96bdf345",
+    "gemma4-g6-format-qualification-20261209.json": "8d1902d9829e8276fe4f9cd6a673e22e827d3123207dd8e5866b470eec86e835",
+    "gemma4-g5-first-layer-prefetch-20261212.json": "4494406530ed4604ba33f4b54b6c48c1f3149961c9c7ab62f2b8421dfd7ea04c",
+    "gemma4-g6-release-persistence-vision-20261215.json": "22b173a275751bb7dbde777edfd3ef3fa5d95887db9ed4765ded80f2bce14d7f",
+    "gemma4-g5-single-target-pages-20261213.json": "5e3dc4b1c09b1292cf44ffa150efd74e58f6adc607e00e98fc395c44da63ae2c",
+    "gemma4-g5-qwen-regressions-20261209.json": "7503dc9f7032ed0f074318e71599be31f329b676cafed2810b8fde7f8de55cc3",
+    "gemma4-g6-tail-qwen-placements-20261214.json": "acde2840a76c13a871b293fc1d614cf4f1ee3aea7128d7614d9c78973d217240",
+    "gemma4-g6-checkpoint-publication-models-20261215.json": "6ffdad7d7419b2e9fccd422e98d145f3197d35865438b6d022e3e9a73246bf73",
+    "gemma4-g6-final-cpu-builds-20261213.json": "6957d83a5a58caac856eb5c88a517100a1440ff62f3993bbe9161cd454476934",
+    "gemma4-g6-no-fa-build-20261213.json": "4f97455423ddb361e3bb21b4dbe65626853a3f25389435892423d4855dde0228",
+    "gemma4-g6-cohort-plan-20261209.json": "80e2468db31ea3cd0e2de393e329dffdd5717c5e8f702b2ab652e24a6c694289",
+    "gemma4-g6-cohort-plots-20261209.json": "06b845480de66971cf4982fbde730375b9f7565bde840f4e782b3f1164f8381b",
+    "gemma4-g6-swe-q8v4-20261209.json": "595299e69101919934c7f37fce11de4822ee493a83d92c6a4ce5c9ea9b988a88",
+    "gemma4-g6-prefix-resume-20261213.json": "bc4dd9fdd14ebfafc62ab2cf3d23e311aa2a666ad541a144160c54e2c949c869",
+    "gemma4-g6-atomic-four-slot-sweep-20261215.json": "2f99106a97a1319214ccbb4ae1c96856dce66e1838c110bc864d0e35bb8796ad",
+    "gemma4-g6-release-plot-reproduction-20261215.json": "94db3dcb9925922aaaa7ba806b0dc18a2ec4b3c88132b06a0652a5c23005fc98",
+    "gemma4-g6-release-boundary-tests-20261215.json": "340a2149c72eabd3221d2e54f604fbbabf6fd378629ae00466433db080e73a2a",
+    "gemma4-g6-checkpoint-export-envelopes-20261215.json": "8be9eaf917160a5a43130ca3d4a0e31def4d14d3ff212a6763fe3888e754f95f",
+    "gemma4-g6-release-source-checks-20261215.json": "c8abbcbc778c650a9dd2f2adcf7e5162db39987522dfe2025504753180ad2cd3"
+  },
+  "artifact_review": {
+    "status": "passed",
+    "36_resolution_entries": true,
+    "3_deferred_items_not_passed": true,
+    "evidence_hashes_match": true,
+    "frozen_inference_sources_and_application_match": true,
+    "figure_and_plot_script_hashes_match": true,
+    "new_local_doc_links_checked": 11,
+    "SVG_XML_valid": true,
+    "final_source_typing_and_editorconfig_pass": true,
+    "earlier_SVG_format_failure_preserved": true,
+    "no_push_or_deployment": true
+  }
+}

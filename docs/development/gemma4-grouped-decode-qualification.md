@@ -2,7 +2,11 @@
 
 This ledger describes the retained implementation on `feature/gemma4-grouped-decode`. The [roadmap](gemma4-grouped-decode-plan.md) defines the remaining work; [progress](gemma4-grouped-decode-progress.md) records each completed subphase. A supported native fallback, a byte-exact operator check and a measured model speedup are different qualification levels.
 
-## Current finalization status (2026-12-15)
+## Final qualified release scope
+
+The local implementation and release gates are finalized for the measured Linux/RTX 5070 Ti profile. The [closure audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-closure-20261215.json) maps the last 36 parent checklist requirements to their receipts. Windows/full legacy-backend builds, other physical GPUs and strict native profiles exceeding the card remain explicit deferred qualification, not passing tests.
+
+Final-source count-8 checks add [persistence/vision](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-persistence-vision-20261215.json) and [sparse admission/cancellation](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-admission-cancellation-20261215.json): 17,792 exact compared candidate IDs. The [boundary tests](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-boundary-tests-20261215.json) pass 44,831 assertions and 19 Release/19 ASAN/UBSAN suites. All 123 related Python tests and final clean-checkout typing/format checks pass. These focused final-source controls complement the recorded component grids; they do not relabel them as a new full-grid run.
 
 The retained CUDA binary remains `c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a`. Later checkpoint changes affect server-side capture/publication and preserve the native snapshot format. Completed component measurements keep their actual runtime identities.
 
@@ -76,7 +80,7 @@ The [two-slot attribution](../../benchmarks/blackwell-grouped-decode/gemma4-g5-a
 
 The full [public SWE protocol](../../benchmarks/SWE-CONTEXT-SWEEP.md) uses greedy sampling, ascending natural prefixes, cached prefill, 512 outputs and actual aggregate context. Each path is fitted once at the 256K budget with the 16 MiB graph reserve applied once. `--cohort-references` measures each matching serial cohort at H and N*H; `--target-serial-reference ab` shares the measured A/B mean for target-only while preserving matching speculative cohorts. Acceptance panels use whole-response accepted/proposed counters. `--configured-slots` supports a separate common-arena configuration-parity grid.
 
-Final full-sweep figures, pointwise parallel/serial and configuration-parity gates, remaining feature/platform checks and release closure are still open. Short-history cancellation/admission correctness is qualified separately from any timing or full-context claim. A failed point requires investigation; a native fallback or an overall average does not close a failing performance gate. Production rollout is a separate explicit action.
+The [final recorded performance audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-performance-audit-20261215.json) closes the pointwise and figure gates at their actual runtime scope. Both 192-point parity grids, all 68 historical parallel comparisons and all 16 atomic four-slot comparisons pass. Final-source local lifecycle/build checks also pass; unavailable platform/hardware tests remain deferred. Short-history cancellation/admission correctness is qualified separately from any timing or full-context claim. A failed point requires investigation; a native fallback or an overall average does not close a failing performance gate. Production rollout is a separate explicit action.
 
 The earlier [Q8V4 SWE sweep measurements](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209.json) cover both modes and all four selected counts. They precede the prefix-restoration corrections and remain historical scaling evidence, not final-release curves. Current configured-capacity parity is described below; final curves and release closure remain open.
 
