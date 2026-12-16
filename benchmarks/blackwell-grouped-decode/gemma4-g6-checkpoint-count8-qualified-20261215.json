@@ -1,7 +1,7 @@
 {
   "phase": "G6.3h.2.count8-configuration",
   "status": "qualified_sustained_target_and_MTP3_resource_profiles",
-  "user_selection": "Qualify the existing --ctx-checkpoints8 configuration;preserve server defaults and per-slot semantics.",
+  "user_selection": "Qualify the existing --ctx-checkpoints 8 configuration; preserve server defaults and per-slot semantics.",
   "inference_source_commit": "4fc89d800766d686fc91822eb9f3eb3f13f9d887",
   "settings": {
     "model": "Gemma4-31B Q3_K_S",
