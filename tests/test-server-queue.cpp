@@ -160,7 +160,46 @@ int main() {
                     t.assert_equal(int64_t(40), prompts[i].checkpoint_frontier_for_batching());
                 }
                 t.assert_equal("failed staging releases every unpublished payload", slots * old_count, live);
+                server_prompt_publish_checkpoints(requests, capacity, 0, [&](size_t, common_prompt_checkpoint & record) {
+                    record.streamed = checkpoint_payload(live);
+                });
+                for (size_t i = 0; i < slots; ++i) {
+                    t.assert_equal(capacity == 1 ? size_t(1) : old_count + 1, prompts[i].checkpoints.size());
+                    t.assert_equal(int64_t(100 + i), prompts[i].checkpoints.back().n_tokens);
+                    t.assert_equal(11, prompts[i].tail_checkpoint_task);
+                    t.assert_equal(int64_t(100 + i), prompts[i].checkpoint_frontier_for_batching());
+                }
             }
+        }
+    });
+    t.test("checkpoint_cohort_rejects_invalid_requests_before_publication", [](testing & t) {
+        for (int mode = 0; mode < 8; ++mode) {
+            server_prompt prompt;
+            prompt.checkpoints.push_back(checkpoint_record(9, 40));
+            std::vector<server_checkpoint_request> requests{{&prompt, 11, 100, true, true}};
+            size_t capacity = 4;
+            int64_t step = 0;
+            if (mode == 0) requests.front().prompt = nullptr;
+            if (mode == 1) requests.push_back(requests.front());
+            if (mode == 2) requests.front().task = -1;
+            if (mode == 3) requests.front().frontier = -1;
+            if (mode == 4) capacity = 0;
+            if (mode == 5) step = -1;
+            bool failed = false, called = false;
+            try {
+                server_prompt_publish_checkpoints(requests, capacity, step, [&](size_t, common_prompt_checkpoint & record) {
+                    called = true;
+                    if (mode == 6) record.n_tokens = 101;
+                    if (mode == 7) record.id_task = 12;
+                });
+            } catch (const std::exception &) {
+                failed = true;
+            }
+            t.assert_true(failed);
+            t.assert_equal(mode >= 6, called);
+            t.assert_equal(size_t(1), prompt.checkpoints.size());
+            t.assert_equal(int64_t(40), prompt.checkpoints.back().n_tokens);
+            t.assert_equal(-1, prompt.tail_checkpoint_task);
         }
     });
     t.test("checkpoint_cohort_is_not_published_during_preparation", [](testing & t) {
@@ -184,6 +223,41 @@ int main() {
             t.assert_true(prompt.checkpoints.back().data_spec == std::vector<uint8_t>({1, 2, 3}));
             t.assert_equal(11, prompt.tail_checkpoint_task);
             t.assert_equal(int64_t(100), prompt.checkpoint_frontier_for_batching());
+        }
+    });
+    t.test("checkpoint_cohort_failure_after_early_retirement_keeps_latest_recovery", [](testing & t) {
+        for (size_t slots : {2, 4, 9}) {
+            size_t live = 0;
+            std::vector<server_prompt> prompts(slots);
+            std::vector<std::weak_ptr<llama_context_group_checkpoint>> latest;
+            std::vector<server_checkpoint_request> requests;
+            for (auto & prompt : prompts) {
+                for (int i = 0; i < 31; ++i) {
+                    auto record = checkpoint_record(9, 1 + 4 * i);
+                    record.streamed = checkpoint_payload(live);
+                    prompt.checkpoints.push_back(std::move(record));
+                }
+                latest.emplace_back(prompt.checkpoints.back().streamed);
+                t.assert_equal(size_t(1), prompt.trim_checkpoints(11, 8192, 32, 8192, true));
+                requests.push_back({&prompt, 11, 8192, true, true});
+            }
+            bool failed = false;
+            try {
+                server_prompt_publish_checkpoints(requests, 32, 8192, [&](size_t i, common_prompt_checkpoint & record) {
+                    record.streamed = checkpoint_payload(live);
+                    if (i + 1 == slots) throw std::bad_alloc();
+                });
+            } catch (const std::bad_alloc &) {
+                failed = true;
+            }
+            t.assert_true(failed);
+            t.assert_equal(slots * 30, live);
+            for (size_t i = 0; i < slots; ++i) {
+                t.assert_equal(size_t(30), prompts[i].checkpoints.size());
+                t.assert_true(!latest[i].expired());
+                t.assert_equal(int64_t(121), prompts[i].checkpoints.back().n_tokens);
+                t.assert_equal(-1, prompts[i].tail_checkpoint_task);
+            }
         }
     });
     t.test("checkpoint_cohort_success_keeps_the_native_retention_policy", [](testing & t) {

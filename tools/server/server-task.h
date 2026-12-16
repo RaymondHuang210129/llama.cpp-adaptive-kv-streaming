@@ -620,9 +620,11 @@ struct server_prompt {
     int64_t scheduled_checkpoint_frontier = -1;
 
     bool needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const;
+    std::vector<bool> checkpoint_retirements(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing = false) const;
+    size_t retire_checkpoints(const std::vector<bool> & retired) noexcept;
     size_t trim_checkpoints(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing = false);
     int64_t checkpoint_frontier_for_batching() const;
-    void note_checkpoint_for_batching(int64_t frontier);
+    void note_checkpoint_for_batching(int64_t frontier) noexcept;
     void rewind_checkpoint_frontier(int64_t retained_tokens);
 
     void clear() {

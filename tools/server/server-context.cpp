@@ -2786,6 +2786,9 @@ private:
     // n_tokens_cur: the number of tokens added to the batch for the current slot
     void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
             std::shared_ptr<llama_context_group_checkpoint> snapshot = {}, bool tail = false, bool track_frontier = true) {
+        const auto removed = slot.prompt.trim_checkpoints(slot.task->id, slot.prompt.n_tokens() - n_tokens_cur,
+            size_t(params_base.n_ctx_checkpoints), params_base.checkpoint_min_step, true);
+        if (removed) SLT_TRC(slot, "retired %zu context checkpoint(s) before export\n", removed);
         std::vector<server_checkpoint_request> requests{{&slot.prompt, slot.task->id,
             slot.prompt.n_tokens() - n_tokens_cur, tail, track_frontier}};
         server_prompt_publish_checkpoints(requests, size_t(params_base.n_ctx_checkpoints),

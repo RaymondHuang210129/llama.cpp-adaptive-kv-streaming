@@ -18,7 +18,7 @@ int64_t server_prompt::checkpoint_frontier_for_batching() const {
     return checkpoints.empty() ? -1 : checkpoints.back().n_tokens;
 }
 
-void server_prompt::note_checkpoint_for_batching(int64_t frontier) {
+void server_prompt::note_checkpoint_for_batching(int64_t frontier) noexcept {
     scheduled_checkpoint_frontier = frontier;
 }
 
@@ -35,12 +35,13 @@ bool server_prompt::needs_tail_checkpoint(int task, int64_t total, int64_t befor
     return total - after < microbatch && (after == total || tail_checkpoint_task != task);
 }
 
-size_t server_prompt::trim_checkpoints(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing) {
-    if (task < 0 || frontier < 0 || capacity == 0 || min_step < 0) return 0;
+std::vector<bool> server_prompt::checkpoint_retirements(int task, int64_t frontier, size_t capacity,
+        int64_t min_step, bool preparing) const {
+    if (task < 0 || frontier < 0 || capacity == 0 || min_step < 0) return {};
     // A duplicate replacement can change coalescing order; retain it until export succeeds.
     if (preparing && std::any_of(checkpoints.begin(), checkpoints.end(), [&](const common_prompt_checkpoint & item) {
             return item.n_tokens == frontier;
-        })) return 0;
+        })) return {};
     const size_t before = checkpoints.size();
     // Select the original victims before protecting the latest recovery checkpoint.
     std::vector<bool> retired(before, false);
@@ -63,26 +64,64 @@ size_t server_prompt::trim_checkpoints(int task, int64_t frontier, size_t capaci
         }
     }
     index = 0;
+    for (const auto & item : checkpoints) {
+        if (item.n_tokens == frontier) retired[index] = true;
+        if (preparing && index + 1 == before) retired[index] = false;
+        ++index;
+    }
+    return retired;
+}
+
+size_t server_prompt::retire_checkpoints(const std::vector<bool> & retired) noexcept {
+    if (retired.empty()) return 0;
+    GGML_ASSERT(retired.size() == checkpoints.size());
+    const size_t before = checkpoints.size();
+    size_t index = 0;
     for (auto it = checkpoints.begin(); it != checkpoints.end(); ++index) {
-        if (it->n_tokens == frontier) retired[index] = true;
-        if (retired[index] && (!preparing || index + 1 < before)) it = checkpoints.erase(it);
+        if (retired[index]) it = checkpoints.erase(it);
         else ++it;
     }
     return before - checkpoints.size();
 }
 
+size_t server_prompt::trim_checkpoints(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing) {
+    return retire_checkpoints(checkpoint_retirements(task, frontier, capacity, min_step, preparing));
+}
+
 void server_prompt_publish_checkpoints(std::vector<server_checkpoint_request> & requests, size_t capacity,
         int64_t min_step, const std::function<void(size_t, common_prompt_checkpoint &)> & prepare) {
+    if (requests.empty()) return;
+    if (!capacity || min_step < 0) throw std::invalid_argument("invalid checkpoint retention limits");
+    for (size_t i = 0; i < requests.size(); ++i) {
+        const auto & request = requests[i];
+        if (!request.prompt || request.task < 0 || request.frontier < 0 ||
+                std::any_of(requests.begin(), requests.begin() + i, [&](const server_checkpoint_request & other) {
+                    return other.prompt == request.prompt;
+                })) throw std::invalid_argument("invalid or repeated checkpoint request");
+    }
+    struct pending_checkpoint {
+        std::list<common_prompt_checkpoint> ready;
+        std::vector<bool> retired;
+    };
+    std::vector<pending_checkpoint> pending(requests.size());
     for (size_t i = 0; i < requests.size(); ++i) {
         auto & request = requests[i];
-        auto & prompt = *request.prompt;
-        request.removed = prompt.trim_checkpoints(request.task, request.frontier, capacity, min_step);
-        auto & checkpoint = prompt.checkpoints.emplace_back();
+        auto & checkpoint = pending[i].ready.emplace_back();
         checkpoint.id_task = request.task;
         checkpoint.n_tokens = request.frontier;
         prepare(i, checkpoint);
+        if (checkpoint.id_task != request.task || checkpoint.n_tokens != request.frontier)
+            throw std::runtime_error("prepared checkpoint changed its request frontier");
+        pending[i].retired = request.prompt->checkpoint_retirements(request.task, request.frontier, capacity, min_step);
+    }
+    // All payloads, list nodes and retirement masks are ready before publication.
+    for (size_t i = 0; i < requests.size(); ++i) {
+        auto & request = requests[i];
+        auto & prompt = *request.prompt;
+        request.removed = prompt.retire_checkpoints(pending[i].retired);
+        prompt.checkpoints.splice(prompt.checkpoints.end(), pending[i].ready);
         if (request.tail) prompt.tail_checkpoint_task = request.task;
-        if (request.track_frontier) prompt.note_checkpoint_for_batching(checkpoint.n_tokens);
+        if (request.track_frontier) prompt.note_checkpoint_for_batching(request.frontier);
     }
 }
 
