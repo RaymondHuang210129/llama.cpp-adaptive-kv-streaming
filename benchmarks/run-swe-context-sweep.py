@@ -87,6 +87,7 @@ def identity_arguments(args):
     return {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
             if key not in excluded and not key.startswith('_') and not (key in ('reuse_prefill', 'cohort_references') and not value)
             and not (key == 'configured_slots' and value is None)
+            and not (key == 'ctx_checkpoints' and value is None)
             and not (key == 'cohort_admission' and value == 'pinned')}
 
 
@@ -139,6 +140,7 @@ def arguments(argv=None):
     parser.add_argument('--window-end', type=int, help='default: decode-tokens minus 32')
     parser.add_argument('--batch-size', type=int, default=256)
     parser.add_argument('--ubatch-size', type=int, default=256)
+    parser.add_argument('--ctx-checkpoints', type=int, help='maximum context checkpoints per slot; omit to use the server default')
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--cpu-affinity', help='optional Linux CPU list, for example 0,2,4,6')
     parser.add_argument('--gpu', help='CUDA_VISIBLE_DEVICES selector; omit to retain the caller selection')
@@ -176,6 +178,8 @@ def arguments(argv=None):
         parser.error('--target-serial-reference requires --cohort-references')
     if args.cohort_admission == 'atomic' and not args.reuse_prefill:
         parser.error('--cohort-admission atomic requires --reuse-prefill')
+    if args.ctx_checkpoints is not None and not 0 <= args.ctx_checkpoints <= 2**31 - 1:
+        parser.error('context checkpoint count must be within 0-2147483647')
     if not 512 <= args.context_size <= 262144 or not 1 <= args.context_step <= args.max_history <= args.context_size:
         parser.error('invalid context grid; supported combined budget: 512-262144 tokens')
     if not 1 <= args.window_start < args.window_end <= args.decode_tokens or args.decode_tokens + 16 >= args.context_size:

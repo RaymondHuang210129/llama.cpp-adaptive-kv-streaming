@@ -43,6 +43,40 @@ class PrefixTests(unittest.TestCase):
         self.assertNotIn('arena_fits_from', values)
         self.assertTrue(SWEEP.identity_arguments(self.args())['reuse_prefill'])
 
+    def test_checkpoint_limit_changes_prefix_fit_fingerprint(self):
+        default = self.args('--modes', 'target')
+        explicit = self.args('--modes', 'target', '--ctx-checkpoints', '8')
+        for args in (default, explicit):
+            args._run_identity = dict(runtime={}, models={}, hardware={}, backend_environment={})
+            args._fit_inputs = {}
+        self.assertNotEqual(SWEEP.prefix_fit_fingerprint(default, 'target', 4),
+                            SWEEP.prefix_fit_fingerprint(explicit, 'target', 4))
+
+    def test_reused_fit_rejects_a_different_checkpoint_limit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            args = self.args('--modes', 'target', '--slots', '4', '--ctx-checkpoints', '8',
+                             '--arena-fits-from', str(root))
+            prior = {'arguments': SWEEP.identity_arguments(args), 'runtime': {}, 'hardware': {},
+                     'backend_environment': {}, 'models': {'target': {}}}
+            args._run_identity = copy.deepcopy(prior)
+            prior['arguments']['ctx_checkpoints'] = 32
+            SWEEP.write_json(root/'identity.json', prior)
+            SWEEP.write_json(root/'fits/target-n4/result.json', {})
+            with self.assertRaisesRegex(ValueError, 'checkpoint|configuration'):
+                SWEEP.reused_fit(args, 'target', 4)
+
+    def test_cached_fit_report_must_match_the_requested_checkpoint_limit(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            args = self.args('--modes', 'target', '--slots', '4', '--ctx-checkpoints', '8', '--output', temporary)
+            SWEEP.write_json(args.output/'fits/target-n4/result.json', {'arena_mib': 1234,
+                'next_mib_rejected': 1235, 'context_size': 262144, 'context_semantics': {'slots': 4},
+                'spec_mode': 'none', 'startup_warmup': False, 'ctx_checkpoints': 32,
+                'max_observed_text_decode_selection': 4})
+            with patch.object(SWEEP, 'qualify_prefix_arena', return_value={'arena_mib': 1234}), \
+                    self.assertRaisesRegex(ValueError, 'checkpoint|incompatible'):
+                SWEEP.fit_arena(args, 'target', 4)
+
     def test_atomic_admission_has_a_distinct_protocol_and_fit_identity(self):
         legacy = self.args()
         atomic = self.args('--cohort-admission', 'atomic')

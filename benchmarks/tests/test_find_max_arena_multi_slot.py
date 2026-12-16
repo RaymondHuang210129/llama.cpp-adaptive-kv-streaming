@@ -1,5 +1,6 @@
 from pathlib import Path
 import importlib.util
+import io
 import os
 import unittest
 import tempfile
@@ -18,6 +19,41 @@ class MultiSlotFinder(unittest.TestCase):
 
     def args(self, *extra):
         return finder.arguments(['--model', 'model.gguf', '--context-size', '8192', *extra])
+
+    def test_checkpoint_limit_reaches_every_emitted_server_command(self):
+        self.assertNotIn('--ctx-checkpoints', finder.server_command(self.args(), 1024))
+        for count in (0, 1, 8, 32):
+            args = self.args('--parallel', '4', '--ctx-checkpoints', str(count))
+            command = finder.server_command(args, 1024)
+            self.assertIn('--ctx-checkpoints', command)
+            self.assertEqual(command[command.index('--ctx-checkpoints') + 1], str(count))
+            self.assertEqual(command.count('--ctx-checkpoints'), 1)
+        for count in (-1, 2**31):
+            with self.assertRaises(SystemExit):
+                self.args('--ctx-checkpoints', str(count))
+
+    def test_fit_report_and_launch_text_preserve_the_selected_checkpoint_limit(self):
+        for count in (None, 8):
+            with tempfile.TemporaryDirectory() as temporary:
+                extra = [] if count is None else ['--ctx-checkpoints', str(count)]
+                args = self.args('--output', temporary, '--arena-reserve-mib', '0', '--no-warmup', *extra)
+                def probe(config, arena):
+                    self.assertEqual(config.ctx_checkpoints, count)
+                    return {'arena_mib': arena, 'fits': arena == 1024, 'timings': {}}
+                def search(initial, checked):
+                    self.assertTrue(checked(1024))
+                    self.assertFalse(checked(1025))
+                    return 1024
+                with patch.object(finder, 'probe', side_effect=probe), \
+                        patch.object(finder.SWEEP, 'find_max_arena_mib', side_effect=search), \
+                        patch('sys.stdout', new=io.StringIO()):
+                    report = finder.fit(args)
+                if count is None:
+                    self.assertNotIn('ctx_checkpoints', report)
+                else:
+                    self.assertEqual(report.get('ctx_checkpoints'), count)
+                    self.assertIn('--ctx-checkpoints', report['posix_shell_command'])
+                    self.assertIn('--ctx-checkpoints', report['powershell_command'])
 
     def test_probe_captures_driver_diagnostics_without_changing_the_parent_environment(self):
         with patch.dict(os.environ, {'CUDA_LOG_FILE': 'separate-driver.log'}):

@@ -25,6 +25,29 @@ class SweepTests(unittest.TestCase):
         return SWEEP.arguments(['--server', 'llama-server', '--model', 'target.gguf',
                                 '--model-draft', 'draft.gguf', '--recurrent-rollback', 'compact', *extra])
 
+    def test_checkpoint_limit_is_explicit_in_measurement_and_fitter_commands(self):
+        default = self.args('--modes', 'target')
+        self.assertNotIn('ctx_checkpoints', SWEEP.identity_arguments(default))
+        self.assertNotIn('--ctx-checkpoints', SWEEP.server_command(default, 'target', 4, 1024, 1249))
+        for count in (0, 8, 32):
+            with tempfile.TemporaryDirectory() as temporary:
+                args = self.args('--modes', 'target', '--slots', '4', '--ctx-checkpoints', str(count),
+                                 '--output', temporary)
+                command = SWEEP.server_command(args, 'target', 4, 1024, 1249)
+                self.assertIn('--ctx-checkpoints', command)
+                self.assertEqual(command[command.index('--ctx-checkpoints') + 1], str(count))
+                self.assertEqual(SWEEP.identity_arguments(args)['ctx_checkpoints'], count)
+                def fit(config):
+                    self.assertEqual(config.ctx_checkpoints, count)
+                    SWEEP.write_json(config.output/'result.json', {'arena_mib': 2308, 'next_mib_rejected': 2309,
+                        'context_size': args.context_size, 'context_semantics': {'slots': 4}, 'spec_mode': 'none',
+                        'max_observed_text_decode_selection': 4, 'startup_warmup': False, 'ctx_checkpoints': count})
+                with patch.object(SWEEP.finder(), 'fit', side_effect=fit):
+                    self.assertEqual(SWEEP.fit_arena(args, 'target', 4), 2292)
+        for count in (-1, 2**31):
+            with self.assertRaises(SystemExit):
+                self.args('--ctx-checkpoints', str(count))
+
     def test_default_grid_reproduces_the_published_experiment(self):
         self.assertEqual(self.args().arena_reserve_mib, 16)
         plan = SWEEP.make_plan(self.args())

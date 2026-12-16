@@ -83,6 +83,7 @@ def arguments(argv=None):
     parser.add_argument("--decode-tokens", type=int, default=256)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--ubatch-size", type=int, default=256)
+    parser.add_argument("--ctx-checkpoints", type=int, help="maximum context checkpoints per slot; omit to use the server default")
     parser.add_argument("--image-min-tokens", type=int, help="minimum image budget (auto: projector metadata; explicit images: 64)")
     parser.add_argument("--image-max-tokens", type=int, help="image-budget search ceiling (auto: projector metadata; explicit images: 4096)")
     parser.add_argument("--fixed-image-budget", action="store_true",
@@ -96,6 +97,8 @@ def arguments(argv=None):
     args = parser.parse_args(argv)
     if args.arena_reserve_mib < 0:
         parser.error("arena reserve must be nonnegative")
+    if args.ctx_checkpoints is not None and not 0 <= args.ctx_checkpoints <= 2**31 -1:
+        parser.error("context checkpoint count must be within 0-2147483647")
     if args.probe_token_offset<0 or args.image and args.probe_token_offset:
         parser.error("probe token offset must be nonnegative and applies to text histories only")
     if args.measure_decode and args.decode_tokens<2:
