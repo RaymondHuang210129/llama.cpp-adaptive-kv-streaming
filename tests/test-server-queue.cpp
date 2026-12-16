@@ -119,6 +119,92 @@ static server_task_result_ptr result(int id) {
 
 int main() {
     testing t;
+    t.test("checkpoint_cohort_failure_preserves_all_old_recovery_records", [](testing & t) {
+        for (size_t slots : {1, 2, 4, 9}) for (size_t capacity : {1, 4}) {
+            for (size_t fail = 0; fail < slots; ++fail) for (bool allocation_failure : {false, true}) {
+                size_t live = 0;
+                std::vector<server_prompt> prompts(slots);
+                std::vector<std::weak_ptr<llama_context_group_checkpoint>> latest;
+                std::vector<server_checkpoint_request> requests;
+                const size_t old_count = capacity == 1 ? 1 : 2;
+                for (size_t i = 0; i < slots; ++i) {
+                    auto & prompt = prompts[i];
+                    for (size_t j = 0; j < old_count; ++j) {
+                        auto record = checkpoint_record(9, j + 40);
+                        record.streamed = checkpoint_payload(live);
+                        prompt.checkpoints.push_back(std::move(record));
+                    }
+                    latest.emplace_back(prompt.checkpoints.back().streamed);
+                    prompt.tail_checkpoint_task = 9;
+                    prompt.note_checkpoint_for_batching(40);
+                    prompt.trim_checkpoints(11, 100 + i, capacity, 0, true);
+                    requests.push_back({&prompt, 11, int64_t(100 + i), true, true});
+                }
+                bool failed = false;
+                try {
+                    server_prompt_publish_checkpoints(requests, capacity, 0, [&](size_t i, common_prompt_checkpoint & record) {
+                        record.streamed = checkpoint_payload(live);
+                        if (i == fail) {
+                            if (allocation_failure) throw std::bad_alloc();
+                            throw std::runtime_error("checkpoint preparation failed");
+                        }
+                    });
+                } catch (const std::exception &) {
+                    failed = true;
+                }
+                t.assert_true(failed);
+                for (size_t i = 0; i < slots; ++i) {
+                    t.assert_equal(old_count, prompts[i].checkpoints.size());
+                    t.assert_true("failed cohort keeps its latest recovery payload", !latest[i].expired());
+                    t.assert_equal(9, prompts[i].tail_checkpoint_task);
+                    t.assert_equal(int64_t(40), prompts[i].checkpoint_frontier_for_batching());
+                }
+                t.assert_equal("failed staging releases every unpublished payload", slots * old_count, live);
+            }
+        }
+    });
+    t.test("checkpoint_cohort_is_not_published_during_preparation", [](testing & t) {
+        std::vector<server_prompt> prompts(4);
+        std::vector<server_checkpoint_request> requests;
+        for (auto & prompt : prompts) {
+            prompt.checkpoints.push_back(checkpoint_record(9, 40));
+            requests.push_back({&prompt, 11, 100, true, true});
+        }
+        server_prompt_publish_checkpoints(requests, 4, 0, [&](size_t, common_prompt_checkpoint & record) {
+            record.data_spec = {1, 2, 3};
+            for (const auto & prompt : prompts) {
+                t.assert_equal(size_t(1), prompt.checkpoints.size());
+                t.assert_equal(int64_t(40), prompt.checkpoints.back().n_tokens);
+                t.assert_equal(-1, prompt.tail_checkpoint_task);
+            }
+        });
+        for (const auto & prompt : prompts) {
+            t.assert_equal(size_t(2), prompt.checkpoints.size());
+            t.assert_equal(int64_t(100), prompt.checkpoints.back().n_tokens);
+            t.assert_true(prompt.checkpoints.back().data_spec == std::vector<uint8_t>({1, 2, 3}));
+            t.assert_equal(11, prompt.tail_checkpoint_task);
+            t.assert_equal(int64_t(100), prompt.checkpoint_frontier_for_batching());
+        }
+    });
+    t.test("checkpoint_cohort_success_keeps_the_native_retention_policy", [](testing & t) {
+        for (size_t capacity : {1, 2, 4, 32}) for (int64_t frontier : {20, 100}) {
+            server_prompt prompt;
+            prompt.checkpoints.push_back(checkpoint_record(9, 20));
+            prompt.checkpoints.push_back(checkpoint_record(9, 40));
+            auto expected = legacy_retention({{20, 9}, {40, 9}}, 11, frontier, capacity, 64);
+            expected.emplace_back(frontier, 11);
+            prompt.trim_checkpoints(11, frontier, capacity, 64, true);
+            std::vector<server_checkpoint_request> requests{{&prompt, 11, frontier, false, false}};
+            server_prompt_publish_checkpoints(requests, capacity, 64, [](size_t, common_prompt_checkpoint & record) {
+                record.data_spec = {7};
+            });
+            std::vector<checkpoint_metadata> actual;
+            for (const auto & item : prompt.checkpoints) actual.emplace_back(item.n_tokens, item.id_task);
+            t.assert_true(expected == actual);
+            t.assert_equal(-1, prompt.tail_checkpoint_task);
+            t.assert_equal(int64_t(frontier), prompt.checkpoint_frontier_for_batching());
+        }
+    });
     t.test("checkpoint_payload_retention_does_not_change_native_user_boundary_batches", [](testing & t) {
         server_prompt parent, candidate;
         const std::vector<int64_t> users{8010, 8060, 8120};

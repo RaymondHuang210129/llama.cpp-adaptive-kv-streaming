@@ -1,0 +1,22 @@
+{
+  "phase": "G6.3h.atomic-publication",
+  "status": "intended_preparation_failure_red",
+  "parent_commit": "d3f6a76cc8dac82dd69553afd598eb3cc6fc2a83",
+  "tests": 21,
+  "assertions": 39214,
+  "failures": 638,
+  "exceptions": 0,
+  "skipped": 0,
+  "prior_assertions_preserved": 37362,
+  "failure_cases": "Checkpoint preparation throws runtime_error or bad_alloc at every selected index for cohorts1/2/4/9 and count limits1/4. The old sequential publication is mechanically extracted into the production-used helper.",
+  "contracts": [
+    "No new record is visible while any cohort payload is still preparing.",
+    "A failed cohort preserves all old latest recovery payloads and scheduling markers.",
+    "All unpublished payloads are released after failure.",
+    "Successful publication retains the frozen native count/spacing/duplicate policy."
+  ],
+  "log_sha256": "cdc40e8601b95def004a2718f8415c9e713dd1286c87929683b6477871f94ca7",
+  "extraction_patch_sha256": "37f3416bc3e3b7d9cfd3111f98184a73a43bd8b5362af4327360d9664e971ca1",
+  "scope": "Normal CPU assertion RED,not compilation/OOM/tool failure. No CUDA or inference arithmetic change.",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-atomic-publication-tdd"
+}

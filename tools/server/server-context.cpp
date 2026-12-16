@@ -2756,19 +2756,8 @@ private:
         return true;
     }
 
-    // n_tokens_cur: the number of tokens added to the batch for the current slot
-    void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
-            std::shared_ptr<llama_context_group_checkpoint> snapshot = {}, bool tail = false, bool track_frontier = true) {
-        const int id_task = slot.task->id;
-
-        const auto removed = slot.prompt.trim_checkpoints(id_task, slot.prompt.n_tokens() - n_tokens_cur,
-            size_t(params_base.n_ctx_checkpoints), params_base.checkpoint_min_step);
-        if (removed) SLT_TRC(slot, "erased %zu old or superseded context checkpoint(s)\n", removed);
-
-        auto & cur = slot.prompt.checkpoints.emplace_back();
-
-        cur.id_task = id_task;
-
+    void prepare_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
+            common_prompt_checkpoint & cur, std::shared_ptr<llama_context_group_checkpoint> snapshot = {}) {
         // [TAG_CHECKPOINTS_FIX_POS_MIN]
         // TODO: here we incorrectly deterimne that the saved checkpoint data covers the [pos_min, pos_max] range
         //       this is not true for SWA models: https://github.com/ggml-org/llama.cpp/pull/24411#issuecomment-4677983225
@@ -2783,13 +2772,27 @@ private:
         }
         // stash the draft's speculative state with the checkpoint
         common_speculative_get_state(spec.get(), slot.id, cur.data_spec);
-        if (tail) slot.prompt.tail_checkpoint_task = id_task;
-        if (track_frontier) slot.prompt.note_checkpoint_for_batching(cur.n_tokens);
+    }
 
+    void log_checkpoint(server_slot & slot, size_t removed) {
+        if (removed) SLT_TRC(slot, "erased %zu old or superseded context checkpoint(s)\n", removed);
+        const auto & cur = slot.prompt.checkpoints.back();
         SLT_TRC(slot,
                 "created context checkpoint %d of %d (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", size = %.3f MiB)\n",
                 (int) slot.prompt.checkpoints.size(), params_base.n_ctx_checkpoints, cur.pos_min,
                 cur.pos_max, cur.n_tokens, (float) cur.size() / 1024 / 1024);
+    }
+
+    // n_tokens_cur: the number of tokens added to the batch for the current slot
+    void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
+            std::shared_ptr<llama_context_group_checkpoint> snapshot = {}, bool tail = false, bool track_frontier = true) {
+        std::vector<server_checkpoint_request> requests{{&slot.prompt, slot.task->id,
+            slot.prompt.n_tokens() - n_tokens_cur, tail, track_frontier}};
+        server_prompt_publish_checkpoints(requests, size_t(params_base.n_ctx_checkpoints),
+            params_base.checkpoint_min_step, [&](size_t, common_prompt_checkpoint & checkpoint) {
+                prepare_checkpoint(slot, n_tokens_cur, pos_min, pos_max, checkpoint, std::move(snapshot));
+            });
+        log_checkpoint(slot, requests.front().removed);
     }
 
     // checkpoints are appended to the slot save file, after the llama state payload
@@ -5170,9 +5173,21 @@ private:
                     throw std::runtime_error("checkpoint frontier includes unsubmitted input");
                 retained.push_back(std::make_shared<llama_context_group_checkpoint>(std::move(saved[i])));
             }
-            for (size_t i=0;i<checkpoints.size();++i) {
-                const auto & checkpoint=checkpoints[i];
-                create_checkpoint(slots[checkpoint.slot],checkpoint.pending_tokens,checkpoint.pos_min,checkpoint.pos_max,std::move(retained[i]),checkpoint.tail,checkpoint.track_frontier);
+            std::vector<server_checkpoint_request> requests;
+            requests.reserve(checkpoints.size());
+            for (const auto & checkpoint : checkpoints) {
+                auto & slot = slots[checkpoint.slot];
+                requests.push_back({&slot.prompt, checkpoint.task, slot.prompt.n_tokens() - checkpoint.pending_tokens,
+                    checkpoint.tail, checkpoint.track_frontier});
+            }
+            server_prompt_publish_checkpoints(requests, size_t(params_base.n_ctx_checkpoints),
+                params_base.checkpoint_min_step, [&](size_t i, common_prompt_checkpoint & prepared) {
+                    const auto & checkpoint = checkpoints[i];
+                    prepare_checkpoint(slots[checkpoint.slot], checkpoint.pending_tokens, checkpoint.pos_min,
+                        checkpoint.pos_max, prepared, std::move(retained[i]));
+                });
+            for (size_t i = 0; i < checkpoints.size(); ++i) {
+                log_checkpoint(slots[checkpoints[i].slot], requests[i].removed);
             }
         }
     }

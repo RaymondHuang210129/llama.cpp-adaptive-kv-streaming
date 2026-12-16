@@ -1098,6 +1098,14 @@ The [atomic-admission TDD receipt](../../benchmarks/blackwell-grouped-decode/gem
 
 The [completed atomic16 sweep](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.json) passes every aggregate-context floor and both former four-slot 56K host-OOM endpoints through near-64K. Sampled process RSS peaks are 33.69/34.14 GiB for target/MTP3. The new episode delivers 32,768 tokens without replacing any historical sample; its frozen application remains `a8`. The final rewind-guard revision and broader lifecycle/byte-budget/release limits keep their own qualification.
 
+##### G6.3h.1 - Make checkpoint cohort publication failure-safe
+
+- [x] Extract the current per-slot publication path into a shared internal helper and reproduce partial publication with normal assertion failures. Cover failure at every cohort index, allocation exceptions, capacity one and latest-recovery lifetime.
+- [ ] Prepare every snapshot/speculative payload, list node and retirement plan before publishing a cohort. Commit through nonallocating list operations; preserve the native final retention policy and scheduling markers.
+- [ ] Pass normal and ASAN/UBSAN failure/success/retention tests, then focused real-model and performance controls on the new source. Retain prior measurements with their actual source identities.
+
+The [publication RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-red-20261215.json) records 638 intended failures among 39,214 assertions, with zero exceptions or skips. The earlier 37,362 assertions remain passing. A later preparation failure can currently leave earlier slots published, and capacity one can lose the old recovery before payload preparation succeeds.
+
 #### G6.4 - Close the phase and prepare release
 
 - [ ] Check the single-active 97% floor and the parallel-above-single target at each directly comparable measured point. List and investigate each miss; a correct fallback or an overall average does not close a performance failure.

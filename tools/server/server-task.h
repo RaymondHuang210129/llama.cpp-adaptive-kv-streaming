@@ -657,6 +657,18 @@ struct server_prompt_data {
     }
 };
 
+struct server_checkpoint_request {
+    server_prompt * prompt;
+    int task;
+    int64_t frontier;
+    bool tail;
+    bool track_frontier;
+    size_t removed = 0;
+};
+
+void server_prompt_publish_checkpoints(std::vector<server_checkpoint_request> & requests, size_t capacity,
+    int64_t min_step, const std::function<void(size_t, common_prompt_checkpoint &)> & prepare);
+
 struct server_prompt_cache_state {
     server_prompt prompt;
     server_prompt_data data;

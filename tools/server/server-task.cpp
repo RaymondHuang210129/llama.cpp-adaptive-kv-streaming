@@ -71,6 +71,21 @@ size_t server_prompt::trim_checkpoints(int task, int64_t frontier, size_t capaci
     return before - checkpoints.size();
 }
 
+void server_prompt_publish_checkpoints(std::vector<server_checkpoint_request> & requests, size_t capacity,
+        int64_t min_step, const std::function<void(size_t, common_prompt_checkpoint &)> & prepare) {
+    for (size_t i = 0; i < requests.size(); ++i) {
+        auto & request = requests[i];
+        auto & prompt = *request.prompt;
+        request.removed = prompt.trim_checkpoints(request.task, request.frontier, capacity, min_step);
+        auto & checkpoint = prompt.checkpoints.emplace_back();
+        checkpoint.id_task = request.task;
+        checkpoint.n_tokens = request.frontier;
+        prepare(i, checkpoint);
+        if (request.tail) prompt.tail_checkpoint_task = request.task;
+        if (request.track_frontier) prompt.note_checkpoint_for_batching(checkpoint.n_tokens);
+    }
+}
+
 //
 // task_params
 //
