@@ -158,6 +158,8 @@ def server_command(args, arena_mib):
                "-lv", str(max(args.verbosity, 4 if args.spec_mode == "dflash-k4v" or args.copy_probe else 0))]
     if getattr(args, "parallel", 1) > 1:
         command.append("--kv-unified")
+    if getattr(args, "ctx_checkpoints", None) is not None:
+        command += ["--ctx-checkpoints", str(args.ctx_checkpoints)]
     if args.no_webui:
         command.append("--no-webui")
     if args.recurrent_rollback is not None:
@@ -1200,6 +1202,8 @@ def fit(args, report_vision=False):
               "requested_prompt_tokens":None if args.image else requested_text_tokens(args),
               "decode_tokens":args.decode_tokens,
               "scope":"Preflight executes bounded text history plus the requested decode, or the complete supplied image request. Full text history is validated only in full mode or by --validate-selected. Different image shapes, prompts, other processes or driver allocations can change fit. Configured slots are distinct from tested selections; --probe-selected does not certify larger selections."}
+    if getattr(args, "ctx_checkpoints", None) is not None:
+        report["ctx_checkpoints"] = args.ctx_checkpoints
     removed = sorted(set(REMOVED_ENV) | {name for name in os.environ if name.startswith("LLAMA_ARG_")})
     report["environment"] = {name:None for name in removed}
     report["environment"]["LLAMA_MEDIA_MARKER"] = MARKER

@@ -487,6 +487,8 @@ def server_command(args, mode, slots, arena, port):
                '--threads', str(args.threads), '--threads-batch', str(args.threads), '-lv', '3']
     if server_slots(args, slots) > 1:
         command.append('--kv-unified')
+    if getattr(args, 'ctx_checkpoints', None) is not None:
+        command += ['--ctx-checkpoints', str(args.ctx_checkpoints)]
     if args.reuse_prefill:
         command += ['--slots', '--slot-save-path', str(args.output / 'slot-actions')]
     if args.recurrent_rollback:
@@ -688,7 +690,7 @@ def reused_fit(args, mode, slots):
         if previous['models'].get(model) != current['models'].get(model):
             raise ValueError('reused arena model configuration differs: ' + model)
     keys = ['context_size', 'batch_size', 'ubatch_size', 'cache_type_k', 'cache_type_v', 'recurrent_rollback',
-            'threads', 'cpu_affinity', 'gpu', 'configured_slots']
+            'threads', 'cpu_affinity', 'gpu', 'configured_slots', 'ctx_checkpoints']
     if mode == 'mtp':
         keys.append('mtp_length')
     if mode.startswith('dflash'):
@@ -723,6 +725,8 @@ def prefix_fit_fingerprint(args, mode, slots):
         value['settings']['configured_slots'] = args.configured_slots
     if getattr(args, 'cohort_admission', 'pinned') == 'atomic':
         value['settings']['cohort_admission'] = 'atomic'
+    if getattr(args, 'ctx_checkpoints', None) is not None:
+        value['settings']['ctx_checkpoints'] = args.ctx_checkpoints
     return hashlib.sha256(canonical(value)).hexdigest()
 
 
@@ -866,6 +870,8 @@ def fit_arena(args, mode, slots):
             argv += ['--model-draft', str(draft)]
         if args.recurrent_rollback:
             argv += ['--recurrent-rollback', args.recurrent_rollback]
+        if getattr(args, 'ctx_checkpoints', None) is not None:
+            argv += ['--ctx-checkpoints', str(args.ctx_checkpoints)]
         if mode == 'dflash-k4v':
             argv += ['--ngram-n', str(args.ngram_n), '--ngram-m', str(args.ngram_m), '--ngram-min-hits', str(args.ngram_min_hits)]
         log(f'Fit arena: {mode}, {slots} slots')
@@ -875,6 +881,7 @@ def fit_arena(args, mode, slots):
     report = json.loads(result.read_text(encoding='utf-8'))
     if (report['context_size'] != args.context_size or report['context_semantics']['slots'] != server_slots(args, slots)
             or report['spec_mode'] != ('none' if mode == 'target' else mode)
+            or report.get('ctx_checkpoints') != getattr(args, 'ctx_checkpoints', None)
             or report['next_mib_rejected'] != report['arena_mib'] + 1 or report['startup_warmup']):
         raise ValueError('incompatible or incomplete arena-fit report: ' + str(result))
     if server_slots(args, slots) > 1 and report['max_observed_text_decode_selection'] != slots:

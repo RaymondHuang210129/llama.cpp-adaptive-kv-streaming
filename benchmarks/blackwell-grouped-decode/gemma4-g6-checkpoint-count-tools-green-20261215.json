@@ -1,0 +1,17 @@
+{
+  "phase": "G6.3h.2.checkpoint-count-tools",
+  "status": "green_command_metadata_and_identity_propagation",
+  "sweep_tests": 47,
+  "finder_tests": 22,
+  "failures": 0,
+  "errors": 0,
+  "sweep_log_sha256": "dc186767638f830ed78b771e1d737c769d726497a9e89453ca316ab4abdc5f85",
+  "finder_log_sha256": "6d8fac5ab4a4504d40b7876d20e13c2507832e60d43b275fc12be13b59b07cf5",
+  "scope": [
+    "Explicit checkpoint counts reach every server/fitter/launch command and emitted POSIX/PowerShell text.",
+    "Run arguments,prefix fingerprints and fit-report/reused-fit validation preserve the selected count.",
+    "Omitting the option preserves server defaults,legacy identities and commands.",
+    "Counts0/1/8/32 and invalidnegative/overflow bounds are exercised."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-count8-tools"
+}
