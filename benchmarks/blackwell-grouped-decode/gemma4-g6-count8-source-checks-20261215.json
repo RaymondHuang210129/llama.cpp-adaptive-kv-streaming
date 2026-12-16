@@ -1,0 +1,52 @@
+{
+  "phase": "G6.3h.2.count8-source-checks",
+  "status": "complete",
+  "source_commit": "befd981c48b2e2943db74a4910dbd737edc0a8c5",
+  "checks": [
+    {
+      "name": "clone",
+      "passed": true,
+      "log_sha256": "daac8583b026a824ff1630f95bbffe3e14d2a95cca004512935c514e8be4547d"
+    },
+    {
+      "name": "typing",
+      "passed": true,
+      "log_sha256": "cba6e02b0536146d2220a04fd4a79d66ce70be938422490586733d8b54afdac4"
+    },
+    {
+      "name": "sweep-tests",
+      "passed": true,
+      "log_sha256": "5c461641092f60823835fe81cc872104e58ab47704127c3d4ce06ed75842d91a"
+    },
+    {
+      "name": "finder-tests",
+      "passed": true,
+      "log_sha256": "372cc389d88036e5d3d6c85d448a78b3281c34361b824dfeb77a28373445ca06"
+    },
+    {
+      "name": "prefill-harness-tests",
+      "passed": true,
+      "log_sha256": "6273232de4d3ef7acd4ecafa5c86beeeb974f56586b21089a2990b3f72facbe6"
+    },
+    {
+      "name": "Gemma-harness-tests",
+      "passed": true,
+      "log_sha256": "f30cab7eb6ab275b29ce136277a4b3cecb3cc55ab4a7029d6d1bda841bc4d874"
+    },
+    {
+      "name": "editorconfig",
+      "passed": true,
+      "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "python_tests": {
+    "sweep_and_prefix": 47,
+    "finder": 22,
+    "prefill_harness": 5,
+    "gemma_harness": 46,
+    "total": 120
+  },
+  "cuda_visible_devices": "",
+  "scope": "Clean tracked clone, full typing, command/configuration unit tests and editorconfig. Runtime retained-memory qualification is separate.",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-count8-tools/source-checks"
+}
