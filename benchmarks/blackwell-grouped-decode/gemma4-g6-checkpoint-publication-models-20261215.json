@@ -1,0 +1,153 @@
+{
+  "phase": "G6.3h.atomic-publication.models",
+  "status": "scoped_serial_parallel_and_performance_controls_pass",
+  "source_commit": "4fc89d800766d686fc91822eb9f3eb3f13f9d887",
+  "source_files": {
+    "tools/server/server-task.h": "8aeaef2134dc2d1c83398b6b9cffdf45f99a140e307246bde997d2c482a7b505",
+    "tools/server/server-task.cpp": "d3016d071b6ab3db3eac219d7da2cee6ee63a08ce2a87c0c6ea61c06f46ff5e0",
+    "tools/server/server-context.cpp": "24070c8082d198d6821e7fdcf03deb66718b31c1fa3e4e69bd2f7442f698726b",
+    "tests/test-server-queue.cpp": "974c26fb1802d8a57e8428c237285abbbe9019cd169409e9de083724c399204a"
+  },
+  "native_host_sha256": "4a7b173149048d88b8c10c44e97092ce1f40c9fd29683046d1c74c53451ed93a",
+  "cuda_sha256": "c793d0e8f1e5f652230dee5dfc54fb4f95ec46722b7977a64019c5eb07ee756a",
+  "candidate_ids": 5504,
+  "exact_ids_settings_integer_work": true,
+  "serial_controls": [
+    {
+      "case": "gemma-parent",
+      "outputs": 192,
+      "exact_ids_settings_work": null,
+      "arena_mib": 2464,
+      "configured_slots": 1,
+      "checkpoint_limit": 1
+    },
+    {
+      "case": "gemma-candidate",
+      "outputs": 192,
+      "exact_ids_settings_work": true,
+      "arena_mib": 2464,
+      "configured_slots": 1,
+      "checkpoint_limit": 1
+    },
+    {
+      "case": "qwen-parent",
+      "outputs": 192,
+      "exact_ids_settings_work": null,
+      "arena_mib": 2292,
+      "configured_slots": 1,
+      "checkpoint_limit": 1
+    },
+    {
+      "case": "qwen-candidate",
+      "outputs": 192,
+      "exact_ids_settings_work": true,
+      "arena_mib": 2292,
+      "configured_slots": 1,
+      "checkpoint_limit": 1
+    }
+  ],
+  "resource_controls": [
+    {
+      "case": "serial-Gemma-Qwen-capacity1",
+      "passed": true,
+      "candidate_ids": 384
+    },
+    {
+      "case": "lowcap-target",
+      "passed": true,
+      "candidate_ids": 1024,
+      "state_sha256": "3a371b621097f90a78dce939a22e12959ad1c3c7f9ceefa1368b37b67c56af55"
+    },
+    {
+      "case": "lowcap-mtp",
+      "passed": true,
+      "candidate_ids": 1024,
+      "state_sha256": "ffd24ef4d9f48d38fc06315ff6667757cc17d8c50d7f9872d98fe894fe3b378b"
+    }
+  ],
+  "performance_controls": [
+    {
+      "case": "qwen-k4v-four16k",
+      "reference_tps": 218.00721122736897,
+      "candidate_tps": 217.18217667331214,
+      "retention": 0.9962155630109117,
+      "exact_ids_settings_work": true,
+      "candidate_ids": 2048,
+      "passed": true,
+      "result_sha256": "fb910a56246bd4814abad00b17e643f5ddabb92c1e5e8ebae322925b6ebb9510",
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-frontier-rewind-tdd/model-controls/qwen-k4v-four16k",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-atomic-publication-tdd/model-controls/qwen-k4v-four16k"
+    },
+    {
+      "case": "gemma-mtp-two32k",
+      "reference_tps": 75.78729988661736,
+      "candidate_tps": 75.62015974385498,
+      "retention": 0.9977946154169309,
+      "exact_ids_settings_work": true,
+      "candidate_ids": 1024,
+      "passed": true,
+      "result_sha256": "d13ba15465efec03ff9da7dffde144daf15582a50312d74de3d214dca0b88e85",
+      "reference": "/home/raymond/LLM/gemma4-production-20261209/g0-profiles/g6-final-frontier-mtp-d716",
+      "destination": "/home/raymond/LLM/gemma4-production-20261209/g0-profiles/g6-publication-mtp-4fc"
+    }
+  ],
+  "performance_isolation": "Both candidate and immediate reference performance runs occur after the stale Nsight collection was shut down; no compiler/profiler/other compute process is present at either start.",
+  "serial_protocol": {
+    "models": [
+      "Gemma Q3_K_S",
+      "Qwen IQ4_XS"
+    ],
+    "mode": "target-only",
+    "slots": 1,
+    "checkpoint_limit": 1,
+    "histories": [
+      1024,
+      2048,
+      4096
+    ],
+    "outputs_each": 64,
+    "temperature": 0,
+    "seed": 1234,
+    "scope": "New independent parent/candidate correctness episodes,not accepted timing retries."
+  },
+  "lowcap_protocol": {
+    "model": "Gemma Q3_K_S",
+    "modes": [
+      "target",
+      "MTP3"
+    ],
+    "slots": 4,
+    "checkpoint_limit": 4,
+    "histories_each": [
+      1024,
+      2048,
+      3072,
+      4096
+    ],
+    "outputs_each": 64,
+    "temperature": 0,
+    "seed": 1234,
+    "scope": "Unscored capacity-pressure/native-frontier checks against retained independent references."
+  },
+  "performance_protocol": {
+    "temperature": 1,
+    "seed": 1234,
+    "top_k": 20,
+    "top_p": 0.95,
+    "outputs_each": 512,
+    "window": [
+      32,
+      480
+    ],
+    "graphs": true,
+    "warmups": 0,
+    "successful_timing_retries": 0
+  },
+  "controller_exit_success": true,
+  "production_original_identity_health_restored": true,
+  "limits": [
+    "Synthetic runtime_error/bad_alloc failure injection is CPU-level in the actual publication helper. Real weighted controls cover successful serial/grouped capture and retirement; arbitrary CUDA-context-loss recovery is not claimed.",
+    "Long-session retained-memory requirements and remaining finalization gates remain separate."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-atomic-publication-tdd"
+}

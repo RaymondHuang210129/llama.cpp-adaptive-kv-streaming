@@ -1102,11 +1102,13 @@ The [completed atomic16 sweep](../../benchmarks/blackwell-grouped-decode/gemma4-
 
 - [x] Extract the current per-slot publication path into a shared internal helper and reproduce partial publication with normal assertion failures. Cover failure at every cohort index, allocation exceptions, capacity one and latest-recovery lifetime.
 - [x] Prepare every snapshot/speculative payload, list node and retirement plan before publishing a cohort. Commit through nonallocating list operations; preserve the native final retention policy and scheduling markers.
-- [ ] Pass normal and ASAN/UBSAN failure/success/retention tests, then focused real-model and performance controls on the new source. Retain prior measurements with their actual source identities.
+- [x] Pass normal and ASAN/UBSAN failure/success/retention tests, then focused real-model and performance controls on the new source. Retain prior measurements with their actual source identities.
 
 The [publication RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-red-20261215.json) records 638 intended failures among 39,214 assertions, with zero exceptions or skips. The earlier 37,362 assertions remain passing. A later preparation failure can currently leave earlier slots published, and capacity one can lose the old recovery before payload preparation succeeds.
 
 The [functional publication GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-green-20261215.json) passes all 40,967 assertions and the adjacent ASAN/UBSAN suites, including successful retry after failure and failed preparation after real early retirement. Every payload, list node and retirement mask is staged before commit. The serial path also protects its latest recovery before capture. No CUDA code or snapshot format changes; weighted controls on this new source remain open.
+
+The [publication model controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-models-20261215.json) preserve all 5,504 candidate IDs/settings/work counts across serial capacity-one, four-slot capacity-four and normal speculative profiles. Clean matched Qwen K4V/Gemma MTP3 controls retain 99.62%/99.78% of their immediate references. Native/CUDA libraries are unchanged. The controller exits successfully and restores the original production configuration; this does not close the separate long-session RAM decision.
 
 #### G6.4 - Close the phase and prepare release
 
