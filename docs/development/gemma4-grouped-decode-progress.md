@@ -856,3 +856,7 @@ The public lifecycle harness completes 40 native/streamed target/MTP3 cases and 
 ### Archived scaling figures reproduce from a clean clone
 
 The standalone archived-CSV plot command uses the existing optional Matplotlib dependency and needs no weights, GPU, private paths or dataset download. It renders all eight PNG/SVG views; all four PNGs match the published bytes, invalid aggregate histories fail before output, and typing passes. The public benchmark guide now includes the qualified standard CMake build and separate new-measurement/replot commands. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-plot-reproduction-20261215.json).
+
+### Final sparse admission and cancellation pass
+
+All sixteen final-host/count-8 native/retained target/MTP3 controls pass. Sparse late prefill/decode admission, cancellation in prefill and after32decode outputs, surviving siblings and16token retries preserve9,344compared IDs. Probabilities remain finite; uncancelled integer work is exact and cancellation workload differences remain unscored. The finite controller exits successfully and restores original production. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-admission-cancellation-20261215.json).

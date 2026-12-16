@@ -1192,3 +1192,11 @@ Evidence: [pointwise performance audit](../../benchmarks/blackwell-grouped-decod
 - [x] Pass clean-checkout typing, 123 related Python tests, editorconfig and all 155 model mappings.
 
 Evidence: [final persistence/vision](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-persistence-vision-20261215.json) and [source checks](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-source-checks-20261215.json). All 8,448 candidate IDs match. The one-slot 16K persistence and four-slot one-image-geometry vision scopes are explicit; source/native/CUDA identities are unchanged. Final sparse admission/cancellation remains separate.
+
+#### G6.4f - Qualify final-source sparse admission and cancellation
+
+- [x] Compare original and retained attention on the final host with count 8 under target-only/MTP3, sparse slots 0/2/3 and 0/3, late prefill admission and queued decode admission.
+- [x] Cancel during prefill and after at least 32 real decode outputs. Require finite probabilities, exact completed sibling IDs, matching cancelled prefixes and exact 16-token retries.
+- [x] Match all integer work for uncancelled profiles; record cancellation workload differences without scoring throughput. Preserve every run and restore original production.
+
+Evidence: [final admission/cancellation](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-admission-cancellation-20261215.json). All 16 native/retained runs pass, with 9,344 compared candidate IDs. This closes the selected final-host lifecycle sentinel; full vocabulary/fault/maximum-context profiles retain their explicit scope limits.
