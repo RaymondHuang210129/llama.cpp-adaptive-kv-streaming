@@ -54,7 +54,7 @@
     },
     {
       "path": "media/gemma4-grouped-target-aggregate-context.svg",
-      "sha256": "91b784335b0c1279e998d16cc663c940a862e99f92aeac0b6118a4d183ce0c0f"
+      "sha256": "90ccfb17eda07b014835bc53a5b29571f6e6bade83feee6570621d13e8bdc232"
     },
     {
       "path": "media/gemma4-grouped-target-per-request-context.png",
@@ -62,7 +62,7 @@
     },
     {
       "path": "media/gemma4-grouped-target-per-request-context.svg",
-      "sha256": "4eba132ab5a36b7d953fed5378eb0ea26c843c59b0678c0451b99c4914388790"
+      "sha256": "88779c84f4e2d0e92dd4ab857cccbf3f7b8d23b597f388028d406a08cd27fe23"
     },
     {
       "path": "media/gemma4-grouped-mtp-aggregate-context.png",
@@ -70,7 +70,7 @@
     },
     {
       "path": "media/gemma4-grouped-mtp-aggregate-context.svg",
-      "sha256": "53f69915c53a184830190ebd8656a16deb827be61df951d9778f767d291483c2"
+      "sha256": "fa91a0e3ba29fc4a2298c8249419105d755ffff898d2e9cea3485dbe33cd38e0"
     },
     {
       "path": "media/gemma4-grouped-mtp-per-request-context.png",
@@ -78,7 +78,7 @@
     },
     {
       "path": "media/gemma4-grouped-mtp-per-request-context.svg",
-      "sha256": "9ab997711db48b06b32b54641d76a9cb3130e68bf3007febc95ae6206501cae6"
+      "sha256": "0eb2ef0778b8f7c43ca8b44a0812b6821832d7515f13312fa921bf945c031190"
     }
   ],
   "scope": [
@@ -93,5 +93,6 @@
     "One sample per point,no confidence interval or arbitrary-workload speed guarantee.",
     "This evidence aggregation is not a new exact-release-build full grid."
   ],
-  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-release-finalization"
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-release-finalization",
+  "figure_format": "SVG trailing whitespace normalized; geometry,text,data and PNGs unchanged."
 }

@@ -2,7 +2,7 @@
   "phase": "G6.4.plot-reproduction",
   "status": "passed",
   "public_script": "benchmarks/plot_gemma_grouped_decode.py",
-  "script_sha256": "6ec73a8ad94facff2af573cdf935f53d98acb4bdcabe69e3caacad787c07e5d0",
+  "script_sha256": "495d66f384462c7521a49a342d030e9f3b8f1e1d1dc5efa1e61d1c56ec736a1c",
   "input_csv_sha256": "e8a44586c6fcb0e44f68f4849ed1e5cf80a9bd48037cc2c769e139af63ca8db9",
   "rendered_views": 8,
   "four_pngs_identical_to_published": [
@@ -17,5 +17,6 @@
   "model_or_gpu_required": false,
   "typing_exit_code": 0,
   "initial_type_errors": 2,
-  "initial_type_errors_corrected": true
+  "initial_type_errors_corrected": true,
+  "svg_format": "Exporter trailing spaces removed; image geometry unchanged."
 }

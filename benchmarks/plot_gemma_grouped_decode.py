@@ -78,6 +78,8 @@ for mode, title in (("target", "Target only"), ("mtp", "MTP3")):
         for extension in ("png", "svg"):
             path = args.output / f"gemma4-grouped-{mode}-{view}-context.{extension}"
             fig.savefig(path, dpi=160)
+            if extension == "svg":
+                path.write_text("\n".join(line.rstrip() for line in path.read_text().splitlines()) + "\n")
             figures.append(str(path))
         plt.close(fig)
 print("Wrote " + str(len(figures)) + " archived PNG/SVG views to " + str(args.output))
