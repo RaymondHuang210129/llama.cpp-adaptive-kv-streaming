@@ -834,3 +834,9 @@ The [40-request probe](../../benchmarks/blackwell-grouped-decode/gemma4-g6-long-
 ### Publication finalization source review passes (2026-12-15)
 
 A clean tracked checkout passes editorconfig; changed JSON parses, frozen weighted source hashes match, and stage commit messages contain no assistant trailers. Python code is unchanged from the previous 94-test/full-typing check. The [review](../../benchmarks/blackwell-grouped-decode/gemma4-g6-publication-finalization-review-20261215.json) closes the publication code/test/model gate while leaving the measured retention-configuration choice pending. Production remains healthy on its original image and configuration; no push or branch deployment is performed.
+
+### Existing count-8 configuration qualified (2026-12-15)
+
+The user selects qualifying the existing `--ctx-checkpoints 8` profile. Both target-only and MTP3 complete 40 four-slot short-append requests, delivering 20,480 natural tokens total. Retained records settle at seven per slot. Final RSS is 13.42/13.84 GiB and sampled peak RSS 14.82/15.23 GiB. The [qualification receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-count8-qualified-20261215.json) records the actual 8K-10,688 history range, 64 outputs per slot, fixed qualified arenas and scope. These resource observations do not replace the original count-32 throughput curves.
+
+The finder and SWE script now accept/forward the same explicit count, record it in report/command metadata and reject mismatched fit reuse. Six intended tooling REDs become GREEN across 69 changed tests. A clean checkout passes full typing, all 120 sweep/finder/server-harness tests and editorconfig. README Bash/PowerShell steps append the setting to both CMD and FIT before sizing. Per-slot semantics and server defaults stay intact; no byte-budget feature is introduced. The finite MTP controller exits successfully and restores production's original configuration and health.

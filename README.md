@@ -557,7 +557,14 @@ if ($OceanusSlots -gt 1) {
 
 The actual server option is **`--kv-unified`**. It is required for multiple adaptive slots; the finder also enables it for its probes automatically.
 
-For the qualified **Gemma multi-slot** configuration, also set **`--ctx-checkpoints 8`** before fitting. This limits recovery snapshots per slot. In the four-slot Q3_K_S/Q8V4 target-only short-append probe, it completes 40 requests at 13.42 GiB final RSS, with a 14.82 GiB sampled peak; the limit of 32 reaches the early 30 GiB diagnostic guard during request ten. These are the [measured resource profiles](benchmarks/blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json), rather than a process-wide memory guarantee. Keeping fewer older snapshots can require more prefill after an edit.
+For the qualified **Gemma multi-slot** configuration, also set **`--ctx-checkpoints 8`** before fitting. This limits recovery snapshots per slot. The four-slot Q3_K_S/Q8V4 text probes start at 8K history and append 64 input tokens per request, with 64 greedy outputs per slot:
+
+| Mode | Completed requests per slot | Final process RSS | Sampled peak RSS |
+| --- | ---: | ---: | ---: |
+| Target only | 40 | 13.42 GiB | 14.82 GiB |
+| MTP3, matching Q8 assistant | 40 | 13.84 GiB | 15.23 GiB |
+
+Both settle at seven retained checkpoints per slot. The [configuration qualification](benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-count8-qualified-20261215.json) records the exact ranges and settings; the [count-limit comparison](benchmarks/blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json) retains the early diagnostic stop with limit 32. These measurements cover the stated resource workloads. Total host memory also includes canonical KV, model data and temporary work. Keeping fewer older snapshots can require more prefill after an edit.
 
 Bash, for Gemma with multiple slots:
 

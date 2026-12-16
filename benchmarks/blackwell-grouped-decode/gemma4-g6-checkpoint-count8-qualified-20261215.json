@@ -1,0 +1,723 @@
+{
+  "phase": "G6.3h.2.count8-configuration",
+  "status": "qualified_sustained_target_and_MTP3_resource_profiles",
+  "user_selection": "Qualify the existing --ctx-checkpoints8 configuration;preserve server defaults and per-slot semantics.",
+  "inference_source_commit": "4fc89d800766d686fc91822eb9f3eb3f13f9d887",
+  "settings": {
+    "model": "Gemma4-31B Q3_K_S",
+    "assistant": "matching Q8_0 external assistant for MTP3",
+    "kv": "Q8V4",
+    "projector": false,
+    "context_budget": 262144,
+    "initial_history_each": 8192,
+    "history_increment_each": 64,
+    "final_history_each": 10688,
+    "outputs_each": 64,
+    "temperature": 0,
+    "top_k": 1,
+    "seed": 1234,
+    "ignore_eos": true,
+    "requests_each": 40,
+    "sampler_period_seconds": 0.25,
+    "diagnostic_rss_guard_gib": 30,
+    "minimum_available_guard_gib": 8
+  },
+  "profiles": [
+    {
+      "mode": "target",
+      "configured_slots": 4,
+      "checkpoint_limit_each": 8,
+      "completed_requests_each": 40,
+      "delivered_output_tokens": 10240,
+      "final_checkpoint_counts_each": {
+        "0": 7,
+        "1": 7,
+        "2": 7,
+        "3": 7
+      },
+      "final_rss_gib": 13.41641616821289,
+      "sampled_peak_rss_gib": 14.819007873535156,
+      "lowest_sampled_available_gib": 37.7578239440918,
+      "arena_mib": 2964,
+      "command_sha256": "ff217d093e73cdb50c314305bfc27b2f10de2934fcd3b24dc5b378a5950c9466",
+      "state_sha256": "c24e5d39eb995f4f224a7aed2de2ddd2136e0e8659134ef99dfb23fe5d4716a3",
+      "samples_sha256": "26d7711b7fab2a3ecc1c592d96fc2ccd52b9bf9bb9d63a92f89fe233b1781e8a"
+    },
+    {
+      "mode": "mtp",
+      "configured_slots": 4,
+      "checkpoint_limit_each": 8,
+      "completed_requests_each": 40,
+      "delivered_output_tokens": 10240,
+      "final_checkpoint_counts_each": {
+        "0": 7,
+        "1": 7,
+        "2": 7,
+        "3": 7
+      },
+      "final_rss_gib": 13.838050842285156,
+      "sampled_peak_rss_gib": 15.22695541381836,
+      "lowest_sampled_available_gib": 37.548622131347656,
+      "arena_mib": 2482,
+      "command_sha256": "1fe32a2884d14fb69cb70d4aacf4e62bc8bc21acdba80e88c76393fdc470c1f2",
+      "state_sha256": "e1021ce1239e94690c8873b7612b3aaae1902e0178872dd92e23872d926ad422",
+      "samples_sha256": "77327f5ccd300cc69e4eb105da278b786e19332b723a7c8252fcb76fb81ce024"
+    }
+  ],
+  "rows": [
+    {
+      "mode": "target",
+      "request_index": 1,
+      "history_each": 8192,
+      "retained_records": 8,
+      "rss_gib": 6.401725769042969,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 2,
+      "history_each": 8256,
+      "retained_records": 16,
+      "rss_gib": 9.060737609863281,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 3,
+      "history_each": 8320,
+      "retained_records": 24,
+      "rss_gib": 11.710075378417969,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 4,
+      "history_each": 8384,
+      "retained_records": 28,
+      "rss_gib": 13.039676666259766,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 5,
+      "history_each": 8448,
+      "retained_records": 28,
+      "rss_gib": 13.04720687866211,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 6,
+      "history_each": 8512,
+      "retained_records": 28,
+      "rss_gib": 13.050437927246094,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 7,
+      "history_each": 8576,
+      "retained_records": 28,
+      "rss_gib": 13.054824829101562,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 8,
+      "history_each": 8640,
+      "retained_records": 28,
+      "rss_gib": 13.096786499023438,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 9,
+      "history_each": 8704,
+      "retained_records": 28,
+      "rss_gib": 13.100284576416016,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 10,
+      "history_each": 8768,
+      "retained_records": 28,
+      "rss_gib": 13.102962493896484,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 11,
+      "history_each": 8832,
+      "retained_records": 28,
+      "rss_gib": 13.109580993652344,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 12,
+      "history_each": 8896,
+      "retained_records": 28,
+      "rss_gib": 13.112754821777344,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 13,
+      "history_each": 8960,
+      "retained_records": 28,
+      "rss_gib": 13.123607635498047,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 14,
+      "history_each": 9024,
+      "retained_records": 28,
+      "rss_gib": 13.126201629638672,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 15,
+      "history_each": 9088,
+      "retained_records": 28,
+      "rss_gib": 13.16778564453125,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 16,
+      "history_each": 9152,
+      "retained_records": 28,
+      "rss_gib": 13.20993423461914,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 17,
+      "history_each": 9216,
+      "retained_records": 28,
+      "rss_gib": 13.21237564086914,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 18,
+      "history_each": 9280,
+      "retained_records": 28,
+      "rss_gib": 13.21481704711914,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 19,
+      "history_each": 9344,
+      "retained_records": 28,
+      "rss_gib": 13.217975616455078,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 20,
+      "history_each": 9408,
+      "retained_records": 28,
+      "rss_gib": 13.219417572021484,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 21,
+      "history_each": 9472,
+      "retained_records": 28,
+      "rss_gib": 13.221263885498047,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 22,
+      "history_each": 9536,
+      "retained_records": 28,
+      "rss_gib": 13.221752166748047,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 23,
+      "history_each": 9600,
+      "retained_records": 28,
+      "rss_gib": 13.261119842529297,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 24,
+      "history_each": 9664,
+      "retained_records": 28,
+      "rss_gib": 13.260936737060547,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 25,
+      "history_each": 9728,
+      "retained_records": 28,
+      "rss_gib": 13.261558532714844,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 26,
+      "history_each": 9792,
+      "retained_records": 28,
+      "rss_gib": 13.261432647705078,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 27,
+      "history_each": 9856,
+      "retained_records": 28,
+      "rss_gib": 13.286354064941406,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 28,
+      "history_each": 9920,
+      "retained_records": 28,
+      "rss_gib": 13.28609848022461,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 29,
+      "history_each": 9984,
+      "retained_records": 28,
+      "rss_gib": 13.325935363769531,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 30,
+      "history_each": 10048,
+      "retained_records": 28,
+      "rss_gib": 13.325504302978516,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 31,
+      "history_each": 10112,
+      "retained_records": 28,
+      "rss_gib": 13.365478515625,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 32,
+      "history_each": 10176,
+      "retained_records": 28,
+      "rss_gib": 13.368152618408203,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 33,
+      "history_each": 10240,
+      "retained_records": 28,
+      "rss_gib": 13.367088317871094,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 34,
+      "history_each": 10304,
+      "retained_records": 28,
+      "rss_gib": 13.36789321899414,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 35,
+      "history_each": 10368,
+      "retained_records": 28,
+      "rss_gib": 13.375865936279297,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 36,
+      "history_each": 10432,
+      "retained_records": 28,
+      "rss_gib": 13.376655578613281,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 37,
+      "history_each": 10496,
+      "retained_records": 28,
+      "rss_gib": 13.377029418945312,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 38,
+      "history_each": 10560,
+      "retained_records": 28,
+      "rss_gib": 13.416114807128906,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 39,
+      "history_each": 10624,
+      "retained_records": 28,
+      "rss_gib": 13.415992736816406,
+      "output_tokens": 256
+    },
+    {
+      "mode": "target",
+      "request_index": 40,
+      "history_each": 10688,
+      "retained_records": 28,
+      "rss_gib": 13.41641616821289,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 1,
+      "history_each": 8192,
+      "retained_records": 8,
+      "rss_gib": 6.861419677734375,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 2,
+      "history_each": 8256,
+      "retained_records": 16,
+      "rss_gib": 9.535415649414062,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 3,
+      "history_each": 8320,
+      "retained_records": 24,
+      "rss_gib": 12.180107116699219,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 4,
+      "history_each": 8384,
+      "retained_records": 28,
+      "rss_gib": 13.501163482666016,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 5,
+      "history_each": 8448,
+      "retained_records": 28,
+      "rss_gib": 13.503143310546875,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 6,
+      "history_each": 8512,
+      "retained_records": 28,
+      "rss_gib": 13.522895812988281,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 7,
+      "history_each": 8576,
+      "retained_records": 28,
+      "rss_gib": 13.51150894165039,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 8,
+      "history_each": 8640,
+      "retained_records": 28,
+      "rss_gib": 13.568809509277344,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 9,
+      "history_each": 8704,
+      "retained_records": 28,
+      "rss_gib": 13.539508819580078,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 10,
+      "history_each": 8768,
+      "retained_records": 28,
+      "rss_gib": 13.563716888427734,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 11,
+      "history_each": 8832,
+      "retained_records": 28,
+      "rss_gib": 13.546775817871094,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 12,
+      "history_each": 8896,
+      "retained_records": 28,
+      "rss_gib": 13.573745727539062,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 13,
+      "history_each": 8960,
+      "retained_records": 28,
+      "rss_gib": 13.587722778320312,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 14,
+      "history_each": 9024,
+      "retained_records": 28,
+      "rss_gib": 13.559837341308594,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 15,
+      "history_each": 9088,
+      "retained_records": 28,
+      "rss_gib": 13.621540069580078,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 16,
+      "history_each": 9152,
+      "retained_records": 28,
+      "rss_gib": 13.663017272949219,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 17,
+      "history_each": 9216,
+      "retained_records": 28,
+      "rss_gib": 13.627052307128906,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 18,
+      "history_each": 9280,
+      "retained_records": 28,
+      "rss_gib": 13.64544677734375,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 19,
+      "history_each": 9344,
+      "retained_records": 28,
+      "rss_gib": 13.67081069946289,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 20,
+      "history_each": 9408,
+      "retained_records": 28,
+      "rss_gib": 13.672340393066406,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 21,
+      "history_each": 9472,
+      "retained_records": 28,
+      "rss_gib": 13.676509857177734,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 22,
+      "history_each": 9536,
+      "retained_records": 28,
+      "rss_gib": 13.67697525024414,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 23,
+      "history_each": 9600,
+      "retained_records": 28,
+      "rss_gib": 13.697551727294922,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 24,
+      "history_each": 9664,
+      "retained_records": 28,
+      "rss_gib": 13.715461730957031,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 25,
+      "history_each": 9728,
+      "retained_records": 28,
+      "rss_gib": 13.719219207763672,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 26,
+      "history_each": 9792,
+      "retained_records": 28,
+      "rss_gib": 13.716320037841797,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 27,
+      "history_each": 9856,
+      "retained_records": 28,
+      "rss_gib": 13.726730346679688,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 28,
+      "history_each": 9920,
+      "retained_records": 28,
+      "rss_gib": 13.731155395507812,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 29,
+      "history_each": 9984,
+      "retained_records": 28,
+      "rss_gib": 13.76644515991211,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 30,
+      "history_each": 10048,
+      "retained_records": 28,
+      "rss_gib": 13.766860961914062,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 31,
+      "history_each": 10112,
+      "retained_records": 28,
+      "rss_gib": 13.806171417236328,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 32,
+      "history_each": 10176,
+      "retained_records": 28,
+      "rss_gib": 13.806434631347656,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 33,
+      "history_each": 10240,
+      "retained_records": 28,
+      "rss_gib": 13.791370391845703,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 34,
+      "history_each": 10304,
+      "retained_records": 28,
+      "rss_gib": 13.792911529541016,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 35,
+      "history_each": 10368,
+      "retained_records": 28,
+      "rss_gib": 13.814659118652344,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 36,
+      "history_each": 10432,
+      "retained_records": 28,
+      "rss_gib": 13.798980712890625,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 37,
+      "history_each": 10496,
+      "retained_records": 28,
+      "rss_gib": 13.815471649169922,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 38,
+      "history_each": 10560,
+      "retained_records": 28,
+      "rss_gib": 13.837295532226562,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 39,
+      "history_each": 10624,
+      "retained_records": 28,
+      "rss_gib": 13.83999252319336,
+      "output_tokens": 256
+    },
+    {
+      "mode": "mtp",
+      "request_index": 40,
+      "history_each": 10688,
+      "retained_records": 28,
+      "rss_gib": 13.838050842285156,
+      "output_tokens": 256
+    }
+  ],
+  "delivered_output_tokens": 20480,
+  "source_checks": "gemma4-g6-count8-source-checks-20261215.json",
+  "tool_TDD": "gemma4-g6-checkpoint-count-tools-green-20261215.json",
+  "default_server_checkpoint_count_changed": false,
+  "global_byte_budget_added": false,
+  "original_production_restored": true,
+  "limits": [
+    "Resource qualification for the stated40-request short-append profiles;not a process-wide byte bound or proof for arbitrary contexts,workloads,slot counts or KV formats.",
+    "These source/configuration profiles use explicit fixed arenas already qualified on the card;they do not remeasure an exact arena ceiling for count8. The public finder supports the selected option for the caller hardware.",
+    "Published atomic16 throughput observations retain their measured count32/source/profiler audit;they are not relabeled as count8 speed data.",
+    "No cross-policy/mode token equivalence or performance gain is inferred from these unscored resource profiles. Independent numerical and normal-performance controls are separate.",
+    "Retaining fewer older recovery points can increase prefill after an earlier-prefix edit."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-checkpoint-atomic-publication-tdd"
+}
