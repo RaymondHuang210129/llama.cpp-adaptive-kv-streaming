@@ -39,6 +39,28 @@ Before trusting a ceiling for prefix reuse, the script also qualifies native SWE
 
 Restarting the same command reuses completed samples. A partially completed cohort first reconstructs its accepted cached trajectory without scoring it, then resumes incremental reuse; reconstruction must match the original outputs and work counters. Session logs, case log slices, raw streams, fit provenance, and native prompt-boundary hashes are retained in the output directory.
 
+### Set the checkpoint count for Gemma multi-slot runs
+
+For the qualified Gemma multi-slot configuration, append `--ctx-checkpoints 8`. The same count reaches arena probes, persistent servers and emitted launch commands. It is part of sample identity and prefix-fit fingerprints; fits from a different count are rejected. Use a new output directory when changing it. Omitting the option keeps the server default and earlier identities.
+
+The [four-slot short-append resource probe](blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json) with Q3_K_S/Q8V4 completes 40 requests with the count of 8 and settles at seven retained records per slot. Context snapshots consume host RAM separately from the prompt cache controlled by `--cache-ram`. Lowering the count can increase prefill after an older-prefix edit. This count setting preserves the existing per-slot semantics and does not impose a global byte budget. The published atomic16 throughput observations used their original count of 32; they are not relabeled as count-8 measurements.
+
+Example for the same Gemma target/assistant family, using your own paths:
+
+```bash
+python benchmarks/run-swe-context-sweep.py \
+  --server ./build/bin/llama-server \
+  --model /models/gemma-4-31B-it-Q3_K_S.gguf \
+  --mtp-model-draft /models/mtp-gemma-4-31B-it-Q8_0.gguf \
+  --modes target mtp --slots 4 --context-size 262144 \
+  --recurrent-rollback compact --ctx-checkpoints 8 \
+  --reuse-prefill --cohort-admission atomic \
+  --cohort-references --target-serial-reference ab \
+  --output ./gemma-checkpoints8
+```
+
+This fresh run measures its own serial references. Previous experiment directories supply only their original recorded measurements.
+
 ### Admit a complete parallel cohort together
 
 Append `--cohort-admission atomic` with `--reuse-prefill` to submit each parallel point as one vector-prompt request. Response indices keep A/B/C/D in dataset order; the server assigns the physical slots. The script records those IDs and requires the mapping to remain unchanged throughout that persistent cohort. It rejects late prefill admission, partial cohorts and a changed mapping, preserving failed raw evidence.
@@ -128,6 +150,7 @@ Use these options to adjust the experiment:
 | `--threads N` | Adjust CPU threads for the caller's hardware. |
 | `--arena-mib N` | Use an explicit fixed arena instead of fitting every path. |
 | `--arena-reserve-mib N` | Reserve after fitting and prefix qualification; default: 16 MiB. Use 0 for the published V3.2 prefix charts. |
+| `--ctx-checkpoints N` | Set the server's per-slot recovery-checkpoint count in fitting and measured runs; omit for the server default. The qualified Gemma multi-slot profile selects 8. |
 | `--reuse-prefill` | Keep one server per configuration and grow native SWE prefixes in ascending order with verified cache reuse. |
 | `--cohort-admission pinned\|atomic` | Keep concurrent pinned requests (default), or admit one vector-prompt cohort with a separate protocol identity. Requires prefix reuse for `atomic`. |
 | `--arena-fits-from DIR` | Optionally reuse compatible, completed fits from another sweep output; missing paths are fitted. |

@@ -557,6 +557,26 @@ if ($OceanusSlots -gt 1) {
 
 The actual server option is **`--kv-unified`**. It is required for multiple adaptive slots; the finder also enables it for its probes automatically.
 
+For the qualified **Gemma multi-slot** configuration, also set **`--ctx-checkpoints 8`** before fitting. This limits recovery snapshots per slot. In the four-slot Q3_K_S/Q8V4 target-only short-append probe, it completes 40 requests at 13.42 GiB final RSS, with a 14.82 GiB sampled peak; the limit of 32 reaches the early 30 GiB diagnostic guard during request ten. These are the [measured resource profiles](benchmarks/blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json), rather than a process-wide memory guarantee. Keeping fewer older snapshots can require more prefill after an edit.
+
+Bash, for Gemma with multiple slots:
+
+```bash
+OCEANUS_CHECKPOINTS=8
+CMD+=(--ctx-checkpoints "$OCEANUS_CHECKPOINTS")
+FIT+=(--ctx-checkpoints "$OCEANUS_CHECKPOINTS")
+```
+
+PowerShell, for Gemma with multiple slots:
+
+```powershell
+$OceanusCheckpoints = 8
+$CMD += @('--ctx-checkpoints', $OceanusCheckpoints)
+$FIT += @('--ctx-checkpoints', $OceanusCheckpoints)
+```
+
+The finder and SWE reproduction script accept the same option and record it in their configuration. Omitting it retains the server default. The published four-slot throughput sweeps above retain their original limit of 32; the sustained-retention profile uses 8.
+
 ### 6. Fit the selected configuration
 
 All feature choices are now represented in `CMD` and `FIT`. Free the GPU from competing workloads before fitting. The finder clears inherited overrides for its probes; keep them disabled for the final launch too.
