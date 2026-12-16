@@ -67,8 +67,10 @@ static std::shared_ptr<llama_context_group_checkpoint> checkpoint_payload(size_t
 static std::vector<std::pair<int64_t, int64_t>> checkpoint_batch_trace(server_prompt & prompt, bool reference,
         int task, int64_t total, int64_t first, int64_t quota, int64_t step,
         const std::vector<int64_t> & users, bool enabled = true, bool image = false,
-        int64_t stop_after = std::numeric_limits<int64_t>::max(), const std::vector<int64_t> & quotas = {}) {
+        int64_t stop_after = std::numeric_limits<int64_t>::max(), const std::vector<int64_t> & quotas = {},
+        size_t capacity = 32) {
     std::vector<std::pair<int64_t, int64_t>> batches;
+    enabled = enabled && capacity > 0;
     const auto last_user = users.empty() ? int64_t(-1) : users.back();
     const auto frontier = [&] {
         return reference ? (prompt.checkpoints.empty() ? int64_t(-1) : prompt.checkpoints.back().n_tokens) :
@@ -96,7 +98,7 @@ static std::vector<std::pair<int64_t, int64_t>> checkpoint_batch_trace(server_pr
             (scheduled < 0 || before == last_user || legacy_tail ||
                 (before > scheduled && before - scheduled > step));
         if (actual) {
-            while (prompt.checkpoints.size() >= 32) prompt.checkpoints.pop_front();
+            while (prompt.checkpoints.size() >= capacity) prompt.checkpoints.pop_front();
             prompt.checkpoints.push_back(checkpoint_record(task, before));
             if (tail) prompt.tail_checkpoint_task = task;
             if (planned) prompt.note_checkpoint_for_batching(before);
@@ -322,6 +324,39 @@ int main() {
         t.assert_true("a cancelled task's unmaterialized tail frontier still preserves later native batch cuts", expected == continued);
         candidate.clear();
         t.assert_equal(int64_t(-1), candidate.checkpoint_frontier_for_batching());
+    });
+    t.test("checkpoint_native_boundaries_survive_limits_short_prompts_and_retries", [](testing & t) {
+        for (size_t capacity : {0, 1, 2, 8, 32}) for (int64_t total : {5, 63, 255, 256, 257, 1025, 8192}) {
+            for (int64_t quota : {3, 28, 64, 85}) for (int64_t step : {0, 64, 8192}) {
+                for (bool image : {false, true}) {
+                    server_prompt parent, candidate;
+                    const std::vector<int64_t> users{total - 4, total - 1};
+                    const auto expected = checkpoint_batch_trace(parent, true, 10, total, 0, quota, step,
+                        users, true, image, std::numeric_limits<int64_t>::max(), {}, capacity);
+                    const auto actual = checkpoint_batch_trace(candidate, false, 10, total, 0, quota, step,
+                        users, true, image, std::numeric_limits<int64_t>::max(), {}, capacity);
+                    t.assert_true("short, disabled and image-boundary batches preserve native cuts", expected == actual);
+                    t.assert_true(candidate.checkpoints.size() <= capacity);
+                    if (!capacity || image) t.assert_true(candidate.checkpoints.empty());
+                    auto retry = candidate.clone();
+                    const auto first = total - 3;
+                    const auto rewind = [&](server_prompt & prompt) {
+                        prompt.checkpoints.remove_if([&](const common_prompt_checkpoint & point) {
+                            return point.n_tokens > first;
+                        });
+                        prompt.rewind_checkpoint_frontier(first);
+                    };
+                    rewind(parent);
+                    rewind(retry);
+                    const auto native = checkpoint_batch_trace(parent, true, 11, total + 19, first, quota, step,
+                        {total + 1, total + 14}, true, false, std::numeric_limits<int64_t>::max(), {}, capacity);
+                    const auto repeated = checkpoint_batch_trace(retry, false, 11, total + 19, first, quota, step,
+                        {total + 1, total + 14}, true, false, std::numeric_limits<int64_t>::max(), {}, capacity);
+                    t.assert_true("cached retry and rewind retain the native user-message boundaries", native == repeated);
+                    t.assert_true(retry.checkpoints.size() <= capacity);
+                }
+            }
+        }
     });
     t.test("checkpoint_tail_and_user_boundaries_survive_changing_prefill_cohorts", [](testing & t) {
         const std::vector<std::vector<int64_t>> quotas{

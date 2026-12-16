@@ -17,6 +17,36 @@ import test_adaptive_gemma as harness
 
 
 class Commands(unittest.TestCase):
+    def test_checkpoint_limit_reaches_native_and_streamed_lifecycle_servers(self):
+        args=argparse.Namespace(server=Path("server"),model=Path("model"),assistant=Path("assistant"),
+            output=Path("output"),context=4096,batch_size=256,ubatch_size=256,arena_mib=1024,lifecycle=True,no_warmup=True)
+        for limit in (0,1,2,8,32):
+            args.ctx_checkpoints=limit
+            for streamed in (False,True):
+                for depth in (0,3):
+                    with self.subTest(limit=limit,streamed=streamed,depth=depth):
+                        command=harness.server_command(args,streamed,depth,9999)
+                        self.assertEqual(command.count("--ctx-checkpoints"),1)
+                        self.assertEqual(command[command.index("--ctx-checkpoints")+1],str(limit))
+                        self.assertIn("--no-warmup",command)
+
+    def test_checkpoint_cli_preserves_default_and_selects_explicit_count(self):
+        argv=["qualify","--server","server","--model","model","--assistant","assistant",
+            "--output","output","--depths","0,3","--lifecycle","--no-warmup"]
+        for option,expected in (([],4),(["--ctx-checkpoints","8"],8),(["--ctx-checkpoints","0"],0)):
+            with patch.object(harness.sys,"argv",argv+option),patch.object(harness,"run_lifecycle") as run:
+                harness.main()
+            self.assertEqual(run.call_args.args[0].ctx_checkpoints,expected)
+            self.assertTrue(run.call_args.args[0].no_warmup)
+
+    def test_checkpoint_cli_rejects_counts_outside_server_range(self):
+        argv=["qualify","--server","server","--model","model","--assistant","assistant",
+            "--output","output","--depths","0","--ctx-checkpoints"]
+        for value in ("-1","2147483648"):
+            with patch.object(harness.sys,"argv",argv+[value]),contextlib.redirect_stderr(io.StringIO()) as error:
+                with self.assertRaises(SystemExit):harness.main()
+            self.assertIn("checkpoint count",error.getvalue())
+
     def test_cancellation_ignores_progress_ids_and_counts_real_outputs(self):
         events=[b'data: {"tokens": [-1], "content": ""}\n',b'data: {"tokens": [11]}\n',
                 b'data: {"tokens": [12, 13]}\n',b'data: {"tokens": [14]}\n',b'data: {"tokens": [15]}\n']

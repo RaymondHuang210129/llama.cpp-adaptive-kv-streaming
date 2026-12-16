@@ -1,0 +1,68 @@
+{
+  "phase": "G6.3g.final-boundaries",
+  "status": "passed",
+  "inference_changed": false,
+  "harness_red": {
+    "tests": 49,
+    "intended_forwarding_failures": 20,
+    "errors": 0,
+    "log_sha256": "f1f2990d3aaf5807dae1dc9a92642f1a18f158e03ca07d2db0ee61da099f4eeb"
+  },
+  "harness_green": {
+    "tests": 49,
+    "failures": 0,
+    "log_sha256": "ef8abd7c0fd8247058e5ec5154842cf9c557a5c16d7c75864636003694ec26a8"
+  },
+  "cpp": {
+    "tests": 24,
+    "assertions": 44831,
+    "failures": 0,
+    "exceptions": 0,
+    "skipped": 0,
+    "log_sha256": "34d7b4f380060a06a769e38133cccf746bea4b742f92b8c0a4cbc99b7f4f1e16"
+  },
+  "cpu_builds": {
+    "stage": "complete",
+    "checks": [
+      {
+        "name": "release-build",
+        "passed": true,
+        "log_sha256": "d358295bf0358cdfec42cb60b91f502ea327ae9938f75d9097a939eb8c710712"
+      },
+      {
+        "name": "release-tests",
+        "passed": true,
+        "log_sha256": "ceb23a0d66e1a0d153e2aca839092291723b8f33e79fd7036cce337b32528b8d"
+      },
+      {
+        "name": "asan-ubsan-build",
+        "passed": true,
+        "log_sha256": "9ac8c843fe4113e6c2009d73b4a6b6df49479f39da0913456f77f6c6858e9097"
+      },
+      {
+        "name": "asan-ubsan-tests",
+        "passed": true,
+        "log_sha256": "902b16cafdee2a7638851aab7861218cc3bb91c0bdd7ea6bc97b2475fdb2ed96"
+      }
+    ],
+    "current": "asan-ubsan-tests",
+    "suites_per_build": 19,
+    "source_commit": "7ea5eda2854daf0f3f69e05151afdbb2bd01cabd",
+    "test_source_sha256": "842f29f77f156988629ec164c47486cc35f5ccf58cdb9f514e2f99307aa63152"
+  },
+  "test_scope": [
+    "Independent frozen native batching reference with checkpoint limits0/1/2/8/32,short and tail-boundary prompts,cached retries,rewind and image-chunk rejection.",
+    "Original36288retention-policy cases,cohort publication failure/retry and changing-slot quotas remain covered.",
+    "Public Gemma lifecycle harness forwards the explicit count to native and streamed servers and optionally disables warmup;defaults remain4and startup warmup enabled."
+  ],
+  "source_sha256": {
+    "tests/test-server-queue.cpp": "842f29f77f156988629ec164c47486cc35f5ccf58cdb9f514e2f99307aa63152",
+    "tools/server/tests/test_adaptive_gemma.py": "e9a78a875c43a42a9067ad8f4be0f2d086fae98d68cefd5339027236e11af9cb",
+    "tools/server/tests/test_adaptive_gemma_harness.py": "770751c92c7348b8241ae183eb38ead133cb41721d3c713d302144861f3500e7"
+  },
+  "limits": [
+    "Host reference and sanitizer tests do not substitute for the final weight-loaded lifecycle checks.",
+    "Image-batch CPU cases test checkpoint eligibility,not encoder numerics."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-production-20261209/g6-release-finalization"
+}

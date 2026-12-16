@@ -39,7 +39,7 @@ def server_command(args, streamed, depth, port):
                "--batch-size", str(args.batch_size), "--ubatch-size", str(args.ubatch_size),
                "--n-gpu-layers", "999", "--flash-attn", "on", "--cache-type-k", key, "--cache-type-v", value,
                "--no-context-shift",
-               "--cache-ram", "2048", "--ctx-checkpoints", "4", "--no-webui", "--log-verbosity", "3"]
+               "--cache-ram", "2048", "--ctx-checkpoints", str(getattr(args,"ctx_checkpoints",4)), "--no-webui", "--log-verbosity", "3"]
     if getattr(args,"mmproj",None):
         command += ["--mmproj",str(args.mmproj.resolve()),"--image-min-tokens",str(args.image_min_tokens),
                     "--image-max-tokens",str(args.image_max_tokens)]
@@ -55,6 +55,8 @@ def server_command(args, streamed, depth, port):
         command += ["--spec-draft-type-k", key, "--spec-draft-type-v", value]
     if getattr(args,"lifecycle",False):
         command += ["--slot-save-path",str(slot_directory(args,streamed,depth))]
+    if getattr(args,"no_warmup",False):
+        command += ["--no-warmup"]
     return command
 
 
@@ -517,11 +519,15 @@ def main():
     parser.add_argument("--ubatch-size", type=int, default=256)
     parser.add_argument("--cache-type-k",choices=KV_TYPES,default="q8_0")
     parser.add_argument("--cache-type-v",choices=KV_TYPES,default="q4_0")
+    parser.add_argument("--ctx-checkpoints",type=int,default=4,help="maximum context checkpoints per slot")
+    parser.add_argument("--no-warmup",action="store_true",help="disable startup warmup in both controls")
     parser.add_argument("--depths", default="1,2,3")
     parser.add_argument("--require-cache-hit",action="store_true",help="require real repeated-prompt reuse and equal native/streamed prompt accounting")
     parser.add_argument("--lifecycle",action="store_true",help="qualify low/high/low, slot save/restore and process restart")
     parser.add_argument("--streamed-only",action="store_true",help="explicit lifecycle self-consistency mode where native allocations do not fit")
     args = parser.parse_args()
+    if not 0<=args.ctx_checkpoints<=2147483647:
+        parser.error("checkpoint count must be between 0 and 2147483647")
     args.depths = [int(value) for value in args.depths.split(",")]
     if not args.depths or any(depth not in (0, 1, 2, 3) for depth in args.depths) or len(set(args.depths)) != len(args.depths):
         parser.error("depths must be distinct values from 0,1,2,3; 0 disables the assistant")

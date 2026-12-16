@@ -1024,7 +1024,7 @@ This is shared server work. Gemma checkpoints contain bounded SWA KV; Qwen check
 
 - [x] Extend existing server/prefill and context-checkpoint fixtures. Reproduce five tail snapshots per slot for a 256-token global batch split across four slots, with the intended two-tail contract failing before implementation.
 - [x] Cover one/two/three/four/nine selected slots, nondivisible token budgets, asymmetric histories, changing cohorts and sparse logical IDs. Distinguish tail snapshots from user-message snapshots and prevent duplicate export at coincident frontiers.
-- [ ] Cover short prompts, cached suffixes, retries, checkpoint limits zero/one/two/default, minimum spacing and image boundaries. Preserve required user-message checkpoints and rejection of unsupported restore positions.
+- [x] Cover short prompts, cached suffixes, retries, checkpoint limits zero/one/two/default, minimum spacing and image boundaries. Preserve required user-message checkpoints and rejection of unsupported restore positions.
 - [x] Freeze native restore/logit/state references for Gemma SWA and Qwen recurrent checkpoints. A lower count alone cannot establish correctness; do not disable checkpointing to make the RAM test pass.
 
 The [tail-count RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-red-20261214.json) records 66 intended assertion failures and zero exceptions in the normal CPU-only build. The mechanically extracted legacy condition still produces five four-slot and eleven nine-slot snapshots. No compilation failure is counted as RED. Broader lifecycle/model qualification remains open.
@@ -1037,7 +1037,7 @@ The [changing-cohort extension](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Separate snapshot eligibility from prompt filling. Suppressing redundant exports must preserve the actual token batches, sequence masks, native coordinates and logits requests used by the matched parent.
 - [x] Admit each intended tail opportunity once from actual per-slot progress. Keep distinct user-message checkpoints, explicit count limits and minimum-spacing behavior; handle joined/resumed slots without repeating an already represented frontier.
 - [x] Preserve canonical host histories, SWA pruning/live headroom, Qwen recurrent materialization, speculative state capture and the existing checkpoint serialization/replay contracts. Do not alter arena sizing, rollback representations or CUDA kernels.
-- [ ] Pass the RED/GREEN count tests and independent restored state/logit comparisons. Commit this completed subphase with a title-only message and retain parent/raw failure evidence.
+- [x] Pass the RED/GREEN count tests and independent restored state/logit comparisons. Commit this completed subphase with a title-only message and retain parent/raw failure evidence.
 
 The [functional GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-unit-green-20261214.json) records all 393 assertions passing through the normal CPU CTest. Request-local scheduling state suppresses intermediate near-end exports after the first successful tail snapshot, while the final batch remains eligible. This is implementation and CPU qualification; fresh model/resource, restore and lifecycle gates remain open below.
 
@@ -1166,3 +1166,11 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G6 product qualification | G6.1a-b/G6.2/G6.3a-d/G6.4a complete for recorded scope | Compiler stubs,format operators,cohort planner,Q8V4 measurements and figures; final format/platform/parity/release gates open |
 
 The production G1/G2/G4.0 receipts supersede the private prototype for their stated scope. They do not close configured-one parity, the SWA investigation or the full context/feature/architecture matrix. Continue the remaining G3/G4.1-G6 coverage and gates.
+
+#### G6.4c - Finish checkpoint boundary and public lifecycle controls
+
+- [x] Extend the frozen native-reference batch matrix to short/tail-boundary prompts, limits 0/1/2/8/32, image-chunk rejection and cached retry after rewind.
+- [x] Expose the selected count in the public Gemma lifecycle harness. Preserve its count-4/startup defaults and make no-warmup explicit in both controls.
+- [x] Require actual forwarding assertion REDs, all 49 Python harness tests and 19 Release plus 19 ASAN/UBSAN suites.
+
+Evidence: [final boundary tests](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-boundary-tests-20261215.json). The 24 C++ tests pass 44,831 assertions. This test/tool change leaves inference code and frozen CUDA/native libraries unchanged. Final weight-loaded persistence and image/cohort sentinels remain separate.
