@@ -48,11 +48,11 @@ int main(int argc, char ** argv) {
             portable=portable || arch==750 || arch==800 || arch==860 || arch==890 || arch==1200;
 #endif
         const bool role=ggml_cuda_kv_stream_mma_role_kernel(false)!=nullptr;
+        const std::pair<ggml_type,ggml_type> formats[]={{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},
+            {GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}};
         for(int compiled:{750,800,860,890,1200}) for(uint32_t columns:{1u,2u,4u}) {
             t.assert_true("requested portable small geometry is admitted",ggml_cuda_kv_page_geometry_columns_supported(compiled,512,columns));
-            for(bool dense:{false,true}) for(auto pair:{
-                    std::pair<ggml_type,ggml_type>{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},
-                    {GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}}) {
+            for(bool dense:{false,true}) for(auto pair:formats) {
                 bool enabled=false;
 #if !defined(GGML_CUDA_NO_FA)
 #if GGML_CUDA_FA_Q8_0_Q8_0
@@ -81,8 +81,9 @@ int main(int argc, char ** argv) {
             t.assert_true("C8 remains restricted to the qualified role path",(selected.kernel!=nullptr)==old_role);
             t.assert_true(selected.physical_threads==(old_role?512u:0u));
         }
-        for(auto pair:{std::pair<ggml_type,ggml_type>{GGML_TYPE_Q4_0,GGML_TYPE_Q8_0},
-                {GGML_TYPE_F16,GGML_TYPE_F16},{GGML_TYPE_Q5_0,GGML_TYPE_Q4_0}}) {
+        const std::pair<ggml_type,ggml_type> unsupported[]={{GGML_TYPE_Q4_0,GGML_TYPE_Q8_0},
+            {GGML_TYPE_F16,GGML_TYPE_F16},{GGML_TYPE_Q5_0,GGML_TYPE_Q4_0}};
+        for(auto pair:unsupported) {
             for(uint32_t columns:{1u,2u,4u,8u})
                 t.assert_true("unsupported storage pair does not borrow another format's readiness",
                     ggml_cuda_kv_stream_page_select(pair.first,pair.second,512,columns,8,8,false,1200,1200).kernel==nullptr);

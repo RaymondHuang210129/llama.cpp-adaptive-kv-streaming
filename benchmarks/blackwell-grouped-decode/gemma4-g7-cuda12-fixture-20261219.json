@@ -1,0 +1,43 @@
+{
+  "phase": "G7.2a.1",
+  "status": "legacy_host_fixture_compatibility_pass",
+  "base_commit": "74885346eb03edfa53b72bb053b375f5fe51e47e",
+  "problem": "CUDA12.6 rejects deduction of a range initializer containing a typed std::pair followed by untyped braced pairs; CUDA13 accepts the same fixture.",
+  "change": "Use explicit typed arrays for the identical supported and unsupported pairs; no production code change.",
+  "red": {
+    "compiler": "CUDA12.6.85",
+    "target": "SM60",
+    "kind": "compile error in test fixture",
+    "diagnostic": "cannot deduce type of range in range-based for loop",
+    "log_sha256": "8e13d57f62c13731fcb5c08dd851c93af2abc0c84484457190f764b440c48c30"
+  },
+  "green": [
+    {
+      "arch": "60",
+      "compiler": "CUDA12.6.85",
+      "assertions": 349,
+      "failures": 0,
+      "skipped": 0,
+      "legacy_D512_device_kernels": 0,
+      "scope": "Actual legacy-target current factory source compilation and CPU gates; selector host code shared from actual120a TU; no physical P100/V100 execution.",
+      "log_sha256": "461ac2d37591ddee1c1e93cb85bb979539e4090b096067d09627694a3228ef9a"
+    },
+    {
+      "arch": "70",
+      "compiler": "CUDA12.6.85",
+      "assertions": 349,
+      "failures": 0,
+      "skipped": 0,
+      "legacy_D512_device_kernels": 0,
+      "scope": "Actual legacy-target current factory source compilation and CPU gates; selector host code shared from actual120a TU; no physical P100/V100 execution.",
+      "log_sha256": "461ac2d37591ddee1c1e93cb85bb979539e4090b096067d09627694a3228ef9a"
+    }
+  ],
+  "current_test_source_sha256": "76e5056a2ce886b6f612071cb3ad58fdbca70c3a179e047d70978488a65426a8",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g7-implementation-20261219",
+  "limits": [
+    "Actual legacy current factory-source compilation and host assertions only.",
+    "The pure selector host code is shared from the changed production SM120a object, with no device initialization.",
+    "No full legacy backend build, physical P100/V100 run or modern portable-kernel qualification on CUDA12 is implied."
+  ]
+}

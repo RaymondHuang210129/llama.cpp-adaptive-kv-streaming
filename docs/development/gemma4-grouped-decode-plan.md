@@ -1218,6 +1218,14 @@ Evidence: [focused retirement RED/GREEN](../../benchmarks/blackwell-grouped-deco
 - [x] Verify all eight pre-existing SM120a Q8V4 C1/C2/C4/C8 function instruction sequences remain identical. The new object adds 12 Q8V8/Q4V4 functions; the Qwen D256 kernel bodies are unchanged.
 Evidence: [typed factory RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-factories-20261219.json). This completes the focused factory subphase. The actual SM80 object also compiles 18 portable functions with no register redistribution; other target compilation, device execution, memory fit and performance remain separate gates.
 
+##### G7.2a.1 - Keep host factory tests compatible with CUDA 12
+
+- [x] Reproduce the CUDA 12.6 host-fixture compilation failure from mixed typed and untyped pair initializers on the SM60 fallback build.
+- [x] Use typed arrays for the same format cases; preserve every assertion and leave production code unchanged.
+- [x] Compile the current factory sources and fixture for SM60 and SM70 with CUDA 12.6. Both host runs pass 349 assertions with devices hidden and no D512 page device kernels. This is legacy fallback evidence, not physical P100/V100 execution or portable-kernel qualification on CUDA 12.
+
+Evidence: [CUDA 12 fixture RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-cuda12-fixture-20261219.json).
+
 ##### G7.2b - Preparation, query-tile admission and reader integration
 
 - [ ] Prepare exactly the eligible family, publish readiness only after every member succeeds, retry failures and keep formats and head dimensions independent.
