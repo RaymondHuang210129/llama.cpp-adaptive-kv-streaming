@@ -1156,15 +1156,15 @@ Evidence: [clean-source check receipt](../../benchmarks/blackwell-grouped-decode
 
 **Initial scope:** C1/C2/C4 means the existing one-, two- and four-query tiles. Portable C8 enablement and zero-spill C8 redesign are deferred. The qualified SM120a Q8V4 C8 producer/consumer kernel remains unchanged; other C8 operations retain their existing native fallback. Native tile selection is preserved: do not force a larger operation into C4 to claim acceleration. On Ampere/Ada, multi-slot MTP3 target verification commonly selects C8, so G7 does not claim acceleration for that operation. Turing already caps its native query tile at C4. Prefill continues through its existing native/span paths; page admission remains decode-only.
 
-The portable kernels are not universally spill-free. With CUDA 13.0.88, the measured Q8V4 dense-strided C1/C2/C4 variants report zero compiler spill stores/loads on all four tested targets. General Q8V4 variants can spill, and Q8V8/Q4V4 have no portability spill result yet. Keep compiler spill reports, automatic local frames and measured latency separate. General-layout correctness and performance remain required; eliminating every general-layout spill is not part of this initial optimization.
+The portable kernels are not universally spill-free. G7.3a checks all three formats with CUDA 13.0.88: all 36 dense C1/C2/C4 variants across SM75/80/86/89 report zero compiler spill stores/loads. Some general-layout variants still spill, and automatic stack frames remain nonzero. Keep compiler spill reports, automatic local frames and measured latency separate. General-layout correctness and performance remain required; eliminating every general-layout spill is not part of this initial optimization.
 
 | Target | G7 page target, after qualification | Existing C8 behavior | Current portable C1/C2/C4 evidence |
 | --- | --- | --- | --- |
-| SM75 / Turing | C1/C2/C4 for all three KV formats | Native C4 query tiling; no C8 page kernel | Q8V4: 96 exact profiles as SM75 PTX on SM120, plus scoped sanitizer results |
-| SM80/86 / Ampere | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | Q8V4 small tiles compile; their execution matrix remains pending |
-| SM89 / Ada | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | Q8V4 small tiles compile; their execution matrix remains pending |
-| Qualified SM120a | Preserve Q8V4 C1/C2/C4; add portable Q8V8/Q4V4 C1/C2/C4 | Preserve the qualified Q8V4 C8 specialization and other-format fallback | Existing G0-G6 scope; new-format page qualification remains pending |
-| Other devices/builds | Preserve native fallback until separately admitted and qualified | Unchanged | No new hardware qualification claim |
+| SM75 / Turing | C1/C2/C4 for all three KV formats | Native C4 query tiling; no C8 page kernel | All three formats compile; original Q8V4 prototype has 96 exact SM75-PTX-on-SM120 profiles and scoped sanitizer results |
+| SM80/86 / Ampere | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | All three formats compile; integrated execution qualification remains in progress |
+| SM89 / Ada | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | All three formats compile; integrated execution qualification remains in progress |
+| SM120 / qualified SM120a | Ordinary C1/C2/C4 for all three formats, independent of role-kernel availability | Qualified SM120a preserves the Q8V4 C8 specialization; other builds/formats retain C8 fallback | Existing G0-G6 qualified SM120a scope; new-format page qualification remains in progress |
+| Other compiled targets / disabled FA families | Preserve native fallback until separately admitted and qualified | Unchanged | No new hardware qualification claim |
 
 Each requested format must execute actual C1/C2/C4 page kernels in eligible, ready test cases before its page support is marked complete. A successful native fallback is functional evidence, not an acceleration pass. Resource-limited or unready views continue to fall back safely.
 
@@ -1241,6 +1241,15 @@ Evidence: [CUDA 12 fixture RED/GREEN receipt](../../benchmarks/blackwell-grouped
 - [ ] Require intermediate output, reduction metadata, canonical continuation bytes and final outputs to match corrected native references. Reuse G6 format oracles; do not loosen tolerances across different conversion policies.
 - [ ] Run memory/race/synchronization checks for each newly admitted geometry/format family, with explicit evidence of real page dispatch and of native fallback at the resource/readiness boundary.
 - [ ] Match full-model Gemma target-only and MTP3 outputs, draft/work counters and settings on the available qualified hardware, including cached requests, vision, checkpoint count 8 and changing selected cohorts. Record inaccessible native-reference or hardware profiles explicitly.
+
+##### G7.3a - Compiler resources and inactive-build gates
+
+- [x] Compile the production factory translation unit for SM75, SM80, SM86 and SM89: 18 functions per target, covering all three formats and both C1/C2/C4 loader policies. No object contains register-redistribution instructions.
+- [x] Pass 349 host factory assertions per target with unavailable role/SWA factories. Keep the shared selector host object distinct from target-specific device compilation; these checks do not execute a GPU.
+- [x] Pass the real FA-disabled and Q8V4-disabled build variants, 350 host assertions each. The latter retains actual Q8V8/Q4V4 factories. Keep the CUDA 12 SM60/SM70 fallback receipt separate.
+- [x] Record all 72 compiler resource rows. Every dense variant has zero spill stores/loads; general variants that spill number four on SM75, five on SM80, and three each on SM86/SM89. Automatic stack frames remain nonzero and are not register spills.
+
+Evidence: [compiler/build-gate receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-build-resources-20261219.json) and [resource table](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-resources-20261219.csv). Independent compiler checks can complete alongside G7.2b; GPU numerical, full-model, fit and throughput gates remain open. No physical older-GPU or Windows qualification is implied.
 
 **Exit:** coverage is explicit per architecture, format and loader policy. Compiler-only and PTX-on-SM120 checks remain distinct from physical older-GPU and full-model results.
 
