@@ -45,6 +45,101 @@ llama_kv_stream_selection_status llama_kv_stream_prefill_plan_make(
     }
 }
 
+llama_kv_stream_selection_status llama_kv_stream_prefill_plan_continue(
+        const llama_kv_stream_selection_config & config,
+        const std::vector<llama_kv_stream_prefill_slot> & slots, size_t maximum_tokens,
+        const std::vector<uint32_t> & preferred, llama_kv_stream_prefill_plan & output,
+        llama_kv_stream_selection_admit admit, void * user_data, bool join_pending) {
+    using status = llama_kv_stream_selection_status;
+    if (preferred.empty()) return llama_kv_stream_prefill_plan_make(config, slots, maximum_tokens, output, admit, user_data);
+    try {
+        llama_kv_stream_prefill_plan validated;
+        const auto valid = llama_kv_stream_prefill_plan_make(config, slots, maximum_tokens, validated);
+        if (valid != status::success) return valid;
+        for (size_t i = 0; i < preferred.size(); ++i) {
+            if (std::find(preferred.begin(), preferred.begin() + i, preferred[i]) != preferred.begin() + i)
+                return status::invalid_config;
+        }
+        if (!join_pending) {
+            size_t finish = SIZE_MAX;
+            for (const auto & slot : slots) if (slot.remaining_tokens) {
+                const size_t end = slot.remaining_tokens > SIZE_MAX - slot.history_tokens ?
+                    SIZE_MAX : slot.history_tokens + slot.remaining_tokens;
+                finish = std::min(finish, end);
+            }
+            std::vector<llama_kv_stream_prefill_slot> bulk;
+            for (const auto & slot : slots) if (slot.remaining_tokens && finish > slot.history_tokens &&
+                    finish - slot.history_tokens > 2 * maximum_tokens) bulk.push_back(slot);
+            // Rejoin native tail planning before the earliest text span ends, including unequal-length requests.
+            if (bulk.empty()) return llama_kv_stream_prefill_plan_make(config, slots, maximum_tokens, output, admit, user_data);
+            if (preferred.size() == 1) {
+                const auto owner = std::find_if(slots.begin(), slots.end(), [&](const auto & slot) {
+                    return slot.id == preferred.front() && slot.remaining_tokens;
+                });
+                if (owner != slots.end() && std::none_of(bulk.begin(), bulk.end(),
+                        [&](const auto & slot) { return slot.id == owner->id; }))
+                    return llama_kv_stream_prefill_plan_make(config, bulk, maximum_tokens, output, admit, user_data);
+            }
+        }
+        std::vector<llama_kv_stream_prefill_slot> retained;
+        for (size_t i = 0; i < preferred.size(); ++i) {
+            const auto found = std::find_if(slots.begin(), slots.end(), [&](const auto & slot) {
+                return slot.id == preferred[i] && slot.remaining_tokens;
+            });
+            if (found != slots.end()) retained.push_back(*found);
+        }
+        if (retained.empty()) return llama_kv_stream_prefill_plan_make(config, slots, maximum_tokens, output, admit, user_data);
+        llama_kv_stream_prefill_plan next;
+        const auto continued = llama_kv_stream_prefill_plan_make(config, retained, maximum_tokens, next, admit, user_data);
+        if (continued == status::interrupted || continued == status::allocation_failed || continued == status::invalid_config)
+            return continued;
+        if (continued != status::success || next.selected.slots.size() != retained.size())
+            return llama_kv_stream_prefill_plan_make(config, slots, maximum_tokens, output, admit, user_data);
+        if (!join_pending && retained.size() == preferred.size()) {
+            output = std::move(next);
+            return status::success;
+        }
+        const size_t maximum = std::min({config.maximum_slots, maximum_tokens,
+            config.maximum_selected_slots ? config.maximum_selected_slots : config.maximum_slots});
+        for (const auto & slot : slots) {
+            if (retained.size() >= maximum) break;
+            if (!slot.remaining_tokens || std::any_of(retained.begin(), retained.end(),
+                    [&](const auto & member) { return member.id == slot.id; })) continue;
+            auto expanded = retained;
+            expanded.push_back(slot);
+            struct extension {
+                const llama_kv_stream_selection & retained;
+                llama_kv_stream_selection_admit admit;
+                void * data;
+            } state{next.selected, admit, user_data};
+            const auto fits = [](const llama_kv_stream_selection & candidate, void * data) {
+                const auto & state = *static_cast<const extension *>(data);
+                if (candidate.slots.size() == state.retained.slots.size()) {
+                    for (size_t i = 0; i < candidate.slots.size(); ++i)
+                        if (candidate.slots[i].id != state.retained.slots[i].id) return false;
+                    // This exact cohort was already admitted; keep the fallback cheap.
+                    return true;
+                }
+                if (candidate.slots.size() != state.retained.slots.size() + 1) return false;
+                return !state.admit || state.admit(candidate, state.data);
+            };
+            llama_kv_stream_prefill_plan joined;
+            const auto result = llama_kv_stream_prefill_plan_make(config, expanded, maximum_tokens, joined, fits, &state);
+            if (result == status::interrupted || result == status::allocation_failed || result == status::invalid_config)
+                return result;
+            if (result == status::success && joined.selected.slots.size() == expanded.size()) {
+                next = std::move(joined);
+                retained = std::move(expanded);
+            }
+        }
+        if (config.continue_search && !config.continue_search(config.control_data)) return status::interrupted;
+        output = std::move(next);
+        return status::success;
+    } catch (const std::bad_alloc &) {
+        return status::allocation_failed;
+    }
+}
+
 bool llama_kv_stream_generation_budget_make(size_t headroom, uint32_t maximum_proposals, size_t remaining_outputs,
         llama_kv_stream_generation_budget & output) noexcept {
     if (!headroom || !remaining_outputs || maximum_proposals > 7) return false;

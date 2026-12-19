@@ -3900,11 +3900,10 @@ private:
 
     size_t stream_text_prefill_tokens(const server_slot & slot, size_t maximum) const {
         const size_t used = slot.prompt.tokens.size();
-        if (used >= slot.task->tokens.size()) return 0;
-        const size_t limit = std::min(maximum, slot.task->tokens.size() - used);
-        size_t count = 0;
-        while (count < limit && slot.task->tokens[used + count] != LLAMA_TOKEN_NULL) ++count;
-        return count;
+        if (used >= slot.task->tokens.size() || slot.task->tokens[used] == LLAMA_TOKEN_NULL) return 0;
+        const auto media = slot.task->tokens.find_next_media_chunk(used);
+        const size_t end = media.first ? media.second : slot.task->tokens.size();
+        return std::min(maximum, end - used);
     }
 
     size_t stream_prefill_rows(const llama_kv_stream_selection & selection) const {
@@ -3982,7 +3981,7 @@ private:
     }
 
     bool plan_stream_prefill(const llama_kv_stream_request_group & requests, llama_kv_stream_prefill_plan & output,
-            bool check_resources = true) {
+            bool check_resources = true, bool join_pending = false) {
         std::vector<llama_kv_stream_prefill_slot> pending;
         const size_t maximum = std::min(llama_n_batch(ctx_tgt), llama_n_ubatch(ctx_tgt));
         const auto table = stream_contexts->source_table();
@@ -4001,16 +4000,18 @@ private:
                 output = std::move(next);
                 return true;
             }
-            pending.push_back({handle.slot, cache->tokens(), stream_text_prefill_tokens(slot, maximum)});
+            pending.push_back({handle.slot, cache->tokens(), stream_text_prefill_tokens(slot, slot.task->tokens.size() - used)});
         }
         auto config=llama_kv_stream_selection_config{table->limits().group_limit,table->limits().slots,stream_max_selected};
+        std::vector<uint32_t> preferred;
+        for (const auto & member : stream_selection.slots) preferred.push_back(member.id);
         auto result=llama_kv_stream_selection_status::no_progress;
         if (check_resources) {
             config.continue_search=continue_stream_selection;config.control_data=this;
             queue_tasks.yield_to_queue([&] {
-                result=llama_kv_stream_prefill_plan_make(config,pending,maximum,output,admit_stream_prefill,this);
+                result=llama_kv_stream_prefill_plan_continue(config,pending,maximum,preferred,output,admit_stream_prefill,this,join_pending);
             });
-        } else result=llama_kv_stream_prefill_plan_make(config,pending,maximum,output);
+        } else result=llama_kv_stream_prefill_plan_continue(config,pending,maximum,preferred,output,nullptr,nullptr,join_pending);
         if (result==llama_kv_stream_selection_status::interrupted) throw stream_selection_interrupted{};
         return result==llama_kv_stream_selection_status::success;
     }
@@ -4039,7 +4040,7 @@ private:
             const llama_kv_stream_group_request incoming{handle.slot, handle.generation, slot.stream_cached_tokens, 0, false};
             auto proposed = *stream_requests;
             llama_kv_stream_prefill_plan next;
-            bool accepted = proposed.admit({incoming}) && plan_stream_prefill(proposed, next, false);
+            bool accepted = proposed.admit({incoming}) && plan_stream_prefill(proposed, next, false, true);
             size_t unfinished = 0;
             for (const auto & member : slots) {
                 const auto source = stream_contexts->source_handles()[member.id];
@@ -4050,7 +4051,7 @@ private:
             attempted.members = unfinished;
             if (accepted) {
                 park_stream_context();
-                try {accepted=plan_stream_prefill(proposed,next);}
+                try {accepted=plan_stream_prefill(proposed,next,true,true);}
                 catch (const stream_selection_interrupted &) {attempted.rows=attempted.members=0;throw;}
             }
             if (accepted) {
@@ -4319,6 +4320,17 @@ private:
         };
         std::vector<pending_checkpoint> checkpoints;
         prepare_stream_slots();
+        if (stream_contexts && !stream_contexts->context() && params_base.n_ctx_checkpoints > 0 &&
+                stream_requests->phase() == llama_kv_stream_group_phase::prefill) {
+            const size_t rows = stream_prefill_rows(stream_selection);
+            if (rows) {
+                auto input = llama_batch_init(int32_t(rows * stream_selection.slots.size()), 0, 1);
+                struct release_batch { llama_batch & batch; ~release_batch() { llama_batch_free(batch); } } release{input};
+                fill_stream_work_batch(input, stream_selection, rows, llama_memory_work_phase::target_prefill);
+                // Checkpoint eligibility and export need this cohort's native state, rather than the parked metadata context.
+                ensure_stream_execution(&input);
+            }
+        }
         if (stream_contexts && spec && stream_requests->phase()==llama_kv_stream_group_phase::decode) {
             auto input=llama_batch_init(int32_t(stream_selection.slots.size()),0,1);
             struct release_batch {llama_batch & batch;~release_batch() {llama_batch_free(batch);}} release{input};

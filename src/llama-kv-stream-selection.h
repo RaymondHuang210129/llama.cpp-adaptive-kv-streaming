@@ -88,6 +88,13 @@ LLAMA_API llama_kv_stream_selection_status llama_kv_stream_prefill_plan_make(
         llama_kv_stream_prefill_plan & output,
         llama_kv_stream_selection_admit admit = nullptr, void * user_data = nullptr);
 
+// Retain a feasible unfinished cohort; extend it on arrival or member completion without replacing survivors.
+LLAMA_API llama_kv_stream_selection_status llama_kv_stream_prefill_plan_continue(
+        const llama_kv_stream_selection_config & config,
+        const std::vector<llama_kv_stream_prefill_slot> & slots, size_t maximum_tokens,
+        const std::vector<uint32_t> & preferred, llama_kv_stream_prefill_plan & output,
+        llama_kv_stream_selection_admit admit = nullptr, void * user_data = nullptr, bool join_pending = false);
+
 struct llama_kv_stream_page_minimum {
     uint32_t slot = 0, pages = 0;
 };

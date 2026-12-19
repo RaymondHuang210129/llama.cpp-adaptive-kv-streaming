@@ -230,6 +230,165 @@ int main() {
         if (!t.assert_true(llama_kv_stream_select({8,4},slots,result)==selection_status::success)) return;
         t.assert_true(ids(result)==std::vector<uint32_t>({4,5,6,7}));
     });
+    t.test("prefill_keeps_bulk_work_together_and_preserves_native_tail_planning", [](testing & t) {
+        auto one = [](const selection & plan, void *) { return plan.slots.size() == 1; };
+        std::vector<llama_kv_stream_prefill_slot> pending{{0, 0, 1024}, {2, 0, 1024}, {3, 1, 1024}};
+        std::vector<uint32_t> preferred;
+        std::vector<uint32_t> owners;
+        for (size_t step = 0; step < 12; ++step) {
+            llama_kv_stream_prefill_plan plan;
+            if (!t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4, 2}, pending, 256,
+                    preferred, plan, one) == selection_status::success)) return;
+            preferred = ids(plan.selected);
+            owners.push_back(preferred.front());
+            for (auto & slot : pending) if (slot.id == preferred.front()) {
+                slot.history_tokens += plan.tokens_per_slot;
+                slot.remaining_tokens -= plan.tokens_per_slot;
+            }
+        }
+        t.assert_true(owners == std::vector<uint32_t>({0, 0, 2, 2, 3, 3, 0, 2, 3, 0, 2, 3}));
+    });
+    t.test("prefill_expansion_keeps_active_sources_with_sparse_and_large_inventories", [](testing & t) {
+        struct control { size_t maximum; size_t quotes = 0; };
+        auto fits = [](const selection & plan, void * data) {
+            auto & state = *static_cast<control *>(data);
+            ++state.quotes;
+            return plan.slots.size() <= state.maximum;
+        };
+        for (size_t count : {size_t(1), size_t(2), size_t(3), size_t(4)}) {
+            control state{count};
+            std::vector<llama_kv_stream_prefill_slot> pending;
+            for (uint32_t i = 0; i < 256; ++i) pending.push_back({i, i == 255 ? size_t(4096) : 0, 8192});
+            llama_kv_stream_prefill_plan plan;
+            if (!t.assert_true(llama_kv_stream_prefill_plan_continue({262144, 256, count}, pending, 256,
+                    {255}, plan, fits, &state, true) == selection_status::success)) return;
+            std::vector<uint32_t> expected;
+            for (uint32_t i = 0; i + 1 < count; ++i) expected.push_back(i);
+            expected.push_back(255);
+            t.assert_true(ids(plan.selected) == expected);
+            t.assert_true(state.quotes <= count + 1);
+        }
+    });
+    t.test("continued_prefill_expands_only_on_arrival_or_member_completion", [](testing & t) {
+        llama_kv_stream_prefill_plan plan;
+        const std::vector<llama_kv_stream_prefill_slot> waiting{{0, 4096, 4096}, {3, 0, 8192}};
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4, 2}, waiting, 256,
+            {0}, plan) == selection_status::success);
+        t.assert_true(ids(plan.selected) == std::vector<uint32_t>{0});
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4, 2}, waiting, 256,
+            {0}, plan, nullptr, nullptr, true) == selection_status::success);
+        t.assert_true(ids(plan.selected) == std::vector<uint32_t>({0, 3}));
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4, 2},
+            {{0, 4096, 0}, {2, 2048, 4096}, {3, 0, 4096}}, 256, {0, 2}, plan) == selection_status::success);
+        t.assert_true(ids(plan.selected) == std::vector<uint32_t>({2, 3}));
+    });
+    t.test("continued_prefill_waits_for_every_admitted_request_before_decode", [](testing & t) {
+        using phase = llama_kv_stream_group_phase;
+        llama_kv_stream_request_group group({65536, 4, 2});
+        t.assert_true(group.admit({{3, 1, 0, 0, false}}));
+        t.assert_true(group.admit({{0, 1, 0, 0, false}}));
+        llama_kv_stream_group_plan decode;
+        t.assert_true(group.prepared(3, 1, phase::prefill, 4096));
+        t.assert_true(group.phase() == phase::prefill);
+        t.assert_true(group.plan(decode) == selection_status::no_progress);
+        t.assert_true(group.admit({{2, 1, 0, 0, false}}));
+        t.assert_true(group.prepared(0, 1, phase::prefill, 1024));
+        t.assert_true(group.phase() == phase::prefill);
+        t.assert_true(group.plan(decode) == selection_status::no_progress);
+        t.assert_true(group.prepared(2, 1, phase::prefill, 2048));
+        t.assert_true(group.phase() == phase::decode);
+        t.assert_true(group.plan(decode) == selection_status::success);
+    });
+    t.test("continued_prefill_drops_finished_or_infeasible_owners_and_respects_limits", [](testing & t) {
+        llama_kv_stream_prefill_plan plan;
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4, 2},
+            {{0, 0, 1024}, {3, 4096, 0}}, 256, {3}, plan) == selection_status::success);
+        t.assert_true(ids(plan.selected) == std::vector<uint32_t>{0});
+        const auto unavailable = [](const selection & candidate, void *) {
+            for (const auto & member : candidate.slots) if (member.id == 3) return false;
+            return true;
+        };
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4, 2},
+            {{0, 0, 1024}, {3, 4096, 1024}}, 256, {3}, plan, unavailable) == selection_status::success);
+        t.assert_true(ids(plan.selected) == std::vector<uint32_t>{0});
+        t.assert_true(llama_kv_stream_prefill_plan_continue({8, 4, 2},
+            {{0, 3, 100}, {3, 5, 100}}, 32, {3}, plan) == selection_status::success);
+        t.assert_true(ids(plan.selected) == std::vector<uint32_t>{3});
+        t.assert_equal(size_t(3), plan.tokens_per_slot);
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4, 2},
+            {{0, 0, 100, 1}, {3, 4096, 100, 2}}, 256, {3}, plan, nullptr, nullptr, true) == selection_status::success);
+        t.assert_true(ids(plan.selected) == std::vector<uint32_t>{3});
+    });
+    t.test("continued_prefill_invalid_or_interrupted_expansion_never_publishes_a_plan", [](testing & t) {
+        llama_kv_stream_prefill_plan output;
+        output.tokens_per_slot = 77;
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4},
+            {{0, 0, 100}, {3, 0, 100}}, 256, {3, 3}, output) == selection_status::invalid_config);
+        t.assert_equal(size_t(77), output.tokens_per_slot);
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4},
+            {{0, 0, 100}, {0, 0, 100}}, 256, {3}, output) == selection_status::invalid_config);
+        t.assert_equal(size_t(77), output.tokens_per_slot);
+        bool stopped = false;
+        auto config = llama_kv_stream_selection_config{65536, 4};
+        config.control_data = &stopped;
+        config.continue_search = [](void * data) { return !*static_cast<bool *>(data); };
+        const auto interrupt = [](const selection & candidate, void * data) {
+            if (candidate.slots.size() == 2) *static_cast<bool *>(data) = true;
+            return true;
+        };
+        t.assert_true(llama_kv_stream_prefill_plan_continue(config,
+            {{0, 0, 100}, {3, 1024, 100}}, 256, {3}, output, interrupt, &stopped, true) == selection_status::interrupted);
+        t.assert_equal(size_t(77), output.tokens_per_slot);
+        t.assert_true(output.selected.slots.empty());
+    });
+    t.test("completed_member_does_not_override_the_native_tail_winner", [](testing & t) {
+        const auto one = [](const selection & candidate, void *) { return candidate.slots.size() == 1; };
+        const std::vector<llama_kv_stream_prefill_slot> tails{
+            {0, 4096, 0}, {1, 3844, 252}, {2, 3840, 256}, {3, 3840, 256}};
+        llama_kv_stream_prefill_plan expected, actual;
+        t.assert_true(llama_kv_stream_prefill_plan_make({65536, 4, 2}, tails, 256,
+            expected, one) == selection_status::success);
+        t.assert_true(llama_kv_stream_prefill_plan_continue({65536, 4, 2}, tails, 256,
+            {0, 1}, actual, one) == selection_status::success);
+        t.assert_true(ids(actual.selected) == ids(expected.selected));
+        t.assert_true(ids(actual.selected) == std::vector<uint32_t>{2});
+        t.assert_equal(expected.tokens_per_slot, actual.tokens_per_slot);
+    });
+    t.test("bulk_continuation_preserves_unequal_request_native_tail_batches", [](testing & t) {
+        const auto run = [&](bool continued) {
+            std::vector<llama_kv_stream_prefill_slot> pending{{0, 0, 769}, {3, 0, 525}};
+            std::vector<uint32_t> preferred;
+            std::vector<std::vector<size_t>> widths(4);
+            const auto fits = [](const selection & candidate, void * data) {
+                const auto & pending = *static_cast<const std::vector<llama_kv_stream_prefill_slot> *>(data);
+                if (candidate.slots.size() == 1) return true;
+                size_t rows = 256 / candidate.slots.size();
+                for (const auto & selected : candidate.slots) for (const auto & slot : pending)
+                    if (slot.id == selected.id) rows = std::min(rows, slot.remaining_tokens);
+                return rows * candidate.slots.size() <= 32;
+            };
+            size_t steps = 0;
+            while (std::any_of(pending.begin(), pending.end(), [](const auto & slot) { return slot.remaining_tokens; })) {
+                if (!t.assert_true(++steps < 100)) break;
+                llama_kv_stream_prefill_plan plan;
+                auto result = continued ? llama_kv_stream_prefill_plan_continue({65536, 4, 2}, pending, 256,
+                    preferred, plan, fits, &pending) : llama_kv_stream_prefill_plan_make({65536, 4, 2}, pending, 256,
+                    plan, fits, &pending);
+                if (!t.assert_true(result == selection_status::success)) break;
+                preferred = ids(plan.selected);
+                size_t rows = plan.tokens_per_slot;
+                for (const auto & selected : plan.selected.slots) for (const auto & slot : pending)
+                    if (slot.id == selected.id && slot.remaining_tokens > 4) rows = std::min(rows, slot.remaining_tokens - 4);
+                for (const auto & selected : plan.selected.slots) for (auto & slot : pending) if (slot.id == selected.id) {
+                    widths[slot.id].push_back(rows);
+                    slot.history_tokens += rows;
+                    slot.remaining_tokens -= rows;
+                }
+            }
+            return widths;
+        };
+        t.assert_true(run(false) == run(true));
+    });
     t.test("prefill_plan_batches_different_histories_within_one_total_token_budget", [](testing & t) {
         llama_kv_stream_prefill_plan plan;
         if (!t.assert_true(llama_kv_stream_prefill_plan_make({65536, 2},

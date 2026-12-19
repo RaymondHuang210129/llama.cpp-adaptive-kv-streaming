@@ -86,6 +86,7 @@ int main() {
              linked_export(&llama_context_memory_create_status_name) &&
              linked_export(&llama_kv_stream_select) &&
              linked_export(&llama_kv_stream_prefill_plan_make) &&
+             linked_export(&llama_kv_stream_prefill_plan_continue) &&
              linked_export(&llama_kv_stream_host::cache_id) &&
              linked_export(&llama_kv_stream_host::bytes) &&
              linked_export(&llama_kv_stream_host::committed_bytes) &&

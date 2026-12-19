@@ -68,8 +68,8 @@ def prefill_bindings(text, maximum):
     return [{'selected':int(n),'rows':int(rows),'revision':int(revision)} for n,rows,revision in binds]
 
 
-def checkpoint_coverage(text, expected):
-    expected=set(expected);tasks={};frontiers={};checkpoints={}
+def checkpoint_coverage(text, expected, cancelled_slot=None):
+    expected={item for item in expected if item[0]!=cancelled_slot};tasks={};frontiers={};checkpoints={}
     for line in text.splitlines():
         event=re.search(r'id\s+(\d+) \| task (\d+) \| (.*)',line)
         if not event:
@@ -279,7 +279,8 @@ def qualify(args):
             if args.max_prefill_bindings is not None:
                 report['initial_prefill_bindings']=prefill_bindings(text,args.max_prefill_bindings)
             if args.check_checkpoint_coverage:
-                report['checkpoint_coverage']=checkpoint_coverage(text,zip(slot_ids,prompt_counts))
+                cancelled_slot=slot_ids[args.cancel_request] if args.cancel_request is not None else None
+                report['checkpoint_coverage']=checkpoint_coverage(text,zip(slot_ids,prompt_counts),cancelled_slot)
             prefill = re.findall(r"stream group bind: selected=(\d+) rows=(\d+) phase=prefill", text)
             decode = re.findall(r"stream group bind: selected=(\d+) rows=(\d+) phase=decode", text)
             prompt_token_counts = [len(value) for value in prompts]
