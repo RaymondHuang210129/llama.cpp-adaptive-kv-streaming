@@ -449,7 +449,7 @@ llama_kv_cache::llama_kv_cache(
     if (other) {
         const uint32_t size_other = other->get_size();
         if (kv_size != size_other) {
-            LLAMA_LOG_WARN("%s: kv_size = %u overridden to %u to match the shared source cache\n", __func__, kv_size, size_other);
+            LLAMA_LOG_DEBUG("%s: kv_size = %u overridden to %u to match the shared source cache\n", __func__, kv_size, size_other);
             kv_size = size_other;
         }
     }
@@ -652,7 +652,7 @@ llama_kv_cache::llama_kv_cache(
                     throw std::runtime_error("shared KV source has incompatible cache geometry or format");
                 }
 
-                LLAMA_LOG_WARN("%s: layer %3d: sharing with layer %d. k = %p, v = %p\n", __func__, il, il_share,
+                LLAMA_LOG_DEBUG("%s: layer %3d: sharing with layer %d. k = %p, v = %p\n", __func__, il, il_share,
                         layer_share.k->data, layer_share.v->data);
 
                 map_layer_ids[il] = layers.size();

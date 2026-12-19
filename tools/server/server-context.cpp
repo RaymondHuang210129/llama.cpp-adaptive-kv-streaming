@@ -3848,7 +3848,7 @@ private:
                 throw std::runtime_error("joint workload is unavailable during group selection");
             minimum=std::min(minimum,result.required_bytes);
         }
-        SRV_INF("stream selection capacity: selected=%zu required=%zu available=%zu\n",selected.size(),minimum,
+        SRV_DBG("stream selection capacity: selected=%zu required=%zu available=%zu\n",selected.size(),minimum,
             params.shared_device_memory_bytes);
         return false;
     }

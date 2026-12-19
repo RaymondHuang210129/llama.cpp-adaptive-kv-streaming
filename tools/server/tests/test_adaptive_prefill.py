@@ -107,6 +107,7 @@ def qualify(args):
                "--shared-device-memory-mib", str(args.arena_mib), "--fit", "off", "--no-mmproj", "--offline",
                "--no-context-shift", "--no-warmup", "--cache-ram", "0", "--no-webui", "--threads", "4",
                "--threads-batch", "4", "--host", "127.0.0.1", "--port", str(port), "-lv",
+               "5" if args.expect_prefill_fallback or args.expect_capacity_fallback else
                "4" if args.check_checkpoint_coverage else "3"]
     if args.context_checkpoints is not None:
         command += ["--ctx-checkpoints", str(args.context_checkpoints)]

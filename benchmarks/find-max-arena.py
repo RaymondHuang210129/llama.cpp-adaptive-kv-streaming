@@ -180,6 +180,13 @@ def server_command(args, arena_mib):
     return command
 
 
+def probe_server_command(args, arena_mib):
+    command = server_command(args, arena_mib)
+    if getattr(args, "parallel", 1) > 1:
+        command[command.index("-lv") + 1] = "5"
+    return command
+
+
 def environment(server=None):
     env = SWEEP.server_environment(False)
     for name in list(env):
@@ -579,7 +586,7 @@ def _runtime_probe(args, candidate):
     except OSError as error:
         raise RuntimeError(f"port {args.port} is unavailable; choose --port for this finder") from error
     log_path = args.output /f"arena-{candidate}.log"
-    command = server_command(args, candidate)
+    command = probe_server_command(args, candidate)
     failure = None
     result = {}
     mixed_proof = None
@@ -1176,7 +1183,7 @@ def fit(args, report_vision=False):
                 (args.output /"command.ps1").write_text(report["powershell_command"] +"\n",encoding="utf-8-sig")
                 return report
             raise RuntimeError(f"selected arena failed full workload validation; no fit published; see {full.output}")
-        if capacity and selected_validation.get("command") != server_command(command_args,arena):
+        if capacity and selected_validation.get("command") != probe_server_command(command_args,arena):
             raise RuntimeError("full workload validation used a different vision launch configuration")
     full_validated = bool(selected_validation and selected_validation["fits"]) or runtime_validated and (args.probe_mode == "full" or bool(args.image))
     report = {"arena_mib":arena, "maximum_arena_mib":maximum, "initial_arena_mib":args.initial_arena_mib,

@@ -20,6 +20,16 @@ class MultiSlotFinder(unittest.TestCase):
     def args(self, *extra):
         return finder.arguments(['--model', 'model.gguf', '--context-size', '8192', *extra])
 
+    def test_capacity_debug_is_enabled_for_probes_without_changing_launch_verbosity(self):
+        for slots, verbosity in ((1, 3), (4, 3), (4, 4), (4, 5)):
+            with self.subTest(slots=slots, verbosity=verbosity):
+                args = self.args('--parallel', str(slots), '--verbosity', str(verbosity))
+                probe = finder.probe_server_command(args, 1024)
+                launch = finder.server_command(args, 1024)
+                self.assertEqual(probe[probe.index('-lv') + 1], str(5 if slots > 1 else verbosity))
+                self.assertEqual(launch[launch.index('-lv') + 1], str(verbosity))
+                self.assertEqual(args.verbosity, verbosity)
+
     def test_checkpoint_limit_reaches_every_emitted_server_command(self):
         self.assertNotIn('--ctx-checkpoints', finder.server_command(self.args(), 1024))
         for count in (0, 1, 8, 32):
