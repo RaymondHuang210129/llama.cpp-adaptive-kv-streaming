@@ -37,22 +37,60 @@ static __global__ void ggml_cuda_fattn_mma_role_pages(
     }
 }
 
-template<int columns>
-static ggml_kv_mma_page_kernel_t native_page_kernel(bool dense) {
-    return dense ? ggml_cuda_fattn_mma_pages<512,columns,8,GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,true,true> :
-        ggml_cuda_fattn_mma_pages<512,columns,8,GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,true,false>;
+#endif
+
+#if !defined(GGML_CUDA_NO_FA)
+static constexpr bool portable_pages_compiled() {
+#ifdef __CUDA_ARCH_LIST__
+    for (int arch : {__CUDA_ARCH_LIST__})
+        if (arch == 750 || arch == 800 || arch == 860 || arch == 890 || arch == 1200) return true;
+#endif
+    return false;
+}
+
+template<ggml_type key, ggml_type value>
+static ggml_kv_mma_page_kernel_t native_page_kernel(uint32_t columns, bool dense) {
+    if constexpr (portable_pages_compiled()) {
+#define PAGE(C) if (columns == C) return dense ? \
+        ggml_cuda_fattn_mma_pages<512,C,8,key,value,true,true> : \
+        ggml_cuda_fattn_mma_pages<512,C,8,key,value,true,false>;
+        PAGE(1) PAGE(2) PAGE(4)
+#undef PAGE
+    }
+    GGML_UNUSED(columns); GGML_UNUSED(dense);
+    return nullptr;
 }
 #endif
 
-ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_d512_kernel(uint32_t columns, bool dense) {
+ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_d512_typed_kernel(
+        ggml_type key, ggml_type value, uint32_t columns, bool dense) {
+    if (columns == 8) {
 #if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA) && GGML_CUDA_FA_Q8_0_Q4_0
-    if (columns == 1) return native_page_kernel<1>(dense);
-    if (columns == 2) return native_page_kernel<2>(dense);
-    if (columns == 4) return native_page_kernel<4>(dense);
-    if (columns == 8) return dense ? ggml_cuda_fattn_mma_role_pages<true> : ggml_cuda_fattn_mma_role_pages<false>;
-#else
-    GGML_UNUSED(columns);GGML_UNUSED(dense);
+        if (key == GGML_TYPE_Q8_0 && value == GGML_TYPE_Q4_0)
+            return dense ? ggml_cuda_fattn_mma_role_pages<true> : ggml_cuda_fattn_mma_role_pages<false>;
 #endif
+        return nullptr;
+    }
+#if !defined(GGML_CUDA_NO_FA)
+#if GGML_CUDA_FA_Q8_0_Q8_0
+    if (key == GGML_TYPE_Q8_0 && value == GGML_TYPE_Q8_0)
+        return native_page_kernel<GGML_TYPE_Q8_0,GGML_TYPE_Q8_0>(columns,dense);
+#endif
+#if GGML_CUDA_FA_Q8_0_Q4_0
+    if (key == GGML_TYPE_Q8_0 && value == GGML_TYPE_Q4_0)
+        return native_page_kernel<GGML_TYPE_Q8_0,GGML_TYPE_Q4_0>(columns,dense);
+#endif
+#if GGML_CUDA_FA_Q4_0_Q4_0
+    if (key == GGML_TYPE_Q4_0 && value == GGML_TYPE_Q4_0)
+        return native_page_kernel<GGML_TYPE_Q4_0,GGML_TYPE_Q4_0>(columns,dense);
+#endif
+#endif
+    GGML_UNUSED(key); GGML_UNUSED(value); GGML_UNUSED(columns); GGML_UNUSED(dense);
     return nullptr;
+}
+
+// Preserve the existing Q8V4 factory entry for native-reference fixtures.
+ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_d512_kernel(uint32_t columns, bool dense) {
+    return ggml_cuda_kv_stream_page_d512_typed_kernel(GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,columns,dense);
 }
 #endif

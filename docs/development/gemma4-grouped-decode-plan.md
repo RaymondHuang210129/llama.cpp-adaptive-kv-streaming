@@ -1175,7 +1175,7 @@ Each requested format must execute actual C1/C2/C4 page kernels in eligible, rea
 - [x] Record per-target/per-policy spill counts, four packaged compiler/SASS checks, source hashes and the existing numerical/sanitizer evidence.
 - [x] Separate compiler checks, older-target PTX execution on the RTX 5070 Ti and physical older-GPU qualification. The 32 C8 profiles per Ampere/Ada target do not qualify C1/C2/C4.
 
-Evidence: [portable-page research receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json). Raw sources, commands, rejected candidates and measurements remain in `/home/raymond/LLM/gemma4-portable-pages-20261219/`. The dense Q8V4 small tiles compile without spills; this does not establish the same property for general layouts or other formats. All implementation checklists below remain open.
+Evidence: [portable-page research receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json). Raw sources, commands, rejected candidates and measurements remain in `/home/raymond/LLM/gemma4-portable-pages-20261219/`. The dense Q8V4 small tiles compile without spills; this does not establish the same property for general layouts or other formats. Implementation and qualification are tracked below.
 
 #### G7.1 - Productize the D512 shared-output retirement fix
 
@@ -1204,12 +1204,24 @@ Evidence: [focused retirement RED/GREEN](../../benchmarks/blackwell-grouped-deco
 
 #### G7.2 - Integrate portable factories, preparation and admission
 
-- [ ] Instantiate format-aware D512/GQA8 C1/C2/C4 page kernels for Q8V8, Q8V4 and Q4V4, using existing page lookup, conversion and native attention bodies. Reuse current internal interfaces or preserve their existing callers when extending them.
-- [ ] Select native physical thread counts for each compiled geometry. Keep the qualified SM120a Q8V4 C8 physical geometry and register redistribution unchanged; exclude C8 from new portable admission.
+- [x] Instantiate format-aware D512/GQA8 C1/C2/C4 page kernels for Q8V8, Q8V4 and Q4V4, using existing page lookup, conversion and native attention bodies. Reuse current internal interfaces or preserve their existing callers when extending them.
+- [x] Select native physical thread counts for each compiled geometry. Keep the qualified SM120a Q8V4 C8 physical geometry and register redistribution unchanged; exclude C8 from new portable admission.
 - [ ] Gate by device/compiled features, KV format, head geometry, query tile and actual resources. Preserve SM60/61/70, Flash-Attention-disabled and unavailable-kernel fallback. Do not add a model-specific CLI flag or change the native query-tile choice.
 - [ ] Prepare only the eligible C1/C2/C4 family for each target and format before arena admission. Quote actual static/dynamic shared memory, registers, metadata and workspace; avoid preparing an unsupported C8 variant that would reject an otherwise valid small-tile family.
 - [ ] Test atomic preparation, injected failure, retry and format isolation. Prepared Q8V4 state must not publish Q8V8/Q4V4 readiness, select a wrong decoder or leak partial family initialization.
 - [ ] Reuse the existing resident/ring page plan, leases and retirement fences. Keep decode-only page admission, whole-layer readiness requirements and bounded native fallback; introduce no additional KV bank, scheduler, allocator or checkpoint format.
+
+##### G7.2a - Typed portable factories and host capability gates
+
+- [x] Reproduce missing portable geometry and format factories against the unchanged parent: 96 failures in 349 assertions. Preserve the Q8V4 wrapper while adding a format-aware factory.
+- [x] Pass all 349 host assertions using the actual changed production CUDA factory objects, with CUDA devices hidden. This focused executable links unchanged dependencies from the frozen application; it is not yet a full candidate-backend runtime pass.
+- [x] Verify all eight pre-existing SM120a Q8V4 C1/C2/C4/C8 function instruction sequences remain identical. The new object adds 12 Q8V8/Q4V4 functions; the Qwen D256 kernel bodies are unchanged.
+Evidence: [typed factory RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-factories-20261219.json). This completes the focused factory subphase. The actual SM80 object also compiles 18 portable functions with no register redistribution; other target compilation, device execution, memory fit and performance remain separate gates.
+
+##### G7.2b - Preparation, query-tile admission and reader integration
+
+- [ ] Prepare exactly the eligible family, publish readiness only after every member succeeds, retry failures and keep formats and head dimensions independent.
+- [ ] Admit only requested native tiles with actual factories; larger unqualified tiles retain native fallback. Exercise actual page receipts through the existing reader, including one streamed target and resident-only/readonly fallback.
 
 **Exit:** all three formats can dispatch their actual portable C1/C2/C4 kernels where admitted, while incompatible views and larger native tiles preserve correct fallback.
 
@@ -1245,7 +1257,7 @@ Synthetic ready-KV attention timings exclude model weights, prefill, H2D transfe
 - [ ] Check completed subphases only after repository implementation and their evidence are reviewable together. Follow the existing title-only subphase commit contract; do not relabel standalone experiments as production implementation.
 - [ ] Reconcile G7 with the G0-G6 closure without rewriting historical measurements. Keep unavailable physical GPU, platform or full-model checks explicitly deferred; state the scope of any local implementation closure.
 
-**Exit:** portable C1/C2/C4 support for Q8V8/Q8V4/Q4V4 is reviewable and reproducible at the recorded qualification scope, with no unsupported acceleration or zero-spill claims. Deployment remains a separate explicit action. This planning extension does not start implementation or change production.
+**Exit:** portable C1/C2/C4 support for Q8V8/Q8V4/Q4V4 is reviewable and reproducible at the recorded qualification scope, with no unsupported acceleration or zero-spill claims. Deployment remains a separate explicit action.
 
 ## Phase acceptance record
 

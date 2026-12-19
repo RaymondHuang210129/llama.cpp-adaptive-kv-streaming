@@ -17,6 +17,9 @@ ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_kernel(ggml_type key, ggml_ty
 
 ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_d512_kernel(uint32_t columns, bool dense);
 
+ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_d512_typed_kernel(
+        ggml_type key, ggml_type value, uint32_t columns, bool dense);
+
 struct ggml_cuda_kv_page_kernel_selection {
     ggml_kv_mma_page_kernel_t kernel = nullptr;
     uint32_t physical_threads = 0;

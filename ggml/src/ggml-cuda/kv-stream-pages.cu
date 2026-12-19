@@ -28,9 +28,9 @@ ggml_cuda_kv_page_kernel_selection ggml_cuda_kv_stream_page_select(
     if (dimension == 256 && (gqa == 6 || gqa == 8)) {
         if (ggml_cuda_kv_page_columns_supported(compiled,columns))
             result.kernel = ggml_cuda_kv_stream_page_kernel(key,value,columns,dense);
-    } else if (dimension == 512 && gqa == 8 && key == GGML_TYPE_Q8_0 && value == GGML_TYPE_Q4_0 &&
-            cc == GGML_CUDA_CC_BLACKWELL && compiled == GGML_CUDA_CC_BLACKWELL) {
-        result.kernel = ggml_cuda_kv_stream_page_d512_kernel(columns,dense);
+    } else if (dimension == 512 && gqa == 8 && ggml_cuda_kv_page_geometry_columns_supported(compiled,dimension,columns)) {
+        if (columns == 8 && (cc != GGML_CUDA_CC_BLACKWELL || compiled != GGML_CUDA_CC_BLACKWELL)) return result;
+        result.kernel = ggml_cuda_kv_stream_page_d512_typed_kernel(key,value,columns,dense);
         if (result.kernel && columns == 8) result.physical_threads = 512;
     }
     return result;
