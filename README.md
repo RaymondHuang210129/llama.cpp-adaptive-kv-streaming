@@ -10,7 +10,7 @@ Oceanus, a fork of llama.cpp, streams KV data through a reusable ring buffer. Fu
 
 **Contents**
 
-1. [What's new in V3](#whats-new-in-v3), including [V3.2](#v32-direct-page-decode) and [Gemma 4 on Blackwell](#gemma-4-decode-on-blackwell)
+1. [What's new in V3](#whats-new-in-v3), including [V3.2](#v32-direct-page-decode)
 2. [Development history](#development-history)
 3. [Supported Features](#supported-features)
 4. [Quick Starts](#quick-starts)
@@ -48,61 +48,6 @@ The earlier Q8V4 pairs use a 2314 MiB arena with the vision projector loaded. Th
 A separate Q8V4 cached single-slot continuation after parallel prefill improved from 43.39 to 94.08 tokens/s. These are individual matched measurements, not universal speedups or measurements of other GPUs. Native-bit comparisons, CUDA sanitizer checks, architecture compilation, and model-output comparisons are recorded in the [qualification results](docs/development/blackwell-grouped-decode-progress.md).
 
 </details>
-
-### Gemma 4 decode on Blackwell
-
-Gemma 4's full-attention layers can read resident/ring pages directly with their native 512-element-head attention geometry. Its bounded local-attention layers read encoded KV directly from the existing device buffer, avoiding temporary FP16 K/V copies. For the large full-attention tile, one CUDA block separates loading from computation and gives the compute group more registers, keeping its attention state on chip without register spills.
-
-The accelerated path is qualified for **Q8V4 on Linux, CUDA 13.0.88 and SM120a**, measured on an **RTX 5070 Ti (16 GB)**. Gemma Q8V8/Q4V4 retain native execution, with independent operator/reader byte checks and sanitizer coverage. Unsupported query tiles, builds and devices retain native execution. These are operator-specific choices; KV-cache precision and target-model weight precision remain separate settings.
-
-These matched **temperature-1** measurements use Gemma 4 31B Q3_K_S, Q8V4 KV and 512 outputs per request:
-
-| Mode | Selected histories | Native baseline (tokens/s) | Retained implementation (tokens/s) |
-| --- | --- | ---: | ---: |
-| Target only | 32K + 32K | 14.32 | 51.61 |
-| MTP3 | 32K + 32K | 16.96 | 74.72 |
-| MTP3 | 3 x 21,845 tokens | 26.56 | 106.11 |
-| MTP3 | 4 x 16K | 40.59 | 151.53 |
-
-Each row uses the same inputs, sampler and 2,464 MiB arena before and after, with exact output tokens and draft counts. The native baseline is this fork's V3 implementation with the common allocator fix. The retained rates include page attention, committed-read transport and direct local-KV loads; they do not isolate register redistribution alone. [Kernel attribution](benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [asymmetric histories](benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) and the [Gemma qualification ledger](docs/development/gemma4-grouped-decode-qualification.md) record the settings and remaining limits. Full-context sweeps are separate from these matched controls.
-
-#### One to four selected slots
-
-These **greedy-decode** SWE curves show combined throughput at the same **aggregate context**, with draft acceptance aligned below. Solid curves represent one to four selected slots; lighter dashed curves show each parallel workload's matching serial mean. Target-only shares the measured A/B serial mean; MTP3 uses the corresponding A/B, A/B/C or A/B/C/D mean.
-
-![Gemma target-only: one to four selected slots at matching aggregate context.](media/gemma4-grouped-target-aggregate-context.png)
-
-![Gemma MTP3: one to four selected slots at matching aggregate context, with aligned draft acceptance.](media/gemma4-grouped-mtp-aggregate-context.png)
-
-The [per-request target](media/gemma4-grouped-target-per-request-context.png) and [per-request MTP3](media/gemma4-grouped-mtp-per-request-context.png) views use each request's history instead. The [plot data](benchmarks/blackwell-grouped-decode/gemma4-g6-release-scaling-20261215.csv) and [pointwise audit](benchmarks/blackwell-grouped-decode/gemma4-g6-release-performance-audit-20261215.json) preserve the original measurements: one to three slots use the historical pinned-request episode, and four slots use the separate atomic-admission episode described below. These throughput samples used 32 checkpoints per slot; the count-8 resource qualification is separate. The historical profiler-isolation caveat below applies.
-
-#### Four-slot context sweep
-
-This separate **greedy-decode** SWE sweep measures four growing A/B/C/D histories in 8K steps per slot, with 512 outputs per request and Q8V4 KV. The final point uses 64,917 tokens per slot. Solid curves show combined four-slot throughput; dashed curves show the historical single-slot mean at the **same aggregate context**. Target-only uses the shared A/B serial mean; MTP3 uses A/B/C/D. The serial samples retain their original fitted arenas and runtime identities.
-
-![Gemma target: four-slot aggregate decode throughput versus the historical serial mean at matching aggregate context.](media/gemma4-atomic-target-four-slot-aggregate-context.png)
-
-![Gemma MTP3: four-slot aggregate decode throughput and aligned draft acceptance versus the historical serial cohort mean.](media/gemma4-atomic-mtp-four-slot-aggregate-context.png)
-
-All 16 points exceed their aggregate-context serial references: 2.39-3.48x for target-only and 2.14-3.01x for MTP3. The fitted launch arenas are 2,964/2,482 MiB respectively, each after one 16 MiB graph reserve. The four-slot 56K and near-64K endpoints complete after the checkpoint-memory fix. [Full results and provenance](benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.json), [CSV](benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.csv) and [reproduction instructions](benchmarks/SWE-CONTEXT-SWEEP.md) distinguish this atomic-admission protocol from the earlier asynchronous measurements. Draft acceptance uses whole-response accepted/proposed counts. These throughput comparisons complement the independent numerical controls; their serial and parallel requests have different per-request histories.
-
-A final [isolation audit](benchmarks/blackwell-grouped-decode/gemma4-g6-profiler-isolation-audit-20261215.json) found an orphaned Nsight collector predating these runs. Its preserved report contains no CUDA/GPU-metric/NVTX event tables, and no live instrumented target was found. Its effect on earlier timings is unquantified; the saved observations are retained with that limitation. The collector was shut down before the final performance controls.
-
-#### Shared prefill checkpoint memory
-
-Prefill saves recovery points so later prompt extensions or edits can reuse cached state. Grouped requests now retain up to two near-end snapshots per request, plus required user-message checkpoints. Small scheduling markers preserve the prefill batch boundaries when redundant snapshot payloads are omitted. This shared server change applies to Gemma's sliding-window state and Qwen's recurrent state.
-
-| Matched profile | Metric | Before | After |
-| --- | --- | ---: | ---: |
-| Gemma target, four histories grown through 8K/16K/24K | Process RSS after 24K | 25.81 GiB | 13.85 GiB |
-| Gemma MTP3, four histories grown through 8K/16K/24K | Process RSS after 24K | 26.25 GiB | 14.31 GiB |
-| Qwen DFlash7+K4V, four fresh 16K histories | Reported checkpoint payload | 3,337.22 MiB | 1,334.89 MiB |
-
-These profiles use Q8V4 and 512 outputs per request. [Gemma memory controls](benchmarks/blackwell-grouped-decode/gemma4-g6-tail-memory-models-20261214.json) and [Qwen controls](benchmarks/blackwell-grouped-decode/gemma4-g6-tail-qwen-performance-20261214.json) retain their actual input/runtime identities and exact output/work comparisons. RSS and checkpoint payload are different measurements. Separate [final-server controls](benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-models-20261214.json) preserve all 8,192 output IDs and work counts across six Gemma/Qwen cases, with every measured decode rate above the 97% retention floor.
-
-The subsequent [rewind-guard controls](benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-final-guard-models-20261215.json) match another 7,296 output IDs/settings/work counts. Its two new speculative performance controls retain 100.48%/101.43% of the historical Qwen/Gemma reference speeds and run after the stale collector is shut down.
-
-Context snapshots use system RAM. `--ctx-checkpoints` sets their per-slot count; `--cache-ram` controls the separate prompt cache and `--recurrent-rollback` controls speculative rollback storage. Keeping fewer recovery points can require more prefill after an edit: both [recorded edited-tail controls](benchmarks/blackwell-grouped-decode/gemma4-g6-tail-edited-replay-20261214.json) preserve the 64 output IDs while evaluating 128 additional input tokens. The count limit still applies to long sessions; this change introduces no host-memory byte budget.
 
 Both charts below were measured on one **RTX 5070 Ti (16 GB)** with **Qwen3.8-27B UD-IQ4_XS and Q8V4 KV**. Their horizontal axes show combined context across active slots; their vertical axes show aggregate decode throughput.
 
@@ -221,7 +166,6 @@ Oceanus runs on one CUDA GPU. Model weights and KV-cache quantization are separa
 | Qwen recurrent rollback | Explicitly select `--recurrent-rollback ram`, `vram` (full state), or `compact` (qualified FP32 checkpoint/log storage in VRAM). No default; refit the arena after selecting a mode. |
 | Parallel requests | Configurable logical slots, one shared GPU arena, independent histories, and jointly executed selections that fit the context and memory budgets. |
 | Direct page attention | Automatic for compatible Q8V8, Q8V4, and Q4V4, 256-element-head CUDA attention on Turing and newer. Reads resident/ring KV directly, including fragmented single-slot continuations. Other layouts keep the native path. |
-| Gemma decode kernels | Qualified Linux/CUDA13.0.88 SM120a Q8V4 path: native-geometry page attention for 512-element heads and direct encoded local-attention loads. Q8V8/Q4V4 keep native execution; see the [operator/format checks](benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json) and [release qualification](docs/development/gemma4-grouped-decode-qualification.md). |
 
 All three KV formats have full-model reference checks for the measured Qwen DFlash2 configurations. Q4V4's broader model/drafter/image qualification remains narrower; availability is not evidence that every combination has been qualified. GPU execution evidence covers selected one- to four-slot profiles. Larger configured counts and other GPUs need their own qualification; see the [qualification ledger](MULTI_SLOT_PHASE_ARENA_ROADMAP.md).
 
@@ -566,33 +510,6 @@ if ($OceanusSlots -gt 1) {
 ```
 
 The actual server option is **`--kv-unified`**. It is required for multiple adaptive slots; the finder also enables it for its probes automatically.
-
-For the qualified **Gemma multi-slot** configuration, also set **`--ctx-checkpoints 8`** before fitting. This limits recovery snapshots per slot. The four-slot Q3_K_S/Q8V4 text probes start at 8K history and append 64 input tokens per request, with 64 greedy outputs per slot:
-
-| Mode | Completed requests per slot | Final process RSS | Sampled peak RSS |
-| --- | ---: | ---: | ---: |
-| Target only | 40 | 13.42 GiB | 14.82 GiB |
-| MTP3, matching Q8 assistant | 40 | 13.84 GiB | 15.23 GiB |
-
-Both settle at seven retained checkpoints per slot. The [configuration qualification](benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-count8-qualified-20261215.json) records the exact ranges and settings; the [count-limit comparison](benchmarks/blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json) retains the early diagnostic stop with limit 32. These measurements cover the stated resource workloads. Total host memory also includes canonical KV, model data and temporary work. Keeping fewer older snapshots can require more prefill after an edit.
-
-Bash, for Gemma with multiple slots:
-
-```bash
-OCEANUS_CHECKPOINTS=8
-CMD+=(--ctx-checkpoints "$OCEANUS_CHECKPOINTS")
-FIT+=(--ctx-checkpoints "$OCEANUS_CHECKPOINTS")
-```
-
-PowerShell, for Gemma with multiple slots:
-
-```powershell
-$OceanusCheckpoints = 8
-$CMD += @('--ctx-checkpoints', $OceanusCheckpoints)
-$FIT += @('--ctx-checkpoints', $OceanusCheckpoints)
-```
-
-The finder and SWE reproduction script accept the same option and record it in their configuration. Omitting it retains the server default. The published four-slot throughput sweeps above retain their original limit of 32; the sustained-retention profile uses 8.
 
 ### 6. Fit the selected configuration
 
@@ -981,14 +898,6 @@ Native streaming fallback, for the same attention operation:
 The original positions, per-request masks, attention arithmetic and reduction order stay intact. A query from slot A still reads only A's history. Historical KV still streams from RAM when needed; this optimization removes intermediate GPU copies and launch fragmentation.
 
 The path supports Q8V8, Q8V4, and Q4V4 with compatible 256-element-head CUDA attention. Each format's kernels are prepared before arena sizing, and the lookup map reuses existing arena staging space. If the required pages cannot all be held ready or the kernel is incompatible, the reader uses bounded native execution. A cached single-slot continuation can also benefit when earlier parallel work left its attention layout fragmented; a contiguous single-slot history keeps its normal path.
-
-#### Gemma full and local attention
-
-The qualified Gemma Q8V4 path follows each layer's native geometry. Full-attention layers use 512-element K/V heads with eight query heads per KV head. Their page kernel handles the original query tiles and block partitions, including small-query MMA tiles. A large tile uses 512 physical threads: one 256-thread group loads data, while another computes attention with a larger register budget. The original accumulation order and logical continuation state remain intact.
-
-Local-attention layers use 256-element heads and bounded device storage. Compatible three- to sixteen-query operations load encoded KV directly from that allocation and keep the native mask and MMA geometry. This removes the intermediate FP16 projections without constructing a page map for an already bounded buffer. Small vector queries, wider C32 tiles and incompatible formats keep their native path.
-
-Gemma's MTP assistant reads committed target-owned KV. The transport prepares that declared layer as a frozen read, preserving source generations, producer fences and reader retirement. It uses the existing resident/ring arena and does not add an assistant history or a second KV bank. [Native byte, lifetime, model and sanitizer evidence](docs/development/gemma4-grouped-decode-progress.md) distinguishes qualified acceleration from native fallback and unmeasured configurations.
 
 #### Context budgets and reselection
 
