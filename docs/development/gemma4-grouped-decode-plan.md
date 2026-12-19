@@ -1,6 +1,6 @@
 # Gemma4 grouped decode optimization plan
 
-Final status: G0-G6 are finalized for the qualified Linux/CUDA 13.0.88/SM120a Q8V4 profile, with tested native fallback for the recorded other formats. The final evidence audit reconciles historical open parent items. Windows, physical older GPUs and profiles beyond this card remain explicitly deferred or unqualified; they are not counted as passes. The implementation base is V3 `defeec14a`.
+Status: G0-G6 are finalized for the qualified Linux/CUDA 13.0.88/SM120a Q8V4 profile, with tested native fallback for the recorded other formats. G7 adds planned portable C1/C2/C4 direct-page decode for Q8V8, Q8V4 and Q4V4 on Turing, Ampere and Ada, while preserving the qualified SM120a implementation. The standalone portability experiments are evidence for G7, not a completed production port. The final G0-G6 evidence audit reconciles historical open parent items. Windows, physical older GPUs and profiles beyond this card retain their explicit qualification limits. The original implementation base is V3 `defeec14a`; G7 research uses `e8f2e5094`.
 
 ## Target and comparison contract
 
@@ -106,7 +106,7 @@ Canonical histories stay in host storage. Physical resident/ring placement can c
 
 ## Implementation roadmap
 
-G0-G6 retain their original identifiers. Completed experiment receipts above are evidence for the design; they do not complete the production phases below. A phase closes only when its repository implementation, tests, measured controls and documented limits are reviewable together.
+G0-G6 retain their original identifiers and qualified closure. G7 is a new portability extension. Completed experiment receipts are evidence for the design; they do not complete a production phase. A phase closes only when its repository implementation, tests, measured controls and documented limits are reviewable together.
 
 | Phase | Result | Prerequisite | Current status |
 | --- | --- | --- | --- |
@@ -117,6 +117,7 @@ G0-G6 retain their original identifiers. Completed experiment receipts above are
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Complete at recorded scope: capacity, many-source, cache, final-source vision and admission/cancellation |
 | G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Complete at recorded scope: attribution, both 192-point parity grids and Qwen controls pass |
 | G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Finalized for the qualified release scope; platform/hardware limits remain explicit |
+| G7 | Portable D512 C1/C2/C4 direct-page decode for Q8V8/Q8V4/Q4V4 | G6; scoped portability experiments | Planned: research evidence recorded; repository integration and qualification pending |
 
 Implement G0 -> G1 -> G2 first and repeat the measured controls before expanding the kernel set. G3 must establish whether SWA page reads are profitable. G4 preserves a correct native fallback regardless of that result. A rejected SWA optimization can close its investigation with retained measurements; it cannot be reported as a page-acceleration pass. A missed throughput target remains open even when numerical fallback is correct.
 
@@ -1149,6 +1150,90 @@ The README update describes the currently qualified code and measured controls; 
 
 Evidence: [clean-source check receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-source-checks-20261213.json). Allowed unused-ignore typing warnings remain. No hosted Windows, GPU or throughput acceptance is implied.
 
+### G7 - Portable C1/C2/C4 direct-page decode
+
+**Target:** integrate the ordinary D512/GQA8 page kernels for Gemma full-attention decode on SM75, SM80/86 and SM89, covering **Q8V8, Q8V4 and Q4V4** at native C1/C2/C4 geometries without `setmaxnreg`. Preserve the existing qualified SM120a paths; extend its portable C1/C2/C4 format coverage through the same gates. Keep the native math, masks, absolute positions, reduction partitions, continuation format, resident/ring ownership and arena policy.
+
+**Initial scope:** C1/C2/C4 means the existing one-, two- and four-query tiles. Portable C8 enablement and zero-spill C8 redesign are deferred. The qualified SM120a Q8V4 C8 producer/consumer kernel remains unchanged; other C8 operations retain their existing native fallback. Native tile selection is preserved: do not force a larger operation into C4 to claim acceleration. On Ampere/Ada, multi-slot MTP3 target verification commonly selects C8, so G7 does not claim acceleration for that operation. Turing already caps its native query tile at C4. Prefill continues through its existing native/span paths; page admission remains decode-only.
+
+The portable kernels are not universally spill-free. With CUDA 13.0.88, the measured Q8V4 dense-strided C1/C2/C4 variants report zero compiler spill stores/loads on all four tested targets. General Q8V4 variants can spill, and Q8V8/Q4V4 have no portability spill result yet. Keep compiler spill reports, automatic local frames and measured latency separate. General-layout correctness and performance remain required; eliminating every general-layout spill is not part of this initial optimization.
+
+| Target | G7 page target, after qualification | Existing C8 behavior | Current portable C1/C2/C4 evidence |
+| --- | --- | --- | --- |
+| SM75 / Turing | C1/C2/C4 for all three KV formats | Native C4 query tiling; no C8 page kernel | Q8V4: 96 exact profiles as SM75 PTX on SM120, plus scoped sanitizer results |
+| SM80/86 / Ampere | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | Q8V4 small tiles compile; their execution matrix remains pending |
+| SM89 / Ada | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | Q8V4 small tiles compile; their execution matrix remains pending |
+| Qualified SM120a | Preserve Q8V4 C1/C2/C4; add portable Q8V8/Q4V4 C1/C2/C4 | Preserve the qualified Q8V4 C8 specialization and other-format fallback | Existing G0-G6 scope; new-format page qualification remains pending |
+| Other devices/builds | Preserve native fallback until separately admitted and qualified | Unchanged | No new hardware qualification claim |
+
+Each requested format must execute actual C1/C2/C4 page kernels in eligible, ready test cases before its page support is marked complete. A successful native fallback is functional evidence, not an acceleration pass. Resource-limited or unready views continue to fall back safely.
+
+#### G7.0 - Record the accepted scope and prototype evidence
+
+- [x] Accept portable C1/C2/C4 as the initial target and defer portable C8 enablement and spill redesign. Preserve the SM120a specialization.
+- [x] Include Q8V8, Q8V4 and Q4V4 in the production target, while labeling the existing portability measurements Q8V4-only.
+- [x] Record per-target/per-policy spill counts, four packaged compiler/SASS checks, source hashes and the existing numerical/sanitizer evidence.
+- [x] Separate compiler checks, older-target PTX execution on the RTX 5070 Ti and physical older-GPU qualification. The 32 C8 profiles per Ampere/Ada target do not qualify C1/C2/C4.
+
+Evidence: [portable-page research receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json). Raw sources, commands, rejected candidates and measurements remain in `/home/raymond/LLM/gemma4-portable-pages-20261219/`. The dense Q8V4 small tiles compile without spills; this does not establish the same property for general layouts or other formats. All implementation checklists below remain open.
+
+#### G7.1 - Productize the D512 shared-output retirement fix
+
+- [ ] Add a focused regression to the existing native/page fixtures for the multi-warp `np == 1` C4 geometry, including successive output-feature chunks and a CTA continuing into another output tile. Reproduce a real shared-memory race and numerical corruption against the frozen parent.
+- [ ] Promote the read-retirement barrier correction into the shared D512 math. Preserve D256 predicates, existing D512 `np > 1` barriers, math-thread coordinates, arithmetic and canonical state layout.
+- [ ] Compare corrected native and page output, ordered reduction metadata, partial checkpoints and normalized final bytes under the same conversion policy. Cover ordinary and compact-bound masks, padding, tails and whole/resumed delivery.
+- [ ] Require the same focused racecheck filter to detect the unfixed native/page race and report zero hazards/errors after the correction. Run memory and synchronization checks; retain tool time limits as incomplete runs, not passes.
+- [ ] Verify D256 and qualified SM120a regressions independently; do not change producer/consumer barrier counts or infer model equivalence from final operator output alone.
+
+The prototype found 144 race errors in the old native/page C4 layout. The corrected research run completes 96 numerical profiles with focused instrumentation of all changed C4 cases and zero hazards/errors/warnings. Its broad racecheck hit a 900-second guard before final analysis completed. Preserve that distinction when promoting the regression.
+
+**Exit:** the repository contains the targeted synchronization fix and a reproducible semantic RED/GREEN regression; no byte tolerance is relaxed and no private overlay is required.
+
+#### G7.2 - Integrate portable factories, preparation and admission
+
+- [ ] Instantiate format-aware D512/GQA8 C1/C2/C4 page kernels for Q8V8, Q8V4 and Q4V4, using existing page lookup, conversion and native attention bodies. Reuse current internal interfaces or preserve their existing callers when extending them.
+- [ ] Select native physical thread counts for each compiled geometry. Keep the qualified SM120a Q8V4 C8 physical geometry and register redistribution unchanged; exclude C8 from new portable admission.
+- [ ] Gate by device/compiled features, KV format, head geometry, query tile and actual resources. Preserve SM60/61/70, Flash-Attention-disabled and unavailable-kernel fallback. Do not add a model-specific CLI flag or change the native query-tile choice.
+- [ ] Prepare only the eligible C1/C2/C4 family for each target and format before arena admission. Quote actual static/dynamic shared memory, registers, metadata and workspace; avoid preparing an unsupported C8 variant that would reject an otherwise valid small-tile family.
+- [ ] Test atomic preparation, injected failure, retry and format isolation. Prepared Q8V4 state must not publish Q8V8/Q4V4 readiness, select a wrong decoder or leak partial family initialization.
+- [ ] Reuse the existing resident/ring page plan, leases and retirement fences. Keep decode-only page admission, whole-layer readiness requirements and bounded native fallback; introduce no additional KV bank, scheduler, allocator or checkpoint format.
+
+**Exit:** all three formats can dispatch their actual portable C1/C2/C4 kernels where admitted, while incompatible views and larger native tiles preserve correct fallback.
+
+#### G7.3 - Complete numerical, format and lifecycle qualification
+
+- [ ] Extend the existing frozen native/page tests across SM75, SM80, SM86 and SM89, all three KV formats, C1/C2/C4, general/dense conversion policies and conversion flags. Complete the Ampere/Ada small-tile runtime matrix instead of reusing its C8 results.
+- [ ] Cover one-/two-/three-/four-query operations, query tails, batches larger than one tile, sparse slot IDs, asymmetric histories, leading holes, permuted pages and independent K/V strides. Keep page pointers, generation checks, readable bounds and native block/state IDs valid.
+- [ ] Add compact-bound masks, shared-prefix visibility, delayed uploads, ring wrap, cancellation/rewind, slot reuse and a single continuation after parallel prefill. Reject unready or stale views without altering output or workspace.
+- [ ] Require intermediate output, reduction metadata, canonical continuation bytes and final outputs to match corrected native references. Reuse G6 format oracles; do not loosen tolerances across different conversion policies.
+- [ ] Run memory/race/synchronization checks for each newly admitted geometry/format family, with explicit evidence of real page dispatch and of native fallback at the resource/readiness boundary.
+- [ ] Match full-model Gemma target-only and MTP3 outputs, draft/work counters and settings on the available qualified hardware, including cached requests, vision, checkpoint count 8 and changing selected cohorts. Record inaccessible native-reference or hardware profiles explicitly.
+
+**Exit:** coverage is explicit per architecture, format and loader policy. Compiler-only and PTX-on-SM120 checks remain distinct from physical older-GPU and full-model results.
+
+#### G7.4 - Protect performance, memory fit and Qwen
+
+- [ ] Measure C1/C2/C4 attention and complete reader cost separately from prefill and transition costs, then run matched server controls at recorded short, streamed and near-limit contexts. Score actual page adoption; keep C8 controls labeled as unchanged fallback or specialization.
+- [ ] Compare identical prompts, slot count, model/draft mode, KV format, output budget, sampler and arena. Use target-only and MTP3 with one to four selected slots; distinguish draft forwards, target verification and prefill geometries.
+- [ ] Preserve the existing 97% per-point single-active parity floor and investigate every regression. Keep accepted timing samples immutable, with no warmups, reverse-order timing or successful timing retries.
+- [ ] Record register, shared-memory, automatic local-frame and spill counts for every format/target/policy. Confirm spill-free claims from actual compiler reports; evaluate general-layout variants by numerical correctness and measured latency rather than declaring them spill-free.
+- [ ] Initialize the actual kernel, local-memory backing and operator requirements before fitting. Validate exact memory admission and CUDA-graph instantiation without hiding late allocations in an additional arbitrary reserve; preserve the established once-applied 16 MiB graph reserve.
+- [ ] Preserve qualified SM120a Gemma performance and Qwen D256 correctness/performance across target-only, MTP3, DFlash7 and DFlash7/K4V with Q8V8/Q8V4/Q4V4. Include sparse single-slot continuations, cache restoration and unchanged context/arena placement.
+- [ ] Pass relevant CPU Release/ASAN/UBSAN, CUDA build/factory, source/style and public server tests. Record supported-toolchain and Windows qualification separately from local Linux results.
+
+Synthetic ready-KV attention timings exclude model weights, prefill, H2D transfers and gather copies. Their component speedups cannot be reported as full-model decode gains or performance on physical older GPUs.
+
+**Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
+
+#### G7.5 - Document and close the tested portability scope
+
+- [ ] Publish the architecture/format/geometry matrix, actual page/fallback behavior, compiler requirements and precise spill claims. Keep portable C8 and additional format combinations outside the recorded scope until separately qualified.
+- [ ] Provide clean-clone build, numerical-regression and benchmark commands using the existing repository tools. Preserve source/compiler/library hashes, raw failures, intended REDs, successful dispatch receipts and before/after measurements.
+- [ ] Check completed subphases only after repository implementation and their evidence are reviewable together. Follow the existing title-only subphase commit contract; do not relabel standalone experiments as production implementation.
+- [ ] Reconcile G7 with the G0-G6 closure without rewriting historical measurements. Keep unavailable physical GPU, platform or full-model checks explicitly deferred; state the scope of any local implementation closure.
+
+**Exit:** portable C1/C2/C4 support for Q8V8/Q8V4/Q4V4 is reviewable and reproducible at the recorded qualification scope, with no unsupported acceleration or zero-spill claims. Deployment remains a separate explicit action. This planning extension does not start implementation or change production.
+
 ## Phase acceptance record
 
 For each subphase, add a row with its implementation commit, independent parent/reference, intended RED failure, GREEN tests/sanitizers, build/resource manifest and scored measurements. Use `not run`, `unsupported` or `deferred with evidence` where appropriate; missing evidence is never a pass.
@@ -1164,6 +1249,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-e complete at recorded scopes | Committed/capacity tests,long-history decision,many-source units,cached replay,final-host vision and sparse admission/cancellation; final count-8 lifecycle sentinels pass; larger-context limits remain explicit |
 | G5 performance/regression gates | Complete at recorded component scope | Cold-feedback and immutable-read reuse pass target136K/MTP128K controls; both 192-point component parity grids pass with actual runtime identities |
 | G6 product qualification | Finalized at qualified local scope | Compiler stubs,format operators,cohort planner,Q8V4 measurements and figures; local final-source release gates pass; unavailable platform/hardware qualification is deferred |
+| G7 portable C1/C2/C4 pages | Planned; prototype evidence recorded | Q8V8/Q8V4/Q4V4 target; [scoped research receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json); production integration and qualification pending |
 
 The production G1/G2/G4.0 receipts supersede the private prototype at their stated scope. Later G3-G6 receipts close the local implementation, parity and release gates. Deferred hardware/platform qualification and measurement limits remain explicit below.
 
