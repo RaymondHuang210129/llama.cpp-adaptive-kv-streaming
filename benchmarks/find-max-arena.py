@@ -383,6 +383,11 @@ def observed_completion(args, url, body, label, grouped=False):
     return result
 
 
+def independent_slot_ids(ids, configured):
+    return (all(type(slot) is int and 0 <= slot < configured for slot in ids)
+            and len(set(ids)) == len(ids))
+
+
 def image_slot_requests(args, url, prompt, images):
     body = payload(args, prompt, images)
     slots = getattr(args, "probe_selected", None) or getattr(args, "parallel", 1)
@@ -394,7 +399,7 @@ def image_slot_requests(args, url, prompt, images):
         raise RuntimeError("incomplete image completion group")
     for row in rows:
         validate_result(args, row, None)
-    if slots > 1 and sorted(row.get("id_slot", -1) for row in rows) != list(range(slots)):
+    if slots > 1 and not independent_slot_ids([row.get("id_slot") for row in rows], getattr(args, "parallel", 1)):
         raise RuntimeError("image group did not use independent configured slots")
     return rows
 
@@ -430,7 +435,9 @@ def multi_slot_requests(args, url, tokens, candidate, log_path):
         for row, count in zip(rows, profile["prompt_tokens"]):
             validate_result(args, row, count)
         ids = [row.get("id_slot") for row in rows]
-        if any(type(slot) is not int for slot in ids) or sorted(ids) != profile["slots"]:
+        # Grouped requests leave slot placement to the scheduler.
+        if (not independent_slot_ids(ids, getattr(args, "parallel", 1))
+                or len(prompts) == 1 and ids != profile["slots"]):
             raise RuntimeError("multi-slot response did not identify the requested independent slots")
         with log_path.open("rb") as source:
             source.seek(offset)
@@ -443,9 +450,10 @@ def multi_slot_requests(args, url, tokens, candidate, log_path):
             raise RuntimeError(f"multi-slot {profile['label']} selection was not exercised: {selected}")
         artifact = args.output /f"arena-{candidate}-{profile['label']}-response.json"
         artifact.write_text(json.dumps({"profile":profile, "request":body, "responses":rows,
-                                       "decode_selections":selected}, indent=2) +"\n")
+                                       "decode_selections":selected, "actual_slot_ids":ids}, indent=2) +"\n")
         observations.append({"profile":profile, "responses":rows, "artifact":str(artifact),
-                             "sha256":hashlib.sha256(artifact.read_bytes()).hexdigest(), "decode_selections":selected})
+                             "sha256":hashlib.sha256(artifact.read_bytes()).hexdigest(), "decode_selections":selected,
+                             "actual_slot_ids":ids})
     return observations
 
 

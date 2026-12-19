@@ -239,6 +239,47 @@ class MultiSlotFinder(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'incomplete'):
                 finder.image_slot_requests(args, 'http://unused', finder.MARKER, ['encoded'])
 
+    def test_subset_text_probe_accepts_actual_slots_and_rejects_invalid_ids(self):
+        args = self.args('--parallel', '4', '--probe-selected', '2', '--decode-tokens', '8')
+        profile = {'label': 'joint', 'slots': [0, 1], 'prompt_tokens': [1024, 1024], 'selected_max': 2}
+        for ids, valid in [([0, 2], True), ([3, 1], True), ([1, 1], False), ([0, 4], False), ([False, 2], False)]:
+            with self.subTest(ids=ids), tempfile.TemporaryDirectory() as temporary:
+                args.output = Path(temporary)
+                log = args.output / 'server.log'
+                log.write_text('')
+                def request(*unused, **kwargs):
+                    with log.open('a') as output:
+                        output.write('stream group bind: selected=2 rows=8 phase=decode revision=1\n')
+                    return [{'id_slot': slot, 'tokens': list(range(8)),
+                             'timings': {'cache_n': 0, 'prompt_n': 1024, 'predicted_n': 8}} for slot in ids]
+                with patch.object(finder, 'multi_slot_probe_profiles', return_value=[profile]), \
+                        patch.object(finder, 'request_completion_group', side_effect=request):
+                    if valid:
+                        try:
+                            rows = finder.multi_slot_requests(args, 'http://unused', list(range(4096)), 1024, log)
+                        except RuntimeError as error:
+                            self.fail('unpinned groups may use any distinct configured slots: ' + str(error))
+                        self.assertEqual(rows[0]['actual_slot_ids'], ids)
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, 'independent slots'):
+                            finder.multi_slot_requests(args, 'http://unused', list(range(4096)), 1024, log)
+
+    def test_subset_image_probe_accepts_nonconsecutive_configured_slots(self):
+        args = self.args('--parallel', '4', '--probe-selected', '2', '--mmproj', 'vision.gguf', '--decode-tokens', '8')
+        row = {'tokens': list(range(8)), 'timings': {'cache_n': 0, 'prompt_n': 65, 'predicted_n': 8}}
+        for ids, valid in [([0, 2], True), ([3, 1], True), ([1, 1], False), ([0, 4], False), ([False, 2], False)]:
+            with self.subTest(ids=ids), patch.object(finder, 'request_completion_group',
+                    return_value=[dict(row, id_slot=slot) for slot in ids]):
+                if valid:
+                    try:
+                        rows = finder.image_slot_requests(args, 'http://unused', 'Describe ' + finder.MARKER, ['encoded'])
+                    except RuntimeError as error:
+                        self.fail('image groups may use any distinct configured slots: ' + str(error))
+                    self.assertEqual([result['id_slot'] for result in rows], ids)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, 'independent configured slots'):
+                        finder.image_slot_requests(args, 'http://unused', 'Describe ' + finder.MARKER, ['encoded'])
+
     def test_batched_completion_transport_accepts_arrays_without_weakening_object_requests(self):
         with patch.object(urllib.request, 'urlopen') as opened:
             opened.return_value.__enter__.return_value.read.return_value = json.dumps([{'id_slot': 0}, {'id_slot': 1}]).encode()
