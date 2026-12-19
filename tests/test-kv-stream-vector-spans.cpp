@@ -74,6 +74,7 @@ bool kv_stream_test_dimension_instance(ggml_backend_t backend,ggml_type key,ggml
         uint32_t width,uint32_t columns,uint32_t groups,bool mma,bool resume,bool dense,bool report=false);
 bool kv_stream_test_runtime_shared_instances();
 bool kv_stream_test_runtime_role_admission(ggml_backend_t backend);
+bool kv_stream_test_runtime_role_available();
 bool kv_stream_test_page_load_bits(ggml_backend_t backend, int32_t format,
         const ggml_cuda_kv_span * spans, size_t count, const ggml_cuda_kv_page * pages, size_t page_count,
         const uint32_t * map, size_t map_tokens, bool value, bool dense, int head, int first, int live,
@@ -1470,7 +1471,7 @@ static void check_single_target_identity_pages(testing & t,uint32_t dimension,gg
             k.view_src=v.view_src=nullptr;k.view_offs=v.view_offs=0;op.src[1]=&k;op.src[2]=&v;
             if (dimension==512 && queries==1) {
                 const auto * pages=ggml_kv_stream_page_ops_query(backend.get());
-                const bool prepared=key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0;
+                const bool prepared=ggml_cuda_kv_page_format_supported(key,value);
                 if (!t.assert_true("the identity-page trial requires the prepared D512 page capability",
                         pages && pages->supports(backend.get(),&op)==prepared)) return;
             }
@@ -1480,7 +1481,7 @@ static void check_single_target_identity_pages(testing & t,uint32_t dimension,gg
         }
         if (!t.assert_true(reader->finish())) return;
         for (const auto & held:pipeline.held) if (!t.assert_equal(size_t(0),held.second)) return;
-        const bool paged=dimension==512 && key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0 &&
+        const bool paged=dimension==512 && ggml_cuda_kv_page_format_supported(key,value) &&
             scenario!=1 && scenario!=2 && scenario!=4 && scenario!=6;
         t.assert_equal("a qualified ordinary single target uses one original-grid page call per layer",
             paged ? size_t(layers) : size_t(0),pipeline.page_receipts.size());
@@ -2901,7 +2902,7 @@ static std::vector<uint8_t> page_test_bytes(ggml_backend_buffer_t buffer, size_t
     return result;
 }
 
-static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24, uint32_t dimension = 256, bool compact = false, bool compare_native = false, bool shared_rows = false, bool all_gemma_formats = false, bool require_format_admission = false) {
+static void check_page_backend(testing & t, bool native_only, const char * evidence, uint32_t heads = 24, uint32_t dimension = 256, bool compact = false, bool compare_native = false, bool shared_rows = false, bool all_gemma_formats = false, bool require_format_admission = false, bool portable_small_pages = false) {
     ggml_backend_load_all();
     auto * device=ggml_backend_dev_by_name("CUDA0");
     if (!t.assert_true(device != nullptr)) return;
@@ -2912,6 +2913,11 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     const auto * page_extension=native_only ? nullptr : ggml_kv_stream_page_ops_query(backend.get());
     if (!t.assert_true("page extension is available automatically",native_only || page_extension)) return;
     if (!t.assert_true(native && native->resume_spans)) return;
+    bool turing_only=false,role_pages=false;
+#ifdef KV_STREAM_PASCAL_CUDA_TEST
+    turing_only=kv_stream_test_compiled_cc(backend.get())==750;
+    role_pages=kv_stream_test_runtime_role_available();
+#endif
     const std::vector<std::pair<size_t,uint32_t>> cases=all_gemma_formats ?
         std::vector<std::pair<size_t,uint32_t>>{{529,1},{529,2},{529,3},{529,4},{529,8},{529,12},{529,16},
             {8193,1},{8193,2},{8193,4},{8193,12},{65537,1},{65537,2},{65537,4},{65537,12}} : dimension == 512 ?
@@ -2928,10 +2934,14 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     size_t profiles=0,page_calls=0,page_profiles=0;
     for (auto pair : formats)
     for (const auto & test : cases) for (bool stock_conversion : {false,true}) {
-        const auto * paged=all_gemma_formats && (pair.first!=GGML_TYPE_Q8_0 || pair.second!=GGML_TYPE_Q4_0) ? nullptr : page_extension;
+        if (portable_small_pages && !turing_only && test.second > 4) continue;
         const bool prepared=dimension == 512 && pair.first == GGML_TYPE_F16;
+        const bool page_geometry=dimension!=512 || prepared || turing_only || test.second<=4 ||
+            (role_pages && pair.first==GGML_TYPE_Q8_0 && pair.second==GGML_TYPE_Q4_0);
+        const auto * paged=!page_geometry || (all_gemma_formats && !portable_small_pages &&
+            (pair.first!=GGML_TYPE_Q8_0 || pair.second!=GGML_TYPE_Q4_0)) ? nullptr : page_extension;
         if (prepared && test.second != 256) continue;
-        if (shared_rows && (prepared || test.first != 529 || test.second != 12)) continue;
+        if (shared_rows && (prepared || test.first != 529 || test.second != (portable_small_pages ? 4u : 12u))) continue;
         if (const auto * rows=std::getenv("GGML_TEST_KV_PAGE_ROWS")) if (test.first != std::stoul(rows)) continue;
         if (const auto * queries=std::getenv("GGML_TEST_KV_PAGE_QUERIES")) if (test.second != std::stoul(queries)) continue;
         ++profiles;
@@ -2997,11 +3007,11 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
         ggml_kv_stream_attention_request request{f.policy.shape,heads,queries,padded,3};
         if (require_format_admission) {
             const auto * extension=ggml_kv_stream_page_ops_query(backend.get());
-            const bool accelerated=pair.first==GGML_TYPE_Q8_0 && pair.second==GGML_TYPE_Q4_0;
+            const bool accelerated=turing_only || queries<=4 || (role_pages && pair.first==GGML_TYPE_Q8_0 && pair.second==GGML_TYPE_Q4_0);
             if (!t.assert_true("Gemma format qualification has the optional page registry",extension!=nullptr)) return;
             const auto before=input.read();
-            if (!t.assert_true("only qualified Gemma formats prepare and admit page kernels",
-                    extension->prepare(backend.get(),request)==accelerated && extension->supports(backend.get(),op)==accelerated)) return;
+            if (!t.assert_true("all requested Gemma formats prepare while larger unqualified tiles retain fallback",
+                    extension->prepare(backend.get(),request) && extension->supports(backend.get(),op)==accelerated)) return;
             if (!t.assert_true("format preparation preserves public output",same_float_bits(before,input.read()))) return;
         }
         if (paged) {
@@ -3078,6 +3088,8 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
                 if (evidence) {
                     const std::string path=std::string(evidence)+"/"+key;
                     if (native_only && !compare_native) {
+                        if (portable_small_pages && !t.assert_true("frozen native evidence is not overwritten",
+                                !std::ifstream(path,std::ios::binary).good())) return;
                         std::ofstream file(path,std::ios::binary);file.write(reinterpret_cast<const char *>(expected.data()),expected.size());
                         if (!t.assert_true(bool(file))) return;
                     } else {
@@ -3158,14 +3170,37 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
               << " context=" << active << " queries=" << queries << " stock_conversion=" << stock_conversion << '\n';
     }
     t.assert_true("requested page profiles execute",profiles > 0);
-    if (all_gemma_formats && !std::getenv("GGML_TEST_KV_PAGE_ROWS") && !std::getenv("GGML_TEST_KV_PAGE_QUERIES"))
-        t.assert_equal(size_t(90),profiles);
+    if (all_gemma_formats && !shared_rows && !std::getenv("GGML_TEST_KV_PAGE_ROWS") && !std::getenv("GGML_TEST_KV_PAGE_QUERIES"))
+        t.assert_equal(portable_small_pages && !turing_only ? size_t(60) : size_t(90),profiles);
     if (all_gemma_formats && !native_only) {
         t.assert_equal("qualified actual-scale page profiles must execute",page_profiles,page_calls);
     }
 }
 
 int main(int argc, char ** argv) {
+    if (argc>1 && (!std::strcmp(argv[1],"--cuda-gemma-portable-pages") ||
+            !std::strcmp(argv[1],"--cuda-gemma-portable-pages-compact") ||
+            !std::strcmp(argv[1],"--cuda-gemma-portable-pages-native") ||
+            !std::strcmp(argv[1],"--cuda-gemma-portable-pages-native-compact") ||
+            !std::strcmp(argv[1],"--cuda-gemma-portable-pages-shared") ||
+            !std::strcmp(argv[1],"--cuda-gemma-portable-pages-shared-compact"))) {
+        ggml_backend_load_all();
+        auto * device=ggml_backend_dev_by_name("CUDA0");
+        if (!device) return 77;
+#ifndef KV_STREAM_PASCAL_CUDA_TEST
+        return 77;
+#else
+        ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
+        const int compiled=kv_stream_test_compiled_cc(backend.get());
+        if (compiled!=750 && compiled!=800 && compiled!=860 && compiled!=890 && compiled!=1200) return 77;
+#endif
+        testing t;
+        t.test("portable_Gemma_formats_execute_small_pages_with_exact_native_checkpoints_and_outputs",[&](testing & t) {
+            check_page_backend(t,std::strstr(argv[1],"native")!=nullptr,argc>2 ? argv[2] : nullptr,32,512,
+                std::strstr(argv[1],"compact")!=nullptr,false,std::strstr(argv[1],"shared")!=nullptr,true,false,true);
+        });
+        return t.summary();
+    }
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-reader-identity-pages") ||
             !std::strcmp(argv[1],"--cuda-gemma-reader-identity-pages"))) {
 #ifndef KV_STREAM_GEMMA_IDENTITY_TEST

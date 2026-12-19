@@ -473,6 +473,20 @@ if (GGML_CUDA AND GGML_CUDA_FA)
                 set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
                     SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
             endforeach()
+            if (TARGET test-kv-stream-copy-init)
+                add_test(NAME test-cuda-kv-gemma-portable-preparation
+                    COMMAND $<TARGET_FILE:test-kv-stream-copy-init> --gemma-portable-page-qualification)
+                set_tests_properties(test-cuda-kv-gemma-portable-preparation PROPERTIES
+                    SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 300)
+            endif()
+        endif()
+        if (GGML_CUDA_FA_ALL_QUANTS OR GEMMA_IDENTITY_QUANTS STREQUAL "all")
+            foreach(MODE IN ITEMS gemma-portable-pages gemma-portable-pages-compact)
+                add_test(NAME test-cuda-kv-${MODE}
+                    COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
+                set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
+                    SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
+            endforeach()
         endif()
         foreach(MODE IN ITEMS reader-startup-feedback gemma-reader-startup-feedback
                 reader-readonly-cache gemma-reader-readonly-cache

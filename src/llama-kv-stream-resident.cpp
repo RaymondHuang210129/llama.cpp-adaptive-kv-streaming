@@ -2747,7 +2747,7 @@ struct llama_kv_stream_group_reader::implementation {
         if (!ops || !aggregate || !pipeline) return true;
         const auto & shape=sources.front().config.host->config().shape;
         const bool single_target=contiguous_single && shape.head_dim_k==512 && shape.head_dim_v==512 &&
-            shape.type_k==GGML_TYPE_Q8_0 && shape.type_v==GGML_TYPE_Q4_0 && sources.size()==1 &&
+            sources.size()==1 &&
             aggregate->impl->role_layers.size()==1 && frame_context.decode && frame_context.query_tokens==1 &&
             frame_context.whole_history && !frame_context.read_only && !frame_context.reuse_read_only &&
             sources.front().config.tokens>sources.front().placement.layers[layer].planes.tokens &&

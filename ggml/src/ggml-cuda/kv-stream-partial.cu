@@ -3,6 +3,7 @@
 #include "kv-stream-dispatch.cuh"
 #include "kv-stream-attention-dispatch.h"
 #include "kv-stream-pages-dispatch.cuh"
+#include "kv-stream-runtime.cuh"
 #include "kv-stream-tile.cuh"
 #include "fattn-plan-cache.h"
 #include "convert.cuh"
@@ -228,7 +229,7 @@ static bool page_shape(const ggml_kv_stream_shape & shape, uint32_t heads) {
             shape.heads <= 0 || !heads || heads%shape.heads || shape.head_dim_k != shape.head_dim_v) return false;
     const auto gqa = heads/shape.heads;
     return (shape.head_dim_k == 256 && (gqa == 6 || gqa == 8)) ||
-        (shape.head_dim_k == 512 && gqa == 8 && shape.type_k == GGML_TYPE_Q8_0 && shape.type_v == GGML_TYPE_Q4_0);
+        (shape.head_dim_k == 512 && gqa == 8);
 }
 
 static bool page_prepare(ggml_backend_t backend, const ggml_kv_stream_attention_request & request) {
@@ -246,6 +247,10 @@ static bool page_prepare(ggml_backend_t backend, const ggml_kv_stream_attention_
     bool any = false;
     for (uint32_t columns : {1u,2u,4u,8u}) for (bool dense : {false,true}) {
         if (!ggml_cuda_kv_page_geometry_columns_supported(compiled,request.shape.head_dim_k,columns)) continue;
+        if (request.shape.head_dim_k == 512 && columns == 8 &&
+                (cc != GGML_CUDA_CC_BLACKWELL || compiled != GGML_CUDA_CC_BLACKWELL ||
+                request.shape.type_k != GGML_TYPE_Q8_0 || request.shape.type_v != GGML_TYPE_Q4_0 ||
+                !ggml_cuda_kv_stream_mma_role_kernel(false))) continue;
         const auto selected=ggml_cuda_kv_stream_page_select(ggml_type(request.shape.type_k),ggml_type(request.shape.type_v),
             request.shape.head_dim_k,columns,8,request.query_heads/request.shape.heads,dense,cc,compiled);
         const auto kernel=selected.kernel;
@@ -273,10 +278,15 @@ static bool page_supports(ggml_backend_t backend, const ggml_tensor * op) {
     auto & ctx=*static_cast<ggml_backend_cuda_context *>(backend->context);
     const auto * q=op->src[0], * k=op->src[1], * v=op->src[2];
     const ggml_kv_stream_shape shape{k->type,v->type,k->ne[0],v->ne[0],k->ne[2],256,128};
-    return page_shape(shape,uint32_t(q->ne[2])) &&
-        page_kernels_ready[ctx.device][shape.type_k][shape.type_v][shape.head_dim_k == 512].load(std::memory_order_acquire) &&
-        q->ne[1] >= (shape.head_dim_k == 256 ? 3 : 1) && q->ne[1] <= INT32_MAX &&
-        supports_spans(backend,op) && ggml_cuda_flash_attn_ext_kernel_family(ctx.device,selection) == kernel_family::mma;
+    if (q->ne[2] <= 0 || q->ne[2] > INT32_MAX || !page_shape(shape,uint32_t(q->ne[2])) ||
+            !page_kernels_ready[ctx.device][shape.type_k][shape.type_v][shape.head_dim_k == 512].load(std::memory_order_acquire) ||
+            q->ne[1] < (shape.head_dim_k == 256 ? 3 : 1) || q->ne[1] > INT32_MAX) return false;
+    const int cc=ggml_cuda_info().devices[ctx.device].cc;
+    const int compiled=ggml_cuda_highest_compiled_arch(cc);
+    const uint32_t gqa=uint32_t(q->ne[2]/shape.heads);
+    const auto columns=ggml_cuda_kv_stream_mma_ncols1(uint32_t(q->ne[1]),int(gqa),compiled == GGML_CUDA_CC_TURING);
+    if (!ggml_cuda_kv_stream_page_select(k->type,v->type,uint32_t(shape.head_dim_k),columns,8,gqa,false,cc,compiled).kernel) return false;
+    return supports_spans(backend,op) && ggml_cuda_flash_attn_ext_kernel_family(ctx.device,selection) == kernel_family::mma;
 }
 
 static bool page_lease_span(ggml_backend_t backend, ggml_backend_memory_lease_t lease, span & output) {

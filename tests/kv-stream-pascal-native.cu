@@ -154,6 +154,10 @@ bool kv_stream_test_dimension_resources(ggml_backend_t backend, ggml_type key, g
     return true;
 }
 
+bool kv_stream_test_runtime_role_available() {
+    return ggml_cuda_kv_stream_mma_role_kernel(false) != nullptr;
+}
+
 bool kv_stream_test_runtime_role_admission(ggml_backend_t backend) {
     const auto & ctx = *static_cast<ggml_backend_cuda_context *>(backend->context);
     const auto & device = ggml_cuda_info().devices[ctx.device];

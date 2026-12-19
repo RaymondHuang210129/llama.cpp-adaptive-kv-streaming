@@ -1181,7 +1181,7 @@ Evidence: [portable-page research receipt](../../benchmarks/blackwell-grouped-de
 
 - [x] Add a focused regression to the existing native/page fixtures for the multi-warp `np == 1` C4 geometry, including successive output-feature chunks and a CTA continuing into another output tile. Reproduce a real shared-memory race and numerical corruption against the frozen parent.
 - [x] Promote the read-retirement barrier correction into the shared D512 math. Preserve D256 predicates, existing D512 `np > 1` barriers, math-thread coordinates, arithmetic and canonical state layout.
-- [ ] Compare corrected native and page output, ordered reduction metadata, partial checkpoints and normalized final bytes under the same conversion policy. Cover ordinary and compact-bound masks, padding, tails and whole/resumed delivery.
+- [x] Compare corrected native and page output, ordered reduction metadata, partial checkpoints and normalized final bytes under the same conversion policy. Cover ordinary and compact-bound masks, padding, tails and whole/resumed delivery.
 - [x] Require the same focused racecheck filter to detect the unfixed native/page race and report zero hazards/errors after the correction. Run memory and synchronization checks; retain tool time limits as incomplete runs, not passes.
 - [x] Verify D256 and qualified SM120a regressions independently; do not change producer/consumer barrier counts or infer model equivalence from final operator output alone.
 
@@ -1198,7 +1198,7 @@ Evidence: [focused retirement RED/GREEN](../../benchmarks/blackwell-grouped-deco
 
 ##### G7.1b - Complete integrated continuation and mask controls
 
-- [ ] Complete the open corrected-native/page partial-state, ordered-fixup, compact-mask, padding/tail and resumed-delivery matrix through the integrated factories in G7.3. Close the G7.1 parent only after this evidence is recorded.
+- [x] Complete the corrected-native/page partial-state, ordered-fixup, compact-mask, padding/tail and resumed-delivery matrix through the integrated factories. G7.2b records 132 exact available-device operator profiles, including 120 comparisons with an independent frozen backend. Supplemental compiled-target numerical and sanitizer coverage continues in G7.3.
 
 **Exit:** the repository contains the targeted synchronization fix and a reproducible semantic RED/GREEN regression; no byte tolerance is relaxed and no private overlay is required.
 
@@ -1206,10 +1206,10 @@ Evidence: [focused retirement RED/GREEN](../../benchmarks/blackwell-grouped-deco
 
 - [x] Instantiate format-aware D512/GQA8 C1/C2/C4 page kernels for Q8V8, Q8V4 and Q4V4, using existing page lookup, conversion and native attention bodies. Reuse current internal interfaces or preserve their existing callers when extending them.
 - [x] Select native physical thread counts for each compiled geometry. Keep the qualified SM120a Q8V4 C8 physical geometry and register redistribution unchanged; exclude C8 from new portable admission.
-- [ ] Gate by device/compiled features, KV format, head geometry, query tile and actual resources. Preserve SM60/61/70, Flash-Attention-disabled and unavailable-kernel fallback. Do not add a model-specific CLI flag or change the native query-tile choice.
-- [ ] Prepare only the eligible C1/C2/C4 family for each target and format before arena admission. Quote actual static/dynamic shared memory, registers, metadata and workspace; avoid preparing an unsupported C8 variant that would reject an otherwise valid small-tile family.
-- [ ] Test atomic preparation, injected failure, retry and format isolation. Prepared Q8V4 state must not publish Q8V8/Q4V4 readiness, select a wrong decoder or leak partial family initialization.
-- [ ] Reuse the existing resident/ring page plan, leases and retirement fences. Keep decode-only page admission, whole-layer readiness requirements and bounded native fallback; introduce no additional KV bank, scheduler, allocator or checkpoint format.
+- [x] Gate by device/compiled features, KV format, head geometry, query tile and actual resources. Preserve SM60/61/70, Flash-Attention-disabled and unavailable-kernel fallback. Do not add a model-specific CLI flag or change the native query-tile choice.
+- [x] Prepare only the eligible C1/C2/C4 family for each target and format before arena admission. Reuse the existing native launch/resource plan and real function attributes; avoid preparing an unsupported C8 variant that would reject an otherwise valid small-tile family. Per-format compiler resources are recorded in G7.3a; exact arena-fit qualification remains G7.4.
+- [x] Test atomic preparation, injected failure, retry and format isolation. Prepared Q8V4 state must not publish Q8V8/Q4V4 readiness, select a wrong decoder or leak partial family initialization.
+- [x] Reuse the existing resident/ring page plan, leases and retirement fences. Keep decode-only page admission, whole-layer readiness requirements and bounded native fallback; introduce no additional KV bank, scheduler, allocator or checkpoint format.
 
 ##### G7.2a - Typed portable factories and host capability gates
 
@@ -1228,8 +1228,10 @@ Evidence: [CUDA 12 fixture RED/GREEN receipt](../../benchmarks/blackwell-grouped
 
 ##### G7.2b - Preparation, query-tile admission and reader integration
 
-- [ ] Prepare exactly the eligible family, publish readiness only after every member succeeds, retry failures and keep formats and head dimensions independent.
-- [ ] Admit only requested native tiles with actual factories; larger unqualified tiles retain native fallback. Exercise actual page receipts through the existing reader, including one streamed target and resident-only/readonly fallback.
+- [x] Prepare exactly the eligible family, publish readiness only after every member succeeds, retry failures and keep formats and head dimensions independent.
+- [x] Admit only requested native tiles with actual factories; larger unqualified tiles retain native fallback. Exercise actual page receipts through the existing reader, including one streamed target and resident-only/readonly fallback.
+
+Evidence: [integrated admission RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-admission-20261219.json). The full current backend passes 349 host factory assertions, 114 preparation assertions, 132 new operator profiles and 21 single-reader format/lifecycle scenarios. The independent parent rejects Q8V8 preparation; the corrected implementation initializes six kernels per new format without requiring C8. Existing Qwen, Gemma C8 and dimension-isolation checks also pass. Multi-source expansion, remaining tool checks, full-model and performance gates remain in G7.3/G7.4.
 
 **Exit:** all three formats can dispatch their actual portable C1/C2/C4 kernels where admitted, while incompatible views and larger native tiles preserve correct fallback.
 

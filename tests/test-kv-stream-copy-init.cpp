@@ -171,6 +171,62 @@ int main(int argc, char ** argv) {
         return t.summary();
     }
 #ifdef KV_COPY_INIT_MODEL_TEST
+    if (argc == 2 && !std::strcmp(argv[1], "--gemma-portable-page-qualification")) {
+        int major = 0, minor = 0;
+        if (cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, 0) != cudaSuccess ||
+                cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, 0) != cudaSuccess || major != 12 || minor != 0) return 77;
+        t.test("portable_D512_preparation_is_atomic_per_format_and_keeps_large_tile_fallback", [&](testing & t) {
+            const auto * pages = ggml_kv_stream_page_ops_query(backend.get());
+            if (!t.assert_true(pages != nullptr)) return;
+            const bool role = ggml_cuda_fattn_gemma_swa_kernel(4, false) != nullptr;
+            for (auto pair : {std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q4_0},
+                              std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q8_0},
+                              std::pair{GGML_TYPE_Q4_0, GGML_TYPE_Q4_0}}) {
+                const ggml_kv_stream_attention_request request{{pair.first, pair.second, 512, 512, 4, 256, 128}, 32, 1, 512};
+                const size_t family = role && pair.first == GGML_TYPE_Q8_0 && pair.second == GGML_TYPE_Q4_0 ? 8 : 6;
+                fixture f(backend.get(), true, pair.first, pair.second, 512, false, 2, 4, 0, 512, 512);
+                block_inputs input(f, 512, 1, false, 32);
+                ggml_context_ptr metadata(ggml_init({65536, nullptr, true}));
+                auto * k = ggml_new_tensor_3d(metadata.get(), pair.first, 512, 512, 4);
+                auto * v = ggml_new_tensor_3d(metadata.get(), pair.second, 512, 512, 4);
+                k->nb[1] = f.host->layout().k_token_bytes; k->nb[2] = f.host->layout().k_row_bytes;
+                v->nb[1] = f.host->layout().v_token_bytes; v->nb[2] = f.host->layout().v_row_bytes;
+                auto * op = ggml_flash_attn_ext(metadata.get(), input.q, k, v, input.mask, 1.0f, 0, 0);
+                ggml_prec_set_acc(op, GGML_PREC_F32);
+                op->buffer = input.output->buffer; op->data = input.output->data;
+                const auto sentinel = input.read();
+                failure_probe probe(SIZE_MAX, false);
+                for (size_t failed = 1; failed <= family; ++failed) {
+                    t.assert_true("another format's preparation cannot admit this format", !pages->supports(backend.get(), op));
+                    const size_t before = probe.attributes;
+                    probe.fail_attribute = before + failed;
+                    if (!t.assert_true("any failed family member prevents readiness publication", !pages->prepare(backend.get(), request))) return;
+                    if (!t.assert_equal(before + failed, probe.attributes)) return;
+                    if (!t.assert_true("a failed preparation keeps the output and admission unchanged",
+                            same_float_bits(sentinel, input.read()) && !pages->supports(backend.get(), op))) return;
+                }
+                probe.fail_attribute = 0;
+                probe.attribute_functions.clear();
+                const size_t before = probe.attributes;
+                if (!t.assert_true("preparation retries every eligible member", pages->prepare(backend.get(), request))) return;
+                if (!t.assert_equal(before + family, probe.attributes) || !t.assert_equal(family, probe.attribute_functions.size())) return;
+                const size_t prepared = probe.attributes;
+                if (!t.assert_true("ready families do not initialize again", pages->prepare(backend.get(), request) && probe.attributes == prepared)) return;
+                for (int64_t queries : {1, 2, 3, 4, 8, 12}) {
+                    block_inputs batch(f, 512, size_t(queries), false, 32);
+                    auto * out = ggml_flash_attn_ext(metadata.get(), batch.q, k, v, batch.mask, 1.0f, 0, 0);
+                    ggml_prec_set_acc(out, GGML_PREC_F32);
+                    out->buffer = batch.output->buffer; out->data = batch.output->data;
+                    const bool expected = queries <= 4 || family == 8;
+                    if (!t.assert_true("readiness admits only query tiles with actual factories", pages->supports(backend.get(), out) == expected)) return;
+                }
+                if (!t.assert_true("all preparation and support queries preserve output", same_float_bits(sentinel, input.read()))) return;
+                t.out << "portable page preparation exact: K=" << ggml_type_name(pair.first)
+                      << " V=" << ggml_type_name(pair.second) << " kernels=" << family << '\n';
+            }
+        });
+        return t.summary();
+    }
     t.test("page_kernel_formats_are_prepared_independently_and_retry_after_failure", [&](testing & t) {
         const auto * pages = ggml_kv_stream_page_ops_query(backend.get());
         if (!t.assert_true(pages != nullptr)) return;
