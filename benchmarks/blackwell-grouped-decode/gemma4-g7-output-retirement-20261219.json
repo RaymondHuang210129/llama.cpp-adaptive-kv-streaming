@@ -1,0 +1,66 @@
+{
+  "phase": "G7.1a - focused D512 shared-output retirement regression and fix",
+  "status": "complete_at_focused_operator_scope",
+  "parent_commit": "f2e99eebb5b5e660aa0ed4d1ca3a1347666cbd87",
+  "fixture": "Existing test-cuda-fattn-decode-chunk --output-retirement; actualSM120execution with explicit4-warp D512C4 np1 geometry and no device-metadata override.",
+  "oracle": "Independent constant-row scalar GPU result with native softmax offset,FP16 product and exact representable accumulation; native-span and page outputs compared by every32-bit word.",
+  "parent_red": {
+    "race_errors": 9,
+    "race_warnings": 1,
+    "native_and_page_corruption": true,
+    "ordinary_observation": "Positive lower-feature values replaced by negative upper-feature values in both paths.",
+    "mask_fixture_setup_failure": "Initial omitted dense mask caused invalid access, preserved separately and not counted as semantic RED."
+  },
+  "candidate_green": {
+    "outputs": [
+      {
+        "paged": false,
+        "blocks": 140,
+        "compared_words": 18350080,
+        "mismatches": 0
+      },
+      {
+        "paged": true,
+        "blocks": 140,
+        "compared_words": 18350080,
+        "mismatches": 0
+      }
+    ],
+    "racecheck": "0hazards,0errors,0warnings",
+    "memcheck": "0errors",
+    "synccheck": "0errors",
+    "existing_decode_and_page_conversions": "passed",
+    "registered_ctest": "2tests passed",
+    "normal_no_device_ctest": "skipped with CUDA hidden",
+    "sanitizer_visibility_control": "Tool exposed GPU despite CUDA_VISIBLE_DEVICES; not no-GPU skip evidence.",
+    "host_skip_diagnostic": "Host-only skip messages/CTest skip regex added after identical CUDA kernel bodies passed GPU tests."
+  },
+  "unaffected_native_target_sass": {
+    "qwen-d256": {
+      "functions": 12,
+      "identical_sass_instruction_sequences": true
+    },
+    "gemma-sm120a": {
+      "functions": 8,
+      "identical_sass_instruction_sequences": true
+    }
+  },
+  "sources": {
+    "ggml/src/ggml-cuda/fattn-mma-f16.cuh": "dace038e15695556ceb54b1f6a2ce5337d3a896435047d90aceff8e7a011cdca",
+    "tests/test-cuda-fattn-decode-chunk.cu": "7cda298843471350781e7f7d9a2056d7969473954e343789aa5994ce80ca638e",
+    "tests/CMakeLists.txt": "26f45deafe7f7196bfebbd5b5e996ae8b231b4d163afbe6472ec0c049fae014d"
+  },
+  "parent_test_manifest": {
+    "binary_sha256": "edf0df369e14d0ad1854274d59ba3ff3814a12a39dc5170489f55a7bddcedd07",
+    "test_sha256": "b80eb65ebeb1cbb78c51401e0e1b63842d7f1c23fe5cdc1fd12b0c3d92f6d611",
+    "math_sha256": "ec0c231cf53eea489709ecb476fd3ef8a4913019259d9c6b80fadec63ec113ba",
+    "math_fix_applied": false
+  },
+  "production_restored": true,
+  "limits": [
+    "Whole-result staging/next-tile reuse covered; integrated compact-mask,partial-checkpoint and all-format matrix remain G7.1b/G7.3.",
+    "No full-model numerical/performance qualification implied; G7.4 remains required.",
+    "No physical older-GPU claim."
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g7-implementation-20261219"
+}

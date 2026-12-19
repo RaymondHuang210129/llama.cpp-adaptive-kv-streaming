@@ -548,11 +548,21 @@ if (GGML_CUDA AND GGML_CUDA_FA)
 
     add_executable(test-cuda-fattn-decode-chunk test-cuda-fattn-decode-chunk.cu)
     target_include_directories(test-cuda-fattn-decode-chunk PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src ${PROJECT_SOURCE_DIR}/ggml/src/ggml-cuda)
-    target_link_libraries(test-cuda-fattn-decode-chunk PRIVATE ggml CUDA::cudart)
+    target_link_libraries(test-cuda-fattn-decode-chunk PRIVATE ggml-base CUDA::cudart)
     target_compile_options(test-cuda-fattn-decode-chunk PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-use_fast_math;-extended-lambda>)
     set_target_properties(test-cuda-fattn-decode-chunk PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON CUDA_ARCHITECTURES "${FATTN_TEST_ARCHITECTURES}")
     llama_test(test-cuda-fattn-decode-chunk)
     set_tests_properties(test-cuda-fattn-decode-chunk PROPERTIES SKIP_RETURN_CODE 77)
+    add_test(NAME test-cuda-fattn-output-retirement COMMAND test-cuda-fattn-decode-chunk --output-retirement)
+    set_tests_properties(test-cuda-fattn-output-retirement PROPERTIES SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP: CUDA attention" LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 300)
+    find_program(LLAMA_COMPUTE_SANITIZER NAMES compute-sanitizer HINTS "${CUDAToolkit_BIN_DIR}")
+    if (LLAMA_COMPUTE_SANITIZER)
+        add_test(NAME test-cuda-fattn-output-retirement-racecheck
+            COMMAND "${LLAMA_COMPUTE_SANITIZER}" --tool racecheck --error-exitcode 9
+                --kernel-name regex=gemma_output_retirement $<TARGET_FILE:test-cuda-fattn-decode-chunk> --output-retirement)
+        set_tests_properties(test-cuda-fattn-output-retirement-racecheck PROPERTIES
+            SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP: CUDA attention" LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 300)
+    endif()
 
     add_executable(test-cuda-fattn-resume test-cuda-fattn-resume.cu)
     target_include_directories(test-cuda-fattn-resume PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src ${PROJECT_SOURCE_DIR}/ggml/src/ggml-cuda)

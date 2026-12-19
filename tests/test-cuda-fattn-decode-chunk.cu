@@ -170,10 +170,108 @@ static void qualify_pages(int tokens,int owners,bool holes,bool contiguous,bool 
     }
 }
 
+
+// Force the affected four-warp C4 geometry without changing device metadata.
+template<bool paged>
+__launch_bounds__(128,1)
+static __global__ void gemma_output_retirement(const float * query, const ggml_cuda_kv_span * spans,
+        const ggml_cuda_kv_page * pages, const uint32_t * map, const half * mask, float * output, uint3 queries) {
+#if defined(TURING_MMA_AVAILABLE)
+    constexpr int width=512, columns=4, groups=8, warps=4, heads=32, rows=64;
+    static_assert(ggml_cuda_fattn_mma_get_nbatch_fa(width,width,columns*groups)==32 &&
+        ggml_cuda_fattn_mma_get_nbatch_K2(width,width,columns*groups)==128 &&
+        ggml_cuda_fattn_mma_get_nbatch_V2(width,width,columns*groups)==128,
+        "retirement fixture requires the native C4 feature geometry");
+    const ggml_cuda_fattn_mma_resume_control control{};
+    const ggml_cuda_fattn_mma_typed_span_kv<GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,false> span{spans,1,0,0,control};
+    const ggml_cuda_fattn_mma_page_kv<GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,false> page{pages,map,0,control};
+    for(int head=0;head<4;++head) for(int tile=0;tile<2;++tile) {
+        const auto * q=reinterpret_cast<const float2 *>(query)+head*groups*8*(width/2);
+        auto * dst=reinterpret_cast<float2 *>(output)+size_t(blockIdx.x)*8*heads*(width/2)+head*groups*(width/2);
+        if constexpr(paged) flash_attn_ext_f16_process_tile<width,width,columns,groups,warps,false,false,false,false,false>(
+            q,nullptr,nullptr,mask,nullptr,nullptr,dst,nullptr,1.0f,1.0f,0.0f,
+            queries,heads,groups,rows,width/2,width/2*8,0,0,rows,tile,0,0,2,page.with_head(head));
+        else flash_attn_ext_f16_process_tile<width,width,columns,groups,warps,false,false,false,false,false>(
+            q,nullptr,nullptr,mask,nullptr,nullptr,dst,nullptr,1.0f,1.0f,0.0f,
+            queries,heads,groups,rows,width/2,width/2*8,0,0,rows,tile,0,0,2,span.with_head(head));
+    }
+#else
+    GGML_UNUSED(query); GGML_UNUSED(spans); GGML_UNUSED(pages); GGML_UNUSED(map); GGML_UNUSED(mask); GGML_UNUSED(output); GGML_UNUSED(queries);
+    NO_DEVICE_CODE;
+#endif
+}
+
+// Constant rows give an independent scalar result with exactly representable FP16 accumulation.
+static __global__ void gemma_output_expected(float * output, float offset) {
+    const int i=int(blockIdx.x*blockDim.x+threadIdx.x);
+    if(i>=4*512) return;
+    const float probability=expf(-offset);
+    const float value=(i%512<256 ? 0.25f : -0.75f)*float(i/512+1);
+    const half product=__hmul(__float2half_rn(value),__float2half_rn(probability));
+    output[i]=(__half2float(product)*64.0f)/(probability*64.0f);
+}
+
+static int qualify_output_retirement() {
+    cudaDeviceProp props{};check(cudaGetDeviceProperties(&props,0));
+    int compiled=0;
+#ifdef __CUDA_ARCH_LIST__
+    for(int arch:{__CUDA_ARCH_LIST__}) if(arch<=props.major*100+props.minor*10) compiled=std::max(compiled,arch);
+#endif
+    if(compiled<750) {std::puts("SKIP: CUDA attention retirement requires compiled Turing MMA support");return 77;}
+    constexpr int width=512,rows=64,kv_heads=4,heads=32,queries=8,key_bytes=544,value_bytes=288;
+    constexpr size_t shared=32*260*sizeof(half2)+32*128*sizeof(half2)+4*20*sizeof(half2);
+    const int blocks=std::min(256,2*props.multiProcessorCount);
+    const size_t count=size_t(blocks)*queries*heads*width;
+    std::vector<char> key(size_t(rows)*kv_heads*key_bytes),value(size_t(rows)*kv_heads*value_bytes);
+    const uint16_t key_scale=ggml_fp32_to_fp16(0.03125f);
+    for(int row=0;row<rows;++row) for(int head=0;head<kv_heads;++head) for(int block=0;block<16;++block) {
+        auto * k=key.data()+(size_t(row)*kv_heads+head)*key_bytes+block*34;
+        auto * v=value.data()+(size_t(row)*kv_heads+head)*value_bytes+block*18;
+        const uint16_t scale=ggml_fp32_to_fp16(0.125f*float(head+1));
+        std::memcpy(k,&key_scale,2);std::memcpy(v,&scale,2);std::memset(v+2,block<8 ? 0xaa : 0x22,16);
+    }
+    page_allocation device_key(key.size()),device_value(value.size()),query(size_t(queries)*heads*width*sizeof(float));
+    page_allocation output(count*sizeof(float)),expected(kv_heads*width*sizeof(float)),mask(size_t(queries)*rows*sizeof(half));
+    page_allocation span(sizeof(ggml_cuda_kv_span)),page(sizeof(ggml_cuda_kv_page)),map(rows*sizeof(uint32_t));
+    check(cudaMemcpy(device_key.data,key.data(),key.size(),cudaMemcpyHostToDevice));
+    check(cudaMemcpy(device_value.data,value.data(),value.size(),cudaMemcpyHostToDevice));check(cudaMemset(query.data,0,size_t(queries)*heads*width*sizeof(float)));
+    const ggml_cuda_kv_span source{device_key.as<char>(),device_value.as<char>(),0,rows,kv_heads*key_bytes,kv_heads*value_bytes,key_bytes,value_bytes};
+    const ggml_cuda_kv_page owner{device_key.as<char>(),device_value.as<char>(),kv_heads*key_bytes,kv_heads*value_bytes,key_bytes,value_bytes,rows,GGML_CUDA_KV_PAGE_READABLE,1};
+    std::vector<uint32_t> indices(rows);for(int i=0;i<rows;++i)indices[i]=uint32_t(i);
+    check(cudaMemset(mask.data,0,size_t(queries)*rows*sizeof(half)));
+    check(cudaMemcpy(span.data,&source,sizeof(source),cudaMemcpyHostToDevice));check(cudaMemcpy(page.data,&owner,sizeof(owner),cudaMemcpyHostToDevice));
+    check(cudaMemcpy(map.data,indices.data(),indices.size()*sizeof(indices[0]),cudaMemcpyHostToDevice));
+    gemma_output_expected<<<16,128>>>(expected.as<float>(),FATTN_KQ_MAX_OFFSET);check(cudaGetLastError());
+    std::vector<uint32_t> gold(kv_heads*width),actual(count);
+    check(cudaMemcpy(gold.data(),expected.data,gold.size()*sizeof(gold[0]),cudaMemcpyDeviceToHost));
+    size_t failures=0;
+    for(bool paged:{false,true}) {
+        check(cudaMemset(output.data,0x5a,count*sizeof(float)));
+        auto kernel=paged ? gemma_output_retirement<true> : gemma_output_retirement<false>;
+        check(cudaFuncSetAttribute(kernel,cudaFuncAttributeMaxDynamicSharedMemorySize,int(shared)));
+        kernel<<<blocks,dim3(32,4),shared>>>(query.as<float>(),span.as<ggml_cuda_kv_span>(),page.as<ggml_cuda_kv_page>(),map.as<uint32_t>(),mask.as<half>(),output.as<float>(),init_fastdiv_values(queries));
+        check(cudaGetLastError());check(cudaMemcpy(actual.data(),output.data,count*sizeof(float),cudaMemcpyDeviceToHost));
+        size_t mismatches=0;
+        for(size_t i=0;i<count;++i) {
+            const size_t feature=i%width,head=(i/width)%heads;
+            const uint32_t want=gold[(head/8)*width+feature];
+            if(actual[i]!=want) {
+                if(mismatches<4)std::fprintf(stderr,"retirement mismatch: paged=%d word=%zu expected=%08x actual=%08x\n",int(paged),i,want,actual[i]);
+                ++mismatches;
+            }
+        }
+        std::printf("D512 C4 retirement: paged=%d blocks=%d compared=%zu mismatches=%zu\n",int(paged),blocks,count,mismatches);
+        failures+=mismatches;
+    }
+    if(failures)throw std::runtime_error("shared output staging differs from independent constant-row result");
+    return 0;
+}
+
 int main(int argc,char ** argv) {
     int devices = 0;
-    if (cudaGetDeviceCount(&devices) != cudaSuccess || !devices) return 77;
+    if (cudaGetDeviceCount(&devices) != cudaSuccess || !devices) {std::puts("SKIP: CUDA attention device unavailable");return 77;}
     try {
+        if(argc>1 && !std::strcmp(argv[1],"--output-retirement"))return qualify_output_retirement();
         const bool pages_only=argc>1 && !std::strcmp(argv[1],"--pages-only");
         const bool inject=argc>1 && !std::strcmp(argv[1],"--pages-inject");
         if (!pages_only && !inject) {

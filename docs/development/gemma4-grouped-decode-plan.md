@@ -117,7 +117,7 @@ G0-G6 retain their original identifiers and qualified closure. G7 is a new porta
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Complete at recorded scope: capacity, many-source, cache, final-source vision and admission/cancellation |
 | G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Complete at recorded scope: attribution, both 192-point parity grids and Qwen controls pass |
 | G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Finalized for the qualified release scope; platform/hardware limits remain explicit |
-| G7 | Portable D512 C1/C2/C4 direct-page decode for Q8V8/Q8V4/Q4V4 | G6; scoped portability experiments | Planned: research evidence recorded; repository integration and qualification pending |
+| G7 | Portable D512 C1/C2/C4 direct-page decode for Q8V8/Q8V4/Q4V4 | G6; scoped portability experiments | In progress: G7.1a focused synchronization fix passes; format integration and broader qualification pending |
 
 Implement G0 -> G1 -> G2 first and repeat the measured controls before expanding the kernel set. G3 must establish whether SWA page reads are profitable. G4 preserves a correct native fallback regardless of that result. A rejected SWA optimization can close its investigation with retained measurements; it cannot be reported as a page-acceleration pass. A missed throughput target remains open even when numerical fallback is correct.
 
@@ -1179,13 +1179,26 @@ Evidence: [portable-page research receipt](../../benchmarks/blackwell-grouped-de
 
 #### G7.1 - Productize the D512 shared-output retirement fix
 
-- [ ] Add a focused regression to the existing native/page fixtures for the multi-warp `np == 1` C4 geometry, including successive output-feature chunks and a CTA continuing into another output tile. Reproduce a real shared-memory race and numerical corruption against the frozen parent.
-- [ ] Promote the read-retirement barrier correction into the shared D512 math. Preserve D256 predicates, existing D512 `np > 1` barriers, math-thread coordinates, arithmetic and canonical state layout.
+- [x] Add a focused regression to the existing native/page fixtures for the multi-warp `np == 1` C4 geometry, including successive output-feature chunks and a CTA continuing into another output tile. Reproduce a real shared-memory race and numerical corruption against the frozen parent.
+- [x] Promote the read-retirement barrier correction into the shared D512 math. Preserve D256 predicates, existing D512 `np > 1` barriers, math-thread coordinates, arithmetic and canonical state layout.
 - [ ] Compare corrected native and page output, ordered reduction metadata, partial checkpoints and normalized final bytes under the same conversion policy. Cover ordinary and compact-bound masks, padding, tails and whole/resumed delivery.
-- [ ] Require the same focused racecheck filter to detect the unfixed native/page race and report zero hazards/errors after the correction. Run memory and synchronization checks; retain tool time limits as incomplete runs, not passes.
-- [ ] Verify D256 and qualified SM120a regressions independently; do not change producer/consumer barrier counts or infer model equivalence from final operator output alone.
+- [x] Require the same focused racecheck filter to detect the unfixed native/page race and report zero hazards/errors after the correction. Run memory and synchronization checks; retain tool time limits as incomplete runs, not passes.
+- [x] Verify D256 and qualified SM120a regressions independently; do not change producer/consumer barrier counts or infer model equivalence from final operator output alone.
 
 The prototype found 144 race errors in the old native/page C4 layout. The corrected research run completes 96 numerical profiles with focused instrumentation of all changed C4 cases and zero hazards/errors/warnings. Its broad racecheck hit a 900-second guard before final analysis completed. Preserve that distinction when promoting the regression.
+
+##### G7.1a - Focused race regression and synchronization correction
+
+- [x] Add an independent constant-row scalar oracle and real four-warp C4 geometry to the existing decode-chunk fixture, including two output chunks and successive output tiles. Do not rewrite device metadata.
+- [x] Capture native-span/page numerical corruption and racechecker RED before the barrier change; preserve the initial mask-fixture setup error separately.
+- [x] Pass exact output, memory/race/synchronization, existing conversion tests and registered CTest targets. Register explicit unavailable-device/build skip handling.
+- [x] Compile independent parent/fixed Qwen D256 and qualified SM120a page families. All 12 D256 and eight SM120a function instruction sequences are identical.
+
+Evidence: [focused retirement RED/GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g7-output-retirement-20261219.json). The new fixture compares 36,700,160 output words; every word matches after the fix. Full-model gates remain G7.4. This completes the focused subphase, not the integrated state/mask matrix.
+
+##### G7.1b - Complete integrated continuation and mask controls
+
+- [ ] Complete the open corrected-native/page partial-state, ordered-fixup, compact-mask, padding/tail and resumed-delivery matrix through the integrated factories in G7.3. Close the G7.1 parent only after this evidence is recorded.
 
 **Exit:** the repository contains the targeted synchronization fix and a reproducible semantic RED/GREEN regression; no byte tolerance is relaxed and no private overlay is required.
 
@@ -1249,7 +1262,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-e complete at recorded scopes | Committed/capacity tests,long-history decision,many-source units,cached replay,final-host vision and sparse admission/cancellation; final count-8 lifecycle sentinels pass; larger-context limits remain explicit |
 | G5 performance/regression gates | Complete at recorded component scope | Cold-feedback and immutable-read reuse pass target136K/MTP128K controls; both 192-point component parity grids pass with actual runtime identities |
 | G6 product qualification | Finalized at qualified local scope | Compiler stubs,format operators,cohort planner,Q8V4 measurements and figures; local final-source release gates pass; unavailable platform/hardware qualification is deferred |
-| G7 portable C1/C2/C4 pages | Planned; prototype evidence recorded | Q8V8/Q8V4/Q4V4 target; [scoped research receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json); production integration and qualification pending |
+| G7 portable C1/C2/C4 pages | In progress; G7.1a complete, integrated format/state/performance gates pending | Q8V8/Q8V4/Q4V4 target; [scoped research receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json); production integration and qualification pending |
 
 The production G1/G2/G4.0 receipts supersede the private prototype at their stated scope. Later G3-G6 receipts close the local implementation, parity and release gates. Deferred hardware/platform qualification and measurement limits remain explicit below.
 

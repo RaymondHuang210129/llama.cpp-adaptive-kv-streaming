@@ -1914,7 +1914,8 @@ static __device__ __forceinline__ void flash_attn_ext_f16_process_tile(
                 }
             }
         }
-        if (np > 1) {
+        // Retire shared output readers before another chunk or output tile reuses it.
+        if (np > 1 || (DKQ == 512 && DV == 512 && nwarps > 1)) {
             ggml_cuda_fattn_mma_barrier<KV>();
         }
     }
