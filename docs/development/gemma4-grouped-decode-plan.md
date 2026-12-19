@@ -1240,8 +1240,8 @@ Evidence: [integrated admission RED/GREEN receipt](../../benchmarks/blackwell-gr
 - [ ] Extend the existing frozen native/page tests across SM75, SM80, SM86 and SM89, all three KV formats, C1/C2/C4, general/dense conversion policies and conversion flags. Complete the Ampere/Ada small-tile runtime matrix instead of reusing its C8 results.
 - [ ] Cover one-/two-/three-/four-query operations, query tails, batches larger than one tile, sparse slot IDs, asymmetric histories, leading holes, permuted pages and independent K/V strides. Keep page pointers, generation checks, readable bounds and native block/state IDs valid.
 - [ ] Add compact-bound masks, shared-prefix visibility, delayed uploads, ring wrap, cancellation/rewind, slot reuse and a single continuation after parallel prefill. Reject unready or stale views without altering output or workspace.
-- [ ] Require intermediate output, reduction metadata, canonical continuation bytes and final outputs to match corrected native references. Reuse G6 format oracles; do not loosen tolerances across different conversion policies.
-- [ ] Run memory/race/synchronization checks for each newly admitted geometry/format family, with explicit evidence of real page dispatch and of native fallback at the resource/readiness boundary.
+- [x] Require intermediate output, reduction metadata, canonical continuation bytes and final outputs to match corrected native references. Reuse G6 format oracles; do not loosen tolerances across different conversion policies.
+- [x] Run memory/race/synchronization checks for the C1/C2/C4 format families using the representative SM75 and SM80 target implementations on SM120, with explicit evidence of real page dispatch and native fallback. SM86/89 have the full numerical matrix; no physical older-GPU sanitizer qualification is implied.
 - [ ] Match full-model Gemma target-only and MTP3 outputs, draft/work counters and settings on the available qualified hardware, including cached requests, vision, checkpoint count 8 and changing selected cohorts. Record inaccessible native-reference or hardware profiles explicitly.
 
 ##### G7.3a - Compiler resources and inactive-build gates
@@ -1252,6 +1252,16 @@ Evidence: [integrated admission RED/GREEN receipt](../../benchmarks/blackwell-gr
 - [x] Record all 72 compiler resource rows. Every dense variant has zero spill stores/loads; general variants that spill number four on SM75, five on SM80, and three each on SM86/SM89. Automatic stack frames remain nonzero and are not register spills.
 
 Evidence: [compiler/build-gate receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-build-resources-20261219.json) and [resource table](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-resources-20261219.csv). Independent compiler checks can complete alongside G7.2b; GPU numerical, full-model, fit and throughput gates remain open. No physical older-GPU or Windows qualification is implied.
+
+##### G7.3b - Compiled-target numerical, tool and multi-source controls
+
+- [x] Pass 432 primitive profiles per SM75/80/86/89 target, all three formats, general/dense policies and ordinary/compact masks. Compare complete partial output, ordered fixup metadata, canonical checkpoints and final output with an independent packed native input. These are target PTX executions on SM120; explicit small geometries also exercise batches larger than a tile without changing inference tile selection.
+- [x] Extend the existing reader fixture to all three formats with two, three and four asymmetric sources, leading holes, permuted/interleaved rows and compact masks. All 45 profiles pass 3,456 assertions and require real page receipts with no gather for eligible reads.
+- [x] Prove that the numerical/page-adoption checks fail for an incorrect valid map and a withheld extension. Prove sanitizer instrumentation with an intentionally invalid used device map; preserve ineffective setup controls separately.
+- [x] Pass memory, race and synchronization tools over all 27 smoke profiles for both representative SM75 and SM80 page families. Every normal run has zero errors; racecheck has zero hazards/warnings. The intentional fault is not included in these passes.
+- [x] Register the multi-source mode with unavailable-device/compiled-target skips. Rebuild and pass its CPU host code in Release and ASAN/UBSAN; retain the earlier complete six-suite runs.
+
+Evidence: [numerical/lifecycle/tool receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-numerical-tools-20261219.json). Weighted model, actual server sparse-slot/cached/vision/cohort transitions, exact memory admission and throughput checks remain separate G7.4 work. Physical older GPUs and Windows remain unqualified.
 
 **Exit:** coverage is explicit per architecture, format and loader policy. Compiler-only and PTX-on-SM120 checks remain distinct from physical older-GPU and full-model results.
 

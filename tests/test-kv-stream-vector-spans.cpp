@@ -2004,6 +2004,7 @@ static bool native_continuation=false,native_continuation_proof=false;
 static int native_column_mutation=-1;
 static bool page_reader_lifecycle=false;
 static bool gemma_reader_formats=false;
+static bool portable_gemma_reader=false;
 static bool startup_feedback_qualification=false;
 static size_t startup_feedback_sources=1;
 static bool readonly_cache_qualification=false;
@@ -2027,7 +2028,7 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
         const bool extended=(key==GGML_TYPE_Q8_0 && (value==GGML_TYPE_Q4_0 || value==GGML_TYPE_Q8_0)) ||
             (key==GGML_TYPE_Q5_1 && value==GGML_TYPE_Q5_1) ||
             (page_formats && ggml_cuda_kv_page_format_supported(key,value));
-        const bool selected_format=page_formats && (!page_reader_gemma || gemma_reader_formats) ? ggml_cuda_kv_page_format_supported(key,value) :
+        const bool selected_format=page_formats && (!page_reader_gemma || gemma_reader_formats || portable_gemma_reader) ? ggml_cuda_kv_page_format_supported(key,value) :
             key==GGML_TYPE_Q8_0 && value==GGML_TYPE_Q4_0;
         if (small && !extended && !(selected_maximum>2 && key==GGML_TYPE_F16 && value==GGML_TYPE_F16)) continue;
         if (selected_maximum>2 && resident_direct && ((workspace_gather ? width!=(pipeline_dimension ? pipeline_dimension : 256) : width!=256) || !selected_format)) continue;
@@ -2062,14 +2063,16 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             if (page_reader_many) widths={{4,4},{8,8}};
             if (native_whole_wave) widths={{8,8}};
             if (startup_feedback_qualification) widths={{1,1}};
+            if (portable_gemma_reader) widths={{1,1}};
             for (auto query_counts : widths) for (size_t layout=0;layout<(page_reader_single ? 4u : selected==1 ? 1u : workspace_gather ? 6u : 5u);++layout)
             for (bool compact : {false,true}) {
                 if (startup_feedback_qualification && (layout || compact)) continue;
                 if (owning_layers>2 && !native_prefetch_headroom && !startup_feedback_qualification && layout!=1) continue;
-                if (workspace_gather && gather_smoke && layout<4 && !page_reader_single &&
+                if (workspace_gather && gather_smoke && layout<4 && !page_reader_single && !portable_gemma_reader &&
                         !((readonly_cache_qualification || startup_feedback_qualification || page_reader_qualification ||
                             page_reader_lifecycle || gemma_reader_formats) && layout==0)) continue;
                 if (compact && layout!=0 && !(page_reader_single && layout==1)) continue;
+                if (portable_gemma_reader && layout!=0 && layout!=3 && layout!=4 && layout!=5) continue;
                 if (native_whole_wave && (layout || compact)) continue;
                 if (eager_reader_prepare && layout>2) continue;
                 if (eager_reader_smoke && (query_counts.first!=4 || layout || compact || key!=GGML_TYPE_Q8_0 || value!=GGML_TYPE_Q4_0)) continue;
@@ -2885,6 +2888,10 @@ static void check_slot_joint_attention(testing & t,bool small,bool wide_only=fal
             }
         }
     }
+    if (portable_gemma_reader) {
+        t.assert_equal(size_t(15)*(selected_maximum>2 ? 2 : 1),profiles);
+        return;
+    }
     const size_t expected=size_t(eager_reader_smoke ? 1 : eager_reader_prepare ? 15 : readonly_cache_qualification ? 12*(selected_maximum>2 ? 2 : 1) : startup_feedback_qualification ? 1 : gemma_reader_formats ? 36 : native_whole_wave ? 1 : page_reader_lifecycle ? 4 : page_reader_single ? 18 : page_reader_qualification ? (page_reader_many ? 16 : page_reader_committed ? 12 : 8) : workspace_gather ? (gather_smoke ? (selected_maximum>2 ? 4 : 2) : (selected_maximum>2 ? 14 : 28)) : selected_maximum>2 ? (resident_direct ? 12 : 384) : owning_layers>2 ? (history0>32768 ? 3 : 1) : double_buffer ? ((reader_errors || pending_append) ? 1 : 72) : resident_direct ? 24 : (reader_errors || pipeline_probe) ? 1 : reader_grid ? 128 : wide_only ? 128 : small ? 216 : 1192);
 
     t.assert_equal(expected*(page_formats && !page_reader_gemma && !eager_reader_smoke ? 3 : 1),profiles);
@@ -3178,6 +3185,27 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
 }
 
 int main(int argc, char ** argv) {
+    if (argc>1 && !std::strcmp(argv[1],"--cuda-gemma-portable-reader")) {
+        if (argc>3 || (argc==3 && std::strcmp(argv[2],"--without-page-extension"))) return 1;
+        ggml_backend_load_all();
+        auto * device=ggml_backend_dev_by_name("CUDA0");
+        if (!device) return 77;
+#ifndef KV_STREAM_PASCAL_CUDA_TEST
+        return 77;
+#else
+        ggml_backend_ptr backend(ggml_backend_dev_init(device,nullptr));
+        const int compiled=kv_stream_test_compiled_cc(backend.get());
+        if (compiled!=750 && compiled!=800 && compiled!=860 && compiled!=890 && compiled!=1200) return 77;
+#endif
+        portable_gemma_reader=page_reader_gemma=page_reader_qualification=gather_smoke=true;
+        page_reader_native_fallback=argc==3;
+        testing t;
+        for(uint32_t maximum:{2u,4u}) t.test("portable_Gemma_formats_decode_asymmetric_sources_"+std::to_string(maximum),[&](testing & t) {
+            check_slot_joint_attention(t,true,false,true,false,false,true,64,false,false,0,512,true,false,
+                false,false,false,false,false,false,false,2,false,true,8193,4097,maximum,true);
+        });
+        return t.summary();
+    }
     if (argc>1 && (!std::strcmp(argv[1],"--cuda-gemma-portable-pages") ||
             !std::strcmp(argv[1],"--cuda-gemma-portable-pages-compact") ||
             !std::strcmp(argv[1],"--cuda-gemma-portable-pages-native") ||

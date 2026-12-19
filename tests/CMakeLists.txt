@@ -481,7 +481,7 @@ if (GGML_CUDA AND GGML_CUDA_FA)
             endif()
         endif()
         if (GGML_CUDA_FA_ALL_QUANTS OR GEMMA_IDENTITY_QUANTS STREQUAL "all")
-            foreach(MODE IN ITEMS gemma-portable-pages gemma-portable-pages-compact)
+            foreach(MODE IN ITEMS gemma-portable-pages gemma-portable-pages-compact gemma-portable-reader)
                 add_test(NAME test-cuda-kv-${MODE}
                     COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
                 set_tests_properties(test-cuda-kv-${MODE} PROPERTIES

@@ -1,0 +1,301 @@
+{
+  "phase": "G7.3b",
+  "status": "scoped_numerical_multisource_and_cuda_tool_gates_pass",
+  "base_commit": "a53fa2b0b5dea9f8c1cef93335290edec0fb5ac9",
+  "numerical_target_runs": [
+    {
+      "label": "portable-sm75-ptx-full",
+      "command": [
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm75/oracle"
+      ],
+      "returncode": 0,
+      "seconds": 22.18033719062805,
+      "log": "portable-sm75-ptx-full.log",
+      "numerical_profiles": 432,
+      "passed": true,
+      "log_sha256": "0d7d2a601b5dbc892d1a70b4884369ad55089dfdb70dcf360846a7da42746ddf",
+      "physical_device": "SM120; target PTX JIT",
+      "target": "75"
+    },
+    {
+      "label": "portable-sm80-ptx-full",
+      "command": [
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm80/oracle"
+      ],
+      "returncode": 0,
+      "seconds": 18.955554962158203,
+      "log": "portable-sm80-ptx-full.log",
+      "numerical_profiles": 432,
+      "passed": true,
+      "log_sha256": "0779316d8dbd859a28cb2092a4a59c98fdc29ec10d55542f96143808be9130bf",
+      "physical_device": "SM120; target PTX JIT",
+      "target": "80"
+    },
+    {
+      "label": "portable-sm86-ptx-full",
+      "command": [
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm86/oracle"
+      ],
+      "returncode": 0,
+      "seconds": 14.155396223068237,
+      "log": "portable-sm86-ptx-full.log",
+      "numerical_profiles": 432,
+      "passed": true,
+      "log_sha256": "0779316d8dbd859a28cb2092a4a59c98fdc29ec10d55542f96143808be9130bf",
+      "physical_device": "SM120; target PTX JIT",
+      "target": "86"
+    },
+    {
+      "label": "portable-sm89-ptx-full",
+      "command": [
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm89/oracle"
+      ],
+      "returncode": 0,
+      "seconds": 12.705049514770508,
+      "log": "portable-sm89-ptx-full.log",
+      "numerical_profiles": 432,
+      "passed": true,
+      "log_sha256": "0779316d8dbd859a28cb2092a4a59c98fdc29ec10d55542f96143808be9130bf",
+      "physical_device": "SM120; target PTX JIT",
+      "target": "89"
+    }
+  ],
+  "page_tool_runs": [
+    {
+      "label": "portable-sm75-page-memcheck",
+      "command": [
+        "/usr/local/cuda/bin/compute-sanitizer",
+        "--tool",
+        "memcheck",
+        "--error-exitcode",
+        "9",
+        "--kernel-name",
+        "regex=ggml_cuda_fattn_mma_pages",
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm75/oracle",
+        "--smoke"
+      ],
+      "returncode": 0,
+      "seconds": 3.423851251602173,
+      "log": "portable-sm75-page-memcheck.log",
+      "numerical_profiles": 27,
+      "passed": true,
+      "target": "75",
+      "tool": "memcheck",
+      "log_sha256": "300bf6051d8b836c4770399aaac35e83e18fdbaebb5df3b7855e4bd707c648f5",
+      "filter_scope": "Actual page kernel family only; native retirement controls are recorded separately in G7.1a."
+    },
+    {
+      "label": "portable-sm75-page-racecheck",
+      "command": [
+        "/usr/local/cuda/bin/compute-sanitizer",
+        "--tool",
+        "racecheck",
+        "--error-exitcode",
+        "9",
+        "--kernel-name",
+        "regex=ggml_cuda_fattn_mma_pages",
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm75/oracle",
+        "--smoke"
+      ],
+      "returncode": 0,
+      "seconds": 16.4145085811615,
+      "log": "portable-sm75-page-racecheck.log",
+      "numerical_profiles": 27,
+      "passed": true,
+      "target": "75",
+      "tool": "racecheck",
+      "log_sha256": "0a2c11183c0b4d953da133788336bd3ccbedd6d11cf31cd76a97274c7ccc9d29",
+      "filter_scope": "Actual page kernel family only; native retirement controls are recorded separately in G7.1a."
+    },
+    {
+      "label": "portable-sm75-page-synccheck",
+      "command": [
+        "/usr/local/cuda/bin/compute-sanitizer",
+        "--tool",
+        "synccheck",
+        "--error-exitcode",
+        "9",
+        "--kernel-name",
+        "regex=ggml_cuda_fattn_mma_pages",
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm75/oracle",
+        "--smoke"
+      ],
+      "returncode": 0,
+      "seconds": 1.7205681800842285,
+      "log": "portable-sm75-page-synccheck.log",
+      "numerical_profiles": 27,
+      "passed": true,
+      "target": "75",
+      "tool": "synccheck",
+      "log_sha256": "300bf6051d8b836c4770399aaac35e83e18fdbaebb5df3b7855e4bd707c648f5",
+      "filter_scope": "Actual page kernel family only; native retirement controls are recorded separately in G7.1a."
+    },
+    {
+      "label": "portable-sm80-page-memcheck",
+      "command": [
+        "/usr/local/cuda/bin/compute-sanitizer",
+        "--tool",
+        "memcheck",
+        "--error-exitcode",
+        "9",
+        "--kernel-name",
+        "regex=ggml_cuda_fattn_mma_pages",
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm80/oracle",
+        "--smoke"
+      ],
+      "returncode": 0,
+      "seconds": 2.619731903076172,
+      "log": "portable-sm80-page-memcheck.log",
+      "numerical_profiles": 27,
+      "passed": true,
+      "target": "80",
+      "tool": "memcheck",
+      "log_sha256": "fadc3f8bbb5efc90bb0e394776a461e5aaabdd89bfcb522d23acbe1bd4c1ef70",
+      "filter_scope": "Actual page kernel family only; native retirement controls are recorded separately in G7.1a."
+    },
+    {
+      "label": "portable-sm80-page-racecheck",
+      "command": [
+        "/usr/local/cuda/bin/compute-sanitizer",
+        "--tool",
+        "racecheck",
+        "--error-exitcode",
+        "9",
+        "--kernel-name",
+        "regex=ggml_cuda_fattn_mma_pages",
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm80/oracle",
+        "--smoke"
+      ],
+      "returncode": 0,
+      "seconds": 30.88407802581787,
+      "log": "portable-sm80-page-racecheck.log",
+      "numerical_profiles": 27,
+      "passed": true,
+      "target": "80",
+      "tool": "racecheck",
+      "log_sha256": "c75574c154f4be1bc1b8ce0c8b6b476da20ed79aae973cbc4cfd4cad3270b66e",
+      "filter_scope": "Actual page kernel family only; native retirement controls are recorded separately in G7.1a."
+    },
+    {
+      "label": "portable-sm80-page-synccheck",
+      "command": [
+        "/usr/local/cuda/bin/compute-sanitizer",
+        "--tool",
+        "synccheck",
+        "--error-exitcode",
+        "9",
+        "--kernel-name",
+        "regex=ggml_cuda_fattn_mma_pages",
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm80/oracle",
+        "--smoke"
+      ],
+      "returncode": 0,
+      "seconds": 1.0682108402252197,
+      "log": "portable-sm80-page-synccheck.log",
+      "numerical_profiles": 27,
+      "passed": true,
+      "target": "80",
+      "tool": "synccheck",
+      "log_sha256": "fadc3f8bbb5efc90bb0e394776a461e5aaabdd89bfcb522d23acbe1bd4c1ef70",
+      "filter_scope": "Actual page kernel family only; native retirement controls are recorded separately in G7.1a."
+    }
+  ],
+  "multi_source_reader": {
+    "profiles": 45,
+    "assertions": 3456,
+    "tests": 2,
+    "failures": 0,
+    "log_sha256": "bddc22c126e224d836a2183c217f5343065e9381e9be1015e503f739d4207445",
+    "scope": "2/3/4asymmetric sources; ordinary/compact masks, leading holes, permuted/interleaved rows; requires page receipts and no gather."
+  },
+  "intentional_negative_controls": [
+    {
+      "label": "portable-sm80-ptx-negative",
+      "command": [
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm80/oracle",
+        "--negative"
+      ],
+      "returncode": 1,
+      "seconds": 0.5156030654907227,
+      "log": "portable-sm80-ptx-negative.log",
+      "numerical_profiles": 0,
+      "passed": true,
+      "kind": "intentional invalid map or withheld capability",
+      "log_sha256": "856a73427e14b0d231648d0b09d59c9c508afe71a8cdc62153a9e2dc298789da"
+    },
+    {
+      "label": "portable-multisource-adoption-negative",
+      "command": [
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-reader-fixture/test",
+        "--cuda-gemma-portable-reader",
+        "--without-page-extension"
+      ],
+      "returncode": 1,
+      "seconds": 6.036782741546631,
+      "log": "portable-multisource-adoption-negative.log",
+      "numerical_profiles": 0,
+      "passed": true,
+      "kind": "intentional invalid map or withheld capability",
+      "log_sha256": "4403f0440c9b4fcd90bd06c6a5502a5a2e6161091099a6055f6db3ea41794da6"
+    },
+    {
+      "label": "page-memcheck-filter-positive-control-used-map",
+      "command": [
+        "/usr/local/cuda/bin/compute-sanitizer",
+        "--tool",
+        "memcheck",
+        "--error-exitcode",
+        "9",
+        "--kernel-name",
+        "regex=ggml_cuda_fattn_mma_pages",
+        "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-3-ptx-oracle/sm80/oracle-shared-runtime",
+        "--smoke"
+      ],
+      "returncode": 9,
+      "seconds": 0.9165220260620117,
+      "log": "page-memcheck-filter-positive-control-used-map.log",
+      "numerical_profiles": 0,
+      "passed": true,
+      "kind": "intentional invalid map or withheld capability",
+      "log_sha256": "6efe5702237c6cb86b5426cd31549c8ffc7ee12c132daae323ff3e4fb2a5bd10"
+    }
+  ],
+  "setup_controls_not_counted_as_semantic_red_or_pass": [
+    "First private oracle compile placed mask bounds into the state_ids initializer; corrected before execution, original failed build retained.",
+    "Initial sanitizer injection could not interpose the static CUDA runtime; relinked identical objects with shared runtime.",
+    "Next injection modified an initial map that was overwritten before use. Final control modifies only the second map upload and produces a real Invalid __global__ read in the actual page kernel."
+  ],
+  "strictness": "Exact bits for partial output, reduction metadata, canonical continuation and final output; no tolerance relaxation. Forced primitive small geometries are separate from native inference admission.",
+  "source_sha256": {
+    "tests/test-kv-stream-vector-spans.cpp": "7ea3b4ca4cb9b716a388fea4d04b3ce091c205c4a076991c0257c62f32df5dca",
+    "tests/CMakeLists.txt": "da9c71d776b43c50ea9e757ab64d5d1e0b9d94401259a1a01d75ac0e688fe6c0"
+  },
+  "reader_fixture_manifest_sha256": "664a54f60463a1389135e015fb279d638d8889e098a01f69fb1dbc308295852f",
+  "supplementary_oracle_source": {
+    "reference_source": "/home/raymond/LLM/gemma4-portable-pages-20261219/turing-retirement-final/small-oracle.cu",
+    "reference_sha256": "aeab006fe4d25f8458af03e0f473ed60ec7fd1c2f702e2960305d9ff256d8645",
+    "scope": "Supplemental primitive launcher using the actual typed production factory object and corrected native span math; explicit compiled-target geometries, PTX on SM120, not physical older hardware or inference admission/performance.",
+    "sha256": {
+      "dense-reference.cuh": "427d01f9f052ae7751ade576d687777238549953517f38432bb50812a5ba192f",
+      "oracle.cu": "be178f61f4ba0137cc6f161ac8497620865ee2530ceb2747aed789808daa0b36"
+    },
+    "setup_correction": "Compact bounds belong to the last control member, not state_ids. Initial compile failure is preserved and is not semantic RED."
+  },
+  "CPU_host": {
+    "Release": {
+      "passed": true,
+      "log_sha256": "a041c88c4185fa136a3526583dfb282361d5063f73aa2f1ebed28f34b68a7156"
+    },
+    "ASAN_UBSAN": {
+      "passed": true,
+      "log_sha256": "6bac57783e91d7ae6768f0bdc9d242360e419077cd51d523f11149ce21498075"
+    }
+  },
+  "unavailable_CTest_skip_log_sha256": "e09673deef50007251f9ea1d829ed676d9f76c55f90eb4cc3a091abe597a960d",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g7-implementation-20261219",
+  "limits": [
+    "The primitive executables call actual production typed factory objects, with compiled-target native geometry; no device capability metadata is forged.",
+    "Physical Turing/Ampere/Ada execution/performance, Windows and full older-target backend qualification remain unavailable.",
+    "Actual weighted models, server cached/vision/sparse cohort transitions, exact arena fit and scored throughput are separate gates."
+  ]
+}
