@@ -50,6 +50,32 @@
 #include <windows.h>
 #endif
 
+std::vector<size_t> server_stream_admission_cache::key(const llama_batch & batch, size_t capacity) {
+    if (batch.n_tokens <= 0 || !batch.token || batch.embd || !batch.n_seq_id || !batch.seq_id || !batch.logits) return {};
+    std::vector<size_t> result{capacity, size_t(batch.n_tokens)};
+    for (int32_t row = 0; row < batch.n_tokens; ++row) {
+        if (batch.n_seq_id[row] != 1 || !batch.seq_id[row] || batch.seq_id[row][0] < 0) return {};
+        result.push_back(size_t(batch.seq_id[row][0]));
+        result.push_back(size_t(batch.logits[row] != 0));
+    }
+    return result;
+}
+
+bool server_stream_admission_cache::rejected(const llama_batch & batch, size_t capacity, size_t & required) const {
+    const auto found = rejections.find(key(batch, capacity));
+    if (found == rejections.end()) return false;
+    required = found->second;
+    return true;
+}
+
+void server_stream_admission_cache::remember(const llama_batch & batch, size_t capacity, size_t required) {
+    if (required <= capacity) return;
+    auto shape = key(batch, capacity);
+    if (shape.empty()) return;
+    if (rejections.size() >= 64) rejections.clear();
+    rejections[std::move(shape)] = required;
+}
+
 struct server_stream_checkpoint_writer : llama_io_write_i {
     std::vector<uint8_t> * bytes=nullptr;
     std::ostream * stream=nullptr;
@@ -1076,6 +1102,7 @@ private:
     bool stream_embedded = false;
     bool stream_vision_primed = false;
     llama_kv_stream_prefill_plan stream_prefill;
+    server_stream_admission_cache stream_admission_cache;
     struct stream_prefill_attempt {
         int task = -1;
         size_t rows = 0, members = 0;
@@ -1153,6 +1180,7 @@ private:
         stream_requests.reset();stream_contexts.reset();stream_shape.clear();stream_selection={};stream_proposal={};
         stream_embedded=false;stream_vision_primed=false;
         stream_prefill={};stream_deferred_prefills.clear();stream_binding_revision=0;
+        stream_admission_cache.clear();
         spec_init.reset();
         llama_init.reset();
 
@@ -1630,6 +1658,7 @@ private:
             SLT_TRC(slot, "new slot, n_ctx = %d\n", slot.n_ctx);
 
             slot.callback_on_release = [this](int id_slot) {
+                stream_admission_cache.clear();
                 if (stream_requests && stream_contexts) {
                     const auto & handles=stream_contexts->source_handles();
                     if (id_slot>=0 && size_t(id_slot)<handles.size()) {
@@ -2048,6 +2077,7 @@ private:
     }
 
     bool launch_slot_with_task(server_slot & slot, server_task && task) {
+        stream_admission_cache.clear();
         if (slot.vision_arena) {
             if (!task.tokens.validate(ctx_tgt)) {
                 send_error(task,"Prompt contains invalid tokens",ERROR_TYPE_INVALID_REQUEST);
@@ -3830,6 +3860,15 @@ private:
         llama_memory_phase_cache_identity bounded_identity;
         if (!llama_context_group_bounded_identity(identities,auxiliary_identities,bounded_identity))
             throw std::runtime_error("selected cache identities are invalid");
+        // Quotes reserve full n_ctx histories; token values and current positions do not affect their graph sizes.
+        // Cache only byte rejections, never executable plans or source identities, and clear on request changes.
+        size_t cached_required = 0;
+        if (phase == llama_memory_work_phase::target_prefill &&
+                stream_admission_cache.rejected(batch, params.shared_device_memory_bytes, cached_required)) {
+            SRV_DBG("stream selection cached capacity: selected=%zu required=%zu available=%zu\n", selected.size(),
+                cached_required, params.shared_device_memory_bytes);
+            return false;
+        }
         const bool automatic=params.recurrent_rollback_auto && params.n_rs_seq &&
             stream_contexts->metadata_context()->get_kv_resources().recurrent;
         // Admission needs one feasible plan; avoid measuring larger banks before a compact plan that fits.
@@ -3850,6 +3889,8 @@ private:
         }
         SRV_DBG("stream selection capacity: selected=%zu required=%zu available=%zu\n",selected.size(),minimum,
             params.shared_device_memory_bytes);
+        if (phase == llama_memory_work_phase::target_prefill)
+            stream_admission_cache.remember(batch, params.shared_device_memory_bytes, minimum);
         return false;
     }
 

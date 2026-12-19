@@ -1,5 +1,7 @@
 #include "../tools/server/server-queue.h"
+#include "../tools/server/server-context.h"
 #include "../src/llama-context.h"
+#include "../src/llama-kv-stream-selection.h"
 #include "testing.h"
 
 #include <algorithm>
@@ -121,6 +123,75 @@ static server_task_result_ptr result(int id) {
 
 int main() {
     testing t;
+    t.test("prefill_rejections_do_not_cross_shape_budget_or_request_changes", [](testing & t) {
+        server_stream_admission_cache cache;
+        auto batch = llama_batch_init(8, 0, 1);
+        batch.n_tokens = 8;
+        auto * tokens = batch.token;
+        for (int i = 0; i < batch.n_tokens; ++i) {
+            batch.token[i] = i; batch.pos[i] = i; batch.n_seq_id[i] = 1;
+            batch.seq_id[i][0] = i / 4; batch.logits[i] = false;
+        }
+        size_t required = 99;
+        cache.remember(batch, 100, 120);
+        t.assert_true(cache.rejected(batch, 100, required) && required == 120);
+        for (int mode = 0; mode < 6; ++mode) {
+            if (mode == 0) batch.n_tokens = 7;
+            if (mode == 1) batch.logits[0] = true;
+            if (mode == 2) batch.seq_id[4][0] = 3;
+            if (mode == 3) batch.n_seq_id[0] = 2;
+            if (mode == 4) batch.token = nullptr;
+            required = 99;
+            t.assert_true(!cache.rejected(batch, mode == 5 ? 101 : 100, required) && required == 99);
+            batch.n_tokens = 8; batch.logits[0] = false; batch.seq_id[4][0] = 1; batch.n_seq_id[0] = 1;
+            batch.token = tokens;
+        }
+        cache.clear();
+        t.assert_true(!cache.rejected(batch, 100, required));
+        cache.remember(batch, 100, 100);
+        t.assert_true(!cache.rejected(batch, 100, required));
+        for (size_t capacity = 0; capacity < 65; ++capacity) cache.remember(batch, capacity, capacity + 1);
+        t.assert_true(!cache.rejected(batch, 0, required));
+        t.assert_true(cache.rejected(batch, 64, required) && required == 65);
+        llama_batch_free(batch);
+    });
+    t.test("prefill_rejections_are_measured_once_as_histories_grow", [](testing & t) {
+        struct state {
+            server_stream_admission_cache cache;
+            size_t measurements = 0;
+        } state;
+        const auto admit = [](const llama_kv_stream_selection & selected, void * data) {
+            auto & state = *static_cast<struct state *>(data);
+            if (selected.slots.size() == 1) return true;
+            auto batch = llama_batch_init(256, 0, 1);
+            batch.n_tokens = 256;
+            for (int i = 0; i < batch.n_tokens; ++i) {
+                batch.token[i] = llama_token(selected.slots.front().history_tokens + i);
+                batch.pos[i] = llama_pos(selected.slots.front().history_tokens + i % 128);
+                batch.n_seq_id[i] = 1;
+                batch.seq_id[i][0] = llama_seq_id(selected.slots[size_t(i) / 128].id);
+                batch.logits[i] = false;
+            }
+            size_t required = 0;
+            if (!state.cache.rejected(batch, 1016, required)) {
+                ++state.measurements;
+                required = 1064;
+                state.cache.remember(batch, 1016, required);
+            }
+            llama_batch_free(batch);
+            return required <= 1016;
+        };
+        for (uint64_t step = 0; step < 16; ++step) {
+            std::vector<llama_kv_stream_selection_slot> slots;
+            for (uint32_t id = 0; id < 4; ++id) slots.push_back({id, step * 256 + id, 4096});
+            llama_kv_stream_selection selected, reference;
+            const auto reject_pairs = [](const llama_kv_stream_selection & group, void *) { return group.slots.size() == 1; };
+            t.assert_true(llama_kv_stream_select({65536, 4, 2}, slots, selected, admit, &state) == llama_kv_stream_selection_status::success);
+            t.assert_true(llama_kv_stream_select({65536, 4, 2}, slots, reference, reject_pairs) == llama_kv_stream_selection_status::success);
+            t.assert_equal(reference.slots.front().id, selected.slots.front().id);
+        }
+        t.assert_equal(size_t(6), state.measurements);
+    });
     t.test("checkpoint_cohort_failure_preserves_all_old_recovery_records", [](testing & t) {
         for (size_t slots : {1, 2, 4, 9}) for (size_t capacity : {1, 4}) {
             for (size_t fail = 0; fail < slots; ++fail) for (bool allocation_failure : {false, true}) {

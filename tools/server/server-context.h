@@ -8,10 +8,22 @@
 
 #include <cstddef>
 #include <memory>
+#include <map>
 #include <mutex>
 #include <set>
 
 struct server_context_impl; // private implementation
+
+class server_stream_admission_cache {
+public:
+    bool rejected(const llama_batch & batch, size_t capacity, size_t & required) const;
+    void remember(const llama_batch & batch, size_t capacity, size_t required);
+    void clear() { rejections.clear(); }
+
+private:
+    static std::vector<size_t> key(const llama_batch & batch, size_t capacity);
+    std::map<std::vector<size_t>, size_t> rejections;
+};
 
 struct server_context_meta {
     std::string build_info;

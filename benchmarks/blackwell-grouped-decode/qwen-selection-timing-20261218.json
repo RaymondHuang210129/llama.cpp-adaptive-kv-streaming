@@ -1,0 +1,879 @@
+{
+    "parent_commit": "4cd93995749660d81b9747092bfce26b8872edd9",
+    "protocol": "Four 1K requests, 64 outputs each, DEBUG5, 2292 MiB arena, Q8V4, compact rollback, projector loaded, ctx-checkpoints 8; separate tail/sampling controls; no warmup or timing retry",
+    "measurement_scope": "First yield block of each queue-update iteration before the first decode bind; text-only atomic cohort, no arrivals; includes queue coordination",
+    "measurement_kind": "DEBUG5 diagnostic wall time, not an attention throughput score",
+    "runtime_package_manifest_sha256": "4bb4a155d174ff3d892fb0eba7e64f95bb8f1f91ef13d53b67c0733531b41574",
+    "raw_logs": [
+        {
+            "name": "target-baseline",
+            "raw_log_sha256": "d536fd1bcfab30b5a6845fcba2d1418043c1bad3c912c907e81ddcecf8fe82a9"
+        },
+        {
+            "name": "target-candidate",
+            "raw_log_sha256": "d8cc07d4d36349d003398eb890df114018ea68e41b40d4b3fc28a4a41d603a9c"
+        },
+        {
+            "name": "mtp-baseline",
+            "raw_log_sha256": "40c1ec3aeb54b887458afe6f867b5b4c55fe9a384dcab2062b56358b21ce7784"
+        },
+        {
+            "name": "mtp-candidate",
+            "raw_log_sha256": "ed09d96141d86534a1f4f99c9ac8537fd92191b161408e20a996e7b048ebe3e0"
+        },
+        {
+            "name": "dflash-baseline",
+            "raw_log_sha256": "8a7243218d6e32cb505089697d27b4491f79587ccb60a1155d5118bb1f3acbf8"
+        },
+        {
+            "name": "dflash-candidate",
+            "raw_log_sha256": "5e8176ca76bce4c16f325668c262d3b45c8fc9f74830397268e5772156ca1bcd"
+        },
+        {
+            "name": "dflash-k4v-baseline",
+            "raw_log_sha256": "a23d8eb910831f73998f3d72f63e9e32177cbf8ac90a1c9c69043e437179d349"
+        },
+        {
+            "name": "dflash-k4v-candidate",
+            "raw_log_sha256": "fe49ff6ed7fea66c6cb2b1eeda4e93c469e2f01a292776fac99fa1ac2994ad6c"
+        }
+    ],
+    "profiles": [
+        {
+            "mode": "target",
+            "baseline": {
+                "rounds": [
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 193.5039999999999
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.12699999999998823
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.1180000000000625
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.11399999999994748
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.07299999999998974
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06700000000003925
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06800000000017903
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05699999999997374
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08499999999989072
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.064000000000064
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08199999999991547
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05699999999997374
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08999999999925734
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.058000000000113516
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.07599999999996498
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.059000000000253294
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 16.627999999998977
+                    }
+                ],
+                "initial_ms": 193.5039999999999,
+                "repeated_median_ms": 0.07449999999997736,
+                "repeated_min_ms": 0.05699999999997374,
+                "repeated_max_ms": 16.627999999998977,
+                "total_ms": 211.3269999999985,
+                "rejection_measurements": 0,
+                "cache_hits": 0,
+                "request_times_seconds": {
+                    "full": 5.362264852039516,
+                    "tails": 3.6516936402767897,
+                    "single-new-sampler": 2.2269118377007544
+                },
+                "raw_result_sha256": "0f2a986e12fcd5f834449779dd652a0c8adbb4f7e747fdb0c3223fadc8555bde"
+            },
+            "candidate": {
+                "rounds": [
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 185.33199999999982
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.1129999999998077
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0649999999997597
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.03799999999998249
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.12199999999973343
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.014000000000180535
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08199999999991547
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.11899999999975819
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.10900000000013677
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06700000000003925
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.12500000000015277
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.10899999999969268
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.11399999999994748
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.12499999999970868
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06500000000020378
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0709999999992661
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 16.72000000000029
+                    }
+                ],
+                "initial_ms": 185.33199999999982,
+                "repeated_median_ms": 0.10899999999991472,
+                "repeated_min_ms": 0.014000000000180535,
+                "repeated_max_ms": 16.72000000000029,
+                "total_ms": 203.3899999999984,
+                "rejection_measurements": 0,
+                "cache_hits": 0,
+                "request_times_seconds": {
+                    "full": 5.35098681319505,
+                    "tails": 3.65100737195462,
+                    "single-new-sampler": 2.2342881551012397
+                },
+                "raw_result_sha256": "a99ece877e01d117690a30da42bc5cae6f262cd7234fdd86de7e44c330a95acc"
+            },
+            "exact_IDs_settings_integer_work": true
+        },
+        {
+            "mode": "mtp",
+            "baseline": {
+                "rounds": [
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 428.27700000000004
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.011999999999900979
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.011999999999900979
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.008999999999925734
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.026000000000081513
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.011999999999900979
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.014999999999876223
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.011999999999900979
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.015000000000320313
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.011999999999900979
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0109999999997612
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0109999999997612
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.025999999999193335
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.025999999999193335
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.010000000000509601
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.02200000000041058
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 246.82999999999922
+                    }
+                ],
+                "initial_ms": 428.27700000000004,
+                "repeated_median_ms": 0.011999999999900979,
+                "repeated_min_ms": 0.008999999999925734,
+                "repeated_max_ms": 246.82999999999922,
+                "total_ms": 675.3379999999978,
+                "rejection_measurements": 0,
+                "cache_hits": 0,
+                "request_times_seconds": {
+                    "full": 8.779145719949156,
+                    "tails": 5.667762813158333,
+                    "single-new-sampler": 2.1583320209756494
+                },
+                "raw_result_sha256": "0ee0169b1ec7114c9f5b7f9ee8d3093f27f21cc8a57c16c8cb24bd7a39294e44"
+            },
+            "candidate": {
+                "rounds": [
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 422.61499999999995
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.024999999999941735
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.11199999999966792
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.11600000000022703
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.07799999999980045
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0700000000000145
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05500000000013827
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06599999999989947
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05500000000013827
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05599999999983396
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05600000000072214
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05499999999969418
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05500000000058236
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.059000000000253294
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.05600000000072214
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.058000000000113516
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 249.9540000000007
+                    }
+                ],
+                "initial_ms": 422.61499999999995,
+                "repeated_median_ms": 0.05700000000041783,
+                "repeated_min_ms": 0.024999999999941735,
+                "repeated_max_ms": 249.9540000000007,
+                "total_ms": 673.5410000000024,
+                "rejection_measurements": 0,
+                "cache_hits": 0,
+                "request_times_seconds": {
+                    "full": 8.708250888157636,
+                    "tails": 5.637445671018213,
+                    "single-new-sampler": 2.1407372001558542
+                },
+                "raw_result_sha256": "ca85bb916cb733303c098e7eede992ef5db3b896c3207a444d4a3cfb437e5b80"
+            },
+            "exact_IDs_settings_integer_work": true
+        },
+        {
+            "mode": "dflash",
+            "baseline": {
+                "rounds": [
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 783.8219999999998
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.018999999999991246
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0109999999997612
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.015999999999571912
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.01600000000046009
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.01100000000064938
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.013999999999292356
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.013000000000040757
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.013999999999292356
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.014000000000180535
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.013000000000040757
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0109999999997612
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.024000000000690136
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.014999999999432134
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0109999999997612
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0329999999992836
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 653.518
+                    }
+                ],
+                "initial_ms": 783.8219999999998,
+                "repeated_median_ms": 0.013999999999736445,
+                "repeated_min_ms": 0.0109999999997612,
+                "repeated_max_ms": 653.518,
+                "total_ms": 1437.574999999998,
+                "rejection_measurements": 0,
+                "cache_hits": 0,
+                "request_times_seconds": {
+                    "full": 13.892427294049412,
+                    "tails": 11.397492822725326,
+                    "single-new-sampler": 2.5444739861413836
+                },
+                "raw_result_sha256": "01ecfb6551fb8edcf793b44e40e7c280b7c22d4cec312a91ca2a350bb2cf0424"
+            },
+            "candidate": {
+                "rounds": [
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 814.7560000000001
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.12200000000017752
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.12100000000003774
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.07599999999996498
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0690000000007629
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06700000000048334
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.07800000000024454
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0749999999998252
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08800000000075414
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08400000000019503
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08500000000033481
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08300000000005525
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06700000000048334
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.058000000000113516
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06500000000020378
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06199999999978445
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 646.5229999999993
+                    }
+                ],
+                "initial_ms": 814.7560000000001,
+                "repeated_median_ms": 0.07700000000010476,
+                "repeated_min_ms": 0.058000000000113516,
+                "repeated_max_ms": 646.5229999999993,
+                "total_ms": 1462.4790000000028,
+                "rejection_measurements": 0,
+                "cache_hits": 0,
+                "request_times_seconds": {
+                    "full": 13.932722342666239,
+                    "tails": 11.398780539631844,
+                    "single-new-sampler": 2.5412629498168826
+                },
+                "raw_result_sha256": "fe2c994d896f98eca2150103247ddd01f21e16871f0ce4577818919b270ff6c9"
+            },
+            "exact_IDs_settings_integer_work": true
+        },
+        {
+            "mode": "dflash-k4v",
+            "baseline": {
+                "rounds": [
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 790.3769999999998
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.023999999999801958
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.024999999999941735
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.011999999999900979
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.013000000000040757
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.014000000000180535
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.02700000000022129
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.01100000000064938
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.01699999999971169
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.014000000000180535
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.02799999999947289
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.030000000000640625
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08900000000000574
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.12599999999984846
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.11500000000097543
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0700000000000145
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 621.3450000000007
+                    }
+                ],
+                "initial_ms": 790.3769999999998,
+                "repeated_median_ms": 0.026000000000081513,
+                "repeated_min_ms": 0.01100000000064938,
+                "repeated_max_ms": 621.3450000000007,
+                "total_ms": 1412.337000000002,
+                "rejection_measurements": 0,
+                "cache_hits": 0,
+                "request_times_seconds": {
+                    "full": 13.99366885703057,
+                    "tails": 11.305891916155815,
+                    "single-new-sampler": 2.549520439002663
+                },
+                "raw_result_sha256": "3253bfd671894300c761f4432e2c7b9e73d2b3e9ab41b875cad1f69bed61e287"
+            },
+            "candidate": {
+                "rounds": [
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 805.3890000000004
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0649999999993156
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.12100000000003774
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.09499999999995623
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.058999999999365116
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.059000000000253294
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06899999999987472
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.0700000000000145
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08199999999991547
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06799999999973494
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08200000000080365
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.059000000000253294
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.06199999999978445
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.08700000000061436
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.07800000000024454
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 0.11500000000008725
+                    },
+                    {
+                        "capacity_measurements": 0,
+                        "cache_hits": 0,
+                        "milliseconds": 636.4389999999984
+                    }
+                ],
+                "initial_ms": 805.3890000000004,
+                "repeated_median_ms": 0.07400000000012952,
+                "repeated_min_ms": 0.058999999999365116,
+                "repeated_max_ms": 636.4389999999984,
+                "total_ms": 1442.998999999999,
+                "rejection_measurements": 0,
+                "cache_hits": 0,
+                "request_times_seconds": {
+                    "full": 13.969823115039617,
+                    "tails": 11.30189087567851,
+                    "single-new-sampler": 2.5522377430461347
+                },
+                "raw_result_sha256": "bf10f68a62a4dbb0ca6ed6f0d5b7c7a0a02a3e1d670b0159bcec62f02e1c98e2"
+            },
+            "exact_IDs_settings_integer_work": true
+        }
+    ],
+    "matched_cases": 12,
+    "exact_compared_output_IDs": 1792,
+    "interpretation": "All four sources fit text prefill in the 2292 MiB arena. Zero capacity rejections and zero cache hits; no cache-driven gain is demonstrated. Initial and changed-shape graph measurement remains.",
+    "production_remains_stopped": true
+}
