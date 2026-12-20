@@ -1242,7 +1242,7 @@ Evidence: [integrated admission RED/GREEN receipt](../../benchmarks/blackwell-gr
 - [ ] Add compact-bound masks, shared-prefix visibility, delayed uploads, ring wrap, cancellation/rewind, slot reuse and a single continuation after parallel prefill. Reject unready or stale views without altering output or workspace.
 - [x] Require intermediate output, reduction metadata, canonical continuation bytes and final outputs to match corrected native references. Reuse G6 format oracles; do not loosen tolerances across different conversion policies.
 - [x] Run memory/race/synchronization checks for the C1/C2/C4 format families using the representative SM75 and SM80 target implementations on SM120, with explicit evidence of real page dispatch and native fallback. SM86/89 have the full numerical matrix; no physical older-GPU sanitizer qualification is implied.
-- [ ] Match full-model Gemma target-only and MTP3 outputs, draft/work counters and settings on the available qualified hardware, including cached requests, vision, checkpoint count 8 and changing selected cohorts. Record inaccessible native-reference or hardware profiles explicitly.
+- [x] Match full-model Gemma target-only and MTP3 outputs, draft/work counters and settings on the available qualified hardware, including cached requests, vision, checkpoint count 8 and changing selected cohorts. G7.4c/e cover all three formats with the frozen production control; independent native byte controls remain separate. Record inaccessible native-reference or hardware profiles explicitly.
 
 ##### G7.3a - Compiler resources and inactive-build gates
 
@@ -1319,6 +1319,14 @@ Evidence: [model/cohort and Qwen guards](../../benchmarks/blackwell-grouped-deco
 - [x] Preserve the Q8V8 MTP3 two-selection capacity limit: its requested fitter profile has a 1295 MiB mandatory lower bound above the measured physical upper bound of 1023 MiB. The unchanged-parent 1016 MiB two-8K sample also lacked joint decode. Neither is counted as a parallel pass; the distinct Q3_K_S all-format cohort matrix remains valid.
 
 Evidence: [arena-fit boundaries and capacity limit](../../benchmarks/blackwell-grouped-decode/gemma4-g7-arena-fits-20261219.json). Preflight uses bounded text histories and 16 outputs with the requested context budget; it does not certify full 256K histories, every possible two-request workload or maximum image capacity. Separate matched long-history and real-image checks retain their own scopes. These numbers do not change production configuration.
+
+##### G7.4e - Match real image execution in all three KV formats
+
+- [x] Run target-only and MTP3 with Q8V8/Q8V4/Q4V4, the Q3_K_S target/projector, four configured slots, count 8, normal graphs and 512 outputs per request. Match each pair against the frozen production application.
+- [x] Exercise one text request, three real image requests, two text requests after vision and reuse of sparse slot 3. All six pairs pass with 21,504 exact output IDs, settings and integer work/draft counts.
+- [x] Require actual vision phase receipts, released phase grants and encoder execution. The synthetic 128x128 source is encoded at 768x768 with 256 image tokens per request. Keep the single-geometry, finite-cohort and unscored limitations explicit.
+
+Evidence: [all-format vision/cohort qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g7-vision-formats-20261219.json). This closes real image execution for the recorded profile, not maximum image capacity or arbitrary image shape/fault qualification.
 
 **Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
 
