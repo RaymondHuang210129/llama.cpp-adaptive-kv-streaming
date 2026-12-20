@@ -1,6 +1,6 @@
 # Gemma4 grouped decode optimization plan
 
-Status: G0-G6 are finalized for the qualified Linux/CUDA 13.0.88/SM120a Q8V4 profile, with tested native fallback for the recorded other formats. G7 adds planned portable C1/C2/C4 direct-page decode for Q8V8, Q8V4 and Q4V4 on Turing, Ampere and Ada, while preserving the qualified SM120a implementation. The standalone portability experiments are evidence for G7, not a completed production port. The final G0-G6 evidence audit reconciles historical open parent items. Windows, physical older GPUs and profiles beyond this card retain their explicit qualification limits. The original implementation base is V3 `defeec14a`; G7 research uses `e8f2e5094`.
+Status: G0-G7 are finalized at their recorded local scopes. G7 implements portable C1/C2/C4 direct pages for Q8V8, Q8V4 and Q4V4, with exact SM120a execution and separate older-target compiler/PTX evidence. The [G8 extension](gemma4-blackwell-c8-formats-plan.md) adds K8V8/K4V4 to the qualified Blackwell C8 specialization and is in progress. Windows, physical older GPUs and profiles beyond this card retain their explicit qualification limits. The original implementation base is V3 `defeec14a`; G7 research uses `e8f2e5094`.
 
 ## Target and comparison contract
 
@@ -117,7 +117,8 @@ G0-G6 retain their original identifiers and qualified closure. G7 is a new porta
 | G4 | Whole-layer readiness, bounded fallback and request lifecycle | G2; extend to G3 geometries as qualified | Complete at recorded scope: capacity, many-source, cache, final-source vision and admission/cancellation |
 | G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Complete at recorded scope: attribution, both 192-point parity grids and Qwen controls pass |
 | G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Finalized for the qualified release scope; platform/hardware limits remain explicit |
-| G7 | Portable D512 C1/C2/C4 direct-page decode for Q8V8/Q8V4/Q4V4 | G6; scoped portability experiments | In progress: G7.1a focused synchronization fix passes; format integration and broader qualification pending |
+| G7 | Portable D512 C1/C2/C4 direct-page decode for Q8V8/Q8V4/Q4V4 | G6; scoped portability experiments | Complete at the documented local scope; physical older GPUs and platform limits remain explicit |
+| G8 | Qualified Blackwell C8 span/page kernels for K8V8/K4V4 | G7; compile feasibility | In progress; [TDD stages and acceptance](gemma4-blackwell-c8-formats-plan.md) |
 
 Implement G0 -> G1 -> G2 first and repeat the measured controls before expanding the kernel set. G3 must establish whether SWA page reads are profitable. G4 preserves a correct native fallback regardless of that result. A rejected SWA optimization can close its investigation with retained measurements; it cannot be reported as a page-acceleration pass. A missed throughput target remains open even when numerical fallback is correct.
 
