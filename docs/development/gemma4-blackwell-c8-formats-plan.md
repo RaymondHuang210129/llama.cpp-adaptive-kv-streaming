@@ -77,6 +77,13 @@ Evidence: [prefill-width and verification-tail qualification](../../benchmarks/b
 
 Evidence: [K8V8 MTP3 controls](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v8-mtp-performance-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v8-mtp-performance-20261220.csv). Aggregate decode rates change 29.56->98.53 tokens/s for two 32K histories, 35.51->97.03 for three 21845-token histories, 45.45->110.57 for four 16K histories and 21.47->47.60 for the asymmetric case. The single-active guard is 66.74->66.43 (-0.47%). These are fixed-window matched observations, not a universal speedup or a new context sweep. The other formats/modes and real-image checks remain open above.
 
+#### G8.3b - Validate four-selection arena boundaries
+
+- [x] Fit K8V8 and K4V4 MTP3 with Q3_K_S, matching projector loaded, four configured/selected slots, 256K budget and checkpoint limit 8. Use the same model-metadata image caps as the matched text controls.
+- [x] Validate actual four-slot decode, reject the next 1 MiB at the physical boundary, and apply the established 16 MiB graph reserve exactly once. Both maxima are 2480 MiB and both validated launch arenas are 2464 MiB; every matched control uses that common budget.
+
+Evidence: [C8 arena fits](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-arena-fits-20261220.json). These are bounded text-runtime fits with 16 outputs each, not full 256K-history or image-capacity qualification. The distinct production Q3_K_M capacity limit retains its earlier scope; no additional reserve or deployment change is introduced.
+
 ### G8.4 - Document the qualified result
 
 - [ ] Update architecture/format coverage, native fallback, measured gains and clean-clone commands. Distinguish compiler feasibility, real numerical execution and weighted throughput.
