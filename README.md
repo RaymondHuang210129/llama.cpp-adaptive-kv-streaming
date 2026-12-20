@@ -63,7 +63,7 @@ The December 19 snapshot contains **200 intervals and 140,149 decode outputs**: 
 | V3 ("Oceanus") | 2026-11-21 | Enabled parallel slots by packing their independent per-layer KV histories into a consecutive aggregate working set, mapped onto the shared resident KV pool and ring buffer. |
 | V3.1 | 2026-11-27 | Reduced recurrent-state VRAM with shared histories and compact FP32 checkpoint/log storage; select RAM, full VRAM, or compact VRAM using `--recurrent-rollback`. Bound CUDA workspaces to the arena, preserved KV layout across checkpoints, and reused admitted prefill frames to reduce transition overhead. |
 | V3.2 | 2026-11-29 | Added automatic direct resident/ring page attention for Q8V8, Q8V4, and Q4V4 to reduce KV gathers and fragmented attention launches, including cached single-slot continuations. Uses synchronous loads on Turing and `cp.async` on Ampere and newer, with native fallback, preserved attention arithmetic, and the existing arena allocation. |
-| V3.3 | Unreleased | Reworked Gemma's 512-element full-attention kernel with an optimized Blackwell producer/consumer path for Q8V8, Q8V4 and Q4V4. Added direct resident/ring page attention for Q8V8, Q8V4 and Q4V4, with portable small-query kernels for Turing, Ampere and Ada. Reuses the existing arena and preserves native attention arithmetic. |
+| V3.3 | 2026-12-20 | Reworked Gemma's 512-element full-attention kernel with an optimized Blackwell producer/consumer path for Q8V8, Q8V4 and Q4V4. Added direct resident/ring page attention for Q8V8, Q8V4 and Q4V4, with portable small-query kernels for Turing, Ampere and Ada. Reuses the existing arena and preserves native attention arithmetic. |
 
 ## Supported Features
 
