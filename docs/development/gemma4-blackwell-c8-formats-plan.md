@@ -1,6 +1,6 @@
 # Gemma Blackwell C8 format extension
 
-Status: implementation started from `1e57596c9` on `feature/gemma4-grouped-decode`. This is G8, following the [qualified G7 scope](gemma4-portable-page-qualification.md). K8V8/K4V4 mean Q8_0/Q8_0 and Q4_0/Q4_0 KV storage; model weight quantization is independent.
+Status: complete at the recorded local scope on `feature/gemma4-grouped-decode`, based on completed G7 `1e57596c9`. Inference implementation `6ac7c884b` is followed by separate test, measurement and documentation commits. This is G8, following the [qualified G7 scope](gemma4-portable-page-qualification.md). K8V8/K4V4 mean Q8_0/Q8_0 and Q4_0/Q4_0 KV storage; model weight quantization is independent.
 
 ## Target
 
@@ -8,7 +8,7 @@ Extend the existing qualified Blackwell D512/GQA8 C8 producer/consumer span and 
 
 Both span and page dispatch must change together: page execution checks its physical geometry against the span-derived launch plan. Native C1/C2/C4 selection and older-architecture fallback remain unchanged. Admission stays gated by the qualified Linux Release/NVCC 13.0.88/120a profile and each actual FA storage pair. C8 is a query tile, not a slot count; the primary opportunity is multi-slot MTP3 verification.
 
-Compile-only feasibility in `/home/raymond/LLM/gemma4-c8-formats-feasibility-20261220/` covers three formats, two layouts and span/page paths. All 12 variants have zero compiler spills, a 16-byte automatic frame and the same compiler-reported 16 KiB static staging. Both existing K8V4 page instruction encodings are unchanged. This is not numerical or performance qualification.
+Initial compile-only feasibility in `/home/raymond/LLM/gemma4-c8-formats-feasibility-20261220/` covered three formats, two layouts and span/page paths. All 12 variants had zero compiler spills, a 16-byte automatic frame and the same compiler-reported 16 KiB static staging. Both existing K8V4 page instruction encodings were unchanged. G8.1–G8.3 below separately qualify the production build, numerical execution and model throughput; compiler feasibility alone does not establish them.
 
 ## Stage checklist
 
@@ -122,9 +122,11 @@ Evidence: [real-image comparisons and restoration](../../benchmarks/blackwell-gr
 
 ### G8.4 - Document the qualified result
 
-- [ ] Update architecture/format coverage, native fallback, measured gains and clean-clone commands. Distinguish compiler feasibility, real numerical execution and weighted throughput.
-- [ ] Record exact source/library/compiler identities and public tests. Preserve older-target, Windows, image-capacity and finite-session limits.
-- [ ] Check only completed items and commit final documentation with a title-only message. Push, PR updates and deployment are separate actions.
+- [x] Update architecture/format coverage, native fallback, measured gains and clean-clone commands. Distinguish compiler feasibility, real numerical execution and weighted throughput.
+- [x] Record exact source/library/compiler identities and public tests. Preserve older-target, Windows, image-capacity and finite-session limits.
+- [x] Check only completed items and commit final documentation with a title-only message. Push, PR updates and deployment are separate actions.
+
+Evidence: [local G8 closure and source checks](../../benchmarks/blackwell-grouped-decode/gemma4-g8-closure-20261220.json). The [reproduction guide](gemma4-portable-page-qualification.md) includes public C8 tests, independent G7 native-byte capture, architecture coverage, exact measurement protocol and observed gains. All five changed inference sources still match `6ac7c884b`; the frozen candidate library identity is shared by the numerical, fit, weighted and image checks. The original production container is restored. G8 is complete at this scope without a push or new-image deployment.
 
 ## Acceptance and limits
 

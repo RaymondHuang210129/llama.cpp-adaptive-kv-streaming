@@ -2,6 +2,14 @@
 
 This ledger describes the retained implementation on `feature/gemma4-grouped-decode`. The [roadmap](gemma4-grouped-decode-plan.md) defines the remaining work; [progress](gemma4-grouped-decode-progress.md) records each completed subphase. A supported native fallback, a byte-exact operator check and a measured model speedup are different qualification levels.
 
+## Current G7/G8 extensions
+
+G7 adds portable C1/C2/C4 direct pages for Q8V8/Q8V4/Q4V4. G8 extends the qualified Blackwell C8 producer/consumer span and page kernels to the same three formats, preserving native tiling, arithmetic, reduction and checkpoint layout. The Linux Release/NVCC 13.0.88/120a qualification guard remains unchanged; other C8 builds retain native fallback.
+
+The G8 operator/reader qualification covers 216 exact native-span/page profiles, 90 actual-page reader profiles, streamed-prefill query widths, irregular verification tails and scoped CUDA tools. All 12 C8 format/layout/path variants compile without spills; the 16-byte automatic frame remains. The [G8 checklist](gemma4-blackwell-c8-formats-plan.md) records the matched model/performance and image scope separately, including the unchanged-weight/arena protocol and capacity limits. The [reproduction guide](gemma4-portable-page-qualification.md) includes the current public tests and independent G7 span reference commands.
+
+The release scope and measurements below describe the earlier G0-G6 stage. Their original source/library identities and limitations remain archived; they are not relabeled as new G8 measurements.
+
 ## Final qualified release scope
 
 The local implementation and release gates are finalized for the measured Linux/RTX 5070 Ti profile. The [closure audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-closure-20261215.json) maps the last 36 parent checklist requirements to their receipts. Windows/full legacy-backend builds, other physical GPUs and strict native profiles exceeding the card remain explicit deferred qualification, not passing tests.

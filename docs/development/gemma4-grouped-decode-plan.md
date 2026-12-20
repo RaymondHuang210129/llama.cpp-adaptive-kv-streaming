@@ -1,6 +1,6 @@
 # Gemma4 grouped decode optimization plan
 
-Status: G0-G7 are finalized at their recorded local scopes. G7 implements portable C1/C2/C4 direct pages for Q8V8, Q8V4 and Q4V4, with exact SM120a execution and separate older-target compiler/PTX evidence. The [G8 extension](gemma4-blackwell-c8-formats-plan.md) adds K8V8/K4V4 to the qualified Blackwell C8 specialization and is in progress. Windows, physical older GPUs and profiles beyond this card retain their explicit qualification limits. The original implementation base is V3 `defeec14a`; G7 research uses `e8f2e5094`.
+Status: G0-G8 are finalized at their recorded local scopes. G7 implements portable C1/C2/C4 direct pages for Q8V8, Q8V4 and Q4V4, with exact SM120a execution and separate older-target compiler/PTX evidence. The [G8 extension](gemma4-blackwell-c8-formats-plan.md) qualifies the Blackwell C8 span/page specialization for all three formats, including exact native comparisons and matched model controls. Windows, physical older GPUs and profiles beyond this card retain their explicit qualification limits. The original implementation base is V3 `defeec14a`; G7 research uses `e8f2e5094`.
 
 ## Target and comparison contract
 
@@ -118,7 +118,7 @@ G0-G6 retain their original identifiers and qualified closure. G7 is a new porta
 | G5 | Measured attribution, single-active parity and Qwen regression protection | G1-G4 | Complete at recorded scope: attribution, both 192-point parity grids and Qwen controls pass |
 | G6 | Quant/architecture coverage, reproducible sweeps and release qualification | G5 | Finalized for the qualified release scope; platform/hardware limits remain explicit |
 | G7 | Portable D512 C1/C2/C4 direct-page decode for Q8V8/Q8V4/Q4V4 | G6; scoped portability experiments | Complete at the documented local scope; physical older GPUs and platform limits remain explicit |
-| G8 | Qualified Blackwell C8 span/page kernels for K8V8/K4V4 | G7; compile feasibility | In progress; [TDD stages and acceptance](gemma4-blackwell-c8-formats-plan.md) |
+| G8 | Qualified Blackwell C8 span/page kernels for K8V8/K4V4 | G7; compile feasibility | Complete at the documented local scope; [TDD stages and acceptance](gemma4-blackwell-c8-formats-plan.md) |
 
 Implement G0 -> G1 -> G2 first and repeat the measured controls before expanding the kernel set. G3 must establish whether SWA page reads are profitable. G4 preserves a correct native fallback regardless of that result. A rejected SWA optimization can close its investigation with retained measurements; it cannot be reported as a page-acceleration pass. A missed throughput target remains open even when numerical fallback is correct.
 
@@ -1376,6 +1376,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G5 performance/regression gates | Complete at recorded component scope | Cold-feedback and immutable-read reuse pass target136K/MTP128K controls; both 192-point component parity grids pass with actual runtime identities |
 | G6 product qualification | Finalized at qualified local scope | Compiler stubs,format operators,cohort planner,Q8V4 measurements and figures; local final-source release gates pass; unavailable platform/hardware qualification is deferred |
 | G7 portable C1/C2/C4 pages | Complete at the recorded local scope | All three formats; corrected shared-output retirement, typed factories, readiness/admission, exact operator/reader/model tests, resources, fits and matched throughput guards; [closure](../../benchmarks/blackwell-grouped-decode/gemma4-g7-closure-20261219.json) preserves platform/hardware and capacity limits |
+| G8 Blackwell C8 format extension | Complete at the recorded local scope | All three formats; zero-spill C8 span/page variants, 216 exact operator and 90 reader profiles, 28 matched throughput pairs, four real-image pairs and original production restoration; [closure](../../benchmarks/blackwell-grouped-decode/gemma4-g8-closure-20261220.json) preserves compiler, hardware and capacity limits |
 
 The production G1/G2/G4.0 receipts supersede the private prototype at their stated scope. Later G3-G6 receipts close the local implementation, parity and release gates. Deferred hardware/platform qualification and measurement limits remain explicit below.
 
