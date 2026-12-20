@@ -1297,6 +1297,14 @@ Evidence: [component-cost receipt](../../benchmarks/blackwell-grouped-decode/gem
 
 Synthetic ready-KV attention timings exclude model weights, prefill, H2D transfers and gather copies. Their component speedups cannot be reported as full-model decode gains or performance on physical older GPUs.
 
+##### G7.4c - Match weighted format/cohort behavior and protect Qwen
+
+- [x] Match target-only and MTP3 on all three KV pairs using the previously qualified Q3_K_S configuration, projector loaded, four configured slots, checkpoint limit 8 and 512 outputs per request. Require actual selected counts 1/2/3/4, sparse IDs, asymmetric histories and cached-prefix reuse.
+- [x] Compare all 43,008 candidate output IDs, sampler settings and integer work with the frozen production application. Keep this greedy, unscored qualification separate from Q3_K_M production-weight throughput guards.
+- [x] Pass Qwen IQ4_XS/Q8V4 two-8K performance guards for target-only, MTP3, DFlash7 and DFlash7/K4V. All 4,096 IDs, settings and integer work match; changes range from -0.22% to +0.07%, within the 97% floor. Preserve the earlier all-format D256 operator and instruction-identity controls; these four model timings do not qualify every Qwen format/mode combination.
+
+Evidence: [model/cohort and Qwen guards](../../benchmarks/blackwell-grouped-decode/gemma4-g7-model-cohorts-qwen-20261219.json). The control application already contains the qualified SM120a Q8V4 paths; it is not stock native attention for every case. Larger native tiles retain their specialization or fallback. Actual portable small-tile adoption is checked independently by the operator/reader fixtures. Real images, arena fitting and late-arrival/cancellation remain separate checks.
+
 **Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
 
 #### G7.5 - Document and close the tested portability scope
