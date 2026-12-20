@@ -66,9 +66,9 @@ Evidence: [prefill-width and verification-tail qualification](../../benchmarks/b
 
 - [x] Run matched G7/candidate Gemma MTP3 controls for both new KV formats with genuine two/three/four selected slots, symmetric and asymmetric histories and 512 outputs per slot. Use the Q3_K_S/projector-loaded common-arena profile when production Q3_K_M cannot admit the cohort.
 - [x] Protect single-active and target-only behavior, existing K8V4 and all supported Qwen draft modes/formats. Require exact output IDs/settings/integer work and the existing 97% per-point floor.
-- [ ] Qualify real image/phase/cohort transitions at the recorded geometry. Refit relevant memory profiles with actual initialization/graphs and the existing once-applied 16 MiB reserve; keep capacity-limited profiles explicit.
-- [ ] Preserve failures and accepted scores. No warmups, reverse-order runs, successful timing retries or profiler/compiler co-tenants. Component diagnostics and model throughput remain separate.
-- [ ] Restore the exact original production container/image/configuration and CPU affinity after isolated GPU work. Commit completed evidence separately.
+- [x] Qualify real image/phase/cohort transitions at the recorded geometry. Refit relevant memory profiles with actual initialization/graphs and the existing once-applied 16 MiB reserve; keep capacity-limited profiles explicit.
+- [x] Preserve failures and accepted scores. No warmups, reverse-order runs, successful timing retries or profiler/compiler co-tenants. Component diagnostics and model throughput remain separate.
+- [x] Restore the exact original production container/image/configuration and CPU affinity after isolated GPU work. Commit completed evidence separately.
 
 #### G8.3a - Match K8V8 MTP3 decode controls
 
@@ -111,6 +111,14 @@ Evidence: [K8V4 guards](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v4
 - [x] Match all 12288 candidate IDs/settings/integer work and pass every 97% floor with the same seeded 512-output protocol, compact rollback and no warmups/reverse order/successful timing retries.
 
 Evidence: [Qwen regressions](../../benchmarks/blackwell-grouped-decode/gemma4-g8-qwen-guards-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-qwen-guards-20261220.csv). This completes all 28 weighted pairs: 16 Gemma and 12 Qwen, with 32768 exact candidate IDs. The finite before/after scope is not a new full-context, rollback or image matrix; real-image checks remain separate.
+
+#### G8.3g - Match real images and restore production
+
+- [x] Compare Q8V8 and Q4V4 in both target-only and MTP3 with actual vision encoding and selected cohorts 1→3→2→1. Preserve configured slots 4, the common arena, checkpoint limit 8, greedy sampling and 512 outputs per request.
+- [x] Match all 14336 candidate IDs, generation settings and integer work counters. Validate the 768×768/256-token encoder receipts, released vision grants and reused slot, without scoring image throughput or maximum capacity.
+- [x] Restore the same original production container/image with a healthy API and its original CPU affinity 0–19. Leave the candidate undeployed and other production services running.
+
+Evidence: [real-image comparisons and restoration](../../benchmarks/blackwell-grouped-decode/gemma4-g8-vision-formats-20261220.json). All four pairs pass. The original production image remains `server-gemma4-prefill-5d710bbaa`; the new inference implementation is still an isolated qualified candidate. Four-selection text-fit scope and the distinct production-weight capacity limit remain as recorded in G8.3b.
 
 ### G8.4 - Document the qualified result
 
