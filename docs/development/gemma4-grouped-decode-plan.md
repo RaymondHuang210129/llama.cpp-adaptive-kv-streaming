@@ -1275,6 +1275,17 @@ Evidence: [numerical/lifecycle/tool receipt](../../benchmarks/blackwell-grouped-
 - [ ] Preserve qualified SM120a Gemma performance and Qwen D256 correctness/performance across target-only, MTP3, DFlash7 and DFlash7/K4V with Q8V8/Q8V4/Q4V4. Include sparse single-slot continuations, cache restoration and unchanged context/arena placement.
 - [ ] Pass relevant CPU Release/ASAN/UBSAN, CUDA build/factory, source/style and public server tests. Record supported-toolchain and Windows qualification separately from local Linux results.
 
+##### G7.4a - Matched available-card production-weight guards
+
+- [x] Compare Q3_K_M Gemma with the projector loaded, configured slots 4, selected slots 1, all three KV pairs, a fixed 1016 MiB arena and short/streamed/near-limit histories. Every point produces 512 outputs with temperature 1, seed 1234 and checkpoint limit 8.
+- [x] Preserve all nine target-only pairs at 8K, 96K and 240K, including natural-prefix cache reuse for the long groups. No warmups, reverse-order timings or successful timing retries. All output IDs, settings and integer work/cache counts match.
+- [x] Pass the existing Q8V4 MTP3 two-32K guard with exact 1,024 outputs and draft/work counts. Its aggregate throughput changes from 79.142 to 78.939 tokens/s (-0.26%).
+- [x] Enforce the 97% floor per matched point. Target-only changes range from -0.25% to +6.46%; the improvement is the Q4V4 96K case, 17.536 to 18.669 tokens/s. This is a single matched observation, not a universal acceleration claim.
+
+Evidence: [weighted throughput guards](../../benchmarks/blackwell-grouped-decode/gemma4-g7-weighted-guards-20261219.json) and [paired rates](../../benchmarks/blackwell-grouped-decode/gemma4-g7-weighted-guards-20261219.csv). These text requests load the projector but do not qualify image execution. They compare the old and new implementations with the same configured capacity; they do not repeat the entire historical configured-one-versus-four sweep.
+
+The unchanged Q3_K_M/Q8V8 MTP3 baseline at the same 1016 MiB arena selects one request, not the requested simultaneous pair. That profile is unqualified for two-way performance and is not counted as a regression or successful parallel sample. Broader mode/cohort checks use the distinct previously qualified Q3_K_S configuration; exact arena and image qualification remain separate.
+
 Synthetic ready-KV attention timings exclude model weights, prefill, H2D transfers and gather copies. Their component speedups cannot be reported as full-model decode gains or performance on physical older GPUs.
 
 **Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
