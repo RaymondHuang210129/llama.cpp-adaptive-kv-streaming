@@ -1239,7 +1239,7 @@ Evidence: [integrated admission RED/GREEN receipt](../../benchmarks/blackwell-gr
 
 - [x] Extend the existing frozen native/page tests across SM75, SM80, SM86 and SM89, all three KV formats, C1/C2/C4, general/dense conversion policies and conversion flags. Complete the Ampere/Ada small-tile runtime matrix instead of reusing its C8 results. Execution is target PTX on SM120, not physical older hardware.
 - [x] Cover one-/two-/three-/four-query operations, query tails, batches larger than one tile, sparse slot IDs, asymmetric histories, leading holes, permuted pages and independent K/V strides. Keep page pointers, generation checks, readable bounds and native block/state IDs valid.
-- [ ] Add compact-bound masks, shared-prefix visibility, delayed uploads, ring wrap, cancellation/rewind, slot reuse and a single continuation after parallel prefill. Reject unready or stale views without altering output or workspace.
+- [x] Cover compact-bound masks, shared-prefix visibility, delayed uploads, ring wrap, cancellation/rewind, slot reuse and a single continuation after parallel prefill through the operator/reader suites and weighted lifecycle sentinels. Reject unready or stale views without altering output or workspace. G7.4f's new server cancellation/arrival matrix uses Q8V4; the all-format operator, cached/cohort and image matrices remain separate evidence, not an all-format fault-injection claim.
 - [x] Require intermediate output, reduction metadata, canonical continuation bytes and final outputs to match corrected native references. Reuse G6 format oracles; do not loosen tolerances across different conversion policies.
 - [x] Run memory/race/synchronization checks for the C1/C2/C4 format families using the representative SM75 and SM80 target implementations on SM120, with explicit evidence of real page dispatch and native fallback. SM86/89 have the full numerical matrix; no physical older-GPU sanitizer qualification is implied.
 - [x] Match full-model Gemma target-only and MTP3 outputs, draft/work counters and settings on the available qualified hardware, including cached requests, vision, checkpoint count 8 and changing selected cohorts. G7.4c/e cover all three formats with the frozen production control; independent native byte controls remain separate. Record inaccessible native-reference or hardware profiles explicitly.
@@ -1327,6 +1327,14 @@ Evidence: [arena-fit boundaries and capacity limit](../../benchmarks/blackwell-g
 - [x] Require actual vision phase receipts, released phase grants and encoder execution. The synthetic 128x128 source is encoded at 768x768 with 256 image tokens per request. Keep the single-geometry, finite-cohort and unscored limitations explicit.
 
 Evidence: [all-format vision/cohort qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g7-vision-formats-20261219.json). This closes real image execution for the recorded profile, not maximum image capacity or arbitrary image shape/fault qualification.
+
+##### G7.4f - Match sparse arrivals, cancellation and slot recovery
+
+- [x] Run target-only and MTP3 Q8V4 against the same frozen production application, count 8, four configured slots and sparse logical slots 0/2/3 or 0/3. Check late prefill admission and decode arrivals that must wait for the next phase.
+- [x] Cancel during prefill and after at least 32 decode outputs. Require finite completed-request probabilities, exact sibling outputs/settings, matching cancelled prefixes and exact 16-token reuse of the cancelled slot.
+- [x] Pass all eight pairs with 9,344 compared output IDs. Match every reported integer work count for uncancelled cases; keep timing-dependent cancellation work unscored.
+
+Evidence: [arrival/cancellation/recovery qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g7-lifecycle-20261219.json). This is the representative Q8V4 model lifecycle sentinel. All-format sparse/cached/cohort, image and operator checks retain their separate scope; arbitrary fault injection and maximum-context native allocations are not claimed.
 
 **Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
 
