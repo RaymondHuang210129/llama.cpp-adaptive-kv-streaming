@@ -1160,10 +1160,10 @@ The portable kernels are not universally spill-free. G7.3a checks all three form
 
 | Target | G7 page target, after qualification | Existing C8 behavior | Current portable C1/C2/C4 evidence |
 | --- | --- | --- | --- |
-| SM75 / Turing | C1/C2/C4 for all three KV formats | Native C4 query tiling; no C8 page kernel | All three formats compile; original Q8V4 prototype has 96 exact SM75-PTX-on-SM120 profiles and scoped sanitizer results |
-| SM80/86 / Ampere | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | All three formats compile; integrated execution qualification remains in progress |
-| SM89 / Ada | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | All three formats compile; integrated execution qualification remains in progress |
-| SM120 / qualified SM120a | Ordinary C1/C2/C4 for all three formats, independent of role-kernel availability | Qualified SM120a preserves the Q8V4 C8 specialization; other builds/formats retain C8 fallback | Existing G0-G6 qualified SM120a scope; new-format page qualification remains in progress |
+| SM75 / Turing | C1/C2/C4 for all three KV formats | Native C4 query tiling; no C8 page kernel | 432 exact target-PTX profiles on SM120; representative page memory/race/synchronization checks pass; no physical Turing result |
+| SM80/86 / Ampere | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | 432 exact target-PTX profiles each on SM120; representative SM80 page sanitizers pass; no physical Ampere result |
+| SM89 / Ada | C1/C2/C4 for all three KV formats | Preserve native selection and fallback | 432 exact target-PTX profiles on SM120; no physical Ada result |
+| SM120 / qualified SM120a | Ordinary C1/C2/C4 for all three formats, independent of role-kernel availability | Qualified SM120a preserves the Q8V4 C8 specialization; other builds/formats retain C8 fallback | Actual page operator/reader, all-format weighted cohort and matched performance controls pass at their recorded scopes |
 | Other compiled targets / disabled FA families | Preserve native fallback until separately admitted and qualified | Unchanged | No new hardware qualification claim |
 
 Each requested format must execute actual C1/C2/C4 page kernels in eligible, ready test cases before its page support is marked complete. A successful native fallback is functional evidence, not an acceleration pass. Resource-limited or unready views continue to fall back safely.
@@ -1237,8 +1237,8 @@ Evidence: [integrated admission RED/GREEN receipt](../../benchmarks/blackwell-gr
 
 #### G7.3 - Complete numerical, format and lifecycle qualification
 
-- [ ] Extend the existing frozen native/page tests across SM75, SM80, SM86 and SM89, all three KV formats, C1/C2/C4, general/dense conversion policies and conversion flags. Complete the Ampere/Ada small-tile runtime matrix instead of reusing its C8 results.
-- [ ] Cover one-/two-/three-/four-query operations, query tails, batches larger than one tile, sparse slot IDs, asymmetric histories, leading holes, permuted pages and independent K/V strides. Keep page pointers, generation checks, readable bounds and native block/state IDs valid.
+- [x] Extend the existing frozen native/page tests across SM75, SM80, SM86 and SM89, all three KV formats, C1/C2/C4, general/dense conversion policies and conversion flags. Complete the Ampere/Ada small-tile runtime matrix instead of reusing its C8 results. Execution is target PTX on SM120, not physical older hardware.
+- [x] Cover one-/two-/three-/four-query operations, query tails, batches larger than one tile, sparse slot IDs, asymmetric histories, leading holes, permuted pages and independent K/V strides. Keep page pointers, generation checks, readable bounds and native block/state IDs valid.
 - [ ] Add compact-bound masks, shared-prefix visibility, delayed uploads, ring wrap, cancellation/rewind, slot reuse and a single continuation after parallel prefill. Reject unready or stale views without altering output or workspace.
 - [x] Require intermediate output, reduction metadata, canonical continuation bytes and final outputs to match corrected native references. Reuse G6 format oracles; do not loosen tolerances across different conversion policies.
 - [x] Run memory/race/synchronization checks for the C1/C2/C4 format families using the representative SM75 and SM80 target implementations on SM120, with explicit evidence of real page dispatch and native fallback. SM86/89 have the full numerical matrix; no physical older-GPU sanitizer qualification is implied.
@@ -1263,14 +1263,21 @@ Evidence: [compiler/build-gate receipt](../../benchmarks/blackwell-grouped-decod
 
 Evidence: [numerical/lifecycle/tool receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-numerical-tools-20261219.json). Weighted model, actual server sparse-slot/cached/vision/cohort transitions, exact memory admission and throughput checks remain separate G7.4 work. Physical older GPUs and Windows remain unqualified.
 
+##### G7.3c - Record the qualified Blackwell format resources
+
+- [x] Parse the accepted production-object compiler log for all 18 SM120a C1/C2/C4 variants: three formats, general/dense layouts. Every variant has zero compiler spill stores/loads and a 16-byte automatic frame.
+- [x] Match the object hash with the earlier typed-factory instruction-identity receipt and preserve the separate 72-row older-target table, including its general-layout spills. No inference source, object or successful timing sample changes.
+
+Evidence: [Blackwell resource receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-blackwell-resources-20261219.json) and [18 compiler rows](../../benchmarks/blackwell-grouped-decode/gemma4-g7-blackwell-resources-20261219.csv). This records existing compiler output; it does not equate an automatic frame with a register spill or infer performance on other GPUs.
+
 **Exit:** coverage is explicit per architecture, format and loader policy. Compiler-only and PTX-on-SM120 checks remain distinct from physical older-GPU and full-model results.
 
 #### G7.4 - Protect performance, memory fit and Qwen
 
-- [ ] Measure C1/C2/C4 attention and complete reader cost separately from prefill and transition costs, then run matched server controls at recorded short, streamed and near-limit contexts. Score actual page adoption; keep C8 controls labeled as unchanged fallback or specialization.
-- [ ] Compare identical prompts, slot count, model/draft mode, KV format, output budget, sampler and arena. Use target-only and MTP3 with one to four selected slots; distinguish draft forwards, target verification and prefill geometries.
-- [ ] Preserve the existing 97% per-point single-active parity floor and investigate every regression. Keep accepted timing samples immutable, with no warmups, reverse-order timing or successful timing retries.
-- [ ] Record register, shared-memory, automatic local-frame and spill counts for every format/target/policy. Confirm spill-free claims from actual compiler reports; evaluate general-layout variants by numerical correctness and measured latency rather than declaring them spill-free.
+- [x] Measure C1/C2/C4 attention and complete reader cost separately from prefill and transition costs, then run matched server controls at recorded short, streamed and near-limit contexts. Score actual page adoption; keep C8 controls labeled as unchanged fallback or specialization.
+- [x] Compare identical prompts, slot count, model/draft mode, KV format, output budget, sampler and arena. Use target-only and MTP3 with one to four selected slots; distinguish draft forwards, target verification and prefill geometries. The one-through-four format/cohort matrix is unscored; scored Gemma controls are the G7.4a single-active grid and two-slot Q8V4 MTP3 point.
+- [x] Preserve the existing 97% per-point single-active parity floor and investigate every regression. Keep accepted timing samples immutable, with no warmups, reverse-order timing or successful timing retries.
+- [x] Record register, shared-memory, automatic local-frame and spill counts for every format/target/policy. Confirm spill-free claims from actual compiler reports; evaluate general-layout variants by numerical correctness and measured latency rather than declaring them spill-free.
 - [ ] Initialize the actual kernel, local-memory backing and operator requirements before fitting. Validate exact memory admission and CUDA-graph instantiation without hiding late allocations in an additional arbitrary reserve; preserve the established once-applied 16 MiB graph reserve.
 - [ ] Preserve qualified SM120a Gemma performance and Qwen D256 correctness/performance across target-only, MTP3, DFlash7 and DFlash7/K4V with Q8V8/Q8V4/Q4V4. Include sparse single-slot continuations, cache restoration and unchanged context/arena placement.
 - [ ] Pass relevant CPU Release/ASAN/UBSAN, CUDA build/factory, source/style and public server tests. Record supported-toolchain and Windows qualification separately from local Linux results.
@@ -1382,7 +1389,7 @@ Evidence: [release closure](../../benchmarks/blackwell-grouped-decode/gemma4-g6-
 ## Deferred qualification beyond the tested release profile
 
 - [ ] **Windows and complete legacy-backend build jobs:** no Windows CUDA runner was available for this local branch. The changed factories compile on SM60/70/75/80/89/90/120, including pinned CUDA 12.6 Pascal/Volta checks; targeted translation-unit results are not full backend or hosted Windows results. Run the complete platform jobs before advertising those builds as qualified.
-- [ ] **Physical GPUs other than the RTX 5070 Ti:** no additional hardware was available. The new register-redistribution/SWA kernels remain gated to the tested compiler/ISA; other builds retain native execution. Do not infer zero spills or a speedup on other cards.
+- [ ] **Physical GPUs other than the RTX 5070 Ti:** no additional hardware was available. The register-redistribution/SWA specialization remains gated to the tested compiler/ISA. G7 enables portable C1/C2/C4 pages on the listed compiled targets with separate factory, resource and target-PTX evidence; this is not physical older-GPU performance qualification. Larger unsupported tiles retain native execution. Do not infer zero general-layout spills or a speedup on other cards.
 - [ ] **Strict full-native/model profiles beyond the 16 GB card:** native full-context allocations and long many-source fault/race profiles that exceed capacity remain unqualified. Independent bounded-state/operator tests, targeted sanitizers and finite real-model controls retain their stated scopes. Larger hardware is required to extend these measurements.
 
 Measurement limits also remain explicit: historical profiler isolation is uncertain; count-32 throughput curves are not new count-8 or final-4fc full-grid timings; one vision geometry and finite sessions do not prove every image/workload or process-wide RAM bound. These are limits of the release claims, not tests silently marked passed. Production rollout remains a separate explicit action.
