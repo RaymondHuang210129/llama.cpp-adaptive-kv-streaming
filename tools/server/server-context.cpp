@@ -50,6 +50,32 @@
 #include <windows.h>
 #endif
 
+std::vector<size_t> server_stream_admission_cache::key(const llama_batch & batch, size_t capacity) {
+    if (batch.n_tokens <= 0 || !batch.token || batch.embd || !batch.n_seq_id || !batch.seq_id || !batch.logits) return {};
+    std::vector<size_t> result{capacity, size_t(batch.n_tokens)};
+    for (int32_t row = 0; row < batch.n_tokens; ++row) {
+        if (batch.n_seq_id[row] != 1 || !batch.seq_id[row] || batch.seq_id[row][0] < 0) return {};
+        result.push_back(size_t(batch.seq_id[row][0]));
+        result.push_back(size_t(batch.logits[row] != 0));
+    }
+    return result;
+}
+
+bool server_stream_admission_cache::rejected(const llama_batch & batch, size_t capacity, size_t & required) const {
+    const auto found = rejections.find(key(batch, capacity));
+    if (found == rejections.end()) return false;
+    required = found->second;
+    return true;
+}
+
+void server_stream_admission_cache::remember(const llama_batch & batch, size_t capacity, size_t required) {
+    if (required <= capacity) return;
+    auto shape = key(batch, capacity);
+    if (shape.empty()) return;
+    if (rejections.size() >= 64) rejections.clear();
+    rejections[std::move(shape)] = required;
+}
+
 struct server_stream_checkpoint_writer : llama_io_write_i {
     std::vector<uint8_t> * bytes=nullptr;
     std::ostream * stream=nullptr;
@@ -1076,6 +1102,7 @@ private:
     bool stream_embedded = false;
     bool stream_vision_primed = false;
     llama_kv_stream_prefill_plan stream_prefill;
+    server_stream_admission_cache stream_admission_cache;
     struct stream_prefill_attempt {
         int task = -1;
         size_t rows = 0, members = 0;
@@ -1153,6 +1180,7 @@ private:
         stream_requests.reset();stream_contexts.reset();stream_shape.clear();stream_selection={};stream_proposal={};
         stream_embedded=false;stream_vision_primed=false;
         stream_prefill={};stream_deferred_prefills.clear();stream_binding_revision=0;
+        stream_admission_cache.clear();
         spec_init.reset();
         llama_init.reset();
 
@@ -1630,6 +1658,7 @@ private:
             SLT_TRC(slot, "new slot, n_ctx = %d\n", slot.n_ctx);
 
             slot.callback_on_release = [this](int id_slot) {
+                stream_admission_cache.clear();
                 if (stream_requests && stream_contexts) {
                     const auto & handles=stream_contexts->source_handles();
                     if (id_slot>=0 && size_t(id_slot)<handles.size()) {
@@ -2048,6 +2077,7 @@ private:
     }
 
     bool launch_slot_with_task(server_slot & slot, server_task && task) {
+        stream_admission_cache.clear();
         if (slot.vision_arena) {
             if (!task.tokens.validate(ctx_tgt)) {
                 send_error(task,"Prompt contains invalid tokens",ERROR_TYPE_INVALID_REQUEST);
@@ -2756,57 +2786,8 @@ private:
         return true;
     }
 
-    // n_tokens_cur: the number of tokens added to the batch for the current slot
-    void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
-            std::shared_ptr<llama_context_group_checkpoint> snapshot = {}) {
-        const int id_task = slot.task->id;
-
-        // evict checkpoints within min-step of a previous checkpoint, unless they were
-        // created by the current task
-        // only when the list is full, otherwise short prompts keep just the oldest checkpoint
-        int64_t last = -1;
-        for (auto it = slot.prompt.checkpoints.begin();
-                slot.prompt.checkpoints.size() + 1 >= (size_t) params_base.n_ctx_checkpoints &&
-                it != slot.prompt.checkpoints.end(); ) {
-            if (it->id_task != id_task && last >= 0 && it->n_tokens <= last + params_base.checkpoint_min_step) {
-                SLT_TRC(slot, "erasing context checkpoint too close to an earlier one (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", size = %.3f MiB)\n",
-                        it->pos_min, it->pos_max, it->n_tokens, (float) it->size() / 1024 / 1024);
-
-                it = slot.prompt.checkpoints.erase(it);
-                continue;
-            }
-
-            last = it->n_tokens;
-            ++it;
-        }
-
-        while (slot.prompt.checkpoints.size() >= (size_t) params_base.n_ctx_checkpoints) {
-            // make room for the new checkpoint, if needed
-            const auto & cur = slot.prompt.checkpoints.front();
-
-            SLT_WRN(slot, "erasing old context checkpoint (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", size = %.3f MiB)\n",
-                    cur.pos_min, cur.pos_max, cur.n_tokens, (float) cur.size() / 1024 / 1024);
-
-            slot.prompt.checkpoints.erase(slot.prompt.checkpoints.begin());
-        }
-
-        // replace an existing checkpoint at the same n_tokens instead of appending a duplicate
-        {
-            const int64_t n_tokens_new = slot.prompt.n_tokens() - n_tokens_cur;
-            for (auto it = slot.prompt.checkpoints.begin(); it != slot.prompt.checkpoints.end(); ) {
-                if (it->n_tokens == n_tokens_new) {
-                    SLT_TRC(slot, "superseding context checkpoint at n_tokens = %" PRId64 "\n", it->n_tokens);
-                    it = slot.prompt.checkpoints.erase(it);
-                } else {
-                    ++it;
-                }
-            }
-        }
-
-        auto & cur = slot.prompt.checkpoints.emplace_back();
-
-        cur.id_task = id_task;
-
+    void prepare_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
+            common_prompt_checkpoint & cur, std::shared_ptr<llama_context_group_checkpoint> snapshot = {}) {
         // [TAG_CHECKPOINTS_FIX_POS_MIN]
         // TODO: here we incorrectly deterimne that the saved checkpoint data covers the [pos_min, pos_max] range
         //       this is not true for SWA models: https://github.com/ggml-org/llama.cpp/pull/24411#issuecomment-4677983225
@@ -2821,11 +2802,30 @@ private:
         }
         // stash the draft's speculative state with the checkpoint
         common_speculative_get_state(spec.get(), slot.id, cur.data_spec);
+    }
 
+    void log_checkpoint(server_slot & slot, size_t removed) {
+        if (removed) SLT_TRC(slot, "erased %zu old or superseded context checkpoint(s)\n", removed);
+        const auto & cur = slot.prompt.checkpoints.back();
         SLT_TRC(slot,
                 "created context checkpoint %d of %d (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", size = %.3f MiB)\n",
                 (int) slot.prompt.checkpoints.size(), params_base.n_ctx_checkpoints, cur.pos_min,
                 cur.pos_max, cur.n_tokens, (float) cur.size() / 1024 / 1024);
+    }
+
+    // n_tokens_cur: the number of tokens added to the batch for the current slot
+    void create_checkpoint(server_slot & slot, const int64_t n_tokens_cur, llama_pos pos_min, llama_pos pos_max,
+            std::shared_ptr<llama_context_group_checkpoint> snapshot = {}, bool tail = false, bool track_frontier = true) {
+        const auto removed = slot.prompt.trim_checkpoints(slot.task->id, slot.prompt.n_tokens() - n_tokens_cur,
+            size_t(params_base.n_ctx_checkpoints), params_base.checkpoint_min_step, true);
+        if (removed) SLT_TRC(slot, "retired %zu context checkpoint(s) before export\n", removed);
+        std::vector<server_checkpoint_request> requests{{&slot.prompt, slot.task->id,
+            slot.prompt.n_tokens() - n_tokens_cur, tail, track_frontier}};
+        server_prompt_publish_checkpoints(requests, size_t(params_base.n_ctx_checkpoints),
+            params_base.checkpoint_min_step, [&](size_t, common_prompt_checkpoint & checkpoint) {
+                prepare_checkpoint(slot, n_tokens_cur, pos_min, pos_max, checkpoint, std::move(snapshot));
+            });
+        log_checkpoint(slot, requests.front().removed);
     }
 
     // checkpoints are appended to the slot save file, after the llama state payload
@@ -3082,6 +3082,7 @@ private:
             }
         }
         slot.prompt.checkpoints = std::move(checkpoints);
+        slot.prompt.note_checkpoint_for_batching(-1);
         SLT_INF(slot, "restored %zu context checkpoint(s) from '%s'\n", slot.prompt.checkpoints.size(), filepath.c_str());
         return n_read;
     }
@@ -3859,6 +3860,15 @@ private:
         llama_memory_phase_cache_identity bounded_identity;
         if (!llama_context_group_bounded_identity(identities,auxiliary_identities,bounded_identity))
             throw std::runtime_error("selected cache identities are invalid");
+        // Quotes reserve full n_ctx histories; token values and current positions do not affect their graph sizes.
+        // Cache only byte rejections, never executable plans or source identities, and clear on request changes.
+        size_t cached_required = 0;
+        if (phase == llama_memory_work_phase::target_prefill &&
+                stream_admission_cache.rejected(batch, params.shared_device_memory_bytes, cached_required)) {
+            SRV_DBG("stream selection cached capacity: selected=%zu required=%zu available=%zu\n", selected.size(),
+                cached_required, params.shared_device_memory_bytes);
+            return false;
+        }
         const bool automatic=params.recurrent_rollback_auto && params.n_rs_seq &&
             stream_contexts->metadata_context()->get_kv_resources().recurrent;
         // Admission needs one feasible plan; avoid measuring larger banks before a compact plan that fits.
@@ -3877,8 +3887,10 @@ private:
                 throw std::runtime_error("joint workload is unavailable during group selection");
             minimum=std::min(minimum,result.required_bytes);
         }
-        SRV_INF("stream selection capacity: selected=%zu required=%zu available=%zu\n",selected.size(),minimum,
+        SRV_DBG("stream selection capacity: selected=%zu required=%zu available=%zu\n",selected.size(),minimum,
             params.shared_device_memory_bytes);
+        if (phase == llama_memory_work_phase::target_prefill)
+            stream_admission_cache.remember(batch, params.shared_device_memory_bytes, minimum);
         return false;
     }
 
@@ -3888,11 +3900,10 @@ private:
 
     size_t stream_text_prefill_tokens(const server_slot & slot, size_t maximum) const {
         const size_t used = slot.prompt.tokens.size();
-        if (used >= slot.task->tokens.size()) return 0;
-        const size_t limit = std::min(maximum, slot.task->tokens.size() - used);
-        size_t count = 0;
-        while (count < limit && slot.task->tokens[used + count] != LLAMA_TOKEN_NULL) ++count;
-        return count;
+        if (used >= slot.task->tokens.size() || slot.task->tokens[used] == LLAMA_TOKEN_NULL) return 0;
+        const auto media = slot.task->tokens.find_next_media_chunk(used);
+        const size_t end = media.first ? media.second : slot.task->tokens.size();
+        return std::min(maximum, end - used);
     }
 
     size_t stream_prefill_rows(const llama_kv_stream_selection & selection) const {
@@ -3934,10 +3945,22 @@ private:
                 reused=stream_contexts->advance_request(uint32_t(slot.id));
                 if (reused) {slot.stream_cached_tokens=cache->tokens();speculative_state=slot.prompt.speculative_state;}
             }
+            if (!reused && cache->tokens()>prefix && cache->tokens()==slot.prompt.tokens.size() &&
+                    stream_contexts->reuse_request_prefix(uint32_t(slot.id),prefix)) {
+                reused=true;slot.stream_cached_tokens=prefix;speculative_state=slot.prompt.speculative_state;
+            }
             if (!reused) for (auto it=slot.prompt.checkpoints.rbegin();it!=slot.prompt.checkpoints.rend();++it) {
-                if (it->n_tokens<=0 || uint64_t(it->n_tokens)>prefix) continue;
-                if (it->streamed && stream_contexts->load_request(uint32_t(slot.id),*it->streamed)) {
-                    slot.stream_cached_tokens=size_t(it->n_tokens);speculative_state=it->data_spec;reused=true;break;
+                if (it->n_tokens<=0 || !it->streamed) continue;
+                const auto tokens=uint64_t(it->n_tokens);
+                bool restored=false;
+                auto kept=std::min<uint64_t>(tokens,prefix);
+                if (tokens>1 && tokens-1<=prefix) {
+                    restored=stream_contexts->load_request_prefix(uint32_t(slot.id),*it->streamed,size_t(tokens-1));
+                    if (restored) kept=tokens-1;
+                }
+                if (!restored && tokens<=prefix) restored=stream_contexts->load_request(uint32_t(slot.id),*it->streamed);
+                if (restored) {
+                    slot.stream_cached_tokens=size_t(kept);speculative_state=it->data_spec;reused=true;break;
                 }
             }
         }
@@ -3958,7 +3981,7 @@ private:
     }
 
     bool plan_stream_prefill(const llama_kv_stream_request_group & requests, llama_kv_stream_prefill_plan & output,
-            bool check_resources = true) {
+            bool check_resources = true, bool join_pending = false) {
         std::vector<llama_kv_stream_prefill_slot> pending;
         const size_t maximum = std::min(llama_n_batch(ctx_tgt), llama_n_ubatch(ctx_tgt));
         const auto table = stream_contexts->source_table();
@@ -3977,16 +4000,18 @@ private:
                 output = std::move(next);
                 return true;
             }
-            pending.push_back({handle.slot, cache->tokens(), stream_text_prefill_tokens(slot, maximum)});
+            pending.push_back({handle.slot, cache->tokens(), stream_text_prefill_tokens(slot, slot.task->tokens.size() - used)});
         }
         auto config=llama_kv_stream_selection_config{table->limits().group_limit,table->limits().slots,stream_max_selected};
+        std::vector<uint32_t> preferred;
+        for (const auto & member : stream_selection.slots) preferred.push_back(member.id);
         auto result=llama_kv_stream_selection_status::no_progress;
         if (check_resources) {
             config.continue_search=continue_stream_selection;config.control_data=this;
             queue_tasks.yield_to_queue([&] {
-                result=llama_kv_stream_prefill_plan_make(config,pending,maximum,output,admit_stream_prefill,this);
+                result=llama_kv_stream_prefill_plan_continue(config,pending,maximum,preferred,output,admit_stream_prefill,this,join_pending);
             });
-        } else result=llama_kv_stream_prefill_plan_make(config,pending,maximum,output);
+        } else result=llama_kv_stream_prefill_plan_continue(config,pending,maximum,preferred,output,nullptr,nullptr,join_pending);
         if (result==llama_kv_stream_selection_status::interrupted) throw stream_selection_interrupted{};
         return result==llama_kv_stream_selection_status::success;
     }
@@ -4015,7 +4040,7 @@ private:
             const llama_kv_stream_group_request incoming{handle.slot, handle.generation, slot.stream_cached_tokens, 0, false};
             auto proposed = *stream_requests;
             llama_kv_stream_prefill_plan next;
-            bool accepted = proposed.admit({incoming}) && plan_stream_prefill(proposed, next, false);
+            bool accepted = proposed.admit({incoming}) && plan_stream_prefill(proposed, next, false, true);
             size_t unfinished = 0;
             for (const auto & member : slots) {
                 const auto source = stream_contexts->source_handles()[member.id];
@@ -4026,7 +4051,7 @@ private:
             attempted.members = unfinished;
             if (accepted) {
                 park_stream_context();
-                try {accepted=plan_stream_prefill(proposed,next);}
+                try {accepted=plan_stream_prefill(proposed,next,true,true);}
                 catch (const stream_selection_interrupted &) {attempted.rows=attempted.members=0;throw;}
             }
             if (accepted) {
@@ -4290,9 +4315,22 @@ private:
             int task;
             int64_t pending_tokens;
             llama_pos pos_min,pos_max;
+            bool tail;
+            bool track_frontier;
         };
         std::vector<pending_checkpoint> checkpoints;
         prepare_stream_slots();
+        if (stream_contexts && !stream_contexts->context() && params_base.n_ctx_checkpoints > 0 &&
+                stream_requests->phase() == llama_kv_stream_group_phase::prefill) {
+            const size_t rows = stream_prefill_rows(stream_selection);
+            if (rows) {
+                auto input = llama_batch_init(int32_t(rows * stream_selection.slots.size()), 0, 1);
+                struct release_batch { llama_batch & batch; ~release_batch() { llama_batch_free(batch); } } release{input};
+                fill_stream_work_batch(input, stream_selection, rows, llama_memory_work_phase::target_prefill);
+                // Checkpoint eligibility and export need this cohort's native state, rather than the parked metadata context.
+                ensure_stream_execution(&input);
+            }
+        }
         if (stream_contexts && spec && stream_requests->phase()==llama_kv_stream_group_phase::decode) {
             auto input=llama_batch_init(int32_t(stream_selection.slots.size()),0,1);
             struct release_batch {llama_batch & batch;~release_batch() {llama_batch_free(batch);}} release{input};
@@ -4843,15 +4881,18 @@ private:
 
                             {
                                 // erase any checkpoints with pos_max > pos_next
+                                bool invalidated = false;
                                 for (auto it = slot.prompt.checkpoints.begin(); it != slot.prompt.checkpoints.end();) {
                                     const auto & cur = *it;
                                     if (cur.pos_max > pos_next) {
                                         SLT_TRC(slot, "erased invalidated context checkpoint (pos_min = %d, pos_max = %d, n_tokens = %" PRId64 ", n_swa = %d, pos_next = %d, size = %.3f MiB)\n", cur.pos_min, cur.pos_max, cur.n_tokens, n_swa, pos_next, (float) cur.size() / 1024 / 1024);
                                         it = slot.prompt.checkpoints.erase(it);
+                                        invalidated = true;
                                     } else {
                                         ++it;
                                     }
                                 }
+                                if (invalidated) slot.prompt.note_checkpoint_for_batching(-1);
                             }
                         }
 
@@ -4868,6 +4909,7 @@ private:
                         metrics.add_prompt_cached(n_past);
 
                         slot.prompt.tokens.keep_first(n_past);
+                        slot.prompt.rewind_checkpoint_frontier(n_past);
 
                         // this is to signal the client that the request has started processing
                         if (slot.task->params.stream) {
@@ -5063,9 +5105,10 @@ private:
                         // break at the last user message, or at user messages at least min step past the last checkpoint
                         if (do_checkpoint && spans.is_user_start(slot.prompt.n_tokens())) {
                             const auto pos = slot.prompt.n_tokens();
-                            const auto & checkpoints = slot.prompt.checkpoints;
+                            const auto frontier = slot.prompt.checkpoint_frontier_for_batching();
 
-                            if (pos == last_user_pos || checkpoints.empty() || pos > checkpoints.back().n_tokens + params_base.checkpoint_min_step) {
+                            if (pos == last_user_pos || frontier < 0 ||
+                                    (pos > frontier && pos - frontier > params_base.checkpoint_min_step)) {
                                 break;
                             }
                         }
@@ -5096,8 +5139,12 @@ private:
                     const auto n_tokens_cur = batch.size() - n_tokens_prev;
 
                     const auto n_tokens_start = slot.prompt.n_tokens() - n_tokens_cur;
+                    const bool checkpoint_candidate = do_checkpoint;
+                    const auto scheduled = slot.prompt.checkpoint_frontier_for_batching();
+                    const bool legacy_tail = slot.task->n_tokens() - slot.prompt.n_tokens() < n_ubatch;
 
-                    const bool near_prompt_end = slot.task->n_tokens() < slot.prompt.n_tokens() + n_ubatch;
+                    const bool near_prompt_end = slot.prompt.needs_tail_checkpoint(slot.task->id,
+                        slot.task->n_tokens(), n_tokens_start, slot.prompt.n_tokens(), n_ubatch);
 
                     const bool is_user_start = spans.is_user_start(n_tokens_start);
                     const bool is_last_user_message = n_tokens_start == last_user_pos;
@@ -5140,13 +5187,19 @@ private:
                             slot.prompt.checkpoints.empty() ||
                             is_last_user_message || near_prompt_end ||
                             n_tokens_start > slot.prompt.checkpoints.back().n_tokens + params_base.checkpoint_min_step);
+                    const bool track_frontier = checkpoint_candidate && pos_min >= 0 && !has_mtmd &&
+                        (slot.prompt.n_tokens() == slot.task->n_tokens() || is_user_start || legacy_tail) &&
+                        (scheduled < 0 || is_last_user_message || legacy_tail ||
+                            (n_tokens_start > scheduled && n_tokens_start - scheduled > params_base.checkpoint_min_step));
                     SLT_DBG(slot, "main/do_checkpoint = %s, pos_min = %d, pos_max = %d\n", do_checkpoint ? "yes" : "no", pos_min, pos_max);
 
                     // note: we create the checkpoint before calling llama_decode(), so the current batch is not
                     //       yet processed and therefore it is not part of the checkpoint.
                     if (do_checkpoint) {
-                        if (stream_contexts) checkpoints.push_back({uint32_t(slot.id),slot.task->id,int64_t(n_tokens_cur),pos_min,pos_max});
-                        else create_checkpoint(slot, n_tokens_cur, pos_min, pos_max);
+                        if (stream_contexts) checkpoints.push_back({uint32_t(slot.id),slot.task->id,int64_t(n_tokens_cur),pos_min,pos_max,near_prompt_end,track_frontier});
+                        else create_checkpoint(slot, n_tokens_cur, pos_min, pos_max, {}, near_prompt_end, track_frontier);
+                    } else if (track_frontier) {
+                        slot.prompt.note_checkpoint_for_batching(n_tokens_start);
                     }
                 }
 
@@ -5158,8 +5211,12 @@ private:
         if (!checkpoints.empty()) {
             std::vector<uint32_t> selected;
             for (const auto & checkpoint : checkpoints) {
-                const auto & slot=slots[checkpoint.slot];
+                auto & slot=slots[checkpoint.slot];
                 if (!slot.task || slot.task->id!=checkpoint.task) throw std::runtime_error("checkpoint request changed during batch preparation");
+                const auto removed = slot.prompt.trim_checkpoints(checkpoint.task,
+                    slot.prompt.n_tokens() - checkpoint.pending_tokens, size_t(params_base.n_ctx_checkpoints),
+                    params_base.checkpoint_min_step, true);
+                if (removed) SLT_TRC(slot, "retired %zu context checkpoint(s) before export\n", removed);
                 selected.push_back(checkpoint.slot);
             }
             std::vector<llama_context_group_checkpoint> saved;
@@ -5172,9 +5229,21 @@ private:
                     throw std::runtime_error("checkpoint frontier includes unsubmitted input");
                 retained.push_back(std::make_shared<llama_context_group_checkpoint>(std::move(saved[i])));
             }
-            for (size_t i=0;i<checkpoints.size();++i) {
-                const auto & checkpoint=checkpoints[i];
-                create_checkpoint(slots[checkpoint.slot],checkpoint.pending_tokens,checkpoint.pos_min,checkpoint.pos_max,std::move(retained[i]));
+            std::vector<server_checkpoint_request> requests;
+            requests.reserve(checkpoints.size());
+            for (const auto & checkpoint : checkpoints) {
+                auto & slot = slots[checkpoint.slot];
+                requests.push_back({&slot.prompt, checkpoint.task, slot.prompt.n_tokens() - checkpoint.pending_tokens,
+                    checkpoint.tail, checkpoint.track_frontier});
+            }
+            server_prompt_publish_checkpoints(requests, size_t(params_base.n_ctx_checkpoints),
+                params_base.checkpoint_min_step, [&](size_t i, common_prompt_checkpoint & prepared) {
+                    const auto & checkpoint = checkpoints[i];
+                    prepare_checkpoint(slots[checkpoint.slot], checkpoint.pending_tokens, checkpoint.pos_min,
+                        checkpoint.pos_max, prepared, std::move(retained[i]));
+                });
+            for (size_t i = 0; i < checkpoints.size(); ++i) {
+                log_checkpoint(slots[checkpoints[i].slot], requests[i].removed);
             }
         }
     }

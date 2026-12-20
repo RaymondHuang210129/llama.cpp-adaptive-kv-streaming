@@ -420,9 +420,24 @@ llama_test_cmd(${CMAKE_COMMAND} NAME test-cuda-architecture-config
 llama_test_cmd(${CMAKE_COMMAND} NAME test-cuda-kv-runtime-config
     ARGS -DPROJECT_SOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/test-cuda-kv-runtime-config.cmake)
 
-if (GGML_CUDA AND GGML_CUDA_FA)
+if (GGML_CUDA)
     enable_language(CUDA)
     find_package(CUDAToolkit REQUIRED)
+    if (TARGET test-kv-stream-vector-spans AND CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
+        llama_build_and_test(test-kv-stream-kernel-gates.cu)
+        target_include_directories(test-kv-stream-kernel-gates PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src)
+        target_link_libraries(test-kv-stream-kernel-gates PRIVATE ggml-cuda CUDA::cudart CUDA::cublas CUDA::cuda_driver)
+        target_compile_options(test-kv-stream-kernel-gates PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>)
+        target_compile_definitions(test-kv-stream-kernel-gates PRIVATE
+            $<$<COMPILE_LANGUAGE:CUDA>:$<TARGET_PROPERTY:ggml-cuda,COMPILE_DEFINITIONS>>
+            KV_STREAM_GEMMA_ROLE_TEST=$<BOOL:$<TARGET_PROPERTY:ggml-cuda,GGML_CUDA_GEMMA_SM120_QUALIFIED>>)
+        get_target_property(KV_GATE_ARCHITECTURES ggml-cuda CUDA_ARCHITECTURES)
+        set_target_properties(test-kv-stream-kernel-gates PROPERTIES
+            CUDA_ARCHITECTURES "${KV_GATE_ARCHITECTURES}" CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)
+    endif()
+endif()
+
+if (GGML_CUDA AND GGML_CUDA_FA)
     if (TARGET test-memory-workspace)
         foreach(MODE IN ITEMS text scheduler native-text)
             add_test(NAME test-cuda-arena-${MODE} COMMAND ${CMAKE_COMMAND} -E env
@@ -447,6 +462,50 @@ if (GGML_CUDA AND GGML_CUDA_FA)
     get_target_property(FATTN_TEST_ARCHITECTURES ggml-cuda CUDA_ARCHITECTURES)
     # skipped on Windows shared builds where the kv-stream test targets are not created
     if (TARGET test-kv-stream-vector-spans)
+        get_target_property(GEMMA_IDENTITY_QUALIFIED ggml-cuda GGML_CUDA_GEMMA_SM120_QUALIFIED)
+        string(TOLOWER "${GGML_CUDA_FA_QUANTS}" GEMMA_IDENTITY_QUANTS)
+        string(STRIP "${GEMMA_IDENTITY_QUANTS}" GEMMA_IDENTITY_QUANTS)
+        if (GEMMA_IDENTITY_QUALIFIED AND (GGML_CUDA_FA_ALL_QUANTS OR GEMMA_IDENTITY_QUANTS STREQUAL "all"))
+            foreach(MODE IN ITEMS gemma-c8-pages gemma-c8-pages-compact gemma-c8-pages-shared gemma-c8-pages-shared-compact
+                    gemma-c8-reader gemma-c8-reader-committed gemma-role-admission)
+                add_test(NAME test-cuda-kv-${MODE}
+                    COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
+                set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
+                    SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
+            endforeach()
+            target_compile_definitions(test-kv-stream-vector-spans PRIVATE KV_STREAM_GEMMA_IDENTITY_TEST)
+            target_link_libraries(test-kv-stream-vector-spans PRIVATE CUDA::cudart)
+            foreach(MODE IN ITEMS reader-identity-pages gemma-reader-identity-pages)
+                add_test(NAME test-cuda-kv-${MODE}
+                    COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
+                set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
+                    SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
+            endforeach()
+            if (TARGET test-kv-stream-copy-init)
+                add_test(NAME test-cuda-kv-gemma-portable-preparation
+                    COMMAND $<TARGET_FILE:test-kv-stream-copy-init> --gemma-portable-page-qualification)
+                set_tests_properties(test-cuda-kv-gemma-portable-preparation PROPERTIES
+                    SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 300)
+            endif()
+        endif()
+        if (GGML_CUDA_FA_ALL_QUANTS OR GEMMA_IDENTITY_QUANTS STREQUAL "all")
+            foreach(MODE IN ITEMS gemma-portable-pages gemma-portable-pages-compact gemma-portable-reader)
+                add_test(NAME test-cuda-kv-${MODE}
+                    COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
+                set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
+                    SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
+            endforeach()
+        endif()
+        foreach(MODE IN ITEMS reader-startup-feedback gemma-reader-startup-feedback
+                reader-readonly-cache gemma-reader-readonly-cache
+                reader-readonly-cache-multiple gemma-reader-readonly-cache-multiple
+                reader-eager gemma-reader-eager reader-eager-readonly gemma-reader-eager-readonly
+                reader-append-handoff gemma-reader-append-handoff)
+            add_test(NAME test-cuda-kv-${MODE}
+                COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
+            set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
+                SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
+        endforeach()
         foreach(TEST IN ITEMS vector-spans context tile tile-dispatch)
             target_sources(test-kv-stream-${TEST} PRIVATE kv-stream-pascal-native.cu)
             target_include_directories(test-kv-stream-${TEST} PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src)
@@ -454,6 +513,9 @@ if (GGML_CUDA AND GGML_CUDA_FA)
                 $<$<COMPILE_LANGUAGE:CUDA>:$<TARGET_PROPERTY:ggml-cuda,COMPILE_DEFINITIONS>>)
             if ("${TEST}" STREQUAL "vector-spans")
                 target_compile_definitions(test-kv-stream-${TEST} PRIVATE KV_STREAM_PASCAL_CUDA_TEST)
+                if (CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA")
+                    target_compile_options(test-kv-stream-${TEST} PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>)
+                endif()
             else()
                 target_compile_definitions(test-kv-stream-${TEST} PRIVATE KV_STREAM_TILE_NATIVE_TEST)
             endif()
@@ -508,11 +570,21 @@ if (GGML_CUDA AND GGML_CUDA_FA)
 
     add_executable(test-cuda-fattn-decode-chunk test-cuda-fattn-decode-chunk.cu)
     target_include_directories(test-cuda-fattn-decode-chunk PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src ${PROJECT_SOURCE_DIR}/ggml/src/ggml-cuda)
-    target_link_libraries(test-cuda-fattn-decode-chunk PRIVATE ggml CUDA::cudart)
+    target_link_libraries(test-cuda-fattn-decode-chunk PRIVATE ggml-base CUDA::cudart)
     target_compile_options(test-cuda-fattn-decode-chunk PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-use_fast_math;-extended-lambda>)
     set_target_properties(test-cuda-fattn-decode-chunk PROPERTIES CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON CUDA_ARCHITECTURES "${FATTN_TEST_ARCHITECTURES}")
     llama_test(test-cuda-fattn-decode-chunk)
     set_tests_properties(test-cuda-fattn-decode-chunk PROPERTIES SKIP_RETURN_CODE 77)
+    add_test(NAME test-cuda-fattn-output-retirement COMMAND test-cuda-fattn-decode-chunk --output-retirement)
+    set_tests_properties(test-cuda-fattn-output-retirement PROPERTIES SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP: CUDA attention" LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 300)
+    find_program(LLAMA_COMPUTE_SANITIZER NAMES compute-sanitizer HINTS "${CUDAToolkit_BIN_DIR}")
+    if (LLAMA_COMPUTE_SANITIZER)
+        add_test(NAME test-cuda-fattn-output-retirement-racecheck
+            COMMAND "${LLAMA_COMPUTE_SANITIZER}" --tool racecheck --error-exitcode 9
+                --kernel-name regex=gemma_output_retirement $<TARGET_FILE:test-cuda-fattn-decode-chunk> --output-retirement)
+        set_tests_properties(test-cuda-fattn-output-retirement-racecheck PROPERTIES
+            SKIP_RETURN_CODE 77 SKIP_REGULAR_EXPRESSION "SKIP: CUDA attention" LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 300)
+    endif()
 
     add_executable(test-cuda-fattn-resume test-cuda-fattn-resume.cu)
     target_include_directories(test-cuda-fattn-resume PRIVATE ${PROJECT_SOURCE_DIR}/ggml/src ${PROJECT_SOURCE_DIR}/ggml/src/ggml-cuda)

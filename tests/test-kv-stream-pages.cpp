@@ -10,10 +10,10 @@
 struct storage {
     ggml_backend_memory_arena_t arena = nullptr;
     ggml_backend_memory_lease_t lease = nullptr;
-    storage() {
-        arena = ggml_backend_memory_arena_new(ggml_backend_cpu_buffer_type(), 32768);
+    explicit storage(size_t bytes = 32768) {
+        arena = ggml_backend_memory_arena_new(ggml_backend_cpu_buffer_type(), bytes);
         assert(arena && ggml_backend_memory_arena_begin(arena, GGML_BACKEND_MEMORY_PLAN_NONE));
-        assert(ggml_backend_memory_arena_reserve(arena, 1, 32768, 16, GGML_BACKEND_MEMORY_REGION_NONE, nullptr));
+        assert(ggml_backend_memory_arena_reserve(arena, 1, bytes, 16, GGML_BACKEND_MEMORY_REGION_NONE, nullptr));
         assert(ggml_backend_memory_arena_commit(arena));
         lease = ggml_backend_memory_arena_acquire(arena, 1);
         assert(lease);
@@ -100,5 +100,49 @@ int main() {
     ggml_kv_stream_page_plan_free(retained);
     assert(ggml_backend_memory_arena_lease_count(buffers.arena) == 0);
     assert(ggml_backend_memory_arena_get_state(buffers.arena) == GGML_BACKEND_MEMORY_ARENA_STATE_QUIESCENT);
+    {
+        const ggml_kv_stream_shape wide{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,512,512,4,256,128};
+        ggml_kv_stream_layout full,tile;
+        assert(ggml_kv_stream_layout_make(wide,512,full).status == ggml_kv_stream_status::success);
+        assert(ggml_kv_stream_layout_make(wide,256,tile).status == ggml_kv_stream_status::success);
+        storage encoded(full.bytes);
+        auto * payload=ggml_backend_memory_lease_buffer(encoded.lease);
+        ggml_backend_buffer_clear(payload,0x6b);
+        const ggml_kv_stream_page_source sources[]{
+            {encoded.lease,encoded.lease,256,tile.k_bytes,full.v_offset+tile.v_bytes},
+            {encoded.lease,encoded.lease,256,0,full.v_offset}};
+        std::vector<uint32_t> native_rows(768,GGML_KV_STREAM_ZERO_ROW);
+        native_rows[0]=255;native_rows[256]=255;native_rows[511]=256+17;native_rows[767]=256;
+        ggml_kv_stream_page_plan_t wide_plan=nullptr;
+        const auto epoch=ggml_backend_memory_lease_generation(encoded.lease);
+        assert(ggml_kv_stream_page_plan_make(wide,sources,2,native_rows.data(),native_rows.size(),0,768,12,
+            epoch,wide_plan).status == ggml_kv_stream_status::success);
+        ggml_kv_stream_page_plan_view wide_view;
+        assert(ggml_kv_stream_page_plan_get_view(wide_plan,epoch,wide_view));
+        assert(wide_view.shape.head_dim_k == 512 && wide_view.shape.head_dim_v == 512 && wide_view.shape.heads == 4);
+        assert(wide_view.row_count == 768 && wide_view.native_tokens == 768 && wide_view.query_tokens == 12);
+        assert(std::vector<uint32_t>(wide_view.rows,wide_view.rows+wide_view.row_count) == native_rows);
+        const auto * bytes=static_cast<const char *>(ggml_backend_buffer_get_base(payload));
+        assert(wide_view.device_pages[0].k == bytes+tile.k_bytes);
+        assert(wide_view.device_pages[0].v == bytes+full.v_offset+tile.v_bytes);
+        assert(wide_view.device_pages[1].k == bytes && wide_view.device_pages[1].v == bytes+full.v_offset);
+        for (size_t page=0;page<2;++page) {
+            const auto & descriptor=wide_view.device_pages[page];
+            assert(descriptor.k_token_stride == 2176 && descriptor.v_token_stride == 1152);
+            assert(descriptor.k_head_stride == 544 && descriptor.v_head_stride == 288);
+            assert(descriptor.tokens == 256 && descriptor.generation == epoch);
+        }
+        assert(static_cast<const unsigned char *>(ggml_backend_buffer_get_base(payload))[0] == 0x6b);
+        const auto saved=wide_view;
+        assert(!ggml_kv_stream_page_plan_get_view(wide_plan,epoch+1,wide_view));
+        assert(wide_view.rows == saved.rows && wide_view.device_pages == saved.device_pages);
+        for (size_t index:{size_t(0),size_t(256),size_t(511)}) {
+            auto invalid=native_rows;invalid[index]=2*256;
+            ggml_kv_stream_page_plan_t bad=nullptr;
+            assert(ggml_kv_stream_page_plan_make(wide,sources,2,invalid.data(),invalid.size(),0,768,12,
+                epoch,bad).status != ggml_kv_stream_status::success && !bad);
+        }
+        ggml_kv_stream_page_plan_free(wide_plan);
+    }
     std::puts("Page plans: native row identity, bounded ranges, immutable maps, generations and retained leases passed");
 }

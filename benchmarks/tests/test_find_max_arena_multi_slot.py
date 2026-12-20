@@ -1,5 +1,6 @@
 from pathlib import Path
 import importlib.util
+import io
 import os
 import unittest
 import tempfile
@@ -18,6 +19,53 @@ class MultiSlotFinder(unittest.TestCase):
 
     def args(self, *extra):
         return finder.arguments(['--model', 'model.gguf', '--context-size', '8192', *extra])
+
+    def test_capacity_debug_is_enabled_for_probes_without_changing_launch_verbosity(self):
+        for slots, verbosity in ((1, 3), (4, 3), (4, 4), (4, 5)):
+            with self.subTest(slots=slots, verbosity=verbosity):
+                args = self.args('--parallel', str(slots), '--verbosity', str(verbosity))
+                probe = finder.probe_server_command(args, 1024)
+                launch = finder.server_command(args, 1024)
+                self.assertEqual(probe[probe.index('-lv') + 1], str(5 if slots > 1 else verbosity))
+                self.assertEqual(launch[launch.index('-lv') + 1], str(verbosity))
+                self.assertEqual(args.verbosity, verbosity)
+
+    def test_checkpoint_limit_reaches_every_emitted_server_command(self):
+        self.assertNotIn('--ctx-checkpoints', finder.server_command(self.args(), 1024))
+        for count in (0, 1, 8, 32):
+            args = self.args('--parallel', '4', '--ctx-checkpoints', str(count))
+            command = finder.server_command(args, 1024)
+            self.assertIn('--ctx-checkpoints', command)
+            self.assertEqual(command[command.index('--ctx-checkpoints') + 1], str(count))
+            self.assertEqual(command.count('--ctx-checkpoints'), 1)
+        for count in (-1, 2**31):
+            with self.assertRaises(SystemExit):
+                self.args('--ctx-checkpoints', str(count))
+
+    def test_fit_report_and_launch_text_preserve_the_selected_checkpoint_limit(self):
+        for count in (None, 8):
+            with tempfile.TemporaryDirectory() as temporary:
+                extra = [] if count is None else ['--ctx-checkpoints', str(count)]
+                args = self.args('--output', temporary, '--arena-reserve-mib', '0', '--no-warmup', *extra)
+
+                def probe(config, arena):
+                    self.assertEqual(config.ctx_checkpoints, count)
+                    return {'arena_mib': arena, 'fits': arena == 1024, 'timings': {}}
+
+                def search(initial, checked):
+                    self.assertTrue(checked(1024))
+                    self.assertFalse(checked(1025))
+                    return 1024
+                with patch.object(finder, 'probe', side_effect=probe), \
+                        patch.object(finder.SWEEP, 'find_max_arena_mib', side_effect=search), \
+                        patch('sys.stdout', new=io.StringIO()):
+                    report = finder.fit(args)
+                if count is None:
+                    self.assertNotIn('ctx_checkpoints', report)
+                else:
+                    self.assertEqual(report.get('ctx_checkpoints'), count)
+                    self.assertIn('--ctx-checkpoints', report['posix_shell_command'])
+                    self.assertIn('--ctx-checkpoints', report['powershell_command'])
 
     def test_probe_captures_driver_diagnostics_without_changing_the_parent_environment(self):
         with patch.dict(os.environ, {'CUDA_LOG_FILE': 'separate-driver.log'}):
@@ -202,6 +250,48 @@ class MultiSlotFinder(unittest.TestCase):
         with patch.object(finder, 'request_completion_group', return_value=[dict(row, id_slot=0)]):
             with self.assertRaisesRegex(RuntimeError, 'incomplete'):
                 finder.image_slot_requests(args, 'http://unused', finder.MARKER, ['encoded'])
+
+    def test_subset_text_probe_accepts_actual_slots_and_rejects_invalid_ids(self):
+        args = self.args('--parallel', '4', '--probe-selected', '2', '--decode-tokens', '8')
+        profile = {'label': 'joint', 'slots': [0, 1], 'prompt_tokens': [1024, 1024], 'selected_max': 2}
+        for ids, valid in [([0, 2], True), ([3, 1], True), ([1, 1], False), ([0, 4], False), ([False, 2], False)]:
+            with self.subTest(ids=ids), tempfile.TemporaryDirectory() as temporary:
+                args.output = Path(temporary)
+                log = args.output / 'server.log'
+                log.write_text('')
+
+                def request(*unused, **kwargs):
+                    with log.open('a') as output:
+                        output.write('stream group bind: selected=2 rows=8 phase=decode revision=1\n')
+                    return [{'id_slot': slot, 'tokens': list(range(8)),
+                             'timings': {'cache_n': 0, 'prompt_n': 1024, 'predicted_n': 8}} for slot in ids]
+                with patch.object(finder, 'multi_slot_probe_profiles', return_value=[profile]), \
+                        patch.object(finder, 'request_completion_group', side_effect=request):
+                    if valid:
+                        try:
+                            rows = finder.multi_slot_requests(args, 'http://unused', list(range(4096)), 1024, log)
+                        except RuntimeError as error:
+                            self.fail('unpinned groups may use any distinct configured slots: ' + str(error))
+                        self.assertEqual(rows[0]['actual_slot_ids'], ids)
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, 'independent slots'):
+                            finder.multi_slot_requests(args, 'http://unused', list(range(4096)), 1024, log)
+
+    def test_subset_image_probe_accepts_nonconsecutive_configured_slots(self):
+        args = self.args('--parallel', '4', '--probe-selected', '2', '--mmproj', 'vision.gguf', '--decode-tokens', '8')
+        row = {'tokens': list(range(8)), 'timings': {'cache_n': 0, 'prompt_n': 65, 'predicted_n': 8}}
+        for ids, valid in [([0, 2], True), ([3, 1], True), ([1, 1], False), ([0, 4], False), ([False, 2], False)]:
+            with self.subTest(ids=ids), patch.object(finder, 'request_completion_group',
+                                                     return_value=[dict(row, id_slot=slot) for slot in ids]):
+                if valid:
+                    try:
+                        rows = finder.image_slot_requests(args, 'http://unused', 'Describe ' + finder.MARKER, ['encoded'])
+                    except RuntimeError as error:
+                        self.fail('image groups may use any distinct configured slots: ' + str(error))
+                    self.assertEqual([result['id_slot'] for result in rows], ids)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, 'independent configured slots'):
+                        finder.image_slot_requests(args, 'http://unused', 'Describe ' + finder.MARKER, ['encoded'])
 
     def test_batched_completion_transport_accepts_arrays_without_weakening_object_requests(self):
         with patch.object(urllib.request, 'urlopen') as opened:

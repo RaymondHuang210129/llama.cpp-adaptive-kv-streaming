@@ -1,6 +1,8 @@
 # Blackwell grouped decode kernel plan
 
-Status: research implementation in progress on V3 commit `08be8d03b90f9102b0368b00322b94f97aa8e160`. See [measured bottlenecks, prototype gates and remaining qualification](blackwell-grouped-decode-progress.md). Production remains on `00d8afcbacc3520cc36f963d8a446e6947bbfc4e`. The query-aware masked-tile experiment remains parked in stash `71b75f49cc6d105e5d7254dcbbb5e192de9fa936`; its 11 implementation/test files and development note are not the basis of this implementation. Benchmark evidence and unrelated untracked files are retained.
+Status (2026-12-08): the Qwen direct-page path and its continuation, resident-preservation and single-active-slot safeguards are retained on V3 (`defeec14a`). See [measured results and qualification limits](blackwell-grouped-decode-progress.md). The original P0-P8 sequence below remains the historical design and broader qualification framework. The [Gemma4 extension plan](gemma4-grouped-decode-plan.md) adds the measured zero-spill prototype, audits which Qwen strategies transfer, and defines the remaining D512/GQA2 page-attention work. The Gemma prototype remains isolated and undeployed.
+
+The query-aware masked-tile experiment remains parked in stash `71b75f49cc6d105e5d7254dcbbb5e192de9fa936`; its 11 implementation/test files and development note are not the basis of the retained implementation. Benchmark evidence and unrelated untracked files are retained.
 
 The first deployment target is the RTX 5070 Ti, CUDA compute capability 12.0 (SM120). This plan does not equate GeForce Blackwell with data-center SM100, and it does not require a new quantization format, a new draft model, or a larger VRAM allocation.
 

@@ -186,6 +186,29 @@ if (CUDAToolkit_FOUND)
         target_compile_definitions(ggml-cuda PRIVATE GGML_CUDA_GDN_EXACT_SM120)
     endif()
 
+    if (UNIX AND CMAKE_CUDA_COMPILER_ID STREQUAL "NVIDIA" AND CMAKE_BUILD_TYPE STREQUAL "Release" AND
+            CMAKE_CUDA_COMPILER_VERSION VERSION_EQUAL "13.0.88" AND
+            CMAKE_CUDA_FLAGS STREQUAL "" AND CMAKE_CUDA_FLAGS_RELEASE STREQUAL "-O3 -DNDEBUG" AND
+            "${CMAKE_CUDA_ARCHITECTURES}" MATCHES "^120a(-real)?$")
+        set_property(TARGET ggml-cuda PROPERTY GGML_CUDA_GEMMA_SM120_QUALIFIED TRUE)
+        set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/fattn-gemma-swa.cu"
+            APPEND PROPERTY COMPILE_DEFINITIONS GGML_CUDA_FATTN_GEMMA_SWA_SM120)
+        set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/fattn-gemma-swa.cu"
+            APPEND PROPERTY COMPILE_OPTIONS --resource-usage)
+        set_property(SOURCE
+            "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-1-8.cu"
+            "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-4-8.cu"
+            "${CMAKE_CURRENT_SOURCE_DIR}/kv-stream-mma-role.cu"
+            "${CMAKE_CURRENT_SOURCE_DIR}/kv-stream-pages-d512.cu"
+            APPEND PROPERTY COMPILE_DEFINITIONS GGML_CUDA_FATTN_ROLE_SM120)
+        set_property(SOURCE
+            "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-1-8.cu"
+            "${CMAKE_CURRENT_BINARY_DIR}/kv-stream-mma-typed-4-8.cu"
+            "${CMAKE_CURRENT_SOURCE_DIR}/kv-stream-mma-role.cu"
+            "${CMAKE_CURRENT_SOURCE_DIR}/kv-stream-pages-d512.cu"
+            APPEND PROPERTY COMPILE_OPTIONS --resource-usage)
+    endif()
+
     if (GGML_CUDA_FORCE_MMQ)
         add_compile_definitions(GGML_CUDA_FORCE_MMQ)
     endif()

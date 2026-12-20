@@ -10,6 +10,20 @@ harness = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(harness)
 
 class CohortConfiguration(unittest.TestCase):
+    def test_cancelled_prefill_does_not_require_a_tail_checkpoint(self):
+        text = '\n'.join([
+            'id 3 | task 10 | new prompt, task.n_tokens = 1024',
+            'id 3 | task 10 | cached n_tokens = 256',
+            'id 7 | task 20 | new prompt, task.n_tokens = 1024',
+            'id 7 | task 20 | cached n_tokens = 768',
+            'id 7 | task 20 | created context checkpoint 1 of 8 (n_tokens = 768, size = 1)',
+        ])
+        expected = [(3, 1024), (7, 1024)]
+        with self.assertRaisesRegex(AssertionError, 'eligible sibling'):
+            harness.checkpoint_coverage(text, expected)
+        result = harness.checkpoint_coverage(text, expected, cancelled_slot=3)
+        self.assertEqual([(row['slot'], row['prefixes']) for row in result], [(7, [768])])
+
     def args(self, **kwargs):
         values = dict(parallel=2, requests=None, slot_ids=None, swap_slots=False, prompt_tokens=None,
                       prompt_tokens_a=8192, prompt_tokens_b=2048, tokens=None, tokens_a=None, tokens_b=None)

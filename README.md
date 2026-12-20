@@ -10,7 +10,7 @@ Oceanus, a fork of llama.cpp, streams KV data through a reusable ring buffer. Fu
 
 **Contents**
 
-1. [What's new in V3](#whats-new-in-v3), including [V3.2](#v32-direct-page-decode)
+1. [What's new in V3](#whats-new-in-v3)
 2. [Development history](#development-history)
 3. [Supported Features](#supported-features)
 4. [Quick Starts](#quick-starts)
@@ -20,126 +20,37 @@ Oceanus, a fork of llama.cpp, streams KV data through a reusable ring buffer. Fu
 
 V3 serves multiple independent requests on one GPU through **batched prefill and parallel decode**. For decode, the memory policy manages the selected slots' combined per-layer KV working set using shared resident storage and a prefetch ring. Each request retains independent attention and state, and the scheduler keeps active selections within the context and memory budgets.
 
-### V3.2: direct page decode
-
-V3.2's direct page attention processes the selected slots' queries together and reads KV in place from resident storage and the ring. When the required pages can be held ready, one larger attention compute launch handles the layer's batched queries, followed by the usual result-combination step. This avoids copying fragmented KV into temporary storage and issuing many small partial-attention launches. Each query still attends only to its own request's history.
-
-Selection is automatic for compatible **Q8V8, Q8V4, and Q4V4, 256-element-head attention on Turing and newer**. This also helps cached single-slot continuations with fragmented KV layouts after parallel execution. The path reuses existing arena space and preserves attention arithmetic. Turing uses synchronous loads; Ampere and newer use asynchronous global-to-shared copies (`cp.async`) when supported by the compiled native loader. Other configurations retain the native path.
-
-<details>
-<summary>V3.2 matched performance examples and qualification</summary>
-
-The following aggregate decode rates were recorded on an RTX 5070 Ti (16 GB), with Qwen3.8-27B IQ4_XS, DFlash2 with seven proposals, compact rollback, and 512 output tokens per request. Each row compares the previous gather/partial-attention path against direct page attention at the same KV precision, with identical output tokens and draft counts.
-
-| KV format | Selected prompt histories | Previous path (tokens/s) | Direct page attention (tokens/s) | Change |
-| --- | --- | ---: | ---: | ---: |
-| Q8V4 | 64K + 64K | 30.48 | 74.27 | +144% |
-| Q8V4 | 3 x 32K | 62.05 | 136.00 | +119% |
-| Q8V4 | 32K + 32K + 64K | 78.53 | 141.51 | +80% |
-| Q8V8 | 3 x 32K | 92.16 | 163.61 | +77.5% |
-| Q8V8 | 3 x 64K | 39.93 | 77.54 | +94.2% |
-| Q8V8 | 32K + 32K + 64K | 80.06 | 131.99 | +64.9% |
-| Q4V4 | 3 x 32K | 105.79 | 207.81 | +96.4% |
-| Q4V4 | 3 x 64K | 42.67 | 122.93 | +188.1% |
-| Q4V4 | 32K + 32K + 64K | 86.55 | 190.87 | +120.5% |
-
-The earlier Q8V4 pairs use a 2314 MiB arena with the vision projector loaded. The Q8V8/Q4V4 extension's initial four-workload sequences use text-only runs and common before/after arenas of 2326/2328 MiB respectively. The additional asymmetric pairs start with fresh servers after the kernel-initialization fixes, with refitted common arenas of 2328/2328 MiB respectively. All fits use zero extra reserve. These are separate workload profiles; compare before and after within each row rather than treating the table as a precision-only comparison. All 15360 output tokens and per-request draft counts match their references. The initial extension's already-enabled Q8V4 control stays within 0.4% across four workloads. [KV-format results and settings](benchmarks/blackwell-grouped-decode/kv-formats-20261201.json).
-
-A separate Q8V4 cached single-slot continuation after parallel prefill improved from 43.39 to 94.08 tokens/s. These are individual matched measurements, not universal speedups or measurements of other GPUs. Native-bit comparisons, CUDA sanitizer checks, architecture compilation, and model-output comparisons are recorded in the [qualification results](docs/development/blackwell-grouped-decode-progress.md).
-
-</details>
-
-Both charts below were measured on one **RTX 5070 Ti (16 GB)** with **Qwen3.8-27B UD-IQ4_XS and Q8V4 KV**. Their horizontal axes show combined context across active slots; their vertical axes show aggregate decode throughput.
-
 ### Real workload: production traffic
 
-In this run, the server served an LLM agent coordinating three subagents to research flights, Hyatt hotels, and Broadway shows, while the coordinating agent compared rental cars. The task completed in 48 minutes, with 141,016 decoded tokens across the agents. The request and returned report are reproduced below.
+Both production runs used an **RTX 5070 Ti (16 GB)**, **Q8V4 KV**, sampling at **`temperature=1`**, a loaded vision projector, **four configured slots**, and a **256K combined context budget**. The number of slots selected for simultaneous decode depends on the requests and available arena space; each panel reports the counts observed in that run.
 
-After the research task, additional conversations were run on the same server execution to extend the single-slot measurements to longer contexts, reaching approximately **196K tokens** (1K = 1024). Both production chart variants include the research task and these follow-up conversations; the 48-minute duration and 141,016-token count above describe the original research task.
+Each point represents a decode interval with an unchanged binding and selected slot/task set. The horizontal axis shows the selected slots' combined logical history at interval entry, excluding unused headroom (`1K = 1,024` tokens). The vertical axis shows their total decode outputs divided by elapsed time after the binding becomes active. **Prefill, decode activation, and rebinding time are excluded**; KV streaming, scheduling, and sampling during active decode remain included. Each panel links to a version that includes activation and rebinding.
 
-The server used sampling at `temperature=1`, DFlash2 with seven proposals, compact recurrent rollback in VRAM, a loaded vision projector, and up to four active slots. K4V was disabled.
+Colors indicate active slot count. Curves show Gaussian-weighted means with a 12K-token bandwidth and equal weight per interval, limited to each color's observed context range. Requests, model settings, and draft acceptance rates differ between runs. Comparing models or slot counts directly requires matched workloads and settings.
 
-**The chart below excludes decode activation and rebinding time.** [View the same intervals with activation and rebinding time included](media/oceanus-v3-production-distribution.png).
+<details open>
+<summary><strong>Qwen3.8-27B: IQ4_XS + DFlash2 with seven proposals</strong></summary>
 
-![Production active-binding decode throughput: aggregate tokens per second versus combined context, with separate colors and smoothed mean curves for one, two, three, and four active slots. Activation and rebinding time are excluded.](media/oceanus-v3-production-bound-intervals.png)
+The run paired **Qwen3.8-27B IQ4_XS** with **DFlash2 (seven proposals)**, using a **2292 MiB arena**. Compact recurrent rollback was enabled; K4V was disabled. **One to four slots** were observed decoding simultaneously.
 
-Each point represents a completed decode binding with an unchanged selected slot/task set, colored by parallelism. Its context is the selected slots' combined history at entry; throughput is their total emitted decode tokens divided by the interval after that binding becomes active. Activation and rebinding time are excluded. A new binding starts a new point. Curves show a smoothed average within each color's observed context range.
+The December 3-4 snapshot contains **209 intervals and 201,370 decode outputs**: 135 single-slot, 43 two-slot, 24 three-slot, and seven four-slot intervals. It covers a travel-research task by an LLM agent and three subagents, followed by conversations extending the single-slot measurements to approximately **196K context**. The original research task took **48 minutes with 141,016 decoded tokens**.
 
-<details>
-<summary>Agent request and returned report (December 4, 2026)</summary>
+![Qwen production decode throughput: aggregate tokens per second versus combined context, colored by one to four active slots. Activation and rebinding time are excluded.](media/oceanus-v3-production-bound-intervals.png)
 
-**Request**
-
-```text
-Can you spawn three subagents to investigate: 1. the cheapest available flight from ORD to new york, departure at 2026/12/10
-and return at 2026/12/14 2. the cheapest hyatt brand hotel during the stay in new york manhattan. 3. The brodway show options
-during my trip that has ticket price less than 250 dollors but with best sight. and as for you, please investigate what's the
-best price of rental car from 12/10 10AM to 12/14 6PM, rent/return at LGA and JFK.
-```
-
-**Recorded agent response**
-
-```text
-All three subagent reports are in and verified against their saved files. Complete picture of the trip:
-
-1. Flights ORD → NYC, 12/10 → 12/14 (cheapest, economy, 1 adult)
-
-Google flags prices "currently high" (typical $340–630).
-
-- $415 — Frontier, 1 stop via Orlando. Technically cheapest but a trap: 5:24 PM out, 20h51m layover in MCO, lands LGA Dec 11 at 8:58 PM — you lose your first night.
-- $435 — the real pick: nonstop American ORD↔LGA. Outbound AA 3019 6:00 AM → 9:16 AM; return 11:28 AM → 1:27 PM. $20 more than Frontier, arrives same day, no layover. (Delta/AA combos also at $435, e.g. DL 2767 out 6:00 AM.) $445 United Express if you want evening outbound.
-
-My recommendation: the $435 American nonstop — a $20 premium for not losing a travel day. Re-verify on booking day; Google says quotes are high and drifting.
-
-2. Cheapest Hyatt in Manhattan, 12/10–12/14 (4 nights)
-
-- Hotel Seville NoMad (Unbound Collection by Hyatt) — $371/night, NoMad near Grand Central/Madison Park, 4.1/5, "GREAT PRICE" badge. Est. bookable total ~$1,707 incl. NYC taxes (371 × 4 × 1.15 estimate).
-- Comparison: Grayson Hotel (Unbound, Gramercy) $457, Hyatt Centric Wall Street $538, Hyatt Place Chelsea $539, Hyatt Regency Times Square $612. Seville wins on price; if you want Times Square/West Side, that's a $170–240/night premium.
-
-3. Best Broadway under $250, nights 12/10–12/13 (Scorecard critic scores, run 2026-11-30)
-
-1. The Book of Mormon — 89/100 — in-window face $114–139, $15 lottery. Thu/Fri 7pm, Sat/Sun 2+7pm. Best value/quality combo.
-2. Chicago — 86/100 — every in-window show $81–123, $39 rush. The most reliably sub-$250 option.
-3. Maybe Happy Ending — 85/100 — every show $61–65, $20 lottery (Sun is matinee-only).
-4. The Lion King — 86/100 — $179–193, $60 lottery (Sat 2pm matinee $359, over).
-5. Oh, Mary! — 88/100 — only Sat 8:30pm ($146) and Sun ($133–144) fit budget; Thu/Fri $309–351 over.
-
-Hamilton (91, top of the board) is out — $345–544 all window, lottery already drawn. Harry Potter & the Cursed Child (84) is the runner-up: $147–208, $40 lottery. My pick: Book of Mormon Thu or Fri 7pm (~$114–139, or $15 via lottery), Chicago the following night.
-
-4. Rental car (me, direct)
-
-LGA 10:00 AM 12/10 → JFK 6:00 PM 12/14: $274.33 total — Mitsubishi Mirage or similar (Economy, auto, 5 seats, unlimited mileage, free cancellation, instant confirmation, free LGA shuttle, ACE Rent a car). Compact Nissan Versa $277.95; Toyota Corolla $283.37; SUVs from $299.65. Big-5 suppliers cost $367–568. One-way fee is already included in these totals.
-
-All files: /opt/data/trip-dec10/flights.json, hyatt.json, broadway.json, car_offers.json, car_rental.md
-
-Caveats: all prices as of today (12/4) and will drift — flights flagged "high" by Google, hotels/shows get pricier as dates approach. The car quote's $274 cluster all looks like one small-car class; the $3–9 step-up to a real compact is worth it if you'll drive it.
-```
+[Including activation and rebinding](media/oceanus-v3-production-distribution.png) / [Measurements](media/oceanus-v3-production-bound-intervals.csv) / [Capture and methodology](media/oceanus-v3-production-bound-intervals.json)
 
 </details>
 
 <details>
-<summary>Production measurement notes</summary>
+<summary><strong>Gemma 4 31B: Q3_K_M + MTP with three proposals</strong></summary>
 
-The log snapshot spans December 3, 2026 at 23:19 through December 4 at 08:41 CST, on revision `78ad74bc5`, with a 256K combined context budget and a 2292 MiB arena. The charts contain 209 completed decode intervals: 135 single-slot, 43 two-slot, 24 three-slot, and seven four-slot, covering **201,370 decoded tokens** from the research task and subsequent conversations. The original 153 research-task intervals are unchanged. Three cancellation estimates and one prefill-only cancellation are excluded; no decode intervals are open. Independent interval reconstruction matches all 212 closed intervals before exclusions, and output accounting reconciles with request totals and provider counters. The four-slot curve has only seven samples.
+The run paired **Gemma 4 31B Q3_K_M** with the **matching Q8_0 MTP assistant (three proposals)**, using a **1016 MiB arena**. **One or two slots** were observed decoding simultaneously.
 
-Context is the combined logical history at period entry, excluding unused arena headroom. These rates exclude decode activation/rebinding and prefill. They include scheduling, sampling, and pipeline gaps while the binding is active; they are not GPU-kernel-only timings. The SWE chart uses a different middle-output window. Curves use a Gaussian weighted mean with a 12K-token bandwidth, restricted to each color's observed context range. Different requests, output lengths, and draft acceptance rates make this a workload distribution rather than a controlled comparison of slot counts. Internal adaptive resident/ring repartitions are not separately logged. [Measurements](media/oceanus-v3-production-bound-intervals.csv) / [capture and methodology](media/oceanus-v3-production-bound-intervals.json).
+The December 19 snapshot contains **200 intervals and 140,149 decode outputs**: 136 single-slot and 64 two-slot intervals. It covers all completed production requests in the captured run, excluding the deployment readiness check.
 
-</details>
+![Gemma production decode throughput: aggregate tokens per second versus combined context, colored by one or two active slots. Activation and rebinding time are excluded.](media/oceanus-v3-production-gemma4-bound-intervals.png)
 
-### SWE benchmark: one to four slots
-
-![V3.2 SWE benchmark: aggregate decode tokens per second versus combined input context for one to four slots, using Qwen DFlash2 with seven proposals and K4V.](media/oceanus-v3-swe-dflash2-k4v-slots.png)
-
-Different SWE histories run concurrently, using greedy decoding (`temperature=0`) with 512 output tokens per request. The single-slot curve averages separate runs of histories A and B; the parallel curves measure the combined output of two, three, or four requests. Each history grows in 8K steps using cached prefill on a persistent server. The chart above uses DFlash2 with seven proposals plus K4V. Other modes: [target-only](media/oceanus-v3-swe-target-only-slots.png), [MTP with three proposals](media/oceanus-v3-swe-mtp3-slots.png), and [DFlash2 with seven proposals](media/oceanus-v3-swe-dflash2-slots.png).
-
-<details>
-<summary>SWE measurement notes</summary>
-
-The V3.2 prefix sweeps use compact recurrent rollback and text-only inference. Each mode contributes 66 points from 98 executions using the fixed SWE histories A/B, A+B, A+B+C, and A+B+C+D. One server per mode/slot-count configuration measures ascending prefixes; generated output is removed through prompt checkpoints before the next extension. Context increases in 8K-token steps per slot within a fixed 256K combined budget, so aggregate context spacing is 8K, 16K, 24K, and 32K respectively. Native assistant-generation boundaries are included in the recorded input length. Endpoint prompts leave room for outputs. K4V uses a 12-token lookup, up to seven proposals, and a minimum of one hit.
-
-Throughput is measured over a common middle output window, after every request reaches 32 output tokens and until the first reaches 480. Runs use greedy sampling, one trial per case, no warmup requests, and each execution path's fitted maximum arena with zero extra reserve. Compatible completed arena fits are reused; missing configurations are fitted once at the 256K context budget. Cached and evaluated prompt-token counts are retained for every request. Different histories and draft acceptance rates make these workload comparisons rather than a test that changes only the slot count. These growing-prefix measurements use a different workload protocol from the earlier fixed-ending suffix sweeps.
-
-[Reproduce this sweep with your own GPU, model, draft mode, KV quantization, or context budget](benchmarks/SWE-CONTEXT-SWEEP.md).
+[Including activation and rebinding](media/oceanus-v3-production-gemma4-distribution.png) / [Measurements](media/oceanus-v3-production-gemma4-bound-intervals.csv) / [Capture and methodology](media/oceanus-v3-production-gemma4-bound-intervals.json)
 
 </details>
 
@@ -152,6 +63,7 @@ Throughput is measured over a common middle output window, after every request r
 | V3 ("Oceanus") | 2026-11-21 | Enabled parallel slots by packing their independent per-layer KV histories into a consecutive aggregate working set, mapped onto the shared resident KV pool and ring buffer. |
 | V3.1 | 2026-11-27 | Reduced recurrent-state VRAM with shared histories and compact FP32 checkpoint/log storage; select RAM, full VRAM, or compact VRAM using `--recurrent-rollback`. Bound CUDA workspaces to the arena, preserved KV layout across checkpoints, and reused admitted prefill frames to reduce transition overhead. |
 | V3.2 | 2026-11-29 | Added automatic direct resident/ring page attention for Q8V8, Q8V4, and Q4V4 to reduce KV gathers and fragmented attention launches, including cached single-slot continuations. Uses synchronous loads on Turing and `cp.async` on Ampere and newer, with native fallback, preserved attention arithmetic, and the existing arena allocation. |
+| V3.3 | 2026-12-20 | Reworked Gemma's 512-element full-attention kernel with an optimized Blackwell producer/consumer path for Q8V8, Q8V4 and Q4V4. Added direct resident/ring page attention for Q8V8, Q8V4 and Q4V4, with portable small-query kernels for Turing, Ampere and Ada. Reuses the existing arena and preserves native attention arithmetic. |
 
 ## Supported Features
 
@@ -165,13 +77,15 @@ Oceanus runs on one CUDA GPU. Model weights and KV-cache quantization are separa
 | Drafting | Target-only; MTP with 1-3 proposals on both models; DFlash2 with 1-7 proposals on Qwen; Qwen DFlash2 + CPU K4V with independently selected neural/copy lengths of 1-7. |
 | Qwen recurrent rollback | Explicitly select `--recurrent-rollback ram`, `vram` (full state), or `compact` (qualified FP32 checkpoint/log storage in VRAM). No default; refit the arena after selecting a mode. |
 | Parallel requests | Configurable logical slots, one shared GPU arena, independent histories, and jointly executed selections that fit the context and memory budgets. |
-| Direct page attention | Automatic for compatible Q8V8, Q8V4, and Q4V4, 256-element-head CUDA attention on Turing and newer. Reads resident/ring KV directly, including fragmented single-slot continuations. Other layouts keep the native path. |
+| Direct page attention | Qwen: compatible 256-element heads with Q8V8, Q8V4 and Q4V4 on Turing and newer. Gemma: 512-element full-attention heads with the same formats, using portable small-query tiles on SM75/80/86/89/120 and the qualified SM120a C8 specialization for all three formats. Other configurations retain native execution. |
 
 All three KV formats have full-model reference checks for the measured Qwen DFlash2 configurations. Q4V4's broader model/drafter/image qualification remains narrower; availability is not evidence that every combination has been qualified. GPU execution evidence covers selected one- to four-slot profiles. Larger configured counts and other GPUs need their own qualification; see the [qualification ledger](MULTI_SLOT_PHASE_ARENA_ROADMAP.md).
 
 [CI build profiles and architecture-specific binary releases](.github/CI.md).
 
 Direct page attention uses synchronous loads on Turing and asynchronous global-to-shared loads on Ampere and newer. It shares the existing arena allocation and is selected automatically when the native geometry and resources support it. Hardware measurements currently cover the RTX 5070 Ti; other CUDA generations have separate compile and device-code checks, not measured hardware speedup claims. See the [attention qualification results](docs/development/blackwell-grouped-decode-progress.md).
+
+Gemma's portable path uses native one-, two- and four-query tiles. Larger operations keep the native tile choice: multi-slot MTP3 verification on Ampere/Ada commonly uses an eight-query tile and retains native execution. The optimized eight-query span/page paths support all three KV formats and require the qualified Linux Release build with NVCC 13.0.88, `120a` and standard release flags. Compiler checks report zero register spills for the qualified SM120a C8 specializations and portable dense loaders; some older-target general and compact-mask variants still spill. Older-target numerical checks run as PTX on the RTX 5070 Ti and do not establish performance on physical older GPUs. See the [Gemma qualification scope](docs/development/gemma4-grouped-decode-plan.md) and [reproduction commands](docs/development/gemma4-portable-page-qualification.md).
 
 ## Quick Starts
 
@@ -874,7 +788,7 @@ Compatible prefill chunks from different slots are packed into the same native b
 
 During decode, the target processes query rows from the selected slots together. The shared transport prepares their combined per-layer KV working set, while attention views keep each request's readable ranges separate. Proposal lengths can differ by slot, so aggregate throughput depends on both useful batching and the amount of KV that must move. It is not the single-slot rate multiplied by the slot count.
 
-#### Direct page attention in V3.2
+#### Direct page attention
 
 During batched decode, an attention layer processes query tokens from the selected slots together. Direct page attention builds a small lookup map from the original history positions to their resident or ring pages. Once the required uploads have completed and those pages are protected from reuse, the attention kernel follows this map and loads/dequantizes KV directly where it lives. One larger attention compute launch covers the operation's selected query rows and history, followed by the native result-combination step. Avoiding gather copies and repeated small launches gives the GPU more work at once.
 
@@ -897,7 +811,7 @@ Native streaming fallback, for the same attention operation:
 
 The original positions, per-request masks, attention arithmetic and reduction order stay intact. A query from slot A still reads only A's history. Historical KV still streams from RAM when needed; this optimization removes intermediate GPU copies and launch fragmentation.
 
-The path supports Q8V8, Q8V4, and Q4V4 with compatible 256-element-head CUDA attention. Each format's kernels are prepared before arena sizing, and the lookup map reuses existing arena staging space. If the required pages cannot all be held ready or the kernel is incompatible, the reader uses bounded native execution. A cached single-slot continuation can also benefit when earlier parallel work left its attention layout fragmented; a contiguous single-slot history keeps its normal path.
+Qwen's page path supports Q8V8, Q8V4 and Q4V4 with compatible 256-element heads on Turing and newer. Gemma's 512-element full-attention path supports the same formats through portable one-, two- and four-query tiles on SM75/80/86/89/120; its qualified SM120a path also supports eight-query tiles for all three formats. Larger unsupported geometries keep native execution. Available kernels are prepared before arena sizing, and the lookup map reuses existing arena staging space. If the required pages cannot all be held ready or the kernel is incompatible, the reader uses bounded native execution. Cached single-slot continuations can benefit when earlier parallel work left fragmented KV. Contiguous histories normally use native spans; Gemma's eligible single-query full-attention path can also use direct pages when its history extends into the ring.
 
 #### Context budgets and reselection
 

@@ -83,6 +83,7 @@ def arguments(argv=None):
     parser.add_argument("--decode-tokens", type=int, default=256)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--ubatch-size", type=int, default=256)
+    parser.add_argument("--ctx-checkpoints", type=int, help="maximum context checkpoints per slot; omit to use the server default")
     parser.add_argument("--image-min-tokens", type=int, help="minimum image budget (auto: projector metadata; explicit images: 64)")
     parser.add_argument("--image-max-tokens", type=int, help="image-budget search ceiling (auto: projector metadata; explicit images: 4096)")
     parser.add_argument("--fixed-image-budget", action="store_true",
@@ -96,6 +97,8 @@ def arguments(argv=None):
     args = parser.parse_args(argv)
     if args.arena_reserve_mib < 0:
         parser.error("arena reserve must be nonnegative")
+    if args.ctx_checkpoints is not None and not 0 <= args.ctx_checkpoints <= 2**31 -1:
+        parser.error("context checkpoint count must be within 0-2147483647")
     if args.probe_token_offset<0 or args.image and args.probe_token_offset:
         parser.error("probe token offset must be nonnegative and applies to text histories only")
     if args.measure_decode and args.decode_tokens<2:
@@ -155,6 +158,8 @@ def server_command(args, arena_mib):
                "-lv", str(max(args.verbosity, 4 if args.spec_mode == "dflash-k4v" or args.copy_probe else 0))]
     if getattr(args, "parallel", 1) > 1:
         command.append("--kv-unified")
+    if getattr(args, "ctx_checkpoints", None) is not None:
+        command += ["--ctx-checkpoints", str(args.ctx_checkpoints)]
     if args.no_webui:
         command.append("--no-webui")
     if args.recurrent_rollback is not None:
@@ -172,6 +177,13 @@ def server_command(args, arena_mib):
         if args.image_max_tokens is not None:command += ["--image-max-tokens",str(args.image_max_tokens)]
     else:
         command.append("--no-mmproj")
+    return command
+
+
+def probe_server_command(args, arena_mib):
+    command = server_command(args, arena_mib)
+    if getattr(args, "parallel", 1) > 1:
+        command[command.index("-lv") + 1] = "5"
     return command
 
 
@@ -378,6 +390,11 @@ def observed_completion(args, url, body, label, grouped=False):
     return result
 
 
+def independent_slot_ids(ids, configured):
+    return (all(type(slot) is int and 0 <= slot < configured for slot in ids)
+            and len(set(ids)) == len(ids))
+
+
 def image_slot_requests(args, url, prompt, images):
     body = payload(args, prompt, images)
     slots = getattr(args, "probe_selected", None) or getattr(args, "parallel", 1)
@@ -389,7 +406,7 @@ def image_slot_requests(args, url, prompt, images):
         raise RuntimeError("incomplete image completion group")
     for row in rows:
         validate_result(args, row, None)
-    if slots > 1 and sorted(row.get("id_slot", -1) for row in rows) != list(range(slots)):
+    if slots > 1 and not independent_slot_ids([row.get("id_slot") for row in rows], getattr(args, "parallel", 1)):
         raise RuntimeError("image group did not use independent configured slots")
     return rows
 
@@ -425,7 +442,9 @@ def multi_slot_requests(args, url, tokens, candidate, log_path):
         for row, count in zip(rows, profile["prompt_tokens"]):
             validate_result(args, row, count)
         ids = [row.get("id_slot") for row in rows]
-        if any(type(slot) is not int for slot in ids) or sorted(ids) != profile["slots"]:
+        # Grouped requests leave slot placement to the scheduler.
+        if (not independent_slot_ids(ids, getattr(args, "parallel", 1))
+                or len(prompts) == 1 and ids != profile["slots"]):
             raise RuntimeError("multi-slot response did not identify the requested independent slots")
         with log_path.open("rb") as source:
             source.seek(offset)
@@ -438,9 +457,10 @@ def multi_slot_requests(args, url, tokens, candidate, log_path):
             raise RuntimeError(f"multi-slot {profile['label']} selection was not exercised: {selected}")
         artifact = args.output /f"arena-{candidate}-{profile['label']}-response.json"
         artifact.write_text(json.dumps({"profile":profile, "request":body, "responses":rows,
-                                       "decode_selections":selected}, indent=2) +"\n")
+                                       "decode_selections":selected, "actual_slot_ids":ids}, indent=2) +"\n")
         observations.append({"profile":profile, "responses":rows, "artifact":str(artifact),
-                             "sha256":hashlib.sha256(artifact.read_bytes()).hexdigest(), "decode_selections":selected})
+                             "sha256":hashlib.sha256(artifact.read_bytes()).hexdigest(), "decode_selections":selected,
+                             "actual_slot_ids":ids})
     return observations
 
 
@@ -566,7 +586,7 @@ def _runtime_probe(args, candidate):
     except OSError as error:
         raise RuntimeError(f"port {args.port} is unavailable; choose --port for this finder") from error
     log_path = args.output /f"arena-{candidate}.log"
-    command = server_command(args, candidate)
+    command = probe_server_command(args, candidate)
     failure = None
     result = {}
     mixed_proof = None
@@ -1163,7 +1183,7 @@ def fit(args, report_vision=False):
                 (args.output /"command.ps1").write_text(report["powershell_command"] +"\n",encoding="utf-8-sig")
                 return report
             raise RuntimeError(f"selected arena failed full workload validation; no fit published; see {full.output}")
-        if capacity and selected_validation.get("command") != server_command(command_args,arena):
+        if capacity and selected_validation.get("command") != probe_server_command(command_args,arena):
             raise RuntimeError("full workload validation used a different vision launch configuration")
     full_validated = bool(selected_validation and selected_validation["fits"]) or runtime_validated and (args.probe_mode == "full" or bool(args.image))
     report = {"arena_mib":arena, "maximum_arena_mib":maximum, "initial_arena_mib":args.initial_arena_mib,
@@ -1197,6 +1217,8 @@ def fit(args, report_vision=False):
               "requested_prompt_tokens":None if args.image else requested_text_tokens(args),
               "decode_tokens":args.decode_tokens,
               "scope":"Preflight executes bounded text history plus the requested decode, or the complete supplied image request. Full text history is validated only in full mode or by --validate-selected. Different image shapes, prompts, other processes or driver allocations can change fit. Configured slots are distinct from tested selections; --probe-selected does not certify larger selections."}
+    if getattr(args, "ctx_checkpoints", None) is not None:
+        report["ctx_checkpoints"] = args.ctx_checkpoints
     removed = sorted(set(REMOVED_ENV) | {name for name in os.environ if name.startswith("LLAMA_ARG_")})
     report["environment"] = {name:None for name in removed}
     report["environment"]["LLAMA_MEDIA_MARKER"] = MARKER

@@ -615,11 +615,24 @@ struct server_prompt {
 
     std::list<common_prompt_checkpoint> checkpoints;
     std::vector<uint8_t> speculative_state = {};
+    int tail_checkpoint_task = -1;
+    // Batch cuts follow planned frontiers, even when no snapshot payload is retained.
+    int64_t scheduled_checkpoint_frontier = -1;
+
+    bool needs_tail_checkpoint(int task, int64_t total, int64_t before, int64_t after, int64_t microbatch) const;
+    std::vector<bool> checkpoint_retirements(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing = false) const;
+    size_t retire_checkpoints(const std::vector<bool> & retired) noexcept;
+    size_t trim_checkpoints(int task, int64_t frontier, size_t capacity, int64_t min_step, bool preparing = false);
+    int64_t checkpoint_frontier_for_batching() const;
+    void note_checkpoint_for_batching(int64_t frontier) noexcept;
+    void rewind_checkpoint_frontier(int64_t retained_tokens);
 
     void clear() {
         tokens.clear();
         checkpoints.clear();
         speculative_state.clear();
+        tail_checkpoint_task = -1;
+        scheduled_checkpoint_frontier = -1;
     }
 
     int n_tokens() const {
@@ -631,6 +644,8 @@ struct server_prompt {
             tokens.clone(),
             checkpoints,
             speculative_state,
+            -1,
+            scheduled_checkpoint_frontier,
         };
     }
 };
@@ -643,6 +658,18 @@ struct server_prompt_data {
         return main.size() + drft.size();
     }
 };
+
+struct server_checkpoint_request {
+    server_prompt * prompt;
+    int task;
+    int64_t frontier;
+    bool tail;
+    bool track_frontier;
+    size_t removed = 0;
+};
+
+void server_prompt_publish_checkpoints(std::vector<server_checkpoint_request> & requests, size_t capacity,
+    int64_t min_step, const std::function<void(size_t, common_prompt_checkpoint &)> & prepare);
 
 struct server_prompt_cache_state {
     server_prompt prompt;

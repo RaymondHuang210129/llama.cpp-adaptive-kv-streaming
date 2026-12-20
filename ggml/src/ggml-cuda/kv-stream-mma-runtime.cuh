@@ -47,8 +47,9 @@ static GGML_CUDA_KV_RUNTIME_INLINE void ggml_cuda_kv_runtime_load(
 #undef FORMAT_CASE
 }
 
-template<bool encoded, bool resume, bool dense>
+template<bool encoded, bool resume, bool dense, ggml_type key_known = GGML_TYPE_COUNT, ggml_type value_known = GGML_TYPE_COUNT>
 struct ggml_cuda_fattn_mma_runtime_span_kv {
+    static_assert((key_known == GGML_TYPE_COUNT) == (value_known == GGML_TYPE_COUNT), "both KV formats must be known together");
     static constexpr bool spanned=true;
     static constexpr bool staged=encoded;
     static constexpr bool resumable=resume;
@@ -101,19 +102,38 @@ struct ggml_cuda_fattn_mma_runtime_span_kv {
         } else {
             constexpr auto operation=asynchronous ? ggml_cuda_kv_load_stage::prefetch : ggml_cuda_kv_load_stage::decode;
             const bool contiguous=dense ? false : (conversion_flags&(value ? 2u : 1u)) != 0;
-            ggml_cuda_kv_runtime_load<operation,stride,warps,rows,dense>(value ? value_format : key_format,
-                spans,count,value,head,first,feature,tile,width,live,contiguous);
+            if constexpr (key_known != GGML_TYPE_COUNT) {
+                if (value) ggml_cuda_kv_runtime_typed_load<value_known,operation,stride,warps,rows,dense>(
+                    spans,count,value,head,first,feature,tile,width,live,contiguous,nullptr,0);
+                else ggml_cuda_kv_runtime_typed_load<key_known,operation,stride,warps,rows,dense>(
+                    spans,count,value,head,first,feature,tile,width,live,contiguous,nullptr,0);
+            } else {
+                ggml_cuda_kv_runtime_load<operation,stride,warps,rows,dense>(value ? value_format : key_format,
+                    spans,count,value,head,first,feature,tile,width,live,contiguous);
+            }
         }
     }
     template<int stride, int warps, int rows>
     __device__ inline void finish_key(const char * raw, half2 * tile, int width) const {
-        ggml_cuda_kv_runtime_load<ggml_cuda_kv_load_stage::finish,stride,warps,rows,dense>(key_format,
-            spans,count,false,head,0,0,tile,width,rows,dense ? false : (conversion_flags&1u) != 0,raw,width);
+        if constexpr (key_known != GGML_TYPE_COUNT) {
+            constexpr auto format = key_known == GGML_TYPE_F32 ? GGML_TYPE_F16 : key_known;
+            ggml_cuda_kv_runtime_typed_load<format,ggml_cuda_kv_load_stage::finish,stride,warps,rows,dense>(
+                spans,count,false,head,0,0,tile,width,rows,dense ? false : (conversion_flags&1u) != 0,raw,width);
+        } else {
+            ggml_cuda_kv_runtime_load<ggml_cuda_kv_load_stage::finish,stride,warps,rows,dense>(key_format,
+                spans,count,false,head,0,0,tile,width,rows,dense ? false : (conversion_flags&1u) != 0,raw,width);
+        }
     }
     template<int stride, int warps, int rows>
     __device__ inline void finish_value(const char * raw, half2 * tile, int width) const {
-        ggml_cuda_kv_runtime_load<ggml_cuda_kv_load_stage::finish,stride,warps,rows,dense>(value_format,
-            spans,count,true,head,0,0,tile,width,rows,dense ? false : (conversion_flags&2u) != 0,raw,width);
+        if constexpr (value_known != GGML_TYPE_COUNT) {
+            constexpr auto format = value_known == GGML_TYPE_F32 ? GGML_TYPE_F16 : value_known;
+            ggml_cuda_kv_runtime_typed_load<format,ggml_cuda_kv_load_stage::finish,stride,warps,rows,dense>(
+                spans,count,true,head,0,0,tile,width,rows,dense ? false : (conversion_flags&2u) != 0,raw,width);
+        } else {
+            ggml_cuda_kv_runtime_load<ggml_cuda_kv_load_stage::finish,stride,warps,rows,dense>(value_format,
+                spans,count,true,head,0,0,tile,width,rows,dense ? false : (conversion_flags&2u) != 0,raw,width);
+        }
     }
 };
 

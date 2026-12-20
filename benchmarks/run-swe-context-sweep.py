@@ -81,10 +81,20 @@ def canonical(value):
 
 
 def identity_arguments(args):
+    # Reference selection changes the plan, not an individual measured request.
     excluded = {'prepare_only', 'plan_only', 'dataset_cache', 'startup_timeout', 'request_timeout',
-                'follow_logs', 'log_lines', 'arena_fits_from'}
+                'follow_logs', 'log_lines', 'arena_fits_from', 'target_serial_reference'}
     return {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()
-            if key not in excluded and not key.startswith('_') and not (key == 'reuse_prefill' and not value)}
+            if key not in excluded and not key.startswith('_') and not (key in ('reuse_prefill', 'cohort_references') and not value)
+            and not (key == 'configured_slots' and value is None)
+            and not (key == 'ctx_checkpoints' and value is None)
+            and not (key == 'cohort_admission' and value == 'pinned')}
+
+
+def measurement_protocol(args):
+    if getattr(args, 'cohort_admission', 'pinned') == 'atomic':
+        return 'oceanus-swe-prefix-atomic-v3'
+    return 'oceanus-swe-prefix-v2' if args.reuse_prefill else 'oceanus-swe-slots-v1'
 
 
 def write_json(path, value):
@@ -121,6 +131,7 @@ def arguments(argv=None):
     parser.add_argument('--cache-type-k', choices=KV_TYPES, default='q8_0')
     parser.add_argument('--cache-type-v', choices=KV_TYPES, default='q4_0')
     parser.add_argument('--slots', type=int, choices=range(1, 5), nargs='+', default=[1, 2, 3, 4])
+    parser.add_argument('--configured-slots', type=int, choices=range(1, 5), help='fixed server capacity, at least every selected --slots count; omit to configure each selected count separately')
     parser.add_argument('--context-size', type=int, default=262144, help='combined active context budget, in tokens')
     parser.add_argument('--context-step', type=int, default=8192, help='history increment per slot, not aggregate increment')
     parser.add_argument('--max-history', type=int, help='maximum nominal per-slot history; default: context-size')
@@ -129,6 +140,7 @@ def arguments(argv=None):
     parser.add_argument('--window-end', type=int, help='default: decode-tokens minus 32')
     parser.add_argument('--batch-size', type=int, default=256)
     parser.add_argument('--ubatch-size', type=int, default=256)
+    parser.add_argument('--ctx-checkpoints', type=int, help='maximum context checkpoints per slot; omit to use the server default')
     parser.add_argument('--threads', type=int, default=4)
     parser.add_argument('--cpu-affinity', help='optional Linux CPU list, for example 0,2,4,6')
     parser.add_argument('--gpu', help='CUDA_VISIBLE_DEVICES selector; omit to retain the caller selection')
@@ -137,6 +149,9 @@ def arguments(argv=None):
     parser.add_argument('--arena-reserve-mib', type=int, default=16, help='VRAM left for CUDA graphs after the final fitted maximum (default: 16 MiB; 0 reproduces earlier sweeps)')
     parser.add_argument('--arena-fits-from', type=Path, help='reuse compatible fits from an earlier sweep directory')
     parser.add_argument('--reuse-prefill', action='store_true', help='grow SWE prefixes with one persistent server per mode/slot count')
+    parser.add_argument('--cohort-admission', choices=('pinned', 'atomic'), default='pinned', help='persistent prefix requests: concurrent pinned requests or one vector-prompt submission')
+    parser.add_argument('--cohort-references', action='store_true', help='measure A/B/C/D serial references at matching per-request and aggregate histories; cap endpoints to natural token availability')
+    parser.add_argument('--target-serial-reference', choices=('cohort', 'ab'), default='cohort', help='with --cohort-references, use ab to share the measured A/B serial mean across target-only cohorts; speculative references remain cohort-matched')
     parser.add_argument('--dataset-cache', type=Path, default=Path('swe-dataset-cache'))
     parser.add_argument('--output', type=Path, default=Path('swe-context-sweep'))
     parser.add_argument('--prepare-only', action='store_true', help='download/select/render histories, without fitting or measured requests')
@@ -157,6 +172,14 @@ def arguments(argv=None):
     args.window_end = args.window_end if args.window_end is not None else args.decode_tokens - 32
     if len(set(args.modes)) != len(args.modes) or len(set(args.slots)) != len(args.slots):
         parser.error('modes and slot counts must be distinct')
+    if args.configured_slots is not None and args.configured_slots < max(args.slots):
+        parser.error('--configured-slots must cover every selected --slots count')
+    if args.target_serial_reference != 'cohort' and not args.cohort_references:
+        parser.error('--target-serial-reference requires --cohort-references')
+    if args.cohort_admission == 'atomic' and not args.reuse_prefill:
+        parser.error('--cohort-admission atomic requires --reuse-prefill')
+    if args.ctx_checkpoints is not None and not 0 <= args.ctx_checkpoints <= 2**31 - 1:
+        parser.error('context checkpoint count must be within 0-2147483647')
     if not 512 <= args.context_size <= 262144 or not 1 <= args.context_step <= args.max_history <= args.context_size:
         parser.error('invalid context grid; supported combined budget: 512-262144 tokens')
     if not 1 <= args.window_start < args.window_end <= args.decode_tokens or args.decode_tokens + 16 >= args.context_size:
@@ -180,47 +203,79 @@ def arguments(argv=None):
     return args
 
 
-def make_plan(args):
+def make_plan(args, banks=None):
     cases, points = {}, []
     reserve = args.decode_tokens + 16
+    cohort_references = args.cohort_references
+    labels_needed = list('ABCD'[:max(2, max(args.slots))])
+    natural_limit = min(len(banks.get(label, [])) for label in labels_needed) if cohort_references and banks is not None else None
+    if natural_limit is not None and natural_limit < max(args.slots) * args.context_step:
+        raise ValueError('insufficient natural history for the first cohort context point')
+
+    def cohort_serial(mode, labels, history):
+        refs = []
+        for label in labels:
+            key = f'{mode}-ref-h{history}-{label}'
+            cases.setdefault(key, {'id': key, 'mode': mode, 'slots': 1, 'point_tokens': history,
+                                   'labels': [label], 'history_tokens': history})
+            refs.append(key)
+        return refs
+
     for n in sorted(args.slots):
-        grid = range(args.context_step, min(args.max_history, args.context_size // n) + 1, args.context_step)
+        last = min(args.max_history, args.context_size // n)
+        if natural_limit is not None:
+            last = min(last, ((natural_limit // n + args.context_step - 1) // args.context_step) * args.context_step)
+        grid = range(args.context_step, last + 1, args.context_step)
         if not grid:
             raise ValueError(f'no context points for {n} slots; reduce --context-step or select fewer slots')
         for point in grid:
             history = min(point, args.context_size // n - reserve)
+            if natural_limit is not None:
+                history = min(history, natural_limit // n)
             if history < 1:
                 raise ValueError('context budget leaves no history for the requested outputs')
             for mode in args.modes:
                 labels = list('ABCD'[:max(2, n)])
-                refs = []
-                for label in labels:
-                    suffix = '' if history == min(point, args.context_size - reserve) else '-h' + str(history)
-                    key = f'{mode}-h{point}-{label}' + suffix
-                    cases.setdefault(key, {'id': key, 'mode': mode, 'slots': 1, 'point_tokens': point,
-                                           'labels': [label], 'history_tokens': history})
-                    refs.append(key)
+                if cohort_references:
+                    serial_labels = ['A', 'B'] if mode == 'target' and args.target_serial_reference == 'ab' else labels
+                    refs = cohort_serial(mode, serial_labels, history)
+                    aggregate_refs = cohort_serial(mode, serial_labels, n * history)
+                else:
+                    refs = []
+                    for label in labels:
+                        suffix = '' if history == min(point, args.context_size - reserve) else '-h' + str(history)
+                        key = f'{mode}-h{point}-{label}' + suffix
+                        cases.setdefault(key, {'id': key, 'mode': mode, 'slots': 1, 'point_tokens': point,
+                                               'labels': [label], 'history_tokens': history})
+                        refs.append(key)
                 key = f'{mode}-h{point}-' + ''.join(labels)
                 if n > 1:
                     cases[key] = {'id': key, 'mode': mode, 'slots': n, 'point_tokens': point,
                                   'labels': labels, 'history_tokens': history}
                 points.append({'id': f'{mode}-{point}-n{n}', 'mode': mode, 'slots': n, 'point_tokens': point,
                                'history_tokens': history, 'serial': refs, 'parallel': key if n > 1 else None})
+                if cohort_references:
+                    points[-1]['aggregate_serial'] = aggregate_refs
     singles = {key for point in points if point['slots'] == 1 for key in point['serial']}
     endpoints = [point for point in points if point['point_tokens'] == max(
         value['point_tokens'] for value in points if value['slots'] == point['slots'])]
     order, seen = [], set()
     for point in endpoints + sorted(points, key=lambda value: (value['point_tokens'], args.modes.index(value['mode']), value['slots'])):
-        for key in point['serial'] + ([point['parallel']] if point['parallel'] else []):
-            if key not in seen and (cases[key]['slots'] > 1 or key in singles):
+        for key in point['serial'] + point.get('aggregate_serial', []) + ([point['parallel']] if point['parallel'] else []):
+            if key not in seen and (cohort_references or cases[key]['slots'] > 1 or key in singles):
                 seen.add(key)
                 order.append(cases[key])
     if not order:
         raise ValueError('context grid contains no cases')
     if args.reuse_prefill:
         order.sort(key=lambda case: (args.modes.index(case['mode']), case['slots'], tuple(case['labels']), case['history_tokens']))
-    return {'cases': order, 'points': points, 'context_size': args.context_size,
-            'context_step_per_slot': args.context_step, 'outputs': args.decode_tokens, 'reserve_per_slot': reserve}
+    result = {'cases': order, 'points': points, 'context_size': args.context_size,
+              'context_step_per_slot': args.context_step, 'outputs': args.decode_tokens, 'reserve_per_slot': reserve}
+    if cohort_references:
+        result['natural_history_limit'] = natural_limit
+        if args.target_serial_reference != 'cohort':
+            result['target_serial_reference'] = args.target_serial_reference
+    return result
 
 
 def validate_banks(plan, banks):
@@ -277,6 +332,18 @@ def stream_pinned_cohort(url, prompts, payload, timeout):
     window = decode_window(rows)
     for row in rows:
         row['common_decode_window'] = window
+    return rows
+
+
+def stream_prefix_cohort(args, url, prompts, payload, timeout):
+    if getattr(args, 'cohort_admission', 'pinned') == 'pinned':
+        return stream_pinned_cohort(url, prompts, payload, timeout)
+    body = dict(payload, prompt=prompts[0] if len(prompts) == 1 else prompts)
+    rows = stream_completions(url, body, len(prompts), timeout)
+    if len(rows) != len(prompts):
+        raise ValueError('atomic admission returned a different cohort size')
+    for prompt, row in zip(prompts, rows):
+        row['prompt_tokens_sha256'] = hashlib.sha256(canonical(prompt)).hexdigest()
     return rows
 
 
@@ -406,16 +473,22 @@ def depth(args, mode):
     return 0 if mode == 'target' else args.mtp_length if mode == 'mtp' else args.dflash_length
 
 
+def server_slots(args, selected):
+    return getattr(args, 'configured_slots', None) or selected
+
+
 def server_command(args, mode, slots, arena, port):
     command = [str(args.server), '--model', str(args.model), '--ctx-size', str(args.context_size),
-               '--batch-size', str(args.batch_size), '--ubatch-size', str(args.ubatch_size), '--parallel', str(slots),
+               '--batch-size', str(args.batch_size), '--ubatch-size', str(args.ubatch_size), '--parallel', str(server_slots(args, slots)),
                '--n-gpu-layers', '999', '--flash-attn', 'on', '--cache-type-k', args.cache_type_k,
                '--cache-type-v', args.cache_type_v, '--shared-device-memory-mib', str(arena), '--fit', 'off',
                '--spec-type', MODES[mode], '--host', '127.0.0.1', '--port', str(port), '--offline',
                '--no-context-shift', '--cache-ram', '0', '--no-warmup', '--no-webui', '--no-mmproj',
                '--threads', str(args.threads), '--threads-batch', str(args.threads), '-lv', '3']
-    if slots > 1:
+    if server_slots(args, slots) > 1:
         command.append('--kv-unified')
+    if getattr(args, 'ctx_checkpoints', None) is not None:
+        command += ['--ctx-checkpoints', str(args.ctx_checkpoints)]
     if args.reuse_prefill:
         command += ['--slots', '--slot-save-path', str(args.output / 'slot-actions')]
     if args.recurrent_rollback:
@@ -617,7 +690,7 @@ def reused_fit(args, mode, slots):
         if previous['models'].get(model) != current['models'].get(model):
             raise ValueError('reused arena model configuration differs: ' + model)
     keys = ['context_size', 'batch_size', 'ubatch_size', 'cache_type_k', 'cache_type_v', 'recurrent_rollback',
-            'threads', 'cpu_affinity', 'gpu']
+            'threads', 'cpu_affinity', 'gpu', 'configured_slots', 'ctx_checkpoints']
     if mode == 'mtp':
         keys.append('mtp_length')
     if mode.startswith('dflash'):
@@ -627,6 +700,8 @@ def reused_fit(args, mode, slots):
     for key in keys:
         if previous['arguments'].get(key) != current['arguments'].get(key):
             raise ValueError('reused arena configuration differs: ' + key)
+    if previous['arguments'].get('cohort_admission', 'pinned') != getattr(args, 'cohort_admission', 'pinned'):
+        raise ValueError('reused arena cohort admission differs')
     return path
 
 
@@ -646,6 +721,12 @@ def prefix_fit_fingerprint(args, mode, slots):
              'runtime': args._run_identity['runtime'], 'models': args._run_identity['models'],
              'hardware': args._run_identity['hardware'], 'environment': args._run_identity['backend_environment'],
              'inputs': args._fit_inputs}
+    if getattr(args, 'configured_slots', None) is not None:
+        value['settings']['configured_slots'] = args.configured_slots
+    if getattr(args, 'cohort_admission', 'pinned') == 'atomic':
+        value['settings']['cohort_admission'] = 'atomic'
+    if getattr(args, 'ctx_checkpoints', None) is not None:
+        value['settings']['ctx_checkpoints'] = args.ctx_checkpoints
     return hashlib.sha256(canonical(value)).hexdigest()
 
 
@@ -776,7 +857,7 @@ def fit_arena(args, mode, slots):
             log('Retained incomplete resource fit: ' + str(saved))
         directory.mkdir(parents=True)
         # Fit the raw ceiling here; subtract the reserve after prefix qualification.
-        argv = ['--server', str(args.server), '--model', str(args.model), '--parallel', str(slots),
+        argv = ['--server', str(args.server), '--model', str(args.model), '--parallel', str(server_slots(args, slots)),
                 '--probe-selected', str(slots), '--context-size', str(args.context_size), '--probe-mode', 'preflight',
                 '--decode-tokens', '16', '--batch-size', str(args.batch_size), '--ubatch-size', str(args.ubatch_size),
                 '--cache-type-k', args.cache_type_k, '--cache-type-v', args.cache_type_v, '--spec-mode',
@@ -789,6 +870,8 @@ def fit_arena(args, mode, slots):
             argv += ['--model-draft', str(draft)]
         if args.recurrent_rollback:
             argv += ['--recurrent-rollback', args.recurrent_rollback]
+        if getattr(args, 'ctx_checkpoints', None) is not None:
+            argv += ['--ctx-checkpoints', str(args.ctx_checkpoints)]
         if mode == 'dflash-k4v':
             argv += ['--ngram-n', str(args.ngram_n), '--ngram-m', str(args.ngram_m), '--ngram-min-hits', str(args.ngram_min_hits)]
         log(f'Fit arena: {mode}, {slots} slots')
@@ -796,27 +879,39 @@ def fit_arena(args, mode, slots):
         config = finder().arguments(argv)
         finder().fit(config)
     report = json.loads(result.read_text(encoding='utf-8'))
-    if (report['context_size'] != args.context_size or report['context_semantics']['slots'] != slots
+    if (report['context_size'] != args.context_size or report['context_semantics']['slots'] != server_slots(args, slots)
             or report['spec_mode'] != ('none' if mode == 'target' else mode)
+            or report.get('ctx_checkpoints') != getattr(args, 'ctx_checkpoints', None)
             or report['next_mib_rejected'] != report['arena_mib'] + 1 or report['startup_warmup']):
         raise ValueError('incompatible or incomplete arena-fit report: ' + str(result))
-    if slots > 1 and report['max_observed_text_decode_selection'] != slots:
+    if server_slots(args, slots) > 1 and report['max_observed_text_decode_selection'] != slots:
         raise ValueError(f'{mode}: this hardware/runtime did not qualify {slots} simultaneous slots; select fewer --slots')
     if args.reuse_prefill:
         report = qualify_prefix_arena(args, mode, slots, report, directory)
     arena = report['arena_mib'] - args.arena_reserve_mib
     if arena <= 0:
         raise ValueError('arena reserve exceeds the fitted ceiling')
-    write_json(directory / 'selected-arena.json', {
+    selection = {
         'maximum_arena_mib': report['arena_mib'], 'reserve_mib': args.arena_reserve_mib, 'arena_mib': arena,
-    })
+    }
+    if getattr(args, 'configured_slots', None) is not None:
+        selection.update(configured_slots=args.configured_slots, tested_selected_slots=slots)
+    write_json(directory / 'selected-arena.json', selection)
     return arena
 
 
 def score_case(args, case, rows, text, cache_min=0):
     n = case['slots']
-    if len(rows) != n or {row['id_slot'] for row in rows} != set(range(n)):
+    atomic = getattr(args, 'cohort_admission', 'pinned') == 'atomic'
+    slots = [row['id_slot'] for row in rows]
+    if (len(rows) != n or len(set(slots)) != n
+            or any(type(slot) is not int or not 0 <= slot < server_slots(args, n) for slot in slots)
+            or not atomic and set(slots) != set(range(n))):
         raise ValueError('completion streams did not use distinct requested slots')
+    if atomic:
+        prefill = re.findall(r'stream group bind: selected=(\d+) rows=\d+ phase=prefill', text)
+        if server_slots(args, n) > 1 and (not prefill or set(map(int, prefill)) != {n} or 'stream prefill join:' in text):
+            raise ValueError('atomic admission did not preserve the complete prefill cohort')
     for row in rows:
         timing = row['timings']
         cached = timing.get('cache_n', 0)
@@ -840,8 +935,8 @@ def score_case(args, case, rows, text, cache_min=0):
         match = re.search(r'stream group bind: selected=(\d+) rows=\d+ phase=decode', line)
         if match:
             selected.append(int(match[1]))
-    if n > 1 and (not selected or set(selected) != {n}):
-        raise ValueError(f"{case['id']}: decode used a smaller subset; no {n}-slot rate is published")
+    if server_slots(args, n) > 1 and (not selected or set(selected) != {n}):
+        raise ValueError(f"{case['id']}: decode used a different selection/subset; no {n}-slot rate is published")
     if re.search(r'CUDA error|CUBLAS_STATUS_ALLOC_FAILED|failed to process speculative batch|'
                  r'CUDA_ERROR_(?:OUT_OF_MEMORY|ILLEGAL_ADDRESS|MISALIGNED_ADDRESS|LAUNCH_FAILED|ASSERT)', text):
         raise ValueError('runtime error in completed server log')
@@ -892,13 +987,23 @@ def wait_releases(session, offset, slots):
     raise TimeoutError('server did not log all completed slot releases')
 
 
-def run_case(args, case, banks, arena, identity, session=None):
-    directory = args.output / 'cases' / case['id']
-    previous = completed_case(directory, identity)
+def run_case(args, case, banks, arena, identity, session=None, replay_record=None):
+    original = args.output / 'cases' / case['id']
+    replay = replay_record is not None
+    if replay:
+        if session is None:
+            raise ValueError('cache reconstruction requires a persistent server')
+        if digest(original / 'streams.json') != replay_record['streams_sha256']:
+            raise RuntimeError('cache reconstruction reference checksum differs: ' + case['id'])
+        expected = json.loads((original / 'streams.json').read_text(encoding='utf-8'))
+        directory = args.output / 'reconstructions' / session['folder'].parent.name / session['folder'].name / case['id']
+    else:
+        directory = original
+    previous = None if replay else completed_case(directory, identity)
     if previous:
         return previous
     receipt = directory / 'streams-receipt.json'
-    if receipt.exists():
+    if not replay and receipt.exists():
         saved = json.loads(receipt.read_text(encoding='utf-8'))
         if saved['identity'] != identity or digest(directory / 'streams.json') != saved['streams_sha256']:
             raise ValueError('retained raw sample identity or checksum differs')
@@ -926,7 +1031,8 @@ def run_case(args, case, banks, arena, identity, session=None):
     prompts = case_prompts(args, case, banks, session['boundaries'] if session else None)
     payload = {'prompt': prompts[0] if case['slots'] == 1 else prompts, 'n_predict': args.decode_tokens,
                'temperature': 0, 'top_k': 1, 'seed': 1234, 'ignore_eos': True, 'cache_prompt': args.reuse_prefill}
-    log(f"Measure {case['id']}: {case['slots']} slots, {case['history_tokens']} history tokens each, arena {arena} MiB")
+    action = 'Reconstruct (unscored)' if replay else 'Measure'
+    log(f"{action} {case['id']}: {case['slots']} slots, {case['history_tokens']} history tokens each, arena {arena} MiB")
     cache_min = 0
     context = ExitStack()
     with context:
@@ -934,9 +1040,10 @@ def run_case(args, case, banks, arena, identity, session=None):
             url, props = session['url'], session['props']
             if session['labels'] != case['labels']:
                 if session['previous']:
-                    for slot in range(case['slots']):
+                    for slot in session.get('cohort_slot_ids', range(case['slots'])):
                         request_json(url + f'/slots/{slot}?action=erase', {}, timeout=args.request_timeout)
                 session['previous'].clear()
+                session.pop('cohort_slot_ids', None)
                 session['labels'] = case['labels']
             if session['previous']:
                 cache_min = max(0, min(history - len(session['boundaries'][label]) - args.ubatch_size - 4
@@ -947,14 +1054,14 @@ def run_case(args, case, banks, arena, identity, session=None):
         else:
             url = context.enter_context(server_process(args, command, folder))
             props = request_json(url + '/props', timeout=args.request_timeout)
-        if props['total_slots'] != case['slots']:
+        if props['total_slots'] != server_slots(args, case['slots']):
             raise ValueError('server reports an incompatible slot capacity')
-        if case['slots'] > 1 and props.get('stream_context_limits', {}).get('selected_group') != args.context_size:
+        if server_slots(args, case['slots']) > 1 and props.get('stream_context_limits', {}).get('selected_group') != args.context_size:
             raise ValueError('server reports an incompatible combined context budget')
         write_json(folder / 'props.json', props)
         try:
             if session:
-                rows = stream_pinned_cohort(url + '/completion', prompts, payload, args.request_timeout)
+                rows = stream_prefix_cohort(args, url + '/completion', prompts, payload, args.request_timeout)
                 wait_releases(session, offset, case['slots'])
             else:
                 rows = stream_completions(url + '/completion', payload, case['slots'], args.request_timeout)
@@ -963,11 +1070,40 @@ def run_case(args, case, banks, arena, identity, session=None):
                 (folder / 'server.log').write_bytes(session_log(session, offset))
         # Absolute monotonic timestamps are local evidence; rate uses only differences.
         write_json(directory / 'streams.json', rows)
-        write_json(directory / 'streams-receipt.json', {'identity': identity,
-                                                        'streams_sha256': digest(directory / 'streams.json'), 'artifact_directory': str(folder),
-                                                        **({'cache_min': cache_min} if session else {})})
+        if session and getattr(args, 'cohort_admission', 'pinned') == 'atomic':
+            slots = [row['id_slot'] for row in rows]
+            if session.get('cohort_slot_ids', slots) != slots:
+                raise ValueError('atomic cohort changed the dataset-to-slot mapping')
+            session['cohort_slot_ids'] = slots
+        if not replay:
+            write_json(directory / 'streams-receipt.json', {'identity': identity,
+                                                            'streams_sha256': digest(directory / 'streams.json'), 'artifact_directory': str(folder),
+                                                            **({'cache_min': cache_min} if session else {})})
     text = (folder / 'server.log').read_text(encoding='utf-8', errors='replace')
-    score = score_case(args, case, rows, text, cache_min=cache_min)
+    try:
+        score = score_case(args, case, rows, text, cache_min=cache_min)
+    except (ValueError, RuntimeError) as error:
+        if replay:
+            raise RuntimeError('cache reconstruction validation failed: ' + case['id']) from error
+        raise
+    if replay:
+        assert session is not None
+        exact = len(expected) == len(rows) and all(
+            old['tokens'] == new['tokens']
+            and old['prompt_tokens_sha256'] == new['prompt_tokens_sha256']
+            and old['generation_settings'] == new['generation_settings']
+            and old['id_slot'] == new['id_slot']
+            and {key: value for key, value in old['timings'].items() if isinstance(value, int)}
+            == {key: value for key, value in new['timings'].items() if isinstance(value, int)}
+            for old, new in zip(expected, rows))
+        write_json(directory / 'reconstruction.json', {
+            'scope': 'Unscored cache reconstruction; original accepted timing and sample remain unchanged.',
+            'identity': identity, 'reference_streams_sha256': replay_record['streams_sha256'],
+            'reconstructed_streams_sha256': digest(directory / 'streams.json'), 'exact_tokens_and_work': exact})
+        if not exact:
+            raise RuntimeError('cache reconstruction differs from the completed sample: ' + case['id'])
+        session['previous'] = {label: case['history_tokens'] for label in case['labels']}
+        return replay_record
     record = {'identity': identity, 'score': score, 'streams_sha256': digest(directory / 'streams.json'),
               'artifact_directory': str(folder), 'arena_mib': arena}
     if session:
@@ -989,6 +1125,7 @@ def measure_records(args, plan, banks, inputs, identity, arenas):
             write_json(args.output / 'arenas.json', arenas)
         with ExitStack() as stack:
             session = None
+            pending = []
             for case in group:
                 arena = arenas[case['mode']][str(case['slots'])]
                 case_identity = {'run': identity, 'case': case, 'arena_mib': arena, 'inputs': inputs['tokens']}
@@ -996,18 +1133,64 @@ def measure_records(args, plan, banks, inputs, identity, arenas):
                     case_identity['generation_boundaries'] = inputs['generation_boundaries']
                     directory = args.output / 'cases' / case['id']
                     completed = completed_case(directory, case_identity)
+                    if not completed and (directory / 'streams-receipt.json').exists():
+                        completed = run_case(args, case, banks, arena, case_identity)
                     if completed:
+                        pending.append((case, case_identity, completed))
                         yield completed
                         continue
-                    if session is None and not (directory / 'streams-receipt.json').exists():
+                    if session is None:
                         boundaries = {label: record['tokens'] for label, record in inputs['generation_boundaries'].items()}
                         session = stack.enter_context(persistent_server(args, mode, slots, arena, boundaries))
+                    for prior_case, prior_identity, prior_record in pending:
+                        write_json(args.output / 'status.json', {'stage': 'reconstructing', 'case': prior_case,
+                                                                 'next_measurement': case})
+                        log('Reconstruct cached trajectory, keeping original timing: ' + prior_case['id'])
+                        run_case(args, prior_case, banks, arena, prior_identity, session, replay_record=prior_record)
+                    pending.clear()
                 status = {'stage': 'running', 'case': case,
-                          'completed': len(list((args.output / 'cases').glob('*/complete.json'))), 'total': len(plan['cases'])}
+                          'completed': sum((args.output / 'cases' / planned['id'] / 'complete.json').exists()
+                                           for planned in plan['cases']), 'total': len(plan['cases'])}
                 if session:
                     status['server_log'] = str(session['folder'] / 'server.log')
                 write_json(args.output / 'status.json', status)
                 yield run_case(args, case, banks, arena, case_identity, session)
+
+
+def cohort_comparisons(plan, records):
+    by_id = {record['score']['case']['id']: record['score'] for record in records}
+    result = []
+    for point in plan['points']:
+        if 'aggregate_serial' not in point:
+            continue
+        measured = [point['parallel']] if point['parallel'] else point['serial']
+        needed = point['serial'] + point['aggregate_serial'] + measured
+        if not all(key in by_id for key in needed):
+            continue
+
+        def mean(ids):
+            return sum(by_id[key]['decode_tps'] for key in ids) / len(ids)
+
+        def acceptance(ids):
+            generated = sum(by_id[key].get('draft_generated', 0) for key in ids)
+            return sum(by_id[key].get('draft_accepted', 0) for key in ids) / generated if generated else None
+        parallel = mean(measured)
+        per_request, aggregate = mean(point['serial']), mean(point['aggregate_serial'])
+        result.append({'id': point['id'], 'mode': point['mode'], 'slots': point['slots'],
+                       'history_tokens_each': point['history_tokens'],
+                       'aggregate_context_tokens': point['slots'] * point['history_tokens'],
+                       'aggregate_decode_tps': parallel, 'serial_per_request_tps': per_request,
+                       'serial_aggregate_tps': aggregate,
+                       'draft_acceptance': acceptance(measured),
+                       'serial_per_request_draft_acceptance': acceptance(point['serial']),
+                       'serial_aggregate_draft_acceptance': acceptance(point['aggregate_serial']),
+                       'gain_at_per_request_history': parallel / per_request - 1,
+                       'gain_at_aggregate_history': parallel / aggregate - 1,
+                       'serial_per_request_cases': point['serial'], 'serial_aggregate_cases': point['aggregate_serial'],
+                       'serial_reference': ('shared A/B mean' if point['mode'] == 'target'
+                                            and plan.get('target_serial_reference') == 'ab' else 'matching cohort mean'),
+                       'measured_cases': measured})
+    return result
 
 
 def plot_results(args, plan, records, arenas):
@@ -1015,8 +1198,16 @@ def plot_results(args, plan, records, arenas):
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from matplotlib.ticker import MultipleLocator
+    from matplotlib.ticker import MultipleLocator, PercentFormatter
 
+    if args.cohort_references:
+        comparisons = cohort_comparisons(plan, records)
+        write_json(args.output / 'cohort-comparisons.json', comparisons)
+        if comparisons:
+            with (args.output / 'cohort-comparisons.csv').open('w', encoding='utf-8', newline='') as stream:
+                writer = csv.DictWriter(stream, fieldnames=list(comparisons[0]), lineterminator='\n')
+                writer.writeheader()
+                writer.writerows(comparisons)
     by_id = {record['score']['case']['id']: record for record in records}
     points: list[dict[str, Any]] = []
     for point in plan['points']:
@@ -1068,7 +1259,8 @@ def plot_results(args, plan, records, arenas):
         ax.grid(alpha=.2)
         ax.legend(loc='lower left', bbox_to_anchor=(0, 1.015), ncol=2, frameon=False)
         note = 'No speculative rollback' if mode == 'target' else 'Rollback: ' + args.recurrent_rollback
-        footer = [f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | {note} | text only",
+        capacity_note = '' if getattr(args, 'configured_slots', None) is None else f' | server capacity: {args.configured_slots} slots'
+        footer = [f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | {note} | text only" + capacity_note,
                   f'{args.decode_tokens} outputs/request; common window after all reach {args.window_start} until any reaches {args.window_end}.',
                   'Arena MiB: ' + ', '.join(f'{n} slots={arenas[mode][str(n)]}' for n in sorted(args.slots) if str(n) in arenas[mode]),
                   'X = actual combined input history. Endpoint histories shortened for output headroom.']
@@ -1079,6 +1271,69 @@ def plot_results(args, plan, records, arenas):
         for extension in ('png', 'svg'):
             fig.savefig(args.output / f'{mode}-slots.{extension}', dpi=200)
         plt.close(fig)
+        if args.cohort_references:
+            matched = [point for point in comparisons if point['mode'] == mode]
+            if not matched:
+                continue
+            shared_target = mode == 'target' and plan.get('target_serial_reference') == 'ab'
+            for view, context_key, serial_key in (
+                    ('aggregate', 'aggregate_context_tokens', 'serial_aggregate'),
+                    ('per-request', 'history_tokens_each', 'serial_per_request')):
+                fig, (speed, acceptance) = plt.subplots(2, 1, figsize=(12, 9.5), sharex=True,
+                                                        gridspec_kw={'height_ratios': [3, 1]})
+                fig.subplots_adjust(left=.09, right=.975, top=.79, bottom=.20, hspace=.12)
+                fig.suptitle(title, x=.09, y=.97, ha='left', fontsize=min(19, max(11, 19 * 60 / len(title))),
+                             fontweight='bold', color='#142230')
+                progress = '' if len(matched) == sum(point['mode'] == mode for point in plan['points']) else ' | In progress'
+                fig.text(.09, .915, f'Matching {view} context | throughput and draft acceptance' + progress, fontsize=13)
+                for slots in sorted(args.slots):
+                    series = sorted((point for point in matched if point['slots'] == slots), key=lambda row: row[context_key])
+                    if not series:
+                        continue
+                    color, marker = styles[slots]
+                    cohort = '+'.join('ABCD'[:max(2, slots)])
+                    x = [point[context_key] / 1024 for point in series]
+                    label = '1 slot (A/B mean)' if slots == 1 else f'{slots} slots ({cohort})'
+                    speed.plot(x, [point['aggregate_decode_tps'] for point in series], color=color, marker=marker,
+                               linewidth=2.2, label=label)
+                    if mode != 'target':
+                        acceptance.plot(x, [point['draft_acceptance'] for point in series], color=color,
+                                        marker=marker, linewidth=1.8)
+                    if slots > 1:
+                        light = tuple(.55 + .45 * channel for channel in matplotlib.colors.to_rgb(color))
+                        serial_label = 'Serial A+B mean (shared reference)' if shared_target else f'Serial {cohort} mean'
+                        speed.plot(x, [point[serial_key + '_tps'] for point in series], color=light,
+                                   linestyle='--', linewidth=2, label=serial_label)
+                        if mode != 'target':
+                            acceptance.plot(x, [point[serial_key + '_draft_acceptance'] for point in series],
+                                            color=light, linestyle='--', linewidth=1.8)
+                speed.set_ylabel('Decode speed (tokens/s)')
+                speed.set_ylim(bottom=0)
+                speed.legend(loc='lower left', bbox_to_anchor=(0, 1.015), ncol=3, frameon=False, fontsize=9)
+                acceptance.set_ylabel('Draft acceptance')
+                acceptance.set_ylim(0, 1)
+                acceptance.yaxis.set_major_formatter(PercentFormatter(1))
+                acceptance.set_xlabel(('Aggregate' if view == 'aggregate' else 'Per-request') + ' context (K tokens; 1K = 1,024 tokens)')
+                acceptance.xaxis.set_minor_locator(MultipleLocator(args.context_step / 1024))
+                limit = args.context_size if view == 'aggregate' else max(point[context_key] for point in matched)
+                acceptance.set_xlim(0, limit / 1024 * 1.015)
+                if mode == 'target':
+                    acceptance.text(.5, .5, 'Target only: no draft proposals', transform=acceptance.transAxes,
+                                    ha='center', va='center', color='#526171')
+                for axis in (speed, acceptance):
+                    axis.grid(alpha=.2)
+                for index, text in enumerate([
+                        f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | arena MiB: "
+                        + ', '.join(f'{n} slots={arena}' for n, arena in sorted(arenas[mode].items())) + capacity_note,
+                        f'Greedy decode | {args.decode_tokens} outputs/request | throughput window {args.window_start}-{args.window_end}',
+                        ('Solid: selected-slot throughput. Dashed: measured A/B serial mean shared across target-only cohorts.'
+                         if shared_target else 'Solid: selected-slot throughput. Dashed: the same cohort run serially at the matching history.'),
+                        'Acceptance = whole-response accepted/proposed drafts; no proposals are shown as missing data.',
+                        'Only complete measured comparisons are shown. Actual histories include the native generation boundary.']):
+                    fig.text(.09, .145 - index * .025, text, fontsize=9, color='#526171')
+                for extension in ('png', 'svg'):
+                    fig.savefig(args.output / f'{mode}-cohort-{view}-context.{extension}', dpi=200)
+                plt.close(fig)
     return points
 
 
@@ -1121,7 +1376,7 @@ def main(argv=None):
         identity = {'arguments': identity_arguments(args),
                     'runtime': runtime_identity(args.server), 'models': {name: {'sha256': digest(path), 'bytes': path.stat().st_size}
                                                                          for name, path in paths.items()}, 'dataset': DATASET, 'revision': DATASET_REVISION,
-                    'hardware': hardware_identity(), 'protocol': 'oceanus-swe-prefix-v2' if args.reuse_prefill else 'oceanus-swe-slots-v1',
+                    'hardware': hardware_identity(), 'protocol': measurement_protocol(args),
                     'backend_environment': {key: value for key, value in os.environ.items() if key.startswith(('GGML_', 'CUDA_'))},
                     'measurement_sha256': digest(ROOT / 'recurrent_measurement.py')}
         previous = args.output / 'identity.json'
@@ -1135,6 +1390,9 @@ def main(argv=None):
         args._gpu_caption = devices[0].split(',')[0] if len(devices) == 1 else 'CUDA_VISIBLE_DEVICES=' + str(args.gpu)
         write_json(args.output / 'plan.json', plan)
         banks, inputs = prepare_inputs(args, identity)
+        if args.cohort_references:
+            plan = make_plan(args, banks)
+            write_json(args.output / 'plan.json', plan)
         validate_banks(plan, banks)
         args._fit_banks, args._fit_inputs = banks, inputs
         if args.prepare_only:
@@ -1144,10 +1402,12 @@ def main(argv=None):
         if os.name == 'nt' and args.arena_mib is None:
             log('Windows: configure this server executable to Prefer No Sysmem Fallback before arena fitting.')
         log('The caller must provide an idle GPU. This script does not stop production services.')
+        planned_slots = sorted({case['slots'] for case in plan['cases']})
         arenas = ({mode: {} for mode in args.modes} if args.reuse_prefill else
-                  {mode: {str(n): fit_arena(args, mode, n) for n in sorted(args.slots)} for mode in args.modes})
+                  {mode: {str(n): fit_arena(args, mode, n) for n in planned_slots} for mode in args.modes})
         write_json(args.output / 'arenas.json', arenas)
         records = []
+        reported_comparisons = set()
         if (args.output / 'failure.json').exists():
             saved = args.output / ('failure-' + str(time.time_ns()) + '.json')
             (args.output / 'failure.json').replace(saved)
@@ -1155,6 +1415,11 @@ def main(argv=None):
             for record in measure_records(args, plan, banks, inputs, identity, arenas):
                 records.append(record)
                 plot_results(args, plan, records, arenas)
+                if args.cohort_references:
+                    for comparison in cohort_comparisons(plan, records):
+                        if comparison['id'] not in reported_comparisons:
+                            reported_comparisons.add(comparison['id'])
+                            log('Cohort comparison: ' + json.dumps(comparison))
                 score = record['score']
                 log(f"Complete {score['case']['id']}: {score['decode_tps']:.3f} aggregate tokens/s ({len(records)}/{len(plan['cases'])})")
             write_json(args.output / 'status.json', {'stage': 'complete', 'executions': len(records),

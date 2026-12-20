@@ -1772,8 +1772,50 @@ static void test_gemma_lifecycle(testing & t, llama_model * model) {
     image_reader retry(checkpoint.bytes);
     cache.state_read(retry,0,LLAMA_STATE_SEQ_FLAGS_PARTIAL_ONLY);
     t.assert_true(checkpoint_window == local_window());
+    const auto prefix_full=cache.get_base()->get_cells(0);
     if (!t.assert_true("a native partial checkpoint permits replay of its final token",cache.seq_rm(0,1328,-1))) return;
     t.assert_equal(size_t(1328),stream->tokens());
+    {
+        auto * local=cache.get_swa();
+        const auto native_window=local_window();
+        image_writer expected;local->state_write(expected,0,0);
+        llama_memory_params projection{};projection.measure_only=true;
+        const auto ids=local->get_layer_ids();
+        const auto included=[&](int32_t layer) {return std::find(ids.begin(),ids.end(),layer)!=ids.end();};
+        llama_kv_cache metadata(*model,model->hparams,params.type_k,params.type_v,false,true,true,
+            local->get_size(),1,256,model->hparams.n_swa,model->hparams.swa_type,nullptr,included,no_reuse,nullptr,
+            "prefix_test",&projection);
+        std::vector<uint8_t> output{0x35,0x73};const auto untouched=output;
+        t.assert_true("unavailable visible rows reject a projected prefix",
+            !metadata.state_prefix(checkpoint.bytes,prefix_full,1327,0,output) && output==untouched);
+        if (!t.assert_true("unbound metadata projects the legal native replay prefix",
+                metadata.state_prefix(checkpoint.bytes,prefix_full,1328,0,output))) return;
+        t.assert_true("projected checkpoint matches native restore and suffix removal byte for byte",output==expected.bytes);
+        t.assert_true("projection does not bind or retain metadata storage",
+            metadata.bounded_storage_pending() && metadata.get_cells(0).get_used()==0 && metadata.get_head(0)==0);
+        for (int bad=0;bad<4;++bad) {
+            auto invalid=prefix_full;
+            if (!bad) invalid.pos_set(1000,0);
+            if (bad==1) invalid.seq_add(1000,1);
+            if (bad==2) invalid.seq_rm(1000,0);
+            if (bad==3) invalid.pos_set(1328,invalid.pos_get(1327));
+            t.assert_true("invalid or indivisible full-history coordinates preserve the destination",
+                !metadata.state_prefix(checkpoint.bytes,invalid,1328,0,output) && output==expected.bytes);
+        }
+        for (int bad=0;bad<3;++bad) {
+            auto invalid=checkpoint.bytes;
+            if (!bad) invalid.pop_back();
+            if (bad==1) {const uint32_t oversized=UINT32_MAX;std::memcpy(invalid.data()+8,&oversized,sizeof(oversized));}
+            if (bad==2) invalid.push_back(0x59);
+            t.assert_true("malformed checkpoint preserves output and reusable metadata",
+                !metadata.state_prefix(invalid,prefix_full,1328,0,output) && output==expected.bytes &&
+                metadata.bounded_storage_pending() && metadata.get_cells(0).get_used()==0);
+        }
+        t.assert_true("projection rejects a live device owner",!local->state_prefix(checkpoint.bytes,prefix_full,1328,0,output));
+        t.assert_true("rejected projection leaves the native visible window intact",native_window==local_window());
+        t.assert_true("metadata can project again after rejected input",
+            metadata.state_prefix(checkpoint.bytes,prefix_full,1328,0,output) && output==expected.bytes);
+    }
     if (!t.assert_true(append(1328,1,3))) return;
     t.assert_true("checkpoint replay recovers exact visible local KV",checkpoint_window == local_window());
 }
@@ -2949,6 +2991,224 @@ static void test_active_group_checkpoint(testing & t,llama_model * model,uint32_
             input(step);if (!t.assert_equal(0,group->context()->decode(batch)) || !logits(step)) return;
         }
     }
+}
+
+static void test_group_paired_prefix_coordinates(testing & t,llama_model * model,uint32_t configured=2,llama_seq_id second=1) {
+    auto cp=llama_context_default_params();
+    cp.n_ctx=4096;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=configured;cp.kv_unified=true;cp.swa_full=false;
+    cp.type_k=test_cache_k;cp.type_v=test_cache_v;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cp.n_threads=cp.n_threads_batch=4;
+    auto batch=llama_batch_init(6,0,1);
+    struct release_batch {llama_batch & batch;~release_batch(){llama_batch_free(batch);}} release{batch};
+    const auto input=[&](bool continuation,bool native=false) {
+        batch.n_tokens=continuation ? 2 : 6;
+        for (int row=0;row<batch.n_tokens;++row) {
+            const int sequence=row%2,position=continuation ? 2 : row/2;
+            batch.token[row]=llama_token(20+position*17+sequence*11);batch.pos[row]=position;
+            batch.n_seq_id[row]=1;batch.seq_id[row][0]=sequence && !native ? second : sequence;batch.logits[row]=row+2>=batch.n_tokens;
+        }
+    };
+    std::array<std::vector<uint32_t>,2> original,expected;
+    uint32_t original_head=0,expected_head=0;
+    {
+        auto native_params=cp;native_params.n_seq_max=2;
+        auto native=std::make_unique<llama_context>(*model,native_params);
+        input(false,true);if (!t.assert_equal(0,native->decode(batch))) return;
+        auto * full=native->get_kv_resources().full;
+        if (!t.assert_true(full!=nullptr)) return;
+        const auto rows=[&](auto & result) {
+            const auto & cells=full->get_cells(0);
+            for (uint32_t row=0;row<cells.size();++row) for (llama_seq_id sequence=0;sequence<2;++sequence)
+                if (cells.seq_has(row,sequence)) result[size_t(sequence)].push_back(row);
+        };
+        rows(original);original_head=full->get_head(0);
+        if (!t.assert_true(full->seq_rm(0,2,-1) && full->seq_rm(1,2,-1))) return;
+        rows(expected);expected_head=full->get_head(0);
+    }
+    cp.shared_device_memory_bytes=size_t(2048)*1048576;
+    auto group=llama_context_group::create(*model,cp);
+    if (!t.assert_true(bool(group))) return;
+    const auto activate=[&](size_t tokens,uint64_t revision) {
+        const auto all=group->source_handles();
+        const std::vector<llama_kv_stream_slot_handle> handles{all[0],all[size_t(second)]};
+        const std::vector<llama_kv_stream_selection_slot> candidates{{0,tokens},{uint32_t(second),tokens}};
+        llama_kv_stream_selection selection;
+        return llama_kv_stream_select({cp.n_ctx,2},candidates,selection)==llama_kv_stream_selection_status::success &&
+            group->activate(selection,handles,batch,llama_memory_work_phase::target_prefill,1,revision);
+    };
+    input(false);if (!t.assert_true(activate(0,1)) || !t.assert_equal(0,group->context()->decode(batch))) return;
+    std::vector<llama_context_group_checkpoint> saved;
+    if (!t.assert_true(group->snapshot_requests({0,uint32_t(second)},saved)) || !t.assert_equal(size_t(2),saved.size())) return;
+    for (size_t sequence=0;sequence<2;++sequence)
+        if (!t.assert_true("the paired prefix oracle starts from native global coordinates",
+                saved[sequence].target.full_rows==original[sequence] && saved[sequence].target.full_head==original_head)) return;
+    if (!t.assert_true(group->park())) return;
+    for (uint32_t sequence=0;sequence<2;++sequence)
+        if (!t.assert_true(group->load_request_prefix(sequence ? uint32_t(second) : 0,saved[sequence],2))) return;
+    t.out<<"paired prefix native original_head="<<original_head<<" trimmed_head="<<expected_head<<std::endl;
+    input(true);if (!t.assert_true("valid paired checkpoint prefixes reactivate together",activate(2,2))) return;
+    std::vector<llama_context_group_sequence_state> restored;
+    if (!t.assert_true(group->context()->save_group_sequences(restored)) || !t.assert_equal(size_t(2),restored.size())) return;
+    for (size_t sequence=0;sequence<2;++sequence)
+        if (!t.assert_true("paired prefix restoration preserves every original native KV row",
+                restored[sequence].full_rows==expected[sequence])) return;
+    for (const auto & state:restored)
+        t.assert_equal("the combined native cursor is the earliest removed global row",expected_head,state.full_head);
+}
+
+static void test_group_checkpoint_prefix(testing & t,llama_model * model,uint32_t configured,llama_seq_id slot,bool live=false,bool cohort=false) {
+    auto cp=llama_context_default_params();
+    cp.n_ctx=4096;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=configured;cp.kv_unified=true;cp.swa_full=false;
+    cp.type_k=test_cache_k;cp.type_v=test_cache_v;cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cp.n_threads=cp.n_threads_batch=4;
+    constexpr uint32_t history=1329,keep=history-1,tail=64;
+    auto batch=llama_batch_init(256,0,1);
+    struct release_batch {llama_batch & batch;~release_batch(){llama_batch_free(batch);}} release{batch};
+    const auto input=[&](uint32_t first,uint32_t count) {
+        batch.n_tokens=int32_t(count);
+        for (uint32_t row=0;row<count;++row) {
+            batch.token[row]=llama_token(20+(first+row)%101);batch.pos[row]=llama_pos(first+row);
+            batch.n_seq_id[row]=1;batch.seq_id[row][0]=slot;batch.logits[row]=row+1==count;
+        }
+    };
+    std::vector<float> expected,expected_prime,expected_peer;
+    {
+        // Match the selected group's single-sequence SWA capacity and wrap order.
+        auto native_params=cp;native_params.n_seq_max=1;
+        auto native=std::make_unique<llama_context>(*model,native_params);
+        const auto native_input=[&](uint32_t first,uint32_t count) {
+            input(first,count);
+            for (int32_t row=0;row<batch.n_tokens;++row) batch.seq_id[row][0]=0;
+        };
+        for (uint32_t first=0;first<history;) {
+            const uint32_t count=std::min(256u,history-first);native_input(first,count);
+            if (!t.assert_equal(0,native->decode(batch))) return;
+            first+=count;
+        }
+        const auto * prime=llama_get_logits_ith(native.get(),batch.n_tokens-1);
+        if (!t.assert_true(prime!=nullptr)) return;
+        expected_prime.assign(prime,prime+model->vocab.n_tokens());
+        std::vector<uint8_t> checkpoint(llama_state_seq_get_size(native.get(),0));
+        if (!t.assert_equal(checkpoint.size(),llama_state_seq_get_data(native.get(),checkpoint.data(),checkpoint.size(),0))) return;
+        native_input(history,tail);if (!t.assert_equal(0,native->decode(batch))) return;
+        if (!live && !t.assert_equal(checkpoint.size(),llama_state_seq_set_data(native.get(),checkpoint.data(),checkpoint.size(),0))) return;
+        if (!t.assert_true(llama_memory_seq_rm(llama_get_memory(native.get()),0,keep,-1))) return;
+        if (cohort) {
+            checkpoint.resize(llama_state_seq_get_size(native.get(),0));
+            if (!t.assert_equal(checkpoint.size(),llama_state_seq_get_data(native.get(),checkpoint.data(),checkpoint.size(),0))) return;
+            native.reset();native_params.n_seq_max=2;native=std::make_unique<llama_context>(*model,native_params);
+            if (!t.assert_equal(checkpoint.size(),llama_state_seq_set_data(native.get(),checkpoint.data(),checkpoint.size(),0))) return;
+        }
+        native_input(keep,tail);if (!t.assert_equal(0,native->decode(batch))) return;
+        if (cohort) {
+            if (!t.assert_true(llama_memory_seq_rm(llama_get_memory(native.get()),0,keep,-1))) return;
+            native_input(keep,tail);batch.n_tokens=tail+1;batch.token[tail]=42;batch.pos[tail]=0;
+            batch.n_seq_id[tail]=1;batch.seq_id[tail][0]=1;batch.logits[tail]=true;
+            if (!t.assert_equal(0,native->decode(batch))) return;
+            const auto * peer=llama_get_logits_ith(native.get(),tail);
+            if (!t.assert_true(peer!=nullptr)) return;
+            expected_peer.assign(peer,peer+model->vocab.n_tokens());
+        }
+        const auto * values=llama_get_logits_ith(native.get(),tail-1);
+        if (!t.assert_true(values!=nullptr)) return;
+        expected.assign(values,values+model->vocab.n_tokens());
+    }
+    cp.shared_device_memory_bytes=size_t(2096)*1048576;
+    auto group=llama_context_group::create(*model,cp);
+    if (!t.assert_true(group!=nullptr)) return;
+    const auto peer_slot=slot==0 ? 1 : 0;
+    const auto activate=[&](uint32_t past,uint64_t revision,bool multiple=false) {
+        llama_kv_stream_selection selection;
+        std::vector<llama_kv_stream_selection_slot> candidates{{uint32_t(slot),past}};
+        if (multiple) candidates.push_back({uint32_t(peer_slot),0});
+        if (llama_kv_stream_select({cp.n_ctx,multiple ? 2u : 1u},candidates,selection)!=llama_kv_stream_selection_status::success) return false;
+        std::vector<llama_kv_stream_slot_handle> chosen;
+        for (const auto & member:selection.slots) chosen.push_back(group->source_handles()[member.id]);
+        return group->activate(selection,chosen,batch,llama_memory_work_phase::target_prefill,1,revision);
+    };
+    input(0,256);if (!t.assert_true(activate(0,1))) return;
+    for (uint32_t first=0;first<history;) {
+        const uint32_t count=std::min(256u,history-first);input(first,count);
+        if (!t.assert_equal(0,group->context()->decode(batch))) return;
+        first+=count;
+    }
+    const auto * prime=llama_get_logits_ith(group->context(),batch.n_tokens-1);
+    if (!t.assert_true("uninterrupted fixture matches every native prefill logit",
+            prime && !std::memcmp(prime,expected_prime.data(),expected_prime.size()*sizeof(float)))) return;
+    if (!t.assert_true(group->park())) return;
+    llama_context_group_checkpoint saved;
+    if (!t.assert_true(group->save_request(uint32_t(slot),saved,false))) return;
+    input(history,tail);
+    if (!t.assert_true(activate(history,2)) || !t.assert_equal(0,group->context()->decode(batch)) ||
+            !t.assert_true(group->park())) return;
+    const auto handle=group->source_handles()[slot];
+    std::shared_ptr<llama_kv_stream_logical_cache> cache;
+    if (!t.assert_true(group->source_table()->get(handle,0,cache))) return;
+    const auto before=cache->checkpoint();
+    if (live) {
+        llama_context_group_checkpoint canonical;
+        if (!t.assert_true(group->save_request(uint32_t(slot),canonical,false))) return;
+        const size_t canonical_bytes=canonical.target.bounded.size()+canonical.target.recurrent.size()+
+            (canonical.target.full_columns.size()+canonical.target.full_rows.size())*sizeof(uint32_t);
+        t.out<<"bounded live bytes="<<group->parked_payload_bytes()<<" canonical bytes="<<canonical_bytes<<'\n';
+        t.assert_true("parking retains headroom while exported checkpoints retain native pruning",
+            !canonical.target.bounded_live && group->parked_payload_bytes()>canonical_bytes);
+        image_writer encoded;
+        if (!t.assert_true("canonical live-state export retains the existing checkpoint format",
+                group->write_checkpoint(canonical,encoded,false))) return;
+        image_reader decoder(encoded.bytes);llama_context_group_checkpoint decoded;
+        if (!t.assert_true("canonical checkpoints round trip without a live-state marker",
+                group->read_checkpoint(uint32_t(slot),decoder,encoded.bytes.size(),decoded,true) &&
+                decoder.n_bytes()==encoded.bytes.size() && !decoded.target.bounded_live &&
+                decoded.target.bounded==canonical.target.bounded &&
+                decoded.target.full_columns==canonical.target.full_columns && decoded.target.full_rows==canonical.target.full_rows)) return;
+        for (size_t invalid : {size_t(0),size_t(128),size_t(history+tail+1)})
+            if (!t.assert_true("unavailable live prefixes preserve source identity",
+                    !group->reuse_request_prefix(uint32_t(slot),invalid) && cache->tokens()==before.tokens &&
+                    cache->identity().generation==before.generation &&
+                    group->source_handles()[slot].generation==handle.generation)) return;
+        if (!t.assert_true("native live headroom permits the same safe rewind",
+                group->reuse_request_prefix(uint32_t(slot),keep))) return;
+    } else for (int bad=0;bad<7;++bad) {
+        auto invalid=saved;size_t tokens=keep;
+        if (!bad) tokens=0;
+        if (bad==1) tokens=history+1;
+        if (bad==2) invalid.target.recurrent.push_back(0x73);
+        if (bad==3) invalid.auxiliary.bounded.push_back(0x35);
+        if (bad==4) invalid.target.full_columns.back()=invalid.target.full_columns.front();
+        if (bad==5) invalid.target.bounded.pop_back();
+        if (bad==6) invalid.auxiliary.full_columns.push_back(0);
+        if (!t.assert_true("invalid prefix restoration preserves source ownership and history",
+            !group->load_request_prefix(uint32_t(slot),invalid,tokens) &&
+            group->source_handles()[slot].generation==handle.generation && cache->tokens()==before.tokens &&
+            cache->identity().generation==before.generation)) return;
+    }
+    if (!live && !t.assert_true("a parked checkpoint can replay its final token",group->load_request_prefix(uint32_t(slot),saved,keep))) return;
+    t.assert_equal(size_t(keep),cache->tokens());
+    t.assert_true("prefix restoration retires the previous slot epoch",group->source_handles()[slot].generation>handle.generation);
+    input(keep,tail);
+    if (cohort) {
+        batch.n_tokens=tail+1;batch.token[tail]=42;batch.pos[tail]=0;
+        batch.n_seq_id[tail]=1;batch.seq_id[tail][0]=peer_slot;batch.logits[tail]=true;
+    }
+    if (!t.assert_true(activate(keep,3,cohort)) || !t.assert_equal(0,group->context()->decode(batch))) return;
+    const auto * actual=llama_get_logits_ith(group->context(),tail-1);
+    if (actual) {
+        size_t different=0;float maximum=0;
+        for (size_t i=0;i<expected.size();++i) {
+            different+=std::memcmp(actual+i,expected.data()+i,sizeof(float))!=0;
+            maximum=std::max(maximum,std::abs(actual[i]-expected[i]));
+        }
+        t.out<<"prefix replay differing_logits="<<different<<" max_abs="<<maximum<<'\n';
+    }
+    t.assert_true("prefix replay retains every native output logit",
+        actual && !std::memcmp(actual,expected.data(),expected.size()*sizeof(float)));
+    if (cohort) {
+        const auto * peer=llama_get_logits_ith(group->context(),tail);
+        t.assert_true("cohort growth preserves the new peer's native logits",
+            peer && !std::memcmp(peer,expected_peer.data(),expected_peer.size()*sizeof(float)));
+    }
+    t.assert_true(group->park());
 }
 
 static void test_active_dflash_checkpoint(testing & t,llama_model * model,const char * path) {
@@ -7768,6 +8028,47 @@ static void test_rollback_measurement_batches(testing & t,llama_model * model) {
     }
 }
 
+static void test_selected_transport_staging_quote(testing & t,llama_model * model) {
+    for (const auto & pair : {std::pair{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},
+            std::pair{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},std::pair{GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}}) {
+        for (uint32_t configured : {2u,4u}) for (bool multiple : {false,true}) for (uint32_t predictions : {1u,4u}) {
+            auto cp=llama_context_default_params();
+            cp.n_ctx=4096;cp.n_batch=cp.n_ubatch=256;cp.n_seq_max=configured;
+            cp.kv_unified=true;cp.swa_full=false;cp.type_k=pair.first;cp.type_v=pair.second;
+            cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;cp.shared_device_memory_bytes=size_t(2096)*1048576;
+            const std::vector<llama_seq_id> selected=multiple ? std::vector<llama_seq_id>{0,llama_seq_id(configured-1)} :
+                std::vector<llama_seq_id>{llama_seq_id(configured-1)};
+            cp.kv_stream_verify_max=model->arch==LLM_ARCH_GEMMA4 && predictions>1 ? predictions : 0;
+            cp.n_rs_seq=model->arch==LLM_ARCH_QWEN35 ? predictions-1 : 0;
+            llama_context context(*model,cp,selected);
+            auto batch=llama_batch_init(8,0,1);
+            struct batch_guard {llama_batch & batch;~batch_guard(){llama_batch_free(batch);}} release{batch};
+            batch.n_tokens=int32_t(selected.size()*predictions);
+            std::vector<llama_memory_phase_cache_identity> sources;
+            for (size_t i=0;i<selected.size();++i) {
+                sources.push_back({4101+i,1});
+                for (uint32_t row=0;row<predictions;++row) {
+                    const size_t index=i*predictions+row;
+                    batch.token[index]=100+row;batch.pos[index]=20+row;
+                    batch.n_seq_id[index]=1;batch.seq_id[index][0]=selected[i];batch.logits[index]=true;
+                }
+            }
+            llama_context_group_workload_quote quote;
+            if (!t.assert_true(context.measure_target_workload(batch,sources,llama_memory_work_phase::target_verify,91,quote))) return;
+            const auto full=context.get_kv_resources().full;
+            if (!t.assert_true(full && !full->get_layer_ids().empty())) return;
+            const auto layer=full->get_layer_ids().front();const auto & hp=model->hparams;
+            const ggml_kv_stream_shape shape{pair.first,pair.second,hp.n_embd_head_k(layer),hp.n_embd_head_v(layer),hp.n_head_kv(layer),256,128};
+            ggml_kv_stream_layout encoded;
+            if (!t.assert_true(ggml_kv_stream_layout_make(shape,256,encoded).status==ggml_kv_stream_status::success)) return;
+            const size_t tiles=multiple ? std::max(size_t(1),std::min(size_t(64),size_t(16)*1024*1024/encoded.bytes)) : 1;
+            t.assert_equal("encoded staging follows selected sources instead of configured capacity",encoded.bytes*tiles,quote.encoded_stage_bytes);
+            t.assert_equal(uint32_t(selected.size()),quote.measurement.workload.selected_count);
+            t.assert_true("quotes leave device storage pending",context.group_storage_pending());
+        }
+    }
+}
+
 static void test_target_workload_quote(testing & t,llama_model * model) {
     auto cp=llama_context_default_params();
     cp.n_ctx=4096; cp.n_batch=cp.n_ubatch=256; cp.n_seq_max=2;
@@ -10170,11 +10471,14 @@ int main(int argc,char ** argv) {
     }
     embedded_mtp_control |= vision_mtp_handoff;
     const bool group_n_format=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-N-format-only");});
-    if (test_cache_explicit && !mtp_bit_exact_control && !dflash_exact_control && !dflash_mixed_switching && !vision_mtp_handoff && !dflash_vision_control && !group_n_format) {
+    const bool paired_prefix_control=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-paired-prefix");});
+    const bool checkpoint_prefix_control=paired_prefix_control || std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-checkpoint-prefix") || !std::strcmp(arg,"--gemma-live-prefix") || !std::strcmp(arg,"--gemma-live-cohort");});
+    if (test_cache_explicit && !mtp_bit_exact_control && !dflash_exact_control && !dflash_mixed_switching && !vision_mtp_handoff && !dflash_vision_control && !group_n_format && !checkpoint_prefix_control) {
         std::fprintf(stderr, "test cache types require a numerical oracle or vision handoff profile\n");
         return 1;
     }
     ggml_backend_load_all(); llama_backend_init();
+    if (checkpoint_prefix_control && !ggml_backend_dev_by_name("CUDA0")) return 77;
     ggml_backend_ptr baseline_backend;
 #ifdef KV_STREAM_TILE_NATIVE_TEST
     if (baseline) {
@@ -10214,7 +10518,7 @@ int main(int argc,char ** argv) {
     const bool deferred_local_cache_only=std::any_of(argv+3,argv+argc,[](const char * arg) {
         return !std::strcmp(arg,"--gemma-deferred-local-cache-only") || !std::strcmp(arg,"--gemma-selected-local-cache-only");
     });
-    const bool measurement_only=std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--measure-graphs-only"); });
+    const bool measurement_only=std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--measure-graphs-only") || !std::strcmp(arg,"--group-staging-quote-only"); });
     const bool measurement_gpu_weights=std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--measure-gpu-weights"); });
     const bool recurrent_cache_only=std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--qwen-current-cache-only"); });
     const bool group_dflash_rollback_metadata=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-dflash-rollback-metadata");});
@@ -10720,6 +11024,11 @@ int main(int argc,char ** argv) {
         return t.summary();
     }
     if (measurement_only) {
+        if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--group-staging-quote-only");})) {
+            t.test("Selected_transport_staging_preserves_sparse_slot_capacity_and_format_quotes",
+                [&](testing & t) {test_selected_transport_staging_quote(t,model.get());});
+            return t.summary();
+        }
         if (std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--measure-gpu-weights");})) {
             bool placed=false;
             if (model) for (const auto & allocation : model->memory_breakdown()) {
@@ -10841,6 +11150,23 @@ int main(int argc,char ** argv) {
     if (std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--gemma-lifecycle"); })) {
         t.test("Gemma_serial_lifecycle_preserves_both_cache_groups",
             [&](testing & t) { test_gemma_lifecycle(t,model.get()); });
+        return t.summary();
+    }
+    if (paired_prefix_control) {
+        t.test("Gemma_paired_checkpoint_prefix_keeps_native_global_rows_and_cursor",
+            [&](testing & t) {
+                test_group_paired_prefix_coordinates(t,model.get());
+                if (!t.failures) test_group_paired_prefix_coordinates(t,model.get(),4,3);
+            });
+        return t.summary();
+    }
+    if (checkpoint_prefix_control) {
+        const bool cohort=std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-live-cohort");});
+        const bool live=cohort || std::any_of(argv+3,argv+argc,[](const char * arg) {return !std::strcmp(arg,"--gemma-live-prefix");});
+        t.test("Gemma_checkpoint_prefix_preserves_native_logits_in_slot_zero",
+            [&](testing & t) {test_group_checkpoint_prefix(t,model.get(),2,0,live,cohort);});
+        t.test("Gemma_checkpoint_prefix_preserves_native_logits_in_a_sparse_slot",
+            [&](testing & t) {test_group_checkpoint_prefix(t,model.get(),4,3,live,cohort);});
         return t.summary();
     }
     if (std::any_of(argv+3,argv+argc,[](const char * arg) { return !std::strcmp(arg,"--gemma-phase-parent"); })) {

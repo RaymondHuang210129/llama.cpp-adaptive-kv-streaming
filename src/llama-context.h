@@ -37,6 +37,8 @@ struct llama_context_group_sequence_state {
     std::vector<uint32_t> full_columns;
     std::vector<uint32_t> full_rows;
     uint32_t full_head = UINT32_MAX;
+    // Only parked live state retains masked headroom; public checkpoints use native pruning.
+    bool bounded_live = false;
 };
 // Parked request checkpoint. No physical GPU ownership or process-local source identity is restored.
 struct llama_context_group_checkpoint {
@@ -132,6 +134,7 @@ struct llama_context {
     LLAMA_API ggml_backend_buffer_t group_parent() const noexcept;
     // Export only selected current/SWA roles after all group work has completed.
     bool save_group_sequences(std::vector<llama_context_group_sequence_state> & output);
+    bool save_group_sequences(std::vector<llama_context_group_sequence_state> & output,bool retain_bounded);
     // Save any desired current/SWA snapshots first. Failed retirement stays non-executable.
     bool detach_group_execution() noexcept;
     // Drain failed work and cancel its publication before releasing selected device state.
@@ -710,6 +713,8 @@ public:
     LLAMA_API bool write_checkpoint(const llama_context_group_checkpoint & saved,llama_io_write_i & output,bool copy_bytes) const;
     LLAMA_API bool read_checkpoint(uint32_t slot,llama_io_read_i & input,size_t available,llama_context_group_checkpoint & output,bool allow_prefix=false);
     LLAMA_API bool load_request(uint32_t slot,const llama_context_group_checkpoint & saved);
+    LLAMA_API bool load_request_prefix(uint32_t slot,const llama_context_group_checkpoint & saved,size_t tokens);
+    LLAMA_API bool reuse_request_prefix(uint32_t slot,size_t tokens);
     // A new request retires the old namespace, not its stable canonical address range.
     LLAMA_API bool reset_request(uint32_t slot);
     LLAMA_API bool advance_request(uint32_t slot);
@@ -717,7 +722,8 @@ public:
 private:
     llama_context_group();
     bool make_request_checkpoint(uint32_t slot,llama_context_group_checkpoint & output,bool copy_bytes,
-        llama_context_group_sequence_state target,llama_context_group_sequence_state auxiliary) const;
+        llama_context_group_sequence_state target,llama_context_group_sequence_state auxiliary,bool retain_bounded=false) const;
+    bool canonicalize_bounded_state(uint32_t slot,llama_context_group_sequence_state & state) const;
     struct implementation;
     std::unique_ptr<implementation> impl;
 };

@@ -1,0 +1,194 @@
+{
+  "capture": {
+    "container_id": "c8bb587dc59e25123eb51caa992dd58aab01de25a28b95615a36c8af90ba4508",
+    "image": "localhost/llama.cpp:server-gemma4-prefill-5d710bbaa",
+    "revision": "5d710bbaab9ccb62898227a61e1778bdcdd69677",
+    "started_at": "2026-12-19T01:10:51.542950749-06:00",
+    "snapshot_until_utc": "2026-12-19T17:05:19.291957+00:00",
+    "restart_count": 0,
+    "running": true,
+    "config": {
+      "--model": "/models/gemma-4-31B-it-c1ac76e99d5513b141e8adde7288b85c3f9c32ec/gemma-4-31B-it-Q3_K_M.gguf",
+      "--model-draft": "/models/gemma-4-31B-it-c1ac76e99d5513b141e8adde7288b85c3f9c32ec/mtp-gemma-4-31B-it-Q8_0.gguf",
+      "--mmproj": "/models/gemma-4-31B-it-c1ac76e99d5513b141e8adde7288b85c3f9c32ec/mmproj-gemma4-31B-Q8_0-local.gguf",
+      "--ctx-size": "262144",
+      "--parallel": "4",
+      "--shared-device-memory-mib": "1016",
+      "--cache-type-k": "q8_0",
+      "--cache-type-v": "q4_0",
+      "--spec-type": "draft-mtp",
+      "--spec-draft-n-max": "3",
+      "--ctx-checkpoints": "8",
+      "--temp": "1.0",
+      "--top-p": "0.95",
+      "--top-k": "64",
+      "--min-p": "0.0",
+      "--presence-penalty": "0.0",
+      "--repeat-penalty": "1.0",
+      "--reasoning": "on",
+      "--reasoning-format": "deepseek",
+      "--recurrent-rollback": "compact",
+      "-lv": "4"
+    },
+    "production_mutations": false,
+    "log_bytes": 18393176,
+    "log_lines": 164639,
+    "log_sha256": "8d88c00ca0072e8ebff4c8d4ebae77fe038f07eb07e0a7ea4354fdefc1731e7b"
+  },
+  "summary": {
+    "completed_requests_including_smoke": 201,
+    "production_requests": 200,
+    "unfinished_requests": [],
+    "cancelled_requests": [],
+    "excluded_deployment_smoke_tasks": [
+      0
+    ],
+    "excluded_prefill_only_tasks": [],
+    "decode_episodes_including_smoke": 137,
+    "all_binding_intervals": 201,
+    "plotted_binding_intervals": 200,
+    "plotted_decode_outputs": 140149,
+    "provider_tokens": 140208,
+    "per_request_kv_growth_total": 140208,
+    "stop_overshoot_tokens_removed": 58,
+    "provider_conservation_every_binding": true,
+    "per_request_output_conservation_every_episode": true,
+    "membership_resolutions": [
+      {
+        "binding_id": 23,
+        "selected_tasks": [
+          2338,
+          2533
+        ],
+        "method": "deployed minimum-history scheduler; globally validated"
+      },
+      {
+        "binding_id": 31,
+        "selected_tasks": [
+          3207,
+          3314
+        ],
+        "method": "deployed minimum-history scheduler; globally validated"
+      },
+      {
+        "binding_id": 34,
+        "selected_tasks": [
+          3810,
+          3816
+        ],
+        "method": "deployed minimum-history scheduler; globally validated"
+      },
+      {
+        "binding_id": 49,
+        "selected_tasks": [
+          5768,
+          5833
+        ],
+        "method": "deployed minimum-history scheduler; globally validated"
+      },
+      {
+        "binding_id": 82,
+        "selected_tasks": [
+          11569,
+          11764
+        ],
+        "method": "deployed minimum-history scheduler; globally validated"
+      },
+      {
+        "binding_id": 85,
+        "selected_tasks": [
+          11897,
+          12184
+        ],
+        "method": "deployed minimum-history scheduler; globally validated"
+      },
+      {
+        "binding_id": 89,
+        "selected_tasks": [
+          12464,
+          12552
+        ],
+        "method": "deployed minimum-history scheduler; globally validated"
+      }
+    ],
+    "scheduler_prediction_matches_every_binding": true,
+    "progress_sample_checks": 1170,
+    "minimum_remaining_context_headroom_per_slot": 66690,
+    "groups": {
+      "1": {
+        "intervals": 136,
+        "decode_outputs": 89713,
+        "entry_context_min": 11208,
+        "entry_context_max": 105513,
+        "bound_seconds": 1726.3519900000256,
+        "inclusive_seconds": 1788.9970550000953,
+        "time_weighted_bound_tokens_per_second": 51.966806607034215,
+        "time_weighted_inclusive_tokens_per_second": 50.14709205320364,
+        "bound_speed_min": 13.701633234682186,
+        "bound_speed_max": 95.51706571591714
+      },
+      "2": {
+        "intervals": 64,
+        "decode_outputs": 50436,
+        "entry_context_min": 14171,
+        "entry_context_max": 127774,
+        "bound_seconds": 769.0265169999884,
+        "inclusive_seconds": 833.4566129999952,
+        "time_weighted_bound_tokens_per_second": 65.58421443873405,
+        "time_weighted_inclusive_tokens_per_second": 60.51424778844522,
+        "bound_speed_min": 14.307238048259542,
+        "bound_speed_max": 144.64267093343898
+      }
+    }
+  },
+  "methodology": {
+    "source": "Frozen podman timestamped logs from the latest launch; capture.json includes log SHA256.",
+    "request_scope": "All completed production requests; the startup READY smoke check is excluded.",
+    "segmentation": "One outer decode binding revision and selected physical slot/task membership per point. Intervals end at the final selected request release before the next binding.",
+    "membership": "Progress and completion records with live-member continuity. Seven short ambiguous memberships are resolved using the deployed max-count/min-history/ascending-slot-ID policy. That prediction matches all 201 trace-constrained bindings. Context headroom checks exclude exhaustion-driven eviction.",
+    "counter": "Cumulative draft-mtp calls_accept + accepted_tokens. At each finish boundary, subtract exact completed-request KV growth to obtain the continuing peer prefix. No linear interpolation is used; conservation holds at every binding and completed episode.",
+    "decode_outputs": "Exclude the first token generated from prefill logits (n_gen - 1). Remove the 58 one-cell stop overshoots from provider work. Exclude one deployment smoke decode output.",
+    "x_axis": "Sum selected requests full prompt histories plus counter-derived decoded KV prefixes at binding entry. Faint spans include KV growth inside that binding.",
+    "bound_interval_time": "Release timestamp minus stream group bind timestamp. Excludes selection and activation/rebinding before that binding. Ordinary runtime synchronization and work while the binding is active remain included.",
+    "inclusive_time": "First interval starts at the last admitted prompt completion, inferred from final generation timer. Later intervals start at the previous release, including reselection and rebinding. Prompt processing and idle gaps are excluded.",
+    "precision": "Provider snapshot timing can precede a continuing peer acceptance in the same MTP3 block by at most four tokens per boundary. Such work is conserved in the following segment. Whole-run totals are exact under the logged n_gen_steps convention. Inferred first-service timing uses printed millisecond timers.",
+    "limitations": "Only outer binding revisions are logged. Internal resident/ring repartitions cannot be split retrospectively. Observational production prompts at temperature 1; these are not matched A/B measurements.",
+    "startup_smoke_excluded": [
+      0
+    ],
+    "smoothing": {
+      "method": "Gaussian kernel weighted arithmetic mean",
+      "bandwidth_tokens": 12288,
+      "weighting": "equal base weight per segment",
+      "range": "400 samples across each color observed entry-context range; no extrapolation",
+      "group_counts": {
+        "1": 136,
+        "2": 64,
+        "3": 0,
+        "4": 0
+      }
+    },
+    "plot_variants": {
+      "decode-throughput-distribution": "Previous approach, including activation/rebinding service time.",
+      "decode-throughput-bound-intervals": "Post-binding interval only. Shares the same counter-boundary precision limit."
+    }
+  },
+  "artifacts": {
+    "oceanus-v3-production-gemma4-bound-intervals.png": {
+      "sha256": "00255756482fd9c6544207f9308be8975e5163315375c2fbf490aca70bedab41"
+    },
+    "oceanus-v3-production-gemma4-bound-intervals.svg": {
+      "sha256": "a2094c395134fc150abe608299f98a2596d57b07037e9ae3747470bbe956c0d2"
+    },
+    "oceanus-v3-production-gemma4-distribution.png": {
+      "sha256": "3b2117255e36c1f21e4b0473150855c654a64fa6c6266461783546b05b7c5a55"
+    },
+    "oceanus-v3-production-gemma4-distribution.svg": {
+      "sha256": "0f4e3240856d007870773dae38594cb824776cb8b84b9905a45c39bd7c6371af"
+    },
+    "oceanus-v3-production-gemma4-bound-intervals.csv": {
+      "sha256": "59ded8f59141579d963081514b7278cad833baa9b9f11e34bfe1e9c1334b7fd2"
+    }
+  },
+  "asset_packaging": "CSV line endings and SVG trailing whitespace normalized; numeric values and PNG images unchanged."
+}

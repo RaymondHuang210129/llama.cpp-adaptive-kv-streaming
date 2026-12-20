@@ -4,6 +4,8 @@
 #include "../src/llama-kv-stream-model.h"
 #include "../src/llama-kv-stream-logical-cache.h"
 #include "../src/llama-kv-stream-writer.h"
+#include "../ggml/src/ggml-cuda/fattn-gemma-swa.h"
+#include "../ggml/src/ggml-backend-operator-workspace.h"
 #include <cuda_runtime_api.h>
 #include <dlfcn.h>
 #include <set>
@@ -128,7 +130,103 @@ int main(int argc, char ** argv) {
     ggml_backend_buffer_ptr host(ggml_backend_buft_alloc_buffer(llama_kv_stream_host_buffer_type(dev), layout.bytes));
     GGML_ASSERT(device && host);
     testing t;
+    if (argc==2 && !std::strcmp(argv[1],"--gemma-swa-prepare-qualification")) {
+        t.test("resident_SWA_prepares_all_query_tiles_and_layouts_before_first_use",[&](testing & t) {
+            auto * registry=ggml_backend_dev_backend_reg(dev);
+            const auto prepare=reinterpret_cast<ggml_backend_operator_workspace_prepare_t>(
+                ggml_backend_reg_get_proc_address(registry,"ggml_backend_operator_workspace_prepare"));
+            const auto query=reinterpret_cast<ggml_backend_operator_workspace_query_t>(
+                ggml_backend_reg_get_proc_address(registry,"ggml_backend_operator_workspace_query"));
+            using status=ggml_backend_operator_workspace_status;
+            if (!t.assert_true(prepare && query && prepare(backend.get())==status::success)) return;
+            std::set<const void *> expected;
+            for (uint32_t columns : {4u,8u,16u}) for (bool contiguous : {false,true}) {
+                const auto kernel=ggml_cuda_fattn_gemma_swa_kernel(columns,contiguous);
+                if (!t.assert_true(kernel!=nullptr)) return;
+                expected.insert(kernel);
+            }
+            t.assert_equal(size_t(6),expected.size());
+            failure_probe probe(SIZE_MAX,false);
+            size_t prepared=0;
+            for (int queries : {3,4,8,12,16}) for (bool padded : {false,true}) {
+                ggml_context_ptr metadata(ggml_init({1<<20,nullptr,true}));
+                auto * q=ggml_new_tensor_3d(metadata.get(),GGML_TYPE_F32,256,queries,32);
+                auto * kb=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_Q8_0,256*(16+int(padded)),4096);
+                auto * vb=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_Q4_0,256*(16+int(padded)),4096);
+                auto * k=ggml_view_3d(metadata.get(),kb,256,4096,16,kb->nb[1],ggml_row_size(kb->type,256),0);
+                auto * v=ggml_view_3d(metadata.get(),vb,256,4096,16,vb->nb[1],ggml_row_size(vb->type,256),0);
+                auto * mask=ggml_new_tensor_2d(metadata.get(),GGML_TYPE_F16,4096,queries);
+                auto * op=ggml_flash_attn_ext(metadata.get(),q,k,v,mask,1.0f,0.0f,0.0f);
+                ggml_backend_operator_workspace workspace;
+                if (!t.assert_true(query(backend.get(),op,&workspace)==status::success)) return;
+                if (!prepared) {
+                    if (!t.assert_true("first query loads every future SWA geometry and conversion policy",
+                            std::all_of(expected.begin(),expected.end(),[&](const void * kernel) {
+                                return probe.attribute_functions.count(kernel)==1;
+                            }))) return;
+                    prepared=probe.attributes;
+                } else t.assert_equal(prepared,probe.attributes);
+            }
+        });
+        return t.summary();
+    }
 #ifdef KV_COPY_INIT_MODEL_TEST
+    if (argc == 2 && !std::strcmp(argv[1], "--gemma-portable-page-qualification")) {
+        int major = 0, minor = 0;
+        if (cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, 0) != cudaSuccess ||
+                cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, 0) != cudaSuccess || major != 12 || minor != 0) return 77;
+        t.test("portable_D512_preparation_is_atomic_per_format_and_keeps_large_tile_fallback", [&](testing & t) {
+            const auto * pages = ggml_kv_stream_page_ops_query(backend.get());
+            if (!t.assert_true(pages != nullptr)) return;
+            const bool role = ggml_cuda_fattn_gemma_swa_kernel(4, false) != nullptr;
+            for (auto pair : {std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q4_0},
+                              std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q8_0},
+                              std::pair{GGML_TYPE_Q4_0, GGML_TYPE_Q4_0}}) {
+                const ggml_kv_stream_attention_request request{{pair.first, pair.second, 512, 512, 4, 256, 128}, 32, 1, 512};
+                const size_t family = role ? 8 : 6;
+                fixture f(backend.get(), true, pair.first, pair.second, 512, false, 2, 4, 0, 512, 512);
+                block_inputs input(f, 512, 1, false, 32);
+                ggml_context_ptr metadata(ggml_init({65536, nullptr, true}));
+                auto * k = ggml_new_tensor_3d(metadata.get(), pair.first, 512, 512, 4);
+                auto * v = ggml_new_tensor_3d(metadata.get(), pair.second, 512, 512, 4);
+                k->nb[1] = f.host->layout().k_token_bytes; k->nb[2] = f.host->layout().k_row_bytes;
+                v->nb[1] = f.host->layout().v_token_bytes; v->nb[2] = f.host->layout().v_row_bytes;
+                auto * op = ggml_flash_attn_ext(metadata.get(), input.q, k, v, input.mask, 1.0f, 0, 0);
+                ggml_prec_set_acc(op, GGML_PREC_F32);
+                op->buffer = input.output->buffer; op->data = input.output->data;
+                const auto sentinel = input.read();
+                failure_probe probe(SIZE_MAX, false);
+                for (size_t failed = 1; failed <= family; ++failed) {
+                    t.assert_true("another format's preparation cannot admit this format", !pages->supports(backend.get(), op));
+                    const size_t before = probe.attributes;
+                    probe.fail_attribute = before + failed;
+                    if (!t.assert_true("any failed family member prevents readiness publication", !pages->prepare(backend.get(), request))) return;
+                    if (!t.assert_equal(before + failed, probe.attributes)) return;
+                    if (!t.assert_true("a failed preparation keeps the output and admission unchanged",
+                            same_float_bits(sentinel, input.read()) && !pages->supports(backend.get(), op))) return;
+                }
+                probe.fail_attribute = 0;
+                probe.attribute_functions.clear();
+                const size_t before = probe.attributes;
+                if (!t.assert_true("preparation retries every eligible member", pages->prepare(backend.get(), request))) return;
+                if (!t.assert_equal(before + family, probe.attributes) || !t.assert_equal(family, probe.attribute_functions.size())) return;
+                const size_t prepared = probe.attributes;
+                if (!t.assert_true("ready families do not initialize again", pages->prepare(backend.get(), request) && probe.attributes == prepared)) return;
+                for (int64_t queries : {1, 2, 3, 4, 8, 12}) {
+                    block_inputs batch(f, 512, size_t(queries), false, 32);
+                    auto * out = ggml_flash_attn_ext(metadata.get(), batch.q, k, v, batch.mask, 1.0f, 0, 0);
+                    ggml_prec_set_acc(out, GGML_PREC_F32);
+                    out->buffer = batch.output->buffer; out->data = batch.output->data;
+                    const bool expected = queries <= 4 || family == 8;
+                    if (!t.assert_true("readiness admits only query tiles with actual factories", pages->supports(backend.get(), out) == expected)) return;
+                }
+                if (!t.assert_true("all preparation and support queries preserve output", same_float_bits(sentinel, input.read()))) return;
+                t.out << "portable page preparation exact: K=" << ggml_type_name(pair.first)
+                      << " V=" << ggml_type_name(pair.second) << " kernels=" << family << '\n';
+            }
+        });
+        return t.summary();
+    }
     t.test("page_kernel_formats_are_prepared_independently_and_retry_after_failure", [&](testing & t) {
         const auto * pages = ggml_kv_stream_page_ops_query(backend.get());
         if (!t.assert_true(pages != nullptr)) return;
@@ -163,6 +261,37 @@ int main(int argc, char ** argv) {
             (key ? request.shape.type_k : request.shape.type_v) = type;
             t.assert_true(!pages->prepare(backend.get(), request) && probe.attributes == prepared);
         }
+    });
+    if (argc>1 && !std::strcmp(argv[1],"--gemma-page-qualification"))
+    t.test("head512_pages_prepare_after_head256_without_sharing_readiness", [&](testing & t) {
+        const auto * pages=ggml_kv_stream_page_ops_query(backend.get());
+        if (!t.assert_true(pages != nullptr)) return;
+        failure_probe probe(SIZE_MAX,false);
+        const ggml_kv_stream_attention_request qwen{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,256,256,4,256,128},24,8,8192};
+        if (!t.assert_true(pages->prepare(backend.get(),qwen))) return;
+        const size_t before=probe.attributes;
+        const ggml_kv_stream_attention_request gemma{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,512,512,4,256,128},32,1,8192};
+        probe.fail_attribute=before+2;
+        if (!t.assert_true(!pages->prepare(backend.get(),gemma))) return;
+        if (!t.assert_equal(before+2,probe.attributes)) return;
+        if (!t.assert_true(pages->prepare(backend.get(),qwen) && probe.attributes == before+2)) return;
+        probe.fail_attribute=0;
+        if (!t.assert_true(pages->prepare(backend.get(),gemma) && probe.attributes > before+2)) return;
+        const size_t prepared=probe.attributes;
+        if (!t.assert_true(pages->prepare(backend.get(),gemma) && probe.attributes == prepared)) return;
+        for (int defect=0;defect<7;++defect) {
+            auto invalid=gemma;
+            if (defect==0) invalid.shape.head_dim_k=256;
+            if (defect==1) invalid.shape.head_dim_v=256;
+            if (defect==2) invalid.query_heads=24;
+            if (defect==3) invalid.shape.heads=0;
+            if (defect==4) invalid.shape.page_tokens=128;
+            if (defect==5) invalid.shape.type_k=GGML_TYPE_COUNT;
+            if (defect==6) invalid.query_tokens=0;
+            t.assert_true(!pages->prepare(backend.get(),invalid) && probe.attributes == prepared);
+        }
+        t.assert_true(pages->prepare(backend.get(),qwen) && probe.attributes == prepared);
+        t.assert_true(pages->prepare(backend.get(),gemma) && probe.attributes == prepared);
     });
     t.test("decode_quote_prepares_vector_fallbacks_before_group_reduction", [&](testing & t) {
         const auto get_native = reinterpret_cast<ggml_kv_stream_partial_ops_get>(ggml_backend_reg_get_proc_address(

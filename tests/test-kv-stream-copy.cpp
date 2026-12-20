@@ -433,7 +433,76 @@ static int gather_copy_contract(ggml_backend_t backend,bool batch=false) {
     return t.summary();
 }
 
+static int registered_contiguous_contract(ggml_backend_t backend) {
+    testing t;
+    auto * device=ggml_backend_get_device(backend);
+    auto * reg=ggml_backend_dev_backend_reg(device);
+    const auto registered_get=reinterpret_cast<ggml_kv_stream_registered_copy_ops_get>(
+        ggml_backend_reg_get_proc_address(reg,"ggml_backend_kv_stream_registered_copy_ops"));
+    const auto copy_get=reinterpret_cast<ggml_kv_stream_copy_ops_get>(
+        ggml_backend_reg_get_proc_address(reg,"ggml_backend_kv_stream_copy_ops"));
+    if (!t.assert_true(registered_get && registered_get() && copy_get && copy_get())) return t.summary();
+    const auto * copies=copy_get();const auto * registered=registered_get();
+    for (const auto & pair : {std::pair{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},
+            std::pair{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},std::pair{GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}}) {
+        t.test("many_registered_chunks_preserve_values_and_submission_boundaries",[&](testing & t) {
+            constexpr size_t tokens=4096,slots=tokens/256;
+            const ggml_kv_stream_shape shape{pair.first,pair.second,512,512,4,256,128};
+            ggml_kv_stream_layout ring;
+            if (!t.assert_true(ggml_kv_stream_layout_make(shape,tokens,ring).status==ggml_kv_stream_status::success)) return;
+            ggml_backend_buffer_ptr gpu(ggml_backend_buft_alloc_buffer(llama_kv_stream_device_buffer_type(device),ring.bytes+128));
+            std::unique_ptr<void,void (*)(void *)> prepared(copies->prepare(backend,slots,false),copies->free_prepared);
+            const llama_kv_stream_host_config config{99,shape,{{pair.first,true,true,true,true},
+                {pair.second,true,true,true,true},true,true},tokens,1};
+            auto host=llama_kv_stream_host_reservation::create(config,device,65536);
+            llama_kv_stream_host_layer layer;
+            if (!t.assert_true(gpu && prepared && host && host->prepare(tokens) && host->layer(0,layer))) return;
+            ggml_context_ptr metadata(ggml_init({2048,nullptr,true}));
+            auto * tensor=ggml_new_tensor_1d(metadata.get(),GGML_TYPE_I8,int64_t(ring.bytes+128));
+            if (!t.assert_equal(GGML_STATUS_SUCCESS,ggml_backend_tensor_alloc(gpu.get(),tensor,ggml_backend_buffer_get_base(gpu.get())))) return;
+            std::vector<ggml_kv_stream_registered_copy_fragment> parts[2];
+            std::vector<uint8_t> expected(ring.bytes+128,0xa5);
+            for (size_t side=0;side<2;++side) {
+                std::vector<llama_kv_stream_host_range> ranges;
+                const size_t bytes=side ? ring.v_bytes : ring.k_bytes,offset=side ? ring.v_offset : 0;
+                if (!t.assert_true(host->ranges(0,side ? ggml_kv_stream_operand::v : ggml_kv_stream_operand::k,0,bytes,ranges))) return;
+                size_t first=0;
+                for (const auto & range:ranges) {
+                    auto * data=static_cast<uint8_t *>(ggml_backend_buffer_get_base(range.buffer.get()))+range.offset;
+                    for (size_t i=0;i<range.bytes;++i) data[i]=expected[offset+first+i]=uint8_t((first+i)*17+side*59);
+                    parts[side].push_back({range.buffer.get(),range.offset,range.bytes});first+=range.bytes;
+                }
+                t.assert_equal(bytes,first);
+                t.assert_true("the request crosses more than one64-fragment batch",parts[side].size()>64);
+            }
+            std::unique_ptr<void,void (*)(void *)> queue(registered->create(backend,prepared.get(),gpu.get(),{layer.k,host->bytes()},shape,slots),copies->free);
+            if (!t.assert_true(queue!=nullptr)) return;
+            ggml_backend_buffer_clear(gpu.get(),0xa5);
+            if (!t.assert_true(copies->begin(queue.get()))) return;
+            auto invalid=parts[1];invalid.back().offset=SIZE_MAX;
+            t.assert_true("invalid V ranges reject before K transfer",!registered->enqueue(queue.get(),0,
+                parts[0].data(),parts[0].size(),invalid.data(),invalid.size(),tokens,tokens,false));
+            t.assert_equal(size_t(0),copies->stats(queue.get()).calls);
+            t.assert_equal(size_t(0),copies->stats(queue.get()).bytes);
+            if (!t.assert_true(registered->enqueue(queue.get(),0,parts[0].data(),parts[0].size(),
+                    parts[1].data(),parts[1].size(),tokens,tokens,false) && copies->acquire_span(queue.get(),0,slots))) return;
+            std::vector<uint8_t> actual(expected.size());
+            ggml_backend_synchronize(backend);
+            ggml_backend_tensor_get(tensor,actual.data(),0,actual.size());
+            t.assert_true("every copied byte and the trailing canary remain exact",actual==expected);
+            const auto stats=copies->stats(queue.get());
+            t.assert_true("registered copies stay within bounded submission counts",stats.calls>=2 && stats.calls<=parts[0].size()+parts[1].size());
+            t.assert_equal(ring.k_bytes+ring.v_bytes,stats.bytes);
+            t.assert_equal(size_t(1),stats.ready_fences);
+            t.assert_true(copies->release_span(queue.get(),0,slots));
+            copies->drain(queue.get());
+        });
+    }
+    return t.summary();
+}
+
 int main(int argc, char ** argv) {
+    const bool contiguous = argc > 1 && std::strcmp(argv[1],"--cuda-registered-contiguous") == 0;
     const bool multi = argc > 1 && std::strcmp(argv[1],"--cuda-registered-multi") == 0;
     const bool registered = argc > 1 && std::strcmp(argv[1], "--cuda-registered") == 0;
     const bool batch = argc>1 && !std::strcmp(argv[1],"--cuda-gather-batch");
@@ -443,7 +512,7 @@ int main(int argc, char ** argv) {
     const bool spans = argc > 1 && std::strcmp(argv[1],"--bench-span") == 0;
     const bool fallback = argc > 1 && std::strcmp(argv[1],"--bench-fallback") == 0;
     const bool bench = wide || ordered || spans || fallback || (argc > 1 && std::strcmp(argv[1],"--bench") == 0);
-    const bool cuda = multi || gather || registered || bench || (argc > 1 && std::strcmp(argv[1],"--cuda") == 0);
+    const bool cuda = contiguous || multi || gather || registered || bench || (argc > 1 && std::strcmp(argv[1],"--cuda") == 0);
     const bool queue_only = cuda && !bench && argc == 3 && std::strcmp(argv[2],"--queue-only") == 0;
     ggml_backend_ptr backend;
     if (cuda) {
@@ -456,6 +525,7 @@ int main(int argc, char ** argv) {
     } else backend.reset(ggml_backend_cpu_init());
     if (!backend) return 1;
     if (gather) return gather_copy_contract(backend.get(),batch);
+    if (contiguous) return registered_contiguous_contract(backend.get());
     if (multi) return registered_multi_contract(backend.get());
     if (registered) return registered_copy_contract(backend.get());
     if (bench) {

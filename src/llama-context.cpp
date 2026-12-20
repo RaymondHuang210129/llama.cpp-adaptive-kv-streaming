@@ -194,6 +194,7 @@ struct llama_context::group_execution_binding {
     std::function<bool(bool)> read_release={};
     std::function<bool(uint32_t)> reader_prepare={};
     std::function<bool()> reader_finish={};
+    std::function<void()> reader_published={};
     group_execution_binding * peer=nullptr;
 
     ~group_execution_binding() {
@@ -3230,6 +3231,7 @@ llm_graph_result * llama_context::process_ubatch(
         LLAMA_LOG_ERROR("%s: grouped graph publication did not complete\n",__func__);
         ret=GGML_STATUS_FAILED;return nullptr;
     }
+    if (grouped && group_execution && group_execution->reader_published) group_execution->reader_published();
     if (stream && !stream->complete()) {
         LLAMA_LOG_ERROR("%s: KV streaming graph did not complete every attention layer\n",__func__);
         ret = GGML_STATUS_FAILED; return nullptr;
@@ -5108,7 +5110,7 @@ bool llama_context::measure_target_workload(const llama_batch & input,
         if (!llama_kv_stream_writer::requirements(next.buffer_type,shape,cparams.n_ubatch,next.writer_bytes)) return false;
         ggml_kv_stream_layout encoded;
         if (ggml_kv_stream_layout_make(shape,256,encoded).status!=ggml_kv_stream_status::success) return false;
-        const size_t stage_tiles=cparams.n_seq_max>1 ? std::max(size_t(1),std::min(size_t(64),size_t(16)*1024*1024/encoded.bytes)) : 1;
+        const size_t stage_tiles=selected_count>1 ? std::max(size_t(1),std::min(size_t(64),size_t(16)*1024*1024/encoded.bytes)) : 1;
         if (encoded.bytes>SIZE_MAX/stage_tiles) return false;
         next.encoded_stage_bytes=encoded.bytes*stage_tiles;
         llama_kv_stream_policy_config policy;
@@ -7909,6 +7911,10 @@ bool llama_context::choose_serial_recurrent_placement(llama_memory_text_phase ph
 }
 
 bool llama_context::save_group_sequences(std::vector<llama_context_group_sequence_state> & output) {
+    return save_group_sequences(output,false);
+}
+
+bool llama_context::save_group_sequences(std::vector<llama_context_group_sequence_state> & output,bool retain_bounded) {
     if (!group_execution || group_execution->failed || group_execution->admission ||
             !group_execution->table->projection_current(*group_execution->projection) ||
             (kv_resources.recurrent && kv_resources.recurrent->current_storage_pending()) ||
@@ -7945,15 +7951,29 @@ bool llama_context::save_group_sequences(std::vector<llama_context_group_sequenc
             }
             const auto & native=block ? *group_execution->projection->cells : kv_resources.full->get_cells(0);
             std::vector<bool> seen(state.tokens,false);state.full_columns.reserve(state.tokens);
+            bool linear=model.hparams.n_pos_per_embd()==1;
             for (uint32_t row=0;row<native.used_max_p1();++row) if (!native.is_empty(row) && native.seq_has(row,state.sequence)) {
                 const auto column=group_execution->projection->columns[row];
                 if (native.seq_count(row)!=1 || column.source!=next.size() || column.token>=state.tokens || seen[column.token]) return false;
+                linear=linear && native.pos_get(row)==llama_pos(column.token);
                 seen[column.token]=true;state.full_columns.push_back(uint32_t(column.token));state.full_rows.push_back(row);
             }
             if (state.full_columns.size()!=state.tokens) return false;
             state.full_head=(block ? group_target->kv_resources.full : kv_resources.full)->get_head(0);
             save(kv_resources.recurrent,state.sequence,state.recurrent);
-            save(block ? memory.get() : kv_resources.bounded,state.sequence,state.bounded);
+            if (retain_bounded && state.tokens && linear && !block && !kv_resources.recurrent && kv_resources.bounded &&
+                    group_execution->projection->handles.size()==1) {
+                const auto & local=kv_resources.bounded->get_cells(state.sequence);
+                bool exclusive=true,extra=false;
+                const auto last=local.seq_pos_max(state.sequence);
+                for (uint32_t row=0;row<local.size();++row) if (!local.is_empty(row)) {
+                    exclusive=exclusive && local.seq_count(row)==1 && local.seq_has(row,state.sequence) &&
+                        local.pos_get(row)>=0 && size_t(local.pos_get(row))<state.tokens;
+                    extra=extra || llama_hparams::is_masked_swa(model.hparams.n_swa,model.hparams.swa_type,local.pos_get(row),last);
+                }
+                state.bounded_live=exclusive && extra;
+            }
+            save(block ? memory.get() : kv_resources.bounded,state.bounded_live ? -1 : state.sequence,state.bounded);
             next.push_back(std::move(state));
         }
         output=std::move(next);return true;
@@ -8070,6 +8090,8 @@ struct group_execution_resources {
     size_t profile_resident_bytes=0;
     uint32_t profile_rows=0;
     std::function<bool()> reader_admission={};
+    bool borrowed_frame_prepared=false;
+    bool retain_last_layer=false;
 
     explicit group_execution_resources(llama_context & context) : context(context) {}
     ~group_execution_resources() {
@@ -8135,7 +8157,7 @@ struct group_execution_resources {
         }
         return reader->complete_publication(layer,rows,committed);
     }
-    bool ensure_reader(ggml_backend_memory_lease_t reader_staging,bool prepare,uint32_t rows=1) {
+    bool ensure_reader(ggml_backend_memory_lease_t reader_staging,bool prepare,uint32_t rows=1,uint32_t first_layer=UINT32_MAX) {
         profile_rows=rows;
         std::vector<llama_kv_stream_group_frontier> frontiers;
         frontiers.reserve(sources.size());
@@ -8172,7 +8194,9 @@ struct group_execution_resources {
         }
         if (!reader) {LLAMA_LOG_ERROR("%s: grouped reader creation failed for role %u\n",__func__,projection->role);return false;}
         reader_sources=std::move(selected_sources);
-        if (!(prepare ? reader->prepare_frame(frontiers,{rows,decode_transport(rows),false}) : reader->update_frontiers(frontiers))) {LLAMA_LOG_ERROR("%s: grouped reader frontier update failed\n",__func__);return false;}
+        if (prepare && first_layer!=UINT32_MAX && !reader->set_first_layer_hint(first_layer)) return false;
+        if (!(prepare ? reader->prepare_frame(frontiers,{rows,bool(reader_admission) || decode_transport(rows),bool(reader_admission),bool(reader_admission) || (retain_last_layer && decode_transport(rows)),true}) :
+                reader->update_frontiers(frontiers))) {LLAMA_LOG_ERROR("%s: grouped reader frontier update failed\n",__func__);return false;}
         return true;
     }
     bool attention(uint32_t layer,ggml_tensor * op,ggml_backend_memory_lease_t staging,
@@ -8181,7 +8205,8 @@ struct group_execution_resources {
                 size_t(op->src[1]->ne[1])>projection->columns.size() ||
                 projection->cells->used_max_p1()>uint32_t(op->src[1]->ne[1]) ||
                 !layer_ready(layer)) return false;
-        if (!ensure_reader(staging,false)) return false;
+        if (!ensure_reader(staging,bool(reader_admission) && !borrowed_frame_prepared,uint32_t(op->src[0]->ne[1]))) return false;
+        if (reader_admission) borrowed_frame_prepared=true;
         const bool decode_mode=reader_admission || decode_transport(size_t(op->src[0]->ne[1]));
         bool okay=false;
         // Admission fixes columns before the first layer; publication only updates their data.
@@ -8201,7 +8226,7 @@ struct group_execution_resources {
                     column.source=remap[column.source];
                 }
             }
-            okay=decode_mode && !reader_admission ? reader->enqueue_attention(layer,*columns,op,workspace,true) :
+            okay=decode_mode ? reader->enqueue_attention(layer,*columns,op,workspace,true) :
                 reader->attention(layer,*columns,op,workspace,decode_mode);
         }
         if (okay && profile) profile_resident_bytes+=reader->resident_upload_bytes();
@@ -8545,6 +8570,7 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
             }
             group_execution->peer=auxiliary->group_execution.get();auxiliary->group_execution->peer=group_execution.get();
             if (readonly) {
+                resources->retain_last_layer=true;
                 std::vector<uint32_t> read_layers;
                 for (auto layer : auxiliary->kv_resources.full->get_layer_ids()) {
                     const auto * key=auxiliary->kv_resources.full->get_k_storage(layer);
@@ -8578,6 +8604,13 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
                             },retained->reader_admission)) {
                         retained->reader_admission={};auxiliary->kv_resources.bounded->release_shared_bounded_reader();return false;
                     }
+                    if (!retained->ensure_reader(staging,true,batch.n_tokens,read_layers.front())) {
+                        kv_resources.full->get_group_model()->abort();
+                        if (retained->reader) retained->reader->finish();
+                        retained->borrowed_frame_prepared=false;retained->reader_admission={};
+                        auxiliary->kv_resources.bounded->release_shared_bounded_reader();return false;
+                    }
+                    retained->borrowed_frame_prepared=true;
                     return true;
                 };
                 auxiliary->group_execution->read_release=[this,auxiliary,weak=std::weak_ptr<group_execution_resources>(resources)](bool success) {
@@ -8586,7 +8619,9 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
                     auto retained=weak.lock();if (!retained) return false;
                     auto * source=kv_resources.full->get_group_model();
                     if (source->shared_read_active() && !(success ? source->finish_shared_read() : source->abort())) return false;
-                    retained->reader_admission={};auxiliary->kv_resources.bounded->release_shared_bounded_reader();return true;
+                    if (retained->reader && !retained->reader->finish()) return false;
+                    retained->borrowed_frame_prepared=false;retained->reader_admission={};
+                    auxiliary->kv_resources.bounded->release_shared_bounded_reader();return true;
                 };
             }
             const auto child_mutate=[auxiliary,weak=std::weak_ptr<group_execution_resources>(child)](const std::function<bool()> & mutation) {
@@ -8648,6 +8683,19 @@ bool llama_context::initialize_group_execution(std::shared_ptr<llama_kv_stream_s
             const auto weak=std::weak_ptr<group_execution_resources>(state);
             context.group_execution->reader_prepare=[weak,staging](uint32_t rows) {
                 auto retained=weak.lock();return retained && retained->ensure_reader(staging,true,rows);
+            };
+            context.group_execution->reader_published=[weak] {
+                auto retained=weak.lock();
+                if (!retained || !retained->reader || !retained->retain_last_layer) return;
+                try {
+                    std::vector<llama_kv_stream_group_frontier> frontiers;
+                    for (const auto index:retained->reader_sources) {
+                        std::shared_ptr<llama_kv_stream_logical_cache> cache;
+                        if (!retained->table->get(retained->projection->handles[index],retained->projection->role,cache) || !cache->ready()) return;
+                        frontiers.push_back({cache->tokens(),cache->tokens()});
+                    }
+                    retained->reader->confirm_append(frontiers);
+                } catch (const std::bad_alloc &) {}
             };
             context.group_execution->reader_finish=[weak] {
                 auto retained=weak.lock();
@@ -9053,11 +9101,12 @@ bool restore_parked_group_projection(const llama_model & model,const std::shared
     }
     // Preserve global row placement as well as each source's token order.
     const auto capacity=projection->cells->size();
-    const uint32_t head=states.front().full_head;
+    uint32_t head=states.front().full_head;
     bool preserve=head<=capacity;
     std::vector<bool> occupied(capacity,false);
     for (const auto & state : states) {
-        if (state.full_rows.size()!=state.tokens || state.full_head!=head) {preserve=false;break;}
+        if (state.full_rows.size()!=state.tokens || state.full_head>capacity) {preserve=false;break;}
+        head=std::min(head,state.full_head);
         for (auto row : state.full_rows) {
             if (row>=capacity || occupied[row]) {preserve=false;break;}
             occupied[row]=true;
@@ -9139,6 +9188,8 @@ bool llama_context_group::activate(const llama_kv_stream_selection & selection,
             selected.push_back(llama_seq_id(handle.slot));
         }
         if (!restore_parked_group_projection(*impl->model,impl->table,projection,impl->parked,states)) return false;
+        if (selected.size()>1) for (auto & state:states)
+            if (!canonicalize_bounded_state(uint32_t(state.sequence),state)) return false;
         std::unique_ptr<llama_context> candidate,child;
         std::shared_ptr<llama_kv_stream_slot_projection> child_projection;
         std::vector<llama_context_group_sequence_state> child_states;
@@ -9294,7 +9345,7 @@ bool llama_context_group::park() {
     if (!impl || !impl->active) return false;
     try {
         std::vector<llama_context_group_sequence_state> states;
-        if (!impl->active->save_group_sequences(states)) return false;
+        if (!impl->active->save_group_sequences(states,!impl->block_model && !impl->params.kv_stream_auxiliary_layers)) return false;
         std::vector<llama_context_group_sequence_state> auxiliary_states;
         if (impl->active_auxiliary && !impl->shared_model && !impl->active_auxiliary->save_group_sequences(auxiliary_states)) return false;
         for (const auto & state : states)
@@ -9379,8 +9430,20 @@ bool llama_context_group::save_request(uint32_t slot,llama_context_group_checkpo
     } catch (const std::bad_alloc &) {return false;}
 }
 
+bool llama_context_group::canonicalize_bounded_state(uint32_t slot,llama_context_group_sequence_state & state) const {
+    if (!state.bounded_live) return true;
+    if (!impl || !impl->metadata || slot>=impl->handles.size() || state.sequence!=llama_seq_id(slot)) return false;
+    const auto & resources=impl->metadata->get_kv_resources();
+    std::shared_ptr<llama_kv_cells> cells;
+    if (!resources.bounded || resources.recurrent || !state.recurrent.empty() ||
+            !impl->table->get_cells(impl->handles[slot],0,cells) || cells->get_used()!=state.tokens) return false;
+    std::vector<uint8_t> bounded;
+    if (!resources.bounded->state_prefix(state.bounded,*cells,state.tokens,state.sequence,bounded)) return false;
+    state.bounded=std::move(bounded);state.bounded_live=false;return true;
+}
+
 bool llama_context_group::make_request_checkpoint(uint32_t slot,llama_context_group_checkpoint & output,bool copy_bytes,
-        llama_context_group_sequence_state target,llama_context_group_sequence_state auxiliary) const {
+        llama_context_group_sequence_state target,llama_context_group_sequence_state auxiliary,bool retain_bounded) const {
     if (!impl || impl->vision_lent || slot>=impl->handles.size()) return false;
     try {
         llama_context_group_checkpoint saved;
@@ -9400,6 +9463,8 @@ bool llama_context_group::make_request_checkpoint(uint32_t slot,llama_context_gr
         if (source.tokens && (saved.target.model!=impl->model || saved.target.sequence!=llama_seq_id(slot) ||
                 saved.target.request_epoch!=handle.generation || saved.target.tokens!=source.tokens ||
                 saved.target.cache_id!=cache->identity().id || saved.target.cache_generation!=cache->identity().generation)) return false;
+        if (!retain_bounded && !canonicalize_bounded_state(slot,saved.target)) return false;
+        if (saved.auxiliary.bounded_live) return false;
         output=std::move(saved);return true;
     } catch (const std::bad_alloc &) {return false;}
 }
@@ -9476,6 +9541,7 @@ bool llama_context_group::load_request(uint32_t slot,const llama_context_group_c
             if (state.model!=model || state.sequence!=llama_seq_id(saved.slot) || state.tokens!=history.tokens ||
                     state.full_columns.size()!=history.tokens || !metadata) return false;
             const auto & resources=metadata->get_kv_resources();
+            if (state.bounded_live && (block || resources.recurrent || !resources.bounded || model->hparams.n_pos_per_embd()!=1)) return false;
             if (history.tokens && (bool(resources.recurrent)!=!state.recurrent.empty() ||
                     bool(block || resources.bounded)!=!state.bounded.empty())) return false;
             std::vector<bool> seen(history.tokens,false);
@@ -9519,6 +9585,64 @@ bool llama_context_group::load_request(uint32_t slot,const llama_context_group_c
     } catch (const std::bad_alloc &) {return false;}
 }
 
+bool llama_context_group::load_request_prefix(uint32_t slot,const llama_context_group_checkpoint & saved,size_t tokens) {
+    if (!impl || impl->active || impl->vision_lent || slot>=impl->handles.size() || saved.slot!=slot ||
+            saved.model!=impl->model || saved.histories.size()!=1 || saved.cells.size()!=1 || !saved.cells[0]) return false;
+    if (tokens==saved.histories[0].tokens) return load_request(slot,saved);
+    const auto & source=saved.target;
+    const auto & resources=impl->metadata->get_kv_resources();
+    if (!tokens || tokens>=saved.histories[0].tokens || impl->params.kv_stream_auxiliary_layers || impl->block_model ||
+            resources.recurrent || !resources.bounded || source.model!=impl->model || source.sequence!=llama_seq_id(slot) ||
+            source.tokens!=saved.histories[0].tokens || !source.recurrent.empty() || source.bounded.empty() ||
+            saved.auxiliary.model || !saved.auxiliary.recurrent.empty() || !saved.auxiliary.bounded.empty() ||
+            !saved.auxiliary.full_columns.empty() ||
+            !saved.histories[0].prefix || source.full_columns.size()!=source.tokens || source.full_rows.size()!=source.tokens ||
+            source.full_head>impl->table->limits().slot_storage || saved.cells[0]->get_used()!=source.tokens) return false;
+    try {
+        std::shared_ptr<llama_kv_stream_logical_cache> cache;
+        if (!impl->table->get(impl->handles[slot],0,cache) || !cache->ready() || !cache->accepts(saved.histories[0])) return false;
+        std::vector<bool> seen(source.tokens,false);
+        for (size_t i=0;i<source.tokens;++i) {
+            const auto column=source.full_columns[i],row=source.full_rows[i];
+            if (column>=seen.size() || seen[column] || row>=impl->table->limits().slot_storage ||
+                    (i && row<=source.full_rows[i-1])) return false;
+            seen[column]=true;
+        }
+        llama_context_group_checkpoint next;
+        next.model=saved.model;next.auxiliary_model=saved.auxiliary_model;next.slot=saved.slot;
+        auto & target=next.target;
+        target.model=source.model;target.sequence=source.sequence;target.request_epoch=source.request_epoch;
+        target.cache_id=source.cache_id;target.cache_generation=source.cache_generation;target.tokens=tokens;
+        target.draft_position=source.draft_position;target.full_head=source.full_head;
+        target.bounded_live=source.bounded_live;
+        if (!resources.bounded->state_prefix(source.bounded,*saved.cells[0],tokens,llama_seq_id(slot),target.bounded,source.bounded_live)) return false;
+        next.histories.resize(1);
+        if (!cache->save_prefix(tokens,next.histories[0])) return false;
+        auto cells=std::make_shared<llama_kv_cells>(*saved.cells[0]);
+        for (uint32_t row=uint32_t(tokens);row<source.tokens;++row) cells->seq_rm(row,llama_seq_id(slot));
+        next.cells.push_back(std::move(cells));
+        target.full_columns.reserve(tokens);target.full_rows.reserve(tokens);
+        for (size_t i=0;i<source.tokens;++i) {
+            if (source.full_columns[i]<tokens) {
+                target.full_columns.push_back(source.full_columns[i]);target.full_rows.push_back(source.full_rows[i]);
+            } else target.full_head=std::min(target.full_head,source.full_rows[i]);
+        }
+        return load_request(slot,next);
+    } catch (const std::exception &) {return false;}
+}
+
+bool llama_context_group::reuse_request_prefix(uint32_t slot,size_t tokens) {
+    if (!impl || impl->active || impl->vision_lent || slot>=impl->handles.size() || !tokens ||
+            impl->block_model || impl->params.kv_stream_auxiliary_layers || !impl->metadata) return false;
+    const auto & resources=impl->metadata->get_kv_resources();
+    if (resources.recurrent || !resources.bounded) return false;
+    std::shared_ptr<llama_kv_stream_logical_cache> cache;
+    if (!impl->table->get(impl->handles[slot],0,cache) || !cache->ready() || tokens>=cache->tokens()) return false;
+    llama_context_group_checkpoint current;
+    return make_request_checkpoint(slot,current,false,impl->parked[slot],impl->parked_auxiliary[slot],true) &&
+        load_request_prefix(slot,current,tokens);
+}
+
 namespace {
 constexpr uint32_t group_checkpoint_magic=0x47534350;
 constexpr uint32_t group_checkpoint_version=3;
@@ -9537,7 +9661,8 @@ bool llama_context_group::write_request(uint32_t slot,llama_io_write_i & io) con
 }
 
 bool llama_context_group::write_checkpoint(const llama_context_group_checkpoint & saved,llama_io_write_i & io,bool copy_bytes) const {
-    if (!impl || impl->active || impl->vision_lent || saved.slot>=impl->handles.size() || saved.model!=impl->model) return false;
+    if (!impl || impl->active || impl->vision_lent || saved.slot>=impl->handles.size() || saved.model!=impl->model ||
+            saved.target.bounded_live || saved.auxiliary.bounded_live) return false;
     try {
         const std::array<uint32_t,3> header={group_checkpoint_magic,group_checkpoint_version,saved.slot};
         io.write(header.data(),sizeof(header));
