@@ -1286,6 +1286,15 @@ Evidence: [weighted throughput guards](../../benchmarks/blackwell-grouped-decode
 
 The unchanged Q3_K_M/Q8V8 MTP3 baseline at the same 1016 MiB arena selects one request, not the requested simultaneous pair. That profile is unqualified for two-way performance and is not counted as a regression or successful parallel sample. Broader mode/cohort checks use the distinct previously qualified Q3_K_S configuration; exact arena and image qualification remain separate.
 
+##### G7.4b - Separate attention kernels from complete reader cost
+
+- [x] Collect unscored C1/C2/C4 native/page operator traces on the actual SM120a backend, with all three formats, 65,537 active rows and both conversion policies. Use per-operation NVTX/CUPTI correlations to retain kernel plus ordered-fixup durations separately from CPU validation and transfers.
+- [x] Measure the complete ready-KV reader call for two/three/four queries using the existing 45-case fixture and a native-extension ablation. Record all 270 calls per path, including cold calls and fallback continuations; require exact native output throughout.
+- [x] Keep observer cost controlled: disable per-wave callbacks for the complete-reader measurement and use the same outer callback/device synchronization on both paths. Preserve the earlier per-wave-instrumented diagnostics separately.
+- [x] Keep component diagnostics separate from scored model guards. Q4V4 has a clear attention-component improvement in these samples; individual other-format cases can be slower than ideal packed native input. No component ratio is presented as a model speedup or a physical older-GPU result.
+
+Evidence: [component-cost receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-component-cost-20261219.json). Complete-reader mean latency in the ready fixture decreases by roughly 28-36% across the nine format/query buckets. The artificial device synchronization changes overlap, so these are diagnostic per-call latencies rather than normal server throughput.
+
 Synthetic ready-KV attention timings exclude model weights, prefill, H2D transfers and gather copies. Their component speedups cannot be reported as full-model decode gains or performance on physical older GPUs.
 
 **Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
