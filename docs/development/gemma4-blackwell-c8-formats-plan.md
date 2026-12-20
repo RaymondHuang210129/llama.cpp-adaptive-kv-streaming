@@ -45,11 +45,13 @@ Evidence: [complete backend and preparation](../../benchmarks/blackwell-grouped-
 
 ### G8.2 - Qualify exact operator and reader behavior
 
-- [ ] Extend existing fixtures to require real C8 page execution for both new formats, including 8/12/16 queries, long/tail histories, ordinary/compact masks, both conversion policies, shared prefixes and resumed delivery.
-- [ ] Compare independent G7 native partial output, ordered fixups, checkpoints/state IDs and final bytes. No tolerance relaxation or forced smaller tiles.
-- [ ] Exercise preparation failures and each family member, output-preserving rejection, sparse/asymmetric reader lifecycle, capacity fallback and borrowed MTP views. Keep unavailable tests explicit skips.
-- [ ] Pass focused memcheck/racecheck/synccheck with actual page/span dispatch and intentional negative controls; pass adjacent CPU Release/ASAN/UBSAN and Qwen/G7 regressions.
-- [ ] Commit the completed qualification and evidence separately.
+- [x] Extend existing fixtures to require real C8 page execution for both new formats, including 8/12/16 queries, long/tail histories, ordinary/compact masks, both conversion policies, shared prefixes and resumed delivery.
+- [x] Compare independent G7 native partial output, ordered fixups, checkpoints/state IDs and final bytes. No tolerance relaxation or forced smaller tiles.
+- [x] Exercise preparation failures and each family member, output-preserving rejection, sparse/asymmetric reader lifecycle, capacity fallback and borrowed MTP views. Keep unavailable tests explicit skips.
+- [x] Pass focused memcheck/racecheck/synccheck with actual page/span dispatch and intentional negative controls; pass adjacent CPU Release/ASAN/UBSAN and Qwen/G7 regressions.
+- [x] Commit the completed qualification and evidence separately.
+
+Evidence: [numerical/reader/tool matrix](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-numerical-tools-20261220.json). All 72 operator profiles compare current native spans and direct pages with 216 preserved G7 reference files, including shared-prefix and compact masks. Both 45-profile reader matrices require real C8 pages without gathers. Six instrumented runs pass; an intentionally invalid used map produces 138 real C8 page memcheck errors and validates the filter. Racecheck's different success-summary text is interpreted explicitly; original zero-return/zero-hazard logs are preserved without rerunning. The resource-mode unavailable-device assertion regression is fixed with explicit skip handling; all seven new CTests skip without a device. Weighted correctness/performance remains G8.3.
 
 ### G8.3 - Measure weighted correctness and performance
 

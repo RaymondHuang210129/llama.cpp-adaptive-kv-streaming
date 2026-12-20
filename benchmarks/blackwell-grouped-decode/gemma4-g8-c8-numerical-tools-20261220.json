@@ -1,0 +1,179 @@
+{
+  "phase": "G8.2",
+  "status": "exact_native_span_page_reader_and_cuda_tool_matrix_pass",
+  "qualified_inference_source": "6ac7c884b",
+  "physical_hardware": "RTX5070Ti16GB,SM120,qualified NVCC13.0.88/LinuxRelease120a",
+  "operator": [
+    {
+      "label": "c8-pages-ordinary",
+      "profiles": 30,
+      "assertions": 2256,
+      "exact_native_span_and_page_partials_fixups_checkpoints_final": true,
+      "log_sha256": "9cc82cc5661a741cba2b1937d2fc5b6ac002e4df2cca8c149e3cc33bb003f6c8"
+    },
+    {
+      "label": "c8-pages-compact",
+      "profiles": 30,
+      "assertions": 2316,
+      "exact_native_span_and_page_partials_fixups_checkpoints_final": true,
+      "log_sha256": "04a1f9dc9f73fb952aeae34368c27a8277a46395096ab979042267cf3ad0c685"
+    },
+    {
+      "label": "c8-pages-shared",
+      "profiles": 6,
+      "assertions": 455,
+      "exact_native_span_and_page_partials_fixups_checkpoints_final": true,
+      "log_sha256": "ee7ca8c32e1b62fc285174eb8a8eeac0f1db5a4e4d225413a3a1ccfa2af814ff"
+    },
+    {
+      "label": "c8-pages-shared-compact",
+      "profiles": 6,
+      "assertions": 467,
+      "exact_native_span_and_page_partials_fixups_checkpoints_final": true,
+      "log_sha256": "d7386f769527d5300d79542cecfff3be1a44e859eab008303494ed1fcaae90ad"
+    }
+  ],
+  "operator_profiles": 72,
+  "reader": [
+    {
+      "label": "c8-reader",
+      "profiles": 45,
+      "assertions": 3906,
+      "required_actual_C8_pages_without_gather": true,
+      "log_sha256": "331c2784b3ca510512c4754e149e804b044e0116ba9e63c6c6a0a844ba66fb28"
+    },
+    {
+      "label": "c8-reader-committed",
+      "profiles": 45,
+      "assertions": 4014,
+      "required_actual_C8_pages_without_gather": true,
+      "log_sha256": "31ffdb13ea1ab0f2b73f67edecc1069d984e87b38c486425a86d8fcfa4366449"
+    }
+  ],
+  "reader_profiles": 90,
+  "frozen_native_reference": {
+    "application": "Immutable G7 integration application",
+    "fixture_manifest_sha256": "61eee6da9edc41e8d00c09fcdbc9cae9b12912eefbce7faf6193b45e0fa6df1f",
+    "files": 216,
+    "file_hash_manifest_sha256": "6290db66586fb1f1e413702e7971708fed53dd4d8d3bf1a38d0239b1e9210d89",
+    "all_oracles_preserved": true
+  },
+  "CUDA_tools": [
+    {
+      "tool": "memcheck",
+      "mask": "ordinary",
+      "profiles": 6,
+      "returncode": 0,
+      "actual_tool_pass": true,
+      "controller_marker_pass": true,
+      "scope": "Unfiltered memcheck; role-span/page-family filters for race/sync. Each case executes fresh native C8 spans and direct pages.",
+      "log_sha256": "48e7df588bbc68a551bc47f367e688aa1f4f077082c81fb11a7b55635747b74e"
+    },
+    {
+      "tool": "memcheck",
+      "mask": "compact",
+      "profiles": 6,
+      "returncode": 0,
+      "actual_tool_pass": true,
+      "controller_marker_pass": true,
+      "scope": "Unfiltered memcheck; role-span/page-family filters for race/sync. Each case executes fresh native C8 spans and direct pages.",
+      "log_sha256": "74aa9df8d95c3da3300089cd42107d47f22e20f3bb730172d75e2d661fd4d59d"
+    },
+    {
+      "tool": "racecheck",
+      "mask": "ordinary",
+      "profiles": 6,
+      "returncode": 0,
+      "actual_tool_pass": true,
+      "controller_marker_pass": false,
+      "scope": "Unfiltered memcheck; role-span/page-family filters for race/sync. Each case executes fresh native C8 spans and direct pages.",
+      "log_sha256": "1bb3033ee18a7575ae7ca06df12f72204938bba99586a4a3ae6a1cbad2aef406"
+    },
+    {
+      "tool": "racecheck",
+      "mask": "compact",
+      "profiles": 6,
+      "returncode": 0,
+      "actual_tool_pass": true,
+      "controller_marker_pass": false,
+      "scope": "Unfiltered memcheck; role-span/page-family filters for race/sync. Each case executes fresh native C8 spans and direct pages.",
+      "log_sha256": "bb94eacd33dbfc28eb585619e3c3bdb85333b5c93067200400107af8d7646836"
+    },
+    {
+      "tool": "synccheck",
+      "mask": "ordinary",
+      "profiles": 6,
+      "returncode": 0,
+      "actual_tool_pass": true,
+      "controller_marker_pass": true,
+      "scope": "Unfiltered memcheck; role-span/page-family filters for race/sync. Each case executes fresh native C8 spans and direct pages.",
+      "log_sha256": "48e7df588bbc68a551bc47f367e688aa1f4f077082c81fb11a7b55635747b74e"
+    },
+    {
+      "tool": "synccheck",
+      "mask": "compact",
+      "profiles": 6,
+      "returncode": 0,
+      "actual_tool_pass": true,
+      "controller_marker_pass": true,
+      "scope": "Unfiltered memcheck; role-span/page-family filters for race/sync. Each case executes fresh native C8 spans and direct pages.",
+      "log_sha256": "74aa9df8d95c3da3300089cd42107d47f22e20f3bb730172d75e2d661fd4d59d"
+    }
+  ],
+  "intentional_negative_controls": [
+    {
+      "label": "c8-parent-reader-red",
+      "returncode": 1,
+      "intended_failure_verified": true,
+      "log_sha256": "b613b7cde35ba6263454a26d6cff5fa8a8a06ceb98312293a58c698fd1c6d475"
+    },
+    {
+      "label": "c8-pages-adoption-negative",
+      "returncode": 1,
+      "intended_failure_verified": true,
+      "log_sha256": "81d4957396853983abc1cab9f6ea51654832062426fc3d01cc7817d42ae0483e"
+    },
+    {
+      "label": "c8-reader-adoption-negative",
+      "returncode": 1,
+      "intended_failure_verified": true,
+      "log_sha256": "8d031fc1f4858ea330ee852994cf4f553b0fb7a209d752f1a0d830b0ea6958fe"
+    },
+    {
+      "label": "c8-instrumentation-fault",
+      "returncode": 9,
+      "intended_failure_verified": true,
+      "log_sha256": "603170f33c76064c15291abed48019e5c881e2ae1c5770d9263a44d606221f6e",
+      "intentional_memcheck_errors": 138
+    }
+  ],
+  "CPU_host": {
+    "Release_and_ASAN_UBSAN_pass": true,
+    "results_sha256": "03e3f42609306d5e295983071f81e8c1c49595f6bf31ae8207092beb58f263cc",
+    "scope": "Final reader/native-oracle guard source; the subsequent availability guard is inside CUDA-only preprocessing and changes no CPU logic."
+  },
+  "unavailable_tests": {
+    "passed": true,
+    "skipped": 7,
+    "returncode": 0,
+    "fixture": "/home/raymond/LLM/gemma4-g7-implementation-20261219/build/bin/test-kv-stream-vector-spans",
+    "source_sha256": "9487486787ae9340d321edd6ae54c308880db3f80a04f4e7bce13691d0257aa3",
+    "scope": "Public final-source CTest unavailable-device handling; skips are not GPU numerical passes. Adds only a resource-mode availability guard after frozen numerical fixture capture."
+  },
+  "source_sha256": {
+    "tests/test-kv-stream-vector-spans.cpp": "9487486787ae9340d321edd6ae54c308880db3f80a04f4e7bce13691d0257aa3",
+    "tests/CMakeLists.txt": "330d57d11cc8daca1da33d6378f263f9a146dbfab84f65b86e03045e4aaf9a9f"
+  },
+  "candidate_library_sha256": "88144bf89254c96bac52df5495086e5d221ef04eaf9881c331afc69f8a2dd3dc",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g8-c8-implementation-20261220",
+  "setup_and_marker_notes": [
+    "Racecheck emits RACECHECK SUMMARY, not the generic ERROR SUMMARY expected by the controller. Both original runs returned0 with0hazards/errors/warnings and6exactprofiles. Preserve raw wrapper-false records; parse actual successful summaries without rerunning.",
+    "Newly registered resource CLI initially failed when CUDA was unavailable. Preserve assertion RED; add the same explicit device/build preflight as C8 modes, verify all7CTest modes skip77, and rerun positive resource checks on the final fixture. No inference math changes.",
+    "Scalar-zero private canary uses the actual production page object with shared CUDA runtime. It validates instrumentation, not the independent numerical oracle."
+  ],
+  "limits": [
+    "Focused finite operator/reader/tool scope, not weighted performance or arbitrary faults.",
+    "CPU scope and final test-only availability guard are separately identified; frozen execution fixtures and native reference hashes remain unchanged.",
+    "Older architectures retain qualified fallback; no physical older-GPU/Windows or portable C8 acceleration claim."
+  ]
+}

@@ -466,6 +466,13 @@ if (GGML_CUDA AND GGML_CUDA_FA)
         string(TOLOWER "${GGML_CUDA_FA_QUANTS}" GEMMA_IDENTITY_QUANTS)
         string(STRIP "${GEMMA_IDENTITY_QUANTS}" GEMMA_IDENTITY_QUANTS)
         if (GEMMA_IDENTITY_QUALIFIED AND (GGML_CUDA_FA_ALL_QUANTS OR GEMMA_IDENTITY_QUANTS STREQUAL "all"))
+            foreach(MODE IN ITEMS gemma-c8-pages gemma-c8-pages-compact gemma-c8-pages-shared gemma-c8-pages-shared-compact
+                    gemma-c8-reader gemma-c8-reader-committed gemma-role-admission)
+                add_test(NAME test-cuda-kv-${MODE}
+                    COMMAND $<TARGET_FILE:test-kv-stream-vector-spans> --cuda-${MODE})
+                set_tests_properties(test-cuda-kv-${MODE} PROPERTIES
+                    SKIP_RETURN_CODE 77 LABELS "cuda;kv-stream" RESOURCE_LOCK cuda_device TIMEOUT 600)
+            endforeach()
             target_compile_definitions(test-kv-stream-vector-spans PRIVATE KV_STREAM_GEMMA_IDENTITY_TEST)
             target_link_libraries(test-kv-stream-vector-spans PRIVATE CUDA::cudart)
             foreach(MODE IN ITEMS reader-identity-pages gemma-reader-identity-pages)
