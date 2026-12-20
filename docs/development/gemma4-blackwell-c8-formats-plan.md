@@ -22,10 +22,24 @@ Evidence: [factory RED](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-f
 
 ### G8.1 - Integrate typed C8 factories and preparation
 
-- [ ] Generalize the actual role span/page bodies over the existing quant loaders, preserving the old K8V4 entry points. Keep independent per-format compile gates.
+- [x] Generalize the actual role span/page bodies over the existing quant loaders, preserving the old K8V4 entry points. Keep independent per-format compile gates.
 - [ ] Extend native runtime selection and page preparation together; prepare both C8 layouts before readiness publication. Keep format/dimension isolation, failed-member rollback and retry.
-- [ ] Pass host factory gates, disabled-format/no-FA/unsupported-target builds and compiler resource checks. Require zero spills for both new C8 layouts and preserve K8V4 instruction controls.
+- [x] Pass targeted host factory gates, disabled-format/no-FA/unsupported-target source builds and compiler resource checks. Require zero spills for both new C8 layouts and preserve K8V4 instruction controls. The complete linked backend remains G8.1b.
 - [ ] Commit the completed implementation and evidence with a title-only message.
+
+#### G8.1a - Typed factories and compiler gates
+
+- [x] Turn the eight factory REDs into GREEN using the actual changed production objects and the same 519-assertion fixture, with devices hidden and frozen unchanged generic dependencies.
+- [x] Pass all 519 assertions with no FA and with each storage pair disabled independently. Compile the real SM80 fallback factories: 18 portable page functions, no register redistribution, all instruction encodings identical to G7.
+- [x] Record all 12 production C8 variants: zero compiler spills, 16-byte automatic frames, 128 entry registers, unchanged 48/208 role budgets and 16 KiB compiler-reported static staging. Preserve all 20 prior page and two K8V4 role-span instruction encodings.
+
+Evidence: [factory/compiler GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-factories-20261220.json) and [compiler resource rows](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-resources-20261220.csv). Initial partial-link setup failures remain archived. This is source-object/build-gate qualification, not a complete-backend GPU or model pass.
+
+#### G8.1b - Complete backend and atomic preparation
+
+- [ ] Finish the complete current backend, repeat the host gate through its actual shared library and preserve its source/library manifest.
+- [ ] Pass the eight-member preparation/retry/output-preservation tests for each format and C8 native-plan/page thread matching. Keep G7 small-query, invalid/unsupported and unavailable-build controls passing.
+- [ ] Commit the completed linked-backend qualification separately before scoring model throughput.
 
 ### G8.2 - Qualify exact operator and reader behavior
 

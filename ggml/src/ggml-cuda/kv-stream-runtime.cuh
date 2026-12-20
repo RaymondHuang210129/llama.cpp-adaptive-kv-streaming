@@ -26,6 +26,7 @@ ggml_kv_mma_runtime_kernel_t ggml_cuda_kv_stream_mma_runtime_kernel(
 ggml_kv_mma_runtime_kernel_t ggml_cuda_kv_stream_mma_typed_kernel_1_8(bool dense);
 ggml_kv_mma_runtime_kernel_t ggml_cuda_kv_stream_mma_typed_kernel_4_8(bool dense);
 ggml_kv_mma_runtime_kernel_t ggml_cuda_kv_stream_mma_role_kernel(bool dense);
+ggml_kv_mma_runtime_kernel_t ggml_cuda_kv_stream_mma_role_kernel(ggml_type key, ggml_type value, bool dense);
 
 struct ggml_cuda_kv_mma_runtime_selection {
     ggml_kv_mma_runtime_kernel_t kernel = nullptr;

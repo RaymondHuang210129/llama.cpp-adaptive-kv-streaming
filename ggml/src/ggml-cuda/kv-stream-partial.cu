@@ -249,8 +249,7 @@ static bool page_prepare(ggml_backend_t backend, const ggml_kv_stream_attention_
         if (!ggml_cuda_kv_page_geometry_columns_supported(compiled,request.shape.head_dim_k,columns)) continue;
         if (request.shape.head_dim_k == 512 && columns == 8 &&
                 (cc != GGML_CUDA_CC_BLACKWELL || compiled != GGML_CUDA_CC_BLACKWELL ||
-                request.shape.type_k != GGML_TYPE_Q8_0 || request.shape.type_v != GGML_TYPE_Q4_0 ||
-                !ggml_cuda_kv_stream_mma_role_kernel(false))) continue;
+                !ggml_cuda_kv_stream_mma_role_kernel(ggml_type(request.shape.type_k),ggml_type(request.shape.type_v),false))) continue;
         const auto selected=ggml_cuda_kv_stream_page_select(ggml_type(request.shape.type_k),ggml_type(request.shape.type_v),
             request.shape.head_dim_k,columns,8,request.query_heads/request.shape.heads,dense,cc,compiled);
         const auto kernel=selected.kernel;

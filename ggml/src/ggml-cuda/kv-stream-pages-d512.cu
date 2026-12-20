@@ -4,8 +4,8 @@
 #include "kv-stream-pages.cuh"
 #include "kv-stream-mma-role.cuh"
 
-#if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA) && GGML_CUDA_FA_Q8_0_Q4_0
-template<bool dense>
+#if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA)
+template<ggml_type key, ggml_type value, bool dense>
 __launch_bounds__(512,1)
 static __global__ void ggml_cuda_fattn_mma_role_pages(
         const char * Q, const char * K, const char * V, const char * mask, const char * sinks, const int * KV_max,
@@ -20,7 +20,7 @@ static __global__ void ggml_cuda_fattn_mma_role_pages(
     __syncthreads();
     if (threadIdx.y < 256/ggml_cuda_get_physical_warp_size()) {
         asm volatile("setmaxnreg.dec.sync.aligned.u32 48;" ::: "memory");
-        using base = ggml_cuda_fattn_mma_page_kv<GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,true,dense>;
+        using base = ggml_cuda_fattn_mma_page_kv<key,value,true,dense>;
         const ggml_cuda_fattn_mma_role_kv<base,true> reader{base{pages,map,flags,control}};
         flash_attn_ext_f16_impl<512,512,8,8,false,false,false>(
             Q,K,V,mask,sinks,KV_max,dst,meta,scale,bias,m0,m1,log2,softcap,
@@ -28,7 +28,7 @@ static __global__ void ggml_cuda_fattn_mma_role_pages(
             ne31,ne32,ne33,nb31,nb32,nb33,reader);
     } else {
         asm volatile("setmaxnreg.inc.sync.aligned.u32 208;" ::: "memory");
-        using base = ggml_cuda_fattn_mma_page_kv<GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,true,dense>;
+        using base = ggml_cuda_fattn_mma_page_kv<key,value,true,dense>;
         const ggml_cuda_fattn_mma_role_kv<base,false> reader{base{pages,map,flags,control}};
         flash_attn_ext_f16_impl<512,512,8,8,false,false,false>(
             Q,K,V,mask,sinks,KV_max,dst,meta,scale,bias,m0,m1,log2,softcap,
@@ -65,9 +65,19 @@ static ggml_kv_mma_page_kernel_t native_page_kernel(uint32_t columns, bool dense
 ggml_kv_mma_page_kernel_t ggml_cuda_kv_stream_page_d512_typed_kernel(
         ggml_type key, ggml_type value, uint32_t columns, bool dense) {
     if (columns == 8) {
-#if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA) && GGML_CUDA_FA_Q8_0_Q4_0
+#if defined(GGML_CUDA_FATTN_ROLE_SM120) && !defined(GGML_CUDA_NO_FA)
+#if GGML_CUDA_FA_Q8_0_Q8_0
+        if (key == GGML_TYPE_Q8_0 && value == GGML_TYPE_Q8_0)
+            return dense ? ggml_cuda_fattn_mma_role_pages<GGML_TYPE_Q8_0,GGML_TYPE_Q8_0,true> : ggml_cuda_fattn_mma_role_pages<GGML_TYPE_Q8_0,GGML_TYPE_Q8_0,false>;
+#endif
+#if GGML_CUDA_FA_Q8_0_Q4_0
         if (key == GGML_TYPE_Q8_0 && value == GGML_TYPE_Q4_0)
-            return dense ? ggml_cuda_fattn_mma_role_pages<true> : ggml_cuda_fattn_mma_role_pages<false>;
+            return dense ? ggml_cuda_fattn_mma_role_pages<GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,true> : ggml_cuda_fattn_mma_role_pages<GGML_TYPE_Q8_0,GGML_TYPE_Q4_0,false>;
+#endif
+#if GGML_CUDA_FA_Q4_0_Q4_0
+        if (key == GGML_TYPE_Q4_0 && value == GGML_TYPE_Q4_0)
+            return dense ? ggml_cuda_fattn_mma_role_pages<GGML_TYPE_Q4_0,GGML_TYPE_Q4_0,true> : ggml_cuda_fattn_mma_role_pages<GGML_TYPE_Q4_0,GGML_TYPE_Q4_0,false>;
+#endif
 #endif
         return nullptr;
     }

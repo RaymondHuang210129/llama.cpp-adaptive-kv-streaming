@@ -183,7 +183,7 @@ int main(int argc, char ** argv) {
                               std::pair{GGML_TYPE_Q8_0, GGML_TYPE_Q8_0},
                               std::pair{GGML_TYPE_Q4_0, GGML_TYPE_Q4_0}}) {
                 const ggml_kv_stream_attention_request request{{pair.first, pair.second, 512, 512, 4, 256, 128}, 32, 1, 512};
-                const size_t family = role && pair.first == GGML_TYPE_Q8_0 && pair.second == GGML_TYPE_Q4_0 ? 8 : 6;
+                const size_t family = role ? 8 : 6;
                 fixture f(backend.get(), true, pair.first, pair.second, 512, false, 2, 4, 0, 512, 512);
                 block_inputs input(f, 512, 1, false, 32);
                 ggml_context_ptr metadata(ggml_init({65536, nullptr, true}));
