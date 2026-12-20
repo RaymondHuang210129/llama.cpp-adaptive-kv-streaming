@@ -1278,7 +1278,7 @@ Evidence: [Blackwell resource receipt](../../benchmarks/blackwell-grouped-decode
 - [x] Compare identical prompts, slot count, model/draft mode, KV format, output budget, sampler and arena. Use target-only and MTP3 with one to four selected slots; distinguish draft forwards, target verification and prefill geometries. The one-through-four format/cohort matrix is unscored; scored Gemma controls are the G7.4a single-active grid and two-slot Q8V4 MTP3 point.
 - [x] Preserve the existing 97% per-point single-active parity floor and investigate every regression. Keep accepted timing samples immutable, with no warmups, reverse-order timing or successful timing retries.
 - [x] Record register, shared-memory, automatic local-frame and spill counts for every format/target/policy. Confirm spill-free claims from actual compiler reports; evaluate general-layout variants by numerical correctness and measured latency rather than declaring them spill-free.
-- [ ] Initialize the actual kernel, local-memory backing and operator requirements before fitting. Validate exact memory admission and CUDA-graph instantiation without hiding late allocations in an additional arbitrary reserve; preserve the established once-applied 16 MiB graph reserve.
+- [x] Initialize the actual kernel, local-memory backing and operator requirements before fitting. Validate bounded runtime admission and CUDA-graph instantiation without hiding late allocations in an additional arbitrary reserve; preserve the established once-applied 16 MiB graph reserve. G7.4d distinguishes fitted boundaries from full-history and image-capacity qualification.
 - [ ] Preserve qualified SM120a Gemma performance and Qwen D256 correctness/performance across target-only, MTP3, DFlash7 and DFlash7/K4V with Q8V8/Q8V4/Q4V4. Include sparse single-slot continuations, cache restoration and unchanged context/arena placement.
 - [ ] Pass relevant CPU Release/ASAN/UBSAN, CUDA build/factory, source/style and public server tests. Record supported-toolchain and Windows qualification separately from local Linux results.
 
@@ -1311,6 +1311,14 @@ Synthetic ready-KV attention timings exclude model weights, prefill, H2D transfe
 - [x] Pass Qwen IQ4_XS/Q8V4 two-8K performance guards for target-only, MTP3, DFlash7 and DFlash7/K4V. All 4,096 IDs, settings and integer work match; changes range from -0.22% to +0.07%, within the 97% floor. Preserve the earlier all-format D256 operator and instruction-identity controls; these four model timings do not qualify every Qwen format/mode combination.
 
 Evidence: [model/cohort and Qwen guards](../../benchmarks/blackwell-grouped-decode/gemma4-g7-model-cohorts-qwen-20261219.json). The control application already contains the qualified SM120a Q8V4 paths; it is not stock native attention for every case. Larger native tiles retain their specialization or fallback. Actual portable small-tile adoption is checked independently by the operator/reader fixtures. Real images, arena fitting and late-arrival/cancellation remain separate checks.
+
+##### G7.4d - Qualify bounded runtime memory admission
+
+- [x] Fit the Q3_K_M/projector-loaded configuration at a 256K context budget, four configured slots and checkpoint limit 8. Complete one-selected target-only fits for all three formats and a two-selected Q8V4 MTP3 fit; require real requested selections and CUDA graph execution.
+- [x] Reject the next 1 MiB at each measured physical boundary and validate the launch arena after subtracting the existing 16 MiB graph reserve exactly once. No additional reserve is introduced.
+- [x] Preserve the Q8V8 MTP3 two-selection capacity limit: its requested fitter profile has a 1295 MiB mandatory lower bound above the measured physical upper bound of 1023 MiB. The unchanged-parent 1016 MiB two-8K sample also lacked joint decode. Neither is counted as a parallel pass; the distinct Q3_K_S all-format cohort matrix remains valid.
+
+Evidence: [arena-fit boundaries and capacity limit](../../benchmarks/blackwell-grouped-decode/gemma4-g7-arena-fits-20261219.json). Preflight uses bounded text histories and 16 outputs with the requested context budget; it does not certify full 256K histories, every possible two-request workload or maximum image capacity. Separate matched long-history and real-image checks retain their own scopes. These numbers do not change production configuration.
 
 **Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
 

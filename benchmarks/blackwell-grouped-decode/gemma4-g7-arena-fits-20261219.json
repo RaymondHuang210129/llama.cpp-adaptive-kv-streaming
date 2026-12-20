@@ -1,0 +1,92 @@
+{
+  "phase": "G7.4d",
+  "status": "four_bounded_runtime_fits_complete_one_explicit_capacity_limit",
+  "hardware": "RTX5070Ti16GB; isolated GPU",
+  "model": "Gemma4-31B Q3_K_M + matching Q8 projector loaded",
+  "assistant": "Matching Q8 assistant for MTP3",
+  "context_budget": 262144,
+  "configured_slots": 4,
+  "ctx_checkpoints": 8,
+  "image_token_caps": [
+    64,
+    256
+  ],
+  "recurrent_rollback_flag": "compact (Gemma has no Qwen recurrent state)",
+  "probe_mode": "preflight",
+  "requested_outputs_each": 16,
+  "startup_warmup": false,
+  "full_text_history_or_image_capacity_claim": false,
+  "rows": [
+    {
+      "profile": "q8v4-target-n1",
+      "maximum_arena_mib": 1536,
+      "launch_arena_mib": 1520,
+      "graph_reserve_mib": 16,
+      "next_mib_rejected": 1537,
+      "actual_decode_selection": 1,
+      "runtime_probe_validated": true,
+      "full_workload_validated": false,
+      "report_sha256": "a1beadb434393cffe6a55192e3dc8d6c169ee5b8e064df917c00f4ee67a0d6c3",
+      "next_mib_server_log_sha256": "5fde67db24f2922be7edb027835c76d2a402a45904e2920d42dc0effc739e265",
+      "raw": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-4-arena-fits/q8v4-target-n1"
+    },
+    {
+      "profile": "q8v8-target-n1",
+      "maximum_arena_mib": 1526,
+      "launch_arena_mib": 1510,
+      "graph_reserve_mib": 16,
+      "next_mib_rejected": 1527,
+      "actual_decode_selection": 1,
+      "runtime_probe_validated": true,
+      "full_workload_validated": false,
+      "report_sha256": "c3771688b0c8ab3140473441107e20cbe786ea76b88e832f51c7e646f5659ae6",
+      "next_mib_server_log_sha256": "c4444d286fb2802cf64b475eac37fbcb305d7ea3b7dd4f9fe16ce4b6476a17a8",
+      "raw": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-4-arena-fits/q8v8-target-n1"
+    },
+    {
+      "profile": "q4v4-target-n1",
+      "maximum_arena_mib": 1524,
+      "launch_arena_mib": 1508,
+      "graph_reserve_mib": 16,
+      "next_mib_rejected": 1525,
+      "actual_decode_selection": 1,
+      "runtime_probe_validated": true,
+      "full_workload_validated": false,
+      "report_sha256": "75172bed02f16e7e10d297a19aa9e5744a9113297072538dde40eb0a6d31a193",
+      "next_mib_server_log_sha256": "60e420ddde46ff39f33f79992208e276c95a30b6f45281fd7d6d59f0384b9acb",
+      "raw": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-4-arena-fits/q4v4-target-n1"
+    },
+    {
+      "profile": "q8v4-mtp-n2",
+      "maximum_arena_mib": 1034,
+      "launch_arena_mib": 1018,
+      "graph_reserve_mib": 16,
+      "next_mib_rejected": 1035,
+      "actual_decode_selection": 2,
+      "runtime_probe_validated": true,
+      "full_workload_validated": false,
+      "report_sha256": "d40fee9b2d32e4f298801393ec757afbf7fb2642d7980a9b2558d33e7ac31ad7",
+      "next_mib_server_log_sha256": "dec4f902404fdc9d2d0893560b05a82b0260d5eaf786fd3cf13c2e28796d8b09",
+      "raw": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-4-arena-fits/q8v4-mtp-n2"
+    }
+  ],
+  "capacity_limit": {
+    "profile": "q8v8-mtp-n2",
+    "status": "unqualified_no_feasible_interval_for_requested_fit_profile",
+    "fitter_mandatory_lower_bound_mib": 1295,
+    "physical_upper_bound_mib": 1023,
+    "driver_log_sha256": "54d3111d1f5e7bf3fc92eb7a6e49465c6b39c65e794b9c0b048f8091eeebef66",
+    "baseline_control": "Frozen Q3_K_M+projectorloaded/Q8V8 MTP3 at1016MiB could not jointly select the two8K requests. Preserved separately; not a new-code regression.",
+    "scope": "This fitter profile requests two selections including its bounded/wide-tail probes; it is not a proof that every conceivable two-request workload is impossible. All-format concurrent model correctness uses the separate Q3_K_S/2464MiB configuration."
+  },
+  "fit_tool": "Unchanged public benchmarks/find-max-arena.py; image execution disabled for these text-runtime fits.",
+  "helper_sha256": "c24afe1d49086652b6022b6a3142b3b384a94c1e89715b6a9de18cd694432812",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-4-arena-fits",
+  "limits": [
+    "Preflight runs bounded text history with the requested context budget, not the full near-limit prompt. Full long-history matching is covered separately at the fixed common arena.",
+    "The existing16MiB graph reserve is subtracted exactly once and runtime-validated. No additional reserve or hidden CUDA allocation workaround is introduced.",
+    "The next1MiB rejection is a real physical resource/CUDA graph out-of-memory boundary, not a successful request.",
+    "Do not apply these arena numbers to another GPU, model, KV/draft mode or other concurrent processes. Real image encoding has separate matched tests.",
+    "The failed Q8V8 MTP two-selection fit and unchanged-parent capacity failure are retained and are not scored as parallel performance passes."
+  ]
+}
