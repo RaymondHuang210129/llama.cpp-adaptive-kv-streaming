@@ -64,7 +64,7 @@ Evidence: [prefill-width and verification-tail qualification](../../benchmarks/b
 
 ### G8.3 - Measure weighted correctness and performance
 
-- [ ] Run matched G7/candidate Gemma MTP3 controls for both new KV formats with genuine two/three/four selected slots, symmetric and asymmetric histories and 512 outputs per slot. Use the Q3_K_S/projector-loaded common-arena profile when production Q3_K_M cannot admit the cohort.
+- [x] Run matched G7/candidate Gemma MTP3 controls for both new KV formats with genuine two/three/four selected slots, symmetric and asymmetric histories and 512 outputs per slot. Use the Q3_K_S/projector-loaded common-arena profile when production Q3_K_M cannot admit the cohort.
 - [ ] Protect single-active and target-only behavior, existing K8V4 and all supported Qwen draft modes/formats. Require exact output IDs/settings/integer work and the existing 97% per-point floor.
 - [ ] Qualify real image/phase/cohort transitions at the recorded geometry. Refit relevant memory profiles with actual initialization/graphs and the existing once-applied 16 MiB reserve; keep capacity-limited profiles explicit.
 - [ ] Preserve failures and accepted scores. No warmups, reverse-order runs, successful timing retries or profiler/compiler co-tenants. Component diagnostics and model throughput remain separate.
@@ -90,6 +90,13 @@ Evidence: [C8 arena fits](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8
 - [x] Match all 6656 candidate IDs/settings/integer work and pass every 97% floor without warmups, reverse-order runs or successful timing retries.
 
 Evidence: [K4V4 MTP3 controls](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q4v4-mtp-performance-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q4v4-mtp-performance-20261220.csv). Two 32K histories rise 33.62->97.62 tokens/s, three 21845-token histories 34.50->112.94, four 16K histories 40.53->125.44, and asymmetric 32K+32K+64K histories 18.82->65.93. The single-active guard is 66.62->66.85 (+0.34%). Other guards and real-image execution remain separate.
+
+#### G8.3d - Protect target-only and long single-active decode
+
+- [x] Match four 16K requests and one 96K request for each new format with target-only Q3_K_S/projector-loaded execution, configured slots 4, common arena 2464 MiB and the same seeded 512-output protocol.
+- [x] Pass exact outputs/settings/work and every 97% floor across all four pairs, comparing 5120 candidate IDs. No warmups, reverse order or successful timing retries.
+
+Evidence: [target-only guards](../../benchmarks/blackwell-grouped-decode/gemma4-g8-target-guards-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-target-guards-20261220.csv). Changes range from -0.22% to +1.09%; the K8V8 96K rate is 13.63->13.63 tokens/s and K4V4 is 24.88->24.83. This protects the recorded smaller-query decode paths; it is not a new complete parity grid.
 
 ### G8.4 - Document the qualified result
 

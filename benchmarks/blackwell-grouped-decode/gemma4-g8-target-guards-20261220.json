@@ -1,0 +1,119 @@
+{
+  "phase": "G8.3d",
+  "status": "four_target_only_model_guards_pass",
+  "model": "Gemma4-31B Q3_K_S;matching Q8 projector loaded;text only",
+  "hardware": "RTX5070Ti16GB,qualifiedLinuxNVCC13.0.88Release120a",
+  "configured_slots": 4,
+  "arena_mib": 2464,
+  "context_budget": 262144,
+  "checkpoint_limit": 8,
+  "outputs_each": 512,
+  "temperature": 1,
+  "seed": 1234,
+  "top_k": 64,
+  "top_p": 0.95,
+  "min_p": 0,
+  "window": [
+    32,
+    480
+  ],
+  "threads": 4,
+  "cpu_affinity": [
+    0,
+    2,
+    4,
+    6
+  ],
+  "warmups": 0,
+  "reverse_order_runs": 0,
+  "successful_timing_retries": 0,
+  "compiler_profiler_cotenant": false,
+  "rows": [
+    {
+      "case": "gemma-q8v8-target-four16k",
+      "kv": "q8v8",
+      "selected": 4,
+      "histories": "16384+16384+16384+16384",
+      "parent_tps": 52.4782947901944,
+      "candidate_tps": 53.05105345668397,
+      "ratio": 1.0109142011717307,
+      "change_pct": 1.0914201171730697,
+      "outputs": 2048,
+      "exact_ids_settings_integer_work": true
+    },
+    {
+      "case": "gemma-q8v8-target-single96k",
+      "kv": "q8v8",
+      "selected": 1,
+      "histories": "98304",
+      "parent_tps": 13.627740989827997,
+      "candidate_tps": 13.63065704409468,
+      "ratio": 1.0002139792845242,
+      "change_pct": 0.021397928452415726,
+      "outputs": 512,
+      "exact_ids_settings_integer_work": true
+    },
+    {
+      "case": "gemma-q4v4-target-four16k",
+      "kv": "q4v4",
+      "selected": 4,
+      "histories": "16384+16384+16384+16384",
+      "parent_tps": 72.20336052854586,
+      "candidate_tps": 72.3738641760105,
+      "ratio": 1.0023614364513855,
+      "change_pct": 0.23614364513855346,
+      "outputs": 2048,
+      "exact_ids_settings_integer_work": true
+    },
+    {
+      "case": "gemma-q4v4-target-single96k",
+      "kv": "q4v4",
+      "selected": 1,
+      "histories": "98304",
+      "parent_tps": 24.882508436014888,
+      "candidate_tps": 24.828779521296465,
+      "ratio": 0.9978406954083192,
+      "change_pct": -0.21593045916807885,
+      "outputs": 512,
+      "exact_ids_settings_integer_work": true
+    }
+  ],
+  "exact_candidate_IDs": 5120,
+  "all97_percent_floors_pass": true,
+  "evidence": [
+    {
+      "case": "gemma-q8v8-target-four16k",
+      "parent_result_sha256": "eb9f668874f1b115e9fb5fc7cc20d74863422fbe22eda9c2844f28af21fc4cf0",
+      "candidate_result_sha256": "e09dcb30bd99a7bacd7ccf4d08e70e3e69d1dacc4a5f8aa3a1437251f482e33b",
+      "parent_streams_sha256": "3d4ee4557e542baea642319faaf63bf5f69013654fcc2d40c2eaf8e5f7fe03c4",
+      "candidate_streams_sha256": "c67edbe52dab64bec5695bd60b74d305008f2d76a347b9a0c11a90daf218defc"
+    },
+    {
+      "case": "gemma-q8v8-target-single96k",
+      "parent_result_sha256": "4109b74e32fbf1b5f09f3f84fbafd5eca04844417ad38bda7d05a45cd42f9483",
+      "candidate_result_sha256": "ddae9288d3265a331ea38080789e2780491f134883dd8b6c9c22d7faf3af3c25",
+      "parent_streams_sha256": "0c4aaccea278c257a78204b1d73e6eb83429cfafc0e2990c5a60780e5f971190",
+      "candidate_streams_sha256": "30a29817ef0bfd3172cfccaa30c134624a83a7c2a8c088e7a519335efb1ae4f9"
+    },
+    {
+      "case": "gemma-q4v4-target-four16k",
+      "parent_result_sha256": "c95e2adbfce058646f2b10b1bb7096f22cc3f41b512e45234009adfdd8556c70",
+      "candidate_result_sha256": "4085ff039ebcfc99e8bc8edf604c3053bafa60af5ae514febca80b3b77b48a94",
+      "parent_streams_sha256": "1d0f3379a00b6e61d2883f1d9b2e3791ca36a2ce7287fa5b64213b231d989c83",
+      "candidate_streams_sha256": "d323e1c0422fedc79efdc851ee1028bb2d77ee4845967acba94495d2195f6e11"
+    },
+    {
+      "case": "gemma-q4v4-target-single96k",
+      "parent_result_sha256": "96305e1a1896473b34f874156f91b17a3c0fbd2ce7e6659d5659c612db9a23c9",
+      "candidate_result_sha256": "9cdf3d63d972272d75e91366aac193bc6939682499a4eea45b187ebcb4b38938",
+      "parent_streams_sha256": "33cb9cfc66be9a662b4970b862839cc946ef63dcb3c3a916dca319c70744ea9c",
+      "candidate_streams_sha256": "359493ad120a38fcf7adcc3cd1d2123c6f3f435766edee4922dd4870a1afb557"
+    }
+  ],
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g8-c8-implementation-20261220/weighted",
+  "limits": [
+    "MatchedG7before/afterguards,not a configured-one-versus-four or full-context sweep.",
+    "Target-onlydecode usesexisting smaller querytiles;newC8span paths can also affect streamed prefill.",
+    "MTP3,oldK8V4/Qwen andimage controls retain separate receipts."
+  ]
+}
