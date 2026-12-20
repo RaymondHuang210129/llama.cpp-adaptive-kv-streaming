@@ -1,0 +1,321 @@
+{
+  "phase": "G7.4g",
+  "status": "all12_Qwen_format_mode_guards_pass",
+  "model": "Qwen3.8-27B IQ4_XS plus matching vision projector loaded; text requests",
+  "modes": [
+    "target-only",
+    "MTP3",
+    "DFlash7",
+    "DFlash7/K4V"
+  ],
+  "formats": [
+    "Q8V8",
+    "Q8V4",
+    "Q4V4"
+  ],
+  "hardware": "RTX5070Ti16GB; isolated qualified LinuxNVCC13.0.88/120a",
+  "settings": {
+    "context_budget": 262144,
+    "configured_slots": 4,
+    "selected_slots": 2,
+    "histories": [
+      8192,
+      8192
+    ],
+    "arena_mib": 2292,
+    "checkpoint_limit": 8,
+    "outputs_each": 512,
+    "recurrent_rollback": "compact",
+    "temperature": 1,
+    "seed": 1234,
+    "top_k": 20,
+    "top_p": 0.95,
+    "min_p": 0,
+    "window": [
+      32,
+      480
+    ],
+    "threads": 4,
+    "cpu_affinity": [
+      0,
+      2,
+      4,
+      6
+    ],
+    "warmups": 0,
+    "reverse_order_runs": 0,
+    "successful_timing_retries": 0,
+    "compiler_profiler_GPU_cotenant": false
+  },
+  "rows": [
+    {
+      "kv": "q8v4",
+      "mode": "target",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 69.22394574405367,
+      "candidate_tps": 69.08723867418215,
+      "change_pct": -0.19748523202791635,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q8v4",
+      "mode": "mtp",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 153.9495307210251,
+      "candidate_tps": 154.02706702313543,
+      "change_pct": 0.050364753791187766,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q8v4",
+      "mode": "dflash",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 190.7789850662446,
+      "candidate_tps": 190.91546970314448,
+      "change_pct": 0.07154070814063829,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q8v4",
+      "mode": "dflash-k4v",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 191.8785347011572,
+      "candidate_tps": 191.45637542139502,
+      "change_pct": -0.22001381260268182,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q8v8",
+      "mode": "target",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 68.50420393546041,
+      "candidate_tps": 68.58138623193727,
+      "change_pct": 0.11266797078552937,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q8v8",
+      "mode": "mtp",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 153.67222934030715,
+      "candidate_tps": 153.84381815320472,
+      "change_pct": 0.1116589598746387,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q8v8",
+      "mode": "dflash",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 211.27387233608258,
+      "candidate_tps": 210.04431423006383,
+      "change_pct": -0.5819735741212861,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q8v8",
+      "mode": "dflash-k4v",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 190.70718569416772,
+      "candidate_tps": 191.31292270501675,
+      "change_pct": 0.317626736844856,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q4v4",
+      "mode": "target",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 71.28588395914483,
+      "candidate_tps": 71.36106234970642,
+      "change_pct": 0.10546041710681742,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q4v4",
+      "mode": "mtp",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 141.6021575966895,
+      "candidate_tps": 141.84095203009363,
+      "change_pct": 0.16863756700957744,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q4v4",
+      "mode": "dflash",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 234.90687854345003,
+      "candidate_tps": 233.88572745554205,
+      "change_pct": -0.43470463455121955,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    },
+    {
+      "kv": "q4v4",
+      "mode": "dflash-k4v",
+      "configured": 4,
+      "selected": 2,
+      "history_each": 8192,
+      "parent_tps": 231.53359248135015,
+      "candidate_tps": 231.45111589546264,
+      "change_pct": -0.03562186592607208,
+      "exact_ids_settings_integer_work": true,
+      "matched_output_ids": 1024,
+      "passed": true
+    }
+  ],
+  "evidence": [
+    {
+      "case": "qwen-target-two8k",
+      "parent_result_sha256": "30343dd5286f80c86cc7e7d22a882bc35eded0f967010d704910da2759c17d90",
+      "candidate_result_sha256": "c800101bc70f342330c658c34918a0d8e3643c74ed4364a5bcd58e43e4a71fbe",
+      "parent_streams_sha256": "2df0cc0f395d8c649ae20ecb7540b9332d77dea58279308da13e3a20cf5abdb3",
+      "candidate_streams_sha256": "acf2baa56c7794a1d0d6f646e91304036e6c76949633689ef8b0101d8f900201",
+      "ledger_sha256": "3abe1a71a864a9470df98c5ef05f11fb5270d0122bb0dcf1084f78759657621b"
+    },
+    {
+      "case": "qwen-mtp-two8k",
+      "parent_result_sha256": "5230e39c113fe35a178bc036687eb900a9ba38f6d028b958de336fb818081662",
+      "candidate_result_sha256": "e8974cc2eba6f125518c97b0bf6b6984d8d58145596bf28635314aad6b8933a9",
+      "parent_streams_sha256": "7437c0f28fb94981d827a1c7354654e4a38b4e43533c1d34d012a64122baecc6",
+      "candidate_streams_sha256": "02e99f91c4acabec18e6dac161931ab74fc8816e5dee5c8446a46ed1f94e5896",
+      "ledger_sha256": "031c3cdcff87f4a6483cff45aede4c94d8b13cb41150847e2c7115c439769866"
+    },
+    {
+      "case": "qwen-dflash-two8k",
+      "parent_result_sha256": "18d200a4fef0579a0aa31fc271f80e10b927654ad5e612a2b3c169dde9b1df78",
+      "candidate_result_sha256": "a25bfa0c78e282fd5ab55ea93aee9e3cccd070b4a0e1ca0363c981ce9e00870d",
+      "parent_streams_sha256": "c42344016d5de7999c525bbd378fa2120a6d056e0daec8c710ce3f9a00a58aa6",
+      "candidate_streams_sha256": "c6c72b5b47a8f31780f656738af906ccce10655f9663285f65271b1986d402ad",
+      "ledger_sha256": "479f2591fe1174fd9db53f9b38f329aa796a6fef780745ee2297a2a6480471a1"
+    },
+    {
+      "case": "qwen-dflash-k4v-two8k",
+      "parent_result_sha256": "6ea88c49c501319a113720308e547a9cadd329b573dcfdcb7ca16601920bcd8b",
+      "candidate_result_sha256": "8fbb7e3009c28ba18f64de0ede19248b6cd74c607e6607e8c7718c2f57bec9e6",
+      "parent_streams_sha256": "4f3d4766da5ba6badf64958c1ed79a089bf91b010ac6fdc7d5770586c1876666",
+      "candidate_streams_sha256": "bf454e4e2664520dae6c75125e9b4a65d70e6e01c9ec7cd0c04974e4f6a0f8ac",
+      "ledger_sha256": "19912de16ff870ba833f9bbb788dadd0254cb848352f16d0a2b5cbb7ce036668"
+    },
+    {
+      "case": "qwen-q8v8-target-two8k",
+      "parent_result_sha256": "55347c4159857f677caf7bec4497dc0a6585105683192eacdb9c47108fd75264",
+      "candidate_result_sha256": "6d3a866ae5190f3546e93fcf1846e792acae02cdc9c0fcd512ae2b54c26f4edc",
+      "parent_streams_sha256": "250fa766a49d144de1516a2bc18c8365e7f00b3896afe05cde0a76c80e5db4f6",
+      "candidate_streams_sha256": "1cc79217bf3362d1cb21055a222d9a2f065b85203283437dda1bc91e206bb577",
+      "ledger_sha256": "cd9527a654e098c525ec2f088a939787147c3b172599cd0dc6bb9a9cbe00bf3d"
+    },
+    {
+      "case": "qwen-q8v8-mtp-two8k",
+      "parent_result_sha256": "cbdb3211bec609412776bdefea8fba8afe162ca755d8efa1866d6c258a78e377",
+      "candidate_result_sha256": "83e22c2153bf80c33aa1d9b58f26a1bcaba95228231b859659408bf0809b87ea",
+      "parent_streams_sha256": "049d0b43e8f17fa646c4ea89d9f3ca08c90cac05959e7282421dd16434d1c219",
+      "candidate_streams_sha256": "ede7d15ef56e9e5240b2a6986218c128248fad5921afd6460aade2e2ec4ca77f",
+      "ledger_sha256": "45d8cc7c5835737e44f70fe8c720a62b6b9c28fff124596acd85b484365ab2bb"
+    },
+    {
+      "case": "qwen-q8v8-dflash-two8k",
+      "parent_result_sha256": "daf1ebf7f5b1423e35545392a91e41a135e78576e1cb33fe693548d480d3084f",
+      "candidate_result_sha256": "518b32dcd43d2c95156ee4a7540af9074d9851320d99344be2a27739b1189637",
+      "parent_streams_sha256": "e3d5919ae9a7efb2397a58d774687a2cb9d52ac38b8115c08905533da6a7f25b",
+      "candidate_streams_sha256": "3cec10cef492234a227ace12e10e8eb4dce2498487d3891e14f5ef7f9406e05f",
+      "ledger_sha256": "4b02f56bafa778dc18b80ede1c8217b14920d3ffd55a1014faf687a22b10167e"
+    },
+    {
+      "case": "qwen-q8v8-dflash-k4v-two8k",
+      "parent_result_sha256": "bb6a937ed87d4d63cadb507c4ad19a4d129998460779074dc8718bb2a907ada9",
+      "candidate_result_sha256": "1bb85aad0d8e1c297b48e5506b85e2680cf206502f6bedf14e286de161025739",
+      "parent_streams_sha256": "a748001edf031e414b94b4f6671fba7c5b61de7e74b328184ef941f00b8172a4",
+      "candidate_streams_sha256": "1dc4101c14deb6c23cfe1f8d59d81ef16818c9ee42a3076c9c428400c06d24ff",
+      "ledger_sha256": "ad570dc6218015b3a14d6b083b9428fe3323bfacab7f1431fb19fe5f652e5e29"
+    },
+    {
+      "case": "qwen-q4v4-target-two8k",
+      "parent_result_sha256": "b408bcf36d20ef4f688ce601cf7ecb4dd8c407e671e50e249d1c28c22de082aa",
+      "candidate_result_sha256": "cb7aa7a647b2dd20a1e56b5d4856f61d44659cd6c64a9dabfdbb2c552cbf52d1",
+      "parent_streams_sha256": "16bd1defbdda00f7840a241fbafcc5282c8cc7f52c8682d820737e88d18d51fa",
+      "candidate_streams_sha256": "27b46ac74ac0b8e29a1932d5b3f16a45572bb636dc0dcc0703d013fc7d871f5c",
+      "ledger_sha256": "b308f5a48456930cb52e963a09f26d1e7914353cfb42bd7537bf820dfd8409e0"
+    },
+    {
+      "case": "qwen-q4v4-mtp-two8k",
+      "parent_result_sha256": "618bd4895371823dbf522c72a2e2ae37a6edd655b8ace5e15851c495cb38fa26",
+      "candidate_result_sha256": "dd9a7039fb3f43c1b9d16b9ba336f87e70b0d8c2549eac231e0411ac3840e098",
+      "parent_streams_sha256": "c15d7959883eb23277c56ff94ac97679dd120fbd3f2cfc9eed1c38feaf9fb847",
+      "candidate_streams_sha256": "933e8b1ee63041ca1a0f3f1cc6544bf454475e84929cd2dbb533c6d95e85f0a5",
+      "ledger_sha256": "eec401c235497f4bb832d7b4f565621338bd79b46f8f4398a8b63be00eea25b8"
+    },
+    {
+      "case": "qwen-q4v4-dflash-two8k",
+      "parent_result_sha256": "b2c5d7bd546b6672c15f934a53973e01e78045d7fee0acc883c1b1f33bb9587c",
+      "candidate_result_sha256": "70c300add920de2543d77560b00960801beea373da83665230e11d61b05bdece",
+      "parent_streams_sha256": "0617016164f007d2368c67806d61f7714cf4c6292c12534bcd71ea86552320b0",
+      "candidate_streams_sha256": "7e4dd11dfa6c990051c0a2eacc03c6de1fa90151b7bb40635035ceec70d2e0dd",
+      "ledger_sha256": "28e9866f495b936362f67f57d56d67bb300dd7443074129f1de81e31e889f8f8"
+    },
+    {
+      "case": "qwen-q4v4-dflash-k4v-two8k",
+      "parent_result_sha256": "c603900ce0bf896a8404615ba70ad4eaf29585dfda05e13b3fd08537aa65d861",
+      "candidate_result_sha256": "1a9d52a6c0800f7cfdff5c57e6e9151a1414a11fc15c8d00ed83a9ca2ed925ac",
+      "parent_streams_sha256": "3d0d5a6fe3cfc218a348e87fb7d181038cd4c2c8e9e5dcc851507d0eb0079568",
+      "candidate_streams_sha256": "e718920a5513388cdbc255a26ff546b0813545d971c93c6c4627d096ca376a9d",
+      "ledger_sha256": "fb4f6ecc7f0c683487919af37d11a66d44f4cebf9c414f6d48bdf8c0767803e3"
+    }
+  ],
+  "matched_output_ids": 12288,
+  "all97_percent_floors_pass": true,
+  "change_pct_range": [
+    -0.5819735741212861,
+    0.317626736844856
+  ],
+  "runtime_source": "Same frozen old-production and qualified candidate applications as other G7 guards. Earlier four Q8V4 observations are preserved without repetition.",
+  "helper_sha256": "8ed634d7e1d726f6c815c938fbd4a748e86cbd2b06409544a2cd534ece4397f3",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-4-feature-pairs",
+  "limits": [
+    "Short-context two-selected before/after guards at a common arena, not a new full-context or configured-one-versus-four throughput sweep.",
+    "Models can produce different tokens across KV formats or modes. Exact equality is required within each matched before/after pair.",
+    "Weighted results complement the all-format D256 primitive tests and12 instruction-identical kernel controls.",
+    "Projector loaded but no image requests; no physical older-GPU or Windows performance claim."
+  ]
+}

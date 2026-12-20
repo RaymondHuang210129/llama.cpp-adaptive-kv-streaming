@@ -1279,7 +1279,7 @@ Evidence: [Blackwell resource receipt](../../benchmarks/blackwell-grouped-decode
 - [x] Preserve the existing 97% per-point single-active parity floor and investigate every regression. Keep accepted timing samples immutable, with no warmups, reverse-order timing or successful timing retries.
 - [x] Record register, shared-memory, automatic local-frame and spill counts for every format/target/policy. Confirm spill-free claims from actual compiler reports; evaluate general-layout variants by numerical correctness and measured latency rather than declaring them spill-free.
 - [x] Initialize the actual kernel, local-memory backing and operator requirements before fitting. Validate bounded runtime admission and CUDA-graph instantiation without hiding late allocations in an additional arbitrary reserve; preserve the established once-applied 16 MiB graph reserve. G7.4d distinguishes fitted boundaries from full-history and image-capacity qualification.
-- [ ] Preserve qualified SM120a Gemma performance and Qwen D256 correctness/performance across target-only, MTP3, DFlash7 and DFlash7/K4V with Q8V8/Q8V4/Q4V4. Include sparse single-slot continuations, cache restoration and unchanged context/arena placement.
+- [x] Preserve qualified SM120a Gemma performance and Qwen D256 correctness/performance across target-only, MTP3, DFlash7 and DFlash7/K4V with Q8V8/Q8V4/Q4V4. G7.4g covers all 12 Qwen format/mode pairs at two 8K histories; it is not a new full-context parity grid. Sparse Gemma continuations, cache restoration and unchanged context/arena placement have their separate model/reader controls.
 - [ ] Pass relevant CPU Release/ASAN/UBSAN, CUDA build/factory, source/style and public server tests. Record supported-toolchain and Windows qualification separately from local Linux results.
 
 ##### G7.4a - Matched available-card production-weight guards
@@ -1335,6 +1335,14 @@ Evidence: [all-format vision/cohort qualification](../../benchmarks/blackwell-gr
 - [x] Pass all eight pairs with 9,344 compared output IDs. Match every reported integer work count for uncancelled cases; keep timing-dependent cancellation work unscored.
 
 Evidence: [arrival/cancellation/recovery qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g7-lifecycle-20261219.json). This is the representative Q8V4 model lifecycle sentinel. All-format sparse/cached/cohort, image and operator checks retain their separate scope; arbitrary fault injection and maximum-context native allocations are not claimed.
+
+##### G7.4g - Complete the Qwen format/mode throughput guards
+
+- [x] Extend the accepted Q8V4 measurements to Q8V8 and Q4V4 without repeating successful timings. Run target-only, MTP3, DFlash7 and DFlash7/K4V on the same IQ4_XS/projector-loaded configuration, four configured slots and two 8K requests.
+- [x] Require 512 outputs each, checkpoint limit 8, temperature 1/seed 1234, identical settings/work and the 97% floor per pair. All 12 pairs pass with 12,288 exact candidate IDs; no warmups, reverse-order runs, successful timing retries or profiler/compiler co-tenants.
+- [x] Keep the short-context, common-arena before/after scope explicit. Preserve the existing all-format D256 operator tests and instruction-identity controls independently; no full-context or physical older-GPU speedup is inferred.
+
+Evidence: [Qwen all-format guards](../../benchmarks/blackwell-grouped-decode/gemma4-g7-qwen-format-guards-20261219.json) and [paired rates](../../benchmarks/blackwell-grouped-decode/gemma4-g7-qwen-format-guards-20261219.csv).
 
 **Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
 
