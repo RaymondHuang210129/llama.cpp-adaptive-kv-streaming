@@ -209,7 +209,7 @@ def make_plan(args, banks=None):
     cohort_references = args.cohort_references
     labels_needed = list('ABCD'[:max(2, max(args.slots))])
     natural_limit = min(len(banks.get(label, [])) for label in labels_needed) if cohort_references and banks is not None else None
-    if natural_limit is not None and natural_limit < max(args.slots)*args.context_step:
+    if natural_limit is not None and natural_limit < max(args.slots) * args.context_step:
         raise ValueError('insufficient natural history for the first cohort context point')
 
     def cohort_serial(mode, labels, history):
@@ -224,7 +224,7 @@ def make_plan(args, banks=None):
     for n in sorted(args.slots):
         last = min(args.max_history, args.context_size // n)
         if natural_limit is not None:
-            last = min(last, ((natural_limit//n+args.context_step-1)//args.context_step)*args.context_step)
+            last = min(last, ((natural_limit // n + args.context_step - 1) // args.context_step) * args.context_step)
         grid = range(args.context_step, last + 1, args.context_step)
         if not grid:
             raise ValueError(f'no context points for {n} slots; reduce --context-step or select fewer slots')
@@ -239,7 +239,7 @@ def make_plan(args, banks=None):
                 if cohort_references:
                     serial_labels = ['A', 'B'] if mode == 'target' and args.target_serial_reference == 'ab' else labels
                     refs = cohort_serial(mode, serial_labels, history)
-                    aggregate_refs = cohort_serial(mode, serial_labels, n*history)
+                    aggregate_refs = cohort_serial(mode, serial_labels, n * history)
                 else:
                     refs = []
                     for label in labels:
@@ -904,9 +904,9 @@ def score_case(args, case, rows, text, cache_min=0):
     n = case['slots']
     atomic = getattr(args, 'cohort_admission', 'pinned') == 'atomic'
     slots = [row['id_slot'] for row in rows]
-    if (len(rows) != n or len(set(slots)) != n or
-            any(type(slot) is not int or not 0 <= slot < server_slots(args, n) for slot in slots) or
-            not atomic and set(slots) != set(range(n))):
+    if (len(rows) != n or len(set(slots)) != n
+            or any(type(slot) is not int or not 0 <= slot < server_slots(args, n) for slot in slots)
+            or not atomic and set(slots) != set(range(n))):
         raise ValueError('completion streams did not use distinct requested slots')
     if atomic:
         prefill = re.findall(r'stream group bind: selected=(\d+) rows=\d+ phase=prefill', text)
@@ -1144,7 +1144,7 @@ def measure_records(args, plan, banks, inputs, identity, arenas):
                         session = stack.enter_context(persistent_server(args, mode, slots, arena, boundaries))
                     for prior_case, prior_identity, prior_record in pending:
                         write_json(args.output / 'status.json', {'stage': 'reconstructing', 'case': prior_case,
-                                                                'next_measurement': case})
+                                                                 'next_measurement': case})
                         log('Reconstruct cached trajectory, keeping original timing: ' + prior_case['id'])
                         run_case(args, prior_case, banks, arena, prior_identity, session, replay_record=prior_record)
                     pending.clear()
@@ -1167,25 +1167,28 @@ def cohort_comparisons(plan, records):
         needed = point['serial'] + point['aggregate_serial'] + measured
         if not all(key in by_id for key in needed):
             continue
-        mean = lambda ids: sum(by_id[key]['decode_tps'] for key in ids)/len(ids)
+
+        def mean(ids):
+            return sum(by_id[key]['decode_tps'] for key in ids) / len(ids)
+
         def acceptance(ids):
             generated = sum(by_id[key].get('draft_generated', 0) for key in ids)
-            return sum(by_id[key].get('draft_accepted', 0) for key in ids)/generated if generated else None
+            return sum(by_id[key].get('draft_accepted', 0) for key in ids) / generated if generated else None
         parallel = mean(measured)
         per_request, aggregate = mean(point['serial']), mean(point['aggregate_serial'])
         result.append({'id': point['id'], 'mode': point['mode'], 'slots': point['slots'],
                        'history_tokens_each': point['history_tokens'],
-                       'aggregate_context_tokens': point['slots']*point['history_tokens'],
+                       'aggregate_context_tokens': point['slots'] * point['history_tokens'],
                        'aggregate_decode_tps': parallel, 'serial_per_request_tps': per_request,
                        'serial_aggregate_tps': aggregate,
                        'draft_acceptance': acceptance(measured),
                        'serial_per_request_draft_acceptance': acceptance(point['serial']),
                        'serial_aggregate_draft_acceptance': acceptance(point['aggregate_serial']),
-                       'gain_at_per_request_history': parallel/per_request-1,
-                       'gain_at_aggregate_history': parallel/aggregate-1,
+                       'gain_at_per_request_history': parallel / per_request - 1,
+                       'gain_at_aggregate_history': parallel / aggregate - 1,
                        'serial_per_request_cases': point['serial'], 'serial_aggregate_cases': point['aggregate_serial'],
-                       'serial_reference': ('shared A/B mean' if point['mode'] == 'target' and
-                                            plan.get('target_serial_reference') == 'ab' else 'matching cohort mean'),
+                       'serial_reference': ('shared A/B mean' if point['mode'] == 'target'
+                                            and plan.get('target_serial_reference') == 'ab' else 'matching cohort mean'),
                        'measured_cases': measured})
     return result
 
@@ -1277,9 +1280,9 @@ def plot_results(args, plan, records, arenas):
                     ('aggregate', 'aggregate_context_tokens', 'serial_aggregate'),
                     ('per-request', 'history_tokens_each', 'serial_per_request')):
                 fig, (speed, acceptance) = plt.subplots(2, 1, figsize=(12, 9.5), sharex=True,
-                                                       gridspec_kw={'height_ratios': [3, 1]})
+                                                        gridspec_kw={'height_ratios': [3, 1]})
                 fig.subplots_adjust(left=.09, right=.975, top=.79, bottom=.20, hspace=.12)
-                fig.suptitle(title, x=.09, y=.97, ha='left', fontsize=min(19, max(11, 19*60/len(title))),
+                fig.suptitle(title, x=.09, y=.97, ha='left', fontsize=min(19, max(11, 19 * 60 / len(title))),
                              fontweight='bold', color='#142230')
                 progress = '' if len(matched) == sum(point['mode'] == mode for point in plan['points']) else ' | In progress'
                 fig.text(.09, .915, f'Matching {view} context | throughput and draft acceptance' + progress, fontsize=13)
@@ -1289,7 +1292,7 @@ def plot_results(args, plan, records, arenas):
                         continue
                     color, marker = styles[slots]
                     cohort = '+'.join('ABCD'[:max(2, slots)])
-                    x = [point[context_key]/1024 for point in series]
+                    x = [point[context_key] / 1024 for point in series]
                     label = '1 slot (A/B mean)' if slots == 1 else f'{slots} slots ({cohort})'
                     speed.plot(x, [point['aggregate_decode_tps'] for point in series], color=color, marker=marker,
                                linewidth=2.2, label=label)
@@ -1297,12 +1300,12 @@ def plot_results(args, plan, records, arenas):
                         acceptance.plot(x, [point['draft_acceptance'] for point in series], color=color,
                                         marker=marker, linewidth=1.8)
                     if slots > 1:
-                        light = tuple(.55+.45*channel for channel in matplotlib.colors.to_rgb(color))
+                        light = tuple(.55 + .45 * channel for channel in matplotlib.colors.to_rgb(color))
                         serial_label = 'Serial A+B mean (shared reference)' if shared_target else f'Serial {cohort} mean'
-                        speed.plot(x, [point[serial_key+'_tps'] for point in series], color=light,
+                        speed.plot(x, [point[serial_key + '_tps'] for point in series], color=light,
                                    linestyle='--', linewidth=2, label=serial_label)
                         if mode != 'target':
-                            acceptance.plot(x, [point[serial_key+'_draft_acceptance'] for point in series],
+                            acceptance.plot(x, [point[serial_key + '_draft_acceptance'] for point in series],
                                             color=light, linestyle='--', linewidth=1.8)
                 speed.set_ylabel('Decode speed (tokens/s)')
                 speed.set_ylim(bottom=0)
@@ -1311,23 +1314,23 @@ def plot_results(args, plan, records, arenas):
                 acceptance.set_ylim(0, 1)
                 acceptance.yaxis.set_major_formatter(PercentFormatter(1))
                 acceptance.set_xlabel(('Aggregate' if view == 'aggregate' else 'Per-request') + ' context (K tokens; 1K = 1,024 tokens)')
-                acceptance.xaxis.set_minor_locator(MultipleLocator(args.context_step/1024))
+                acceptance.xaxis.set_minor_locator(MultipleLocator(args.context_step / 1024))
                 limit = args.context_size if view == 'aggregate' else max(point[context_key] for point in matched)
-                acceptance.set_xlim(0, limit/1024*1.015)
+                acceptance.set_xlim(0, limit / 1024 * 1.015)
                 if mode == 'target':
                     acceptance.text(.5, .5, 'Target only: no draft proposals', transform=acceptance.transAxes,
                                     ha='center', va='center', color='#526171')
                 for axis in (speed, acceptance):
                     axis.grid(alpha=.2)
                 for index, text in enumerate([
-                        f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | arena MiB: " +
-                        ', '.join(f'{n} slots={arena}' for n, arena in sorted(arenas[mode].items())) + capacity_note,
+                        f"{getattr(args, '_gpu_caption', 'CUDA GPU')} | {args.cache_type_k}/{args.cache_type_v} KV | arena MiB: "
+                        + ', '.join(f'{n} slots={arena}' for n, arena in sorted(arenas[mode].items())) + capacity_note,
                         f'Greedy decode | {args.decode_tokens} outputs/request | throughput window {args.window_start}-{args.window_end}',
                         ('Solid: selected-slot throughput. Dashed: measured A/B serial mean shared across target-only cohorts.'
                          if shared_target else 'Solid: selected-slot throughput. Dashed: the same cohort run serially at the matching history.'),
                         'Acceptance = whole-response accepted/proposed drafts; no proposals are shown as missing data.',
                         'Only complete measured comparisons are shown. Actual histories include the native generation boundary.']):
-                    fig.text(.09, .145-index*.025, text, fontsize=9, color='#526171')
+                    fig.text(.09, .145 - index * .025, text, fontsize=9, color='#526171')
                 for extension in ('png', 'svg'):
                     fig.savefig(args.output / f'{mode}-cohort-{view}-context.{extension}', dpi=200)
                 plt.close(fig)

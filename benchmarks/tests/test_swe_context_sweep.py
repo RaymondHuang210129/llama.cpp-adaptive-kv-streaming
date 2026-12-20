@@ -37,11 +37,12 @@ class SweepTests(unittest.TestCase):
                 self.assertIn('--ctx-checkpoints', command)
                 self.assertEqual(command[command.index('--ctx-checkpoints') + 1], str(count))
                 self.assertEqual(SWEEP.identity_arguments(args)['ctx_checkpoints'], count)
+
                 def fit(config):
                     self.assertEqual(config.ctx_checkpoints, count)
-                    SWEEP.write_json(config.output/'result.json', {'arena_mib': 2308, 'next_mib_rejected': 2309,
-                        'context_size': args.context_size, 'context_semantics': {'slots': 4}, 'spec_mode': 'none',
-                        'max_observed_text_decode_selection': 4, 'startup_warmup': False, 'ctx_checkpoints': count})
+                    SWEEP.write_json(config.output / 'result.json', {'arena_mib': 2308, 'next_mib_rejected': 2309,
+                                                                     'context_size': args.context_size, 'context_semantics': {'slots': 4}, 'spec_mode': 'none',
+                                                                     'max_observed_text_decode_selection': 4, 'startup_warmup': False, 'ctx_checkpoints': count})
                 with patch.object(SWEEP.finder(), 'fit', side_effect=fit):
                     self.assertEqual(SWEEP.fit_arena(args, 'target', 4), 2292)
         for count in (-1, 2**31):
@@ -141,7 +142,7 @@ class SweepTests(unittest.TestCase):
             self.assertTrue(all(key in ids for point in expanded_plan['points']
                                 for key in point['serial'] + point['aggregate_serial']))
             cohort_arguments = [*command[3:], '--cohort-references']
-            cohort_arguments[cohort_arguments.index('--output')+1] = str(root / 'cohort-results')
+            cohort_arguments[cohort_arguments.index('--output') + 1] = str(root / 'cohort-results')
             result = subprocess.run([sys.executable, '-I', '-c', probe, str(entry), *cohort_arguments],
                                     cwd=root, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -161,7 +162,7 @@ class SweepTests(unittest.TestCase):
         plan = SWEEP.make_plan(args)
         self.assertTrue(all(case['slots'] == 1 for case in plan['cases']))
         command = SWEEP.server_command(args, 'target', 1, 1024, 1249)
-        self.assertEqual(command[command.index('--parallel')+1], '4')
+        self.assertEqual(command[command.index('--parallel') + 1], '4')
         self.assertIn('--kv-unified', command)
         self.assertEqual(SWEEP.identity_arguments(args)['configured_slots'], 4)
         self.assertNotIn('configured_slots', SWEEP.identity_arguments(self.args()))
@@ -172,12 +173,13 @@ class SweepTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             args = self.args('--modes', 'target', '--slots', '1', '--configured-slots', '4', '--output', temporary)
             module = SWEEP.finder()
+
             def fit(config):
                 self.assertEqual(config.parallel, 4)
                 self.assertEqual(config.probe_selected, 1)
-                SWEEP.write_json(config.output/'result.json', {'arena_mib': 2308, 'next_mib_rejected': 2309,
-                    'context_size': args.context_size, 'context_semantics': {'slots': 4}, 'max_observed_text_decode_selection': 1,
-                    'spec_mode': 'none', 'startup_warmup': False})
+                SWEEP.write_json(config.output / 'result.json', {'arena_mib': 2308, 'next_mib_rejected': 2309,
+                                                                 'context_size': args.context_size, 'context_semantics': {'slots': 4}, 'max_observed_text_decode_selection': 1,
+                                                                 'spec_mode': 'none', 'startup_warmup': False})
             with patch.object(module, 'fit', side_effect=fit):
                 self.assertEqual(SWEEP.fit_arena(args, 'target', 1), 2292)
 
@@ -186,10 +188,11 @@ class SweepTests(unittest.TestCase):
             args = self.args('--modes', 'target', '--slots', '1', '--configured-slots', '4',
                              '--max-history', '8192', '--output', temporary)
             case = SWEEP.make_plan(args)['cases'][0]
+
             @contextmanager
             def server(runtime, command, folder):
-                self.assertEqual(command[command.index('--parallel')+1], '4')
-                (folder/'server.log').write_text('stream group bind: selected=1 rows=1 phase=decode\nstop processing:\n')
+                self.assertEqual(command[command.index('--parallel') + 1], '4')
+                (folder / 'server.log').write_text('stream group bind: selected=1 rows=1 phase=decode\nstop processing:\n')
                 yield 'http://local'
             rows = [{'id_slot': 0, 'tokens': list(range(512)), 'token_times': list(range(512)),
                      'timings': {'predicted_n': 512, 'prompt_n': 8192, 'cache_n': 0},
@@ -211,7 +214,7 @@ class SweepTests(unittest.TestCase):
         cases = {case['id']: case for case in plan['cases']}
         for point in plan['points']:
             for field, history in [('serial', point['history_tokens']),
-                                   ('aggregate_serial', point['slots']*point['history_tokens'])]:
+                                   ('aggregate_serial', point['slots'] * point['history_tokens'])]:
                 refs = [cases[key] for key in point[field]]
                 self.assertEqual([case['labels'][0] for case in refs], list('ABCD'[:point['slots']]))
                 self.assertTrue(all(case['slots'] == 1 and case['history_tokens'] == history for case in refs))
@@ -261,13 +264,13 @@ class SweepTests(unittest.TestCase):
 
     def test_cohort_endpoints_use_the_shortest_natural_bank_without_padding(self):
         args = self.args('--modes', 'target', '--context-size', '65536', '--cohort-references')
-        banks = {label: [0]*length for label, length in zip('ABCD', [90000, 80000, 70000, 52000])}
+        banks = {label: [0] * length for label, length in zip('ABCD', [90000, 80000, 70000, 52000])}
         plan = SWEEP.make_plan(args, banks)
         SWEEP.validate_banks(plan, banks)
         self.assertEqual(plan['natural_history_limit'], 52000)
         for case in plan['cases']:
-            self.assertLessEqual(case['slots']*case['history_tokens'], 52000)
-            self.assertLessEqual(case['slots']*(case['history_tokens']+528), args.context_size)
+            self.assertLessEqual(case['slots'] * case['history_tokens'], 52000)
+            self.assertLessEqual(case['slots'] * (case['history_tokens'] + 528), args.context_size)
         self.assertEqual(max(p['history_tokens'] for p in plan['points'] if p['slots'] == 4), 13000)
         only_two = SWEEP.make_plan(self.args('--modes', 'target', '--slots', '2', '--cohort-references'), banks)
         self.assertEqual(only_two['natural_history_limit'], 80000)
@@ -276,8 +279,8 @@ class SweepTests(unittest.TestCase):
         args = self.args('--modes', 'target', '--slots', '4', '--max-history', '8192', '--cohort-references')
         plan = SWEEP.make_plan(args)
         point = plan['points'][0]
-        records: list[dict[str, Any]] = [{'score': {'case': case, 'decode_tps': case['history_tokens']/8192 + 'ABCD'.index(case['labels'][0]),
-                              'draft_generated': 0, 'draft_accepted': 0}} for case in plan['cases']]
+        records: list[dict[str, Any]] = [{'score': {'case': case, 'decode_tps': case['history_tokens'] / 8192 + 'ABCD'.index(case['labels'][0]),
+                                                    'draft_generated': 0, 'draft_accepted': 0}} for case in plan['cases']]
         comparison, = SWEEP.cohort_comparisons(plan, records)
         self.assertEqual(comparison['serial_per_request_tps'], 2.5)
         self.assertEqual(comparison['serial_aggregate_tps'], 5.5)
@@ -286,7 +289,7 @@ class SweepTests(unittest.TestCase):
         self.assertEqual(SWEEP.cohort_comparisons(plan, without_d), [])
         self.assertEqual(len({p['history_tokens'] for p in SWEEP.make_plan(
             self.args('--modes', 'target', '--slots', '1', '--cohort-references'),
-            {'A': [0]*17000, 'B': [0]*17000})['points']}), 3)
+            {'A': [0] * 17000, 'B': [0] * 17000})['points']}), 3)
 
     def test_cohort_acceptance_uses_draft_counts_and_aligned_contexts(self):
         args = self.args('--modes', 'mtp', '--slots', '4', '--max-history', '8192', '--cohort-references')
@@ -294,7 +297,7 @@ class SweepTests(unittest.TestCase):
         records = []
         for case in plan['cases']:
             label = 'ABCD'.index(case['labels'][0])
-            generated = 100 if case['slots'] == 4 else 10*(label+1)
+            generated = 100 if case['slots'] == 4 else 10 * (label + 1)
             accepted = 75 if case['slots'] == 4 else [1, 2, 3, 20][label]
             records.append({'score': {'case': case, 'decode_tps': 20, 'draft_generated': generated,
                                       'draft_accepted': accepted}})

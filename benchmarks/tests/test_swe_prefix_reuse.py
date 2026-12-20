@@ -61,18 +61,18 @@ class PrefixTests(unittest.TestCase):
                      'backend_environment': {}, 'models': {'target': {}}}
             args._run_identity = copy.deepcopy(prior)
             prior['arguments']['ctx_checkpoints'] = 32
-            SWEEP.write_json(root/'identity.json', prior)
-            SWEEP.write_json(root/'fits/target-n4/result.json', {})
+            SWEEP.write_json(root / 'identity.json', prior)
+            SWEEP.write_json(root / 'fits/target-n4/result.json', {})
             with self.assertRaisesRegex(ValueError, 'checkpoint|configuration'):
                 SWEEP.reused_fit(args, 'target', 4)
 
     def test_cached_fit_report_must_match_the_requested_checkpoint_limit(self):
         with tempfile.TemporaryDirectory() as temporary:
             args = self.args('--modes', 'target', '--slots', '4', '--ctx-checkpoints', '8', '--output', temporary)
-            SWEEP.write_json(args.output/'fits/target-n4/result.json', {'arena_mib': 1234,
-                'next_mib_rejected': 1235, 'context_size': 262144, 'context_semantics': {'slots': 4},
-                'spec_mode': 'none', 'startup_warmup': False, 'ctx_checkpoints': 32,
-                'max_observed_text_decode_selection': 4})
+            SWEEP.write_json(args.output / 'fits/target-n4/result.json', {'arena_mib': 1234,
+                                                                          'next_mib_rejected': 1235, 'context_size': 262144, 'context_semantics': {'slots': 4},
+                                                                          'spec_mode': 'none', 'startup_warmup': False, 'ctx_checkpoints': 32,
+                                                                          'max_observed_text_decode_selection': 4})
             with patch.object(SWEEP, 'qualify_prefix_arena', return_value={'arena_mib': 1234}), \
                     self.assertRaisesRegex(ValueError, 'checkpoint|incompatible'):
                 SWEEP.fit_arena(args, 'target', 4)
@@ -100,10 +100,10 @@ class PrefixTests(unittest.TestCase):
                                                 {'cache_prompt': True, 'n_predict': 512}, 10)
         self.assertEqual(submit.call_count, 1)
         self.assertEqual(submit.call_args.args, ('http://local/completion',
-            {'cache_prompt': True, 'n_predict': 512, 'prompt': prompts}, 2, 10))
+                                                 {'cache_prompt': True, 'n_predict': 512, 'prompt': prompts}, 2, 10))
         self.assertEqual([row['id_slot'] for row in actual], [3, 1])
         self.assertEqual([row['prompt_tokens_sha256'] for row in actual],
-            [SWEEP.hashlib.sha256(SWEEP.canonical(prompt)).hexdigest() for prompt in prompts])
+                         [SWEEP.hashlib.sha256(SWEEP.canonical(prompt)).hexdigest() for prompt in prompts])
         legacy = self.args()
         with patch.object(SWEEP, 'stream_pinned_cohort', return_value=rows) as pinned:
             self.assertIs(SWEEP.stream_prefix_cohort(legacy, 'url', prompts, {}, 10), rows)
@@ -153,6 +153,7 @@ class PrefixTests(unittest.TestCase):
                        'stream_context_limits': {'selected_group': 262144}},
                        'folder': folder, 'command': [], 'boundaries': {x: [90] for x in 'AB'},
                        'labels': None, 'previous': {}}
+
             def complete(url, payload, count, timeout):
                 history = len(payload['prompt'][0])
                 slots = [3, 1] if history == 8192 else [1, 3]
@@ -421,7 +422,7 @@ class PrefixTests(unittest.TestCase):
                 saved = [next(iterator) for _ in range(stop_after)]
                 iterator.close()
                 originals = {case['id']: {name: SWEEP.digest(args.output / 'cases' / case['id'] / name)
-                                         for name in ['complete.json', 'streams.json']}
+                                          for name in ['complete.json', 'streams.json']}
                              for case in plan['cases'][:stop_after]}
                 if corrupt_replay:
                     with self.assertRaisesRegex(RuntimeError, 'replay|reconstruct'):

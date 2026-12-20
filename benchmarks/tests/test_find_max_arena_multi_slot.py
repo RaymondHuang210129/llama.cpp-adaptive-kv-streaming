@@ -47,9 +47,11 @@ class MultiSlotFinder(unittest.TestCase):
             with tempfile.TemporaryDirectory() as temporary:
                 extra = [] if count is None else ['--ctx-checkpoints', str(count)]
                 args = self.args('--output', temporary, '--arena-reserve-mib', '0', '--no-warmup', *extra)
+
                 def probe(config, arena):
                     self.assertEqual(config.ctx_checkpoints, count)
                     return {'arena_mib': arena, 'fits': arena == 1024, 'timings': {}}
+
                 def search(initial, checked):
                     self.assertTrue(checked(1024))
                     self.assertFalse(checked(1025))
@@ -257,6 +259,7 @@ class MultiSlotFinder(unittest.TestCase):
                 args.output = Path(temporary)
                 log = args.output / 'server.log'
                 log.write_text('')
+
                 def request(*unused, **kwargs):
                     with log.open('a') as output:
                         output.write('stream group bind: selected=2 rows=8 phase=decode revision=1\n')
@@ -279,7 +282,7 @@ class MultiSlotFinder(unittest.TestCase):
         row = {'tokens': list(range(8)), 'timings': {'cache_n': 0, 'prompt_n': 65, 'predicted_n': 8}}
         for ids, valid in [([0, 2], True), ([3, 1], True), ([1, 1], False), ([0, 4], False), ([False, 2], False)]:
             with self.subTest(ids=ids), patch.object(finder, 'request_completion_group',
-                    return_value=[dict(row, id_slot=slot) for slot in ids]):
+                                                     return_value=[dict(row, id_slot=slot) for slot in ids]):
                 if valid:
                     try:
                         rows = finder.image_slot_requests(args, 'http://unused', 'Describe ' + finder.MARKER, ['encoded'])

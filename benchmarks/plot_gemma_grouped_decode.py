@@ -3,13 +3,16 @@
 
 import argparse
 import csv
+import logging
 import math
 from pathlib import Path
 
 import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.layout_engine import ConstrainedLayoutEngine
+
+matplotlib.use("Agg")
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -42,19 +45,19 @@ figures = []
 for mode, title in (("target", "Target only"), ("mtp", "MTP3")):
     for view in ("aggregate", "per-request"):
         fig, (ax, accept) = plt.subplots(2, 1, figsize=(11, 7.3), sharex=True,
-            gridspec_kw={"height_ratios": [3, 1]}, layout="constrained")
+                                         gridspec_kw={"height_ratios": [3, 1]}, layout="constrained")
         for slots, color in zip(range(1, 5), colors):
             group = sorted((row for row in rows if row["mode"] == mode and int(row["slots"]) == slots),
-                key=lambda row: int(row["history_tokens_each"]))
+                           key=lambda row: int(row["history_tokens_each"]))
             context_key = "aggregate_context_tokens" if view == "aggregate" else "history_tokens_each"
             x = [int(row[context_key]) / 1024 for row in group]
             y = [float(row["aggregate_decode_tps"]) for row in group]
             base = "serial_aggregate" if view == "aggregate" else "serial_per_request"
             ax.plot(x, y, marker="o", markersize=3.5, color=color,
-                label=f"{slots} selected slot" + ("s" if slots > 1 else ""))
+                    label=f"{slots} selected slot" + ("s" if slots > 1 else ""))
             if slots > 1:
                 ax.plot(x, [float(row[base + "_tps"]) for row in group], ls="--", color=color,
-                    alpha=.45, lw=1, label=f"{slots}-request serial cohort mean")
+                        alpha=.45, lw=1, label=f"{slots}-request serial cohort mean")
             if mode == "mtp":
                 accept.plot(x, [float(row["draft_acceptance"]) for row in group], color=color, marker="o", markersize=3)
                 if slots > 1:
@@ -82,4 +85,4 @@ for mode, title in (("target", "Target only"), ("mtp", "MTP3")):
                 path.write_text("\n".join(line.rstrip() for line in path.read_text().splitlines()) + "\n")
             figures.append(str(path))
         plt.close(fig)
-print("Wrote " + str(len(figures)) + " archived PNG/SVG views to " + str(args.output))
+logging.info("Wrote %d archived PNG/SVG views to %s", len(figures), args.output)
