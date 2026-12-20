@@ -1,0 +1,160 @@
+{
+  "phase": "G8.3a",
+  "status": "five_Q8V8_MTP_matched_controls_pass",
+  "hardware": "RTX5070Ti16GB,LinuxNVCC13.0.88Release120a",
+  "target_weights": "Gemma4-31B Q3_K_S",
+  "draft": "Matching Q8 MTP3 assistant",
+  "projector": "Matching Q8 projector loaded;text requests",
+  "kv": "Q8_0/Q8_0",
+  "configured_slots": 4,
+  "context_budget": 262144,
+  "common_arena_mib": 2464,
+  "checkpoint_limit": 8,
+  "outputs_each": 512,
+  "temperature": 1,
+  "seed": 1234,
+  "top_k": 64,
+  "top_p": 0.95,
+  "min_p": 0,
+  "threads": 4,
+  "cpu_affinity": [
+    0,
+    2,
+    4,
+    6
+  ],
+  "window": [
+    32,
+    480
+  ],
+  "warmups": 0,
+  "reverse_order_runs": 0,
+  "successful_timing_retries": 0,
+  "compiler_profiler_cotenant": false,
+  "rows": [
+    {
+      "case": "gemma-q8v8-mtp-single8k",
+      "selected": 1,
+      "histories": "8192",
+      "aggregate_history": 8192,
+      "arena_mib": 2464,
+      "parent_tps": 66.74290775304908,
+      "candidate_tps": 66.43029563349539,
+      "ratio": 0.9953161747056276,
+      "change_pct": -0.468382529437239,
+      "exact_ids_settings_integer_work": true,
+      "outputs": 512
+    },
+    {
+      "case": "gemma-q8v8-mtp-two32k",
+      "selected": 2,
+      "histories": "32768+32768",
+      "aggregate_history": 65536,
+      "arena_mib": 2464,
+      "parent_tps": 29.56255961830186,
+      "candidate_tps": 98.52525955023093,
+      "ratio": 3.3327716145808632,
+      "change_pct": 233.2771614580863,
+      "exact_ids_settings_integer_work": true,
+      "outputs": 1024
+    },
+    {
+      "case": "gemma-q8v8-mtp-three21k",
+      "selected": 3,
+      "histories": "21845+21845+21845",
+      "aggregate_history": 65535,
+      "arena_mib": 2464,
+      "parent_tps": 35.51205483842055,
+      "candidate_tps": 97.03155181033048,
+      "ratio": 2.732355315732163,
+      "change_pct": 173.23553157321632,
+      "exact_ids_settings_integer_work": true,
+      "outputs": 1536
+    },
+    {
+      "case": "gemma-q8v8-mtp-four16k",
+      "selected": 4,
+      "histories": "16384+16384+16384+16384",
+      "aggregate_history": 65536,
+      "arena_mib": 2464,
+      "parent_tps": 45.445939971304405,
+      "candidate_tps": 110.5703489587079,
+      "ratio": 2.4330082957580923,
+      "change_pct": 143.30082957580922,
+      "exact_ids_settings_integer_work": true,
+      "outputs": 2048
+    },
+    {
+      "case": "gemma-q8v8-mtp-asymmetric128k",
+      "selected": 3,
+      "histories": "32768+32768+65536",
+      "aggregate_history": 131072,
+      "arena_mib": 2464,
+      "parent_tps": 21.474180982054595,
+      "candidate_tps": 47.604055370965554,
+      "ratio": 2.2168042362475666,
+      "change_pct": 121.68042362475666,
+      "exact_ids_settings_integer_work": true,
+      "outputs": 1536
+    }
+  ],
+  "matched_candidate_IDs": 6656,
+  "all97_percent_floors_pass": true,
+  "evidence": [
+    {
+      "case": "gemma-q8v8-mtp-single8k",
+      "parent_result_sha256": "ff4ac2e7a2a9dc593b6a424513f10513c39a2e11cc1abab2537c8a49570565d6",
+      "candidate_result_sha256": "df9edf50573339941ce34d1acb2113466e37ada766dff1c321771ac1c7515937",
+      "parent_streams_sha256": "56cb6ebc0a47b7653e56b15c1abb573cb11911c2ed3438587f74d223188907b9",
+      "candidate_streams_sha256": "3e96f94bd31f34a6b474e48647659685fdf4b0407006be4fde2b1ebf077464ea",
+      "parent_max_reported_prompt_s": 8.027061,
+      "candidate_max_reported_prompt_s": 7.858207999999999
+    },
+    {
+      "case": "gemma-q8v8-mtp-two32k",
+      "parent_result_sha256": "39fd826f075ef032572a0850f7b88e79c70a60656398722a5115813e73a145c7",
+      "candidate_result_sha256": "45bea7152a6c50eb9b651b67520658b755c13e906e0e59296099157e1433d92f",
+      "parent_streams_sha256": "cd89e16d80f15cdeb01429bfac87947113f679c65be0cc6eba82fac6a68bbad6",
+      "candidate_streams_sha256": "5d4185ec10efe1961fc9595cbd60765de8e8c153cf64d36a1ff37343fa8ff95f",
+      "parent_max_reported_prompt_s": 145.027601,
+      "candidate_max_reported_prompt_s": 134.941769
+    },
+    {
+      "case": "gemma-q8v8-mtp-three21k",
+      "parent_result_sha256": "9b0dd2a129d26d3ab21555e1605c5adae0b2979a9529849a022448b084a2d875",
+      "candidate_result_sha256": "be8c47af9a5b510e4d0e167448ad3cc5935309b2282ed640e4dd666f0feec116",
+      "parent_streams_sha256": "1ba6d5ed3d9665306fd00e4be796f2596cff5c246e7ae1a824342e7fcb7204cd",
+      "candidate_streams_sha256": "ca4868a423c2be633b8760e131ce364b8ece84767e26fc298a07b4a59dd6d5e6",
+      "parent_max_reported_prompt_s": 148.469659,
+      "candidate_max_reported_prompt_s": 138.733114
+    },
+    {
+      "case": "gemma-q8v8-mtp-four16k",
+      "parent_result_sha256": "c6fae8a8c454257d83fd7ed356fc31bba4310f9a57959e2b880310cc50b7b031",
+      "candidate_result_sha256": "5f371941b7155dbc3a65b143c33b8efe3ec1d80c0189a7305cd8e3af9b28633e",
+      "parent_streams_sha256": "2d6dfbf093aeb2c6c4b02c48485e821f9ea8c60298005f811162fea36c1eaa04",
+      "candidate_streams_sha256": "052f643124d656b211f7e07bd91dee1bddd83c0b91657f2b613d2f532faaed96",
+      "parent_max_reported_prompt_s": 150.595051,
+      "candidate_max_reported_prompt_s": 140.45104999999998
+    },
+    {
+      "case": "gemma-q8v8-mtp-asymmetric128k",
+      "parent_result_sha256": "3d90e7c2d0f4c561e5ba9d53cd31bee4afd94eeb2c0dcf18c299ba6918912021",
+      "candidate_result_sha256": "7781090c2e516cc0178a607365d0671f2dfdf6418e37e554bd0cd237ccd5bd7c",
+      "parent_streams_sha256": "5ed3bcd59a382d2707121e500a044d1b1975bf9158eaab16b2a40155b9db7b9f",
+      "candidate_streams_sha256": "9f5d3080fb24e9a8f26d84ca3559093f2301c98ea42d48ae93e6860923672e13",
+      "parent_max_reported_prompt_s": 462.597612,
+      "candidate_max_reported_prompt_s": 425.61371399999996
+    }
+  ],
+  "candidate_library_sha256": "88144bf89254c96bac52df5495086e5d221ef04eaf9881c331afc69f8a2dd3dc",
+  "arena_fit_report_sha256": "59a9136ccb4c270dc3c7588617f1e7db11c9626b996c31c5b94200407d26de70",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g8-c8-implementation-20261220/weighted",
+  "limits": [
+    "Single matched observations,not confidence intervals or a full context sweep.",
+    "Parent is completedG7,not stock upstream. Native arithmetic/state proofs are separately qualified.",
+    "Single-active is one selected request with configured4;no new full configured1-versus4 parity grid.",
+    "Reported prompt timings include the server prefill path;not pure attention or DMA latency.",
+    "Q8V8target-only,K4V4,Q8V4,Qwen,andrealvision controls remain separate pending stages."
+  ]
+}

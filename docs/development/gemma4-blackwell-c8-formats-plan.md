@@ -70,6 +70,13 @@ Evidence: [prefill-width and verification-tail qualification](../../benchmarks/b
 - [ ] Preserve failures and accepted scores. No warmups, reverse-order runs, successful timing retries or profiler/compiler co-tenants. Component diagnostics and model throughput remain separate.
 - [ ] Restore the exact original production container/image/configuration and CPU affinity after isolated GPU work. Commit completed evidence separately.
 
+#### G8.3a - Match K8V8 MTP3 decode controls
+
+- [x] Compare G7 and the frozen candidate at one 8K request, two 32K requests, three 21845-token requests, four 16K requests and asymmetric 32K+32K+64K histories. Keep Q3_K_S/projector/MTP3, configured slots 4, arena 2464 MiB, count 8 and all sampler/output settings identical.
+- [x] Require exact output IDs, settings and integer draft/work counts. All five pairs pass with 6656 candidate IDs and every 97% floor; no warmups, reverse-order or successful timing retries.
+
+Evidence: [K8V8 MTP3 controls](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v8-mtp-performance-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v8-mtp-performance-20261220.csv). Aggregate decode rates change 29.56->98.53 tokens/s for two 32K histories, 35.51->97.03 for three 21845-token histories, 45.45->110.57 for four 16K histories and 21.47->47.60 for the asymmetric case. The single-active guard is 66.74->66.43 (-0.47%). These are fixed-window matched observations, not a universal speedup or a new context sweep. The other formats/modes and real-image checks remain open above.
+
 ### G8.4 - Document the qualified result
 
 - [ ] Update architecture/format coverage, native fallback, measured gains and clean-clone commands. Distinguish compiler feasibility, real numerical execution and weighted throughput.
