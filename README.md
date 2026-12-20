@@ -63,7 +63,7 @@ The December 19 snapshot contains **200 intervals and 140,149 decode outputs**: 
 | V3 ("Oceanus") | 2026-11-21 | Enabled parallel slots by packing their independent per-layer KV histories into a consecutive aggregate working set, mapped onto the shared resident KV pool and ring buffer. |
 | V3.1 | 2026-11-27 | Reduced recurrent-state VRAM with shared histories and compact FP32 checkpoint/log storage; select RAM, full VRAM, or compact VRAM using `--recurrent-rollback`. Bound CUDA workspaces to the arena, preserved KV layout across checkpoints, and reused admitted prefill frames to reduce transition overhead. |
 | V3.2 | 2026-11-29 | Added automatic direct resident/ring page attention for Q8V8, Q8V4, and Q4V4 to reduce KV gathers and fragmented attention launches, including cached single-slot continuations. Uses synchronous loads on Turing and `cp.async` on Ampere and newer, with native fallback, preserved attention arithmetic, and the existing arena allocation. |
-| V3.3 | Unreleased | Reworked Gemma's 512-element full-attention kernel on SM120 Blackwell with a zero-spill producer/consumer path. Added direct resident/ring page attention for Gemma, reducing KV gathers and fragmented launches during multi-slot decode while preserving native attention arithmetic. |
+| V3.3 | Unreleased | Reworked Gemma's 512-element full-attention kernel with an optimized Blackwell producer/consumer path. Added direct resident/ring page attention for Q8V8, Q8V4 and Q4V4, with portable small-query kernels for Turing, Ampere and Ada. Reuses the existing arena and preserves native attention arithmetic. |
 
 ## Supported Features
 
@@ -77,7 +77,7 @@ Oceanus runs on one CUDA GPU. Model weights and KV-cache quantization are separa
 | Drafting | Target-only; MTP with 1-3 proposals on both models; DFlash2 with 1-7 proposals on Qwen; Qwen DFlash2 + CPU K4V with independently selected neural/copy lengths of 1-7. |
 | Qwen recurrent rollback | Explicitly select `--recurrent-rollback ram`, `vram` (full state), or `compact` (qualified FP32 checkpoint/log storage in VRAM). No default; refit the arena after selecting a mode. |
 | Parallel requests | Configurable logical slots, one shared GPU arena, independent histories, and jointly executed selections that fit the context and memory budgets. |
-| Direct page attention | Qwen: compatible 256-element heads with Q8V8, Q8V4, and Q4V4 on Turing and newer. Gemma: 512-element full-attention heads with Q8V4 on the qualified Linux SM120a build. Other configurations retain native execution. |
+| Direct page attention | Qwen: compatible 256-element heads with Q8V8, Q8V4 and Q4V4 on Turing and newer. Gemma: 512-element full-attention heads with the same formats, using portable small-query tiles on SM75/80/86/89/120 and the qualified SM120a Q8V4 specialization for larger tiles. Other configurations retain native execution. |
 
 All three KV formats have full-model reference checks for the measured Qwen DFlash2 configurations. Q4V4's broader model/drafter/image qualification remains narrower; availability is not evidence that every combination has been qualified. GPU execution evidence covers selected one- to four-slot profiles. Larger configured counts and other GPUs need their own qualification; see the [qualification ledger](MULTI_SLOT_PHASE_ARENA_ROADMAP.md).
 
@@ -85,7 +85,7 @@ All three KV formats have full-model reference checks for the measured Qwen DFla
 
 Direct page attention uses synchronous loads on Turing and asynchronous global-to-shared loads on Ampere and newer. It shares the existing arena allocation and is selected automatically when the native geometry and resources support it. Hardware measurements currently cover the RTX 5070 Ti; other CUDA generations have separate compile and device-code checks, not measured hardware speedup claims. See the [attention qualification results](docs/development/blackwell-grouped-decode-progress.md).
 
-Gemma's accelerated 512-element path currently requires a Linux Release build with NVIDIA CUDA compiler 13.0.88, the `120a` target, and standard release flags. Q8V8, Q4V4, and other builds retain native execution. See the [Gemma qualification scope](docs/development/gemma4-grouped-decode-plan.md).
+Gemma's portable path uses native one-, two- and four-query tiles. Larger operations keep the native tile choice: multi-slot MTP3 verification on Ampere/Ada commonly uses an eight-query tile and retains native execution. The optimized Q8V4 eight-query path requires the qualified Linux Release build with NVCC 13.0.88, `120a` and standard release flags. Compiler checks report zero register spills for the portable dense loaders; general and compact-mask variants can still spill. Older-target numerical checks run as PTX on the RTX 5070 Ti and do not establish performance on physical older GPUs. See the [Gemma qualification scope](docs/development/gemma4-grouped-decode-plan.md) and [reproduction commands](docs/development/gemma4-portable-page-qualification.md).
 
 ## Quick Starts
 
@@ -811,7 +811,7 @@ Native streaming fallback, for the same attention operation:
 
 The original positions, per-request masks, attention arithmetic and reduction order stay intact. A query from slot A still reads only A's history. Historical KV still streams from RAM when needed; this optimization removes intermediate GPU copies and launch fragmentation.
 
-Qwen's page path supports Q8V8, Q8V4, and Q4V4 with compatible 256-element heads on Turing and newer. Gemma's 512-element full-attention page path currently supports Q8V4 on the qualified Linux SM120a build. Available kernels are prepared before arena sizing, and the lookup map reuses existing arena staging space. If the required pages cannot all be held ready or the kernel is incompatible, the reader uses bounded native execution. Cached single-slot continuations can benefit when earlier parallel work left fragmented KV. Contiguous histories normally use native spans; Gemma's eligible single-query Q8V4 full-attention path can also use direct pages when its history extends into the ring.
+Qwen's page path supports Q8V8, Q8V4 and Q4V4 with compatible 256-element heads on Turing and newer. Gemma's 512-element full-attention path supports the same formats through portable one-, two- and four-query tiles on SM75/80/86/89/120; its qualified SM120a Q8V4 path also supports eight-query tiles. Larger unsupported geometries keep native execution. Available kernels are prepared before arena sizing, and the lookup map reuses existing arena staging space. If the required pages cannot all be held ready or the kernel is incompatible, the reader uses bounded native execution. Cached single-slot continuations can benefit when earlier parallel work left fragmented KV. Contiguous histories normally use native spans; Gemma's eligible single-query full-attention path can also use direct pages when its history extends into the ring.
 
 #### Context budgets and reselection
 

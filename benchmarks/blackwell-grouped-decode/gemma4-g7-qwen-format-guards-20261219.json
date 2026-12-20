@@ -317,5 +317,12 @@
     "Models can produce different tokens across KV formats or modes. Exact equality is required within each matched before/after pair.",
     "Weighted results complement the all-format D256 primitive tests and12 instruction-identical kernel controls.",
     "Projector loaded but no image requests; no physical older-GPU or Windows performance claim."
-  ]
+  ],
+  "table": "gemma4-g7-qwen-format-guards-20261219.csv",
+  "table_sha256": "c55dd9692158288288e5d59bbb64bbadb726567f0e11af2290fb3cfcc8b2c0f0",
+  "table_normalization": {
+    "original_export_sha256": "7a0533745381a4be9bdb1e7565191794254908673108331ae043a15e7c61722f",
+    "reason": "Use repository LF line endings; values and accepted timing samples are unchanged.",
+    "raw_export": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-5-source-checks/gemma4-g7-qwen-format-guards-20261219.csv.original-crlf"
+  }
 }

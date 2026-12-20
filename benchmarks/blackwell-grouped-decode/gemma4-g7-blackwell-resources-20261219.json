@@ -12,7 +12,7 @@
     254
   ],
   "table": "gemma4-g7-blackwell-resources-20261219.csv",
-  "table_sha256": "7d90f1e329ae79b317b1751b221b88b50f3a0ed8995bedea78deb0c927da2a0a",
+  "table_sha256": "bd2cf20d7142ee860b0ed74fb7167e6f768601b4e7f691a85297630f06747584",
   "compile_log": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-2-green-build-12.log",
   "compile_log_sha256": "a1573e1416735ac445c012cce39073babe53a8ee023ff7b7c1ad3a11e0dbf819",
   "production_object_sha256": "c73cf8dcb44cd24a97837d1149a945d3113eecf58c6fcb746cf14ace9a08f767",
@@ -21,5 +21,10 @@
     "The existing 72-row older-target table is preserved, including its general-layout spills.",
     "Zero compiler spills does not mean zero local-memory use: the16-byte automatic frame remains.",
     "Compiler resources do not establish performance on unmeasured hardware."
-  ]
+  ],
+  "table_normalization": {
+    "original_export_sha256": "7d90f1e329ae79b317b1751b221b88b50f3a0ed8995bedea78deb0c927da2a0a",
+    "reason": "Use repository LF line endings; values and accepted timing samples are unchanged.",
+    "raw_export": "/home/raymond/LLM/gemma4-g7-implementation-20261219/g7-5-source-checks/gemma4-g7-blackwell-resources-20261219.csv.original-crlf"
+  }
 }

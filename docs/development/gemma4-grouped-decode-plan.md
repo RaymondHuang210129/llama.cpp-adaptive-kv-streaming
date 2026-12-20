@@ -1280,7 +1280,7 @@ Evidence: [Blackwell resource receipt](../../benchmarks/blackwell-grouped-decode
 - [x] Record register, shared-memory, automatic local-frame and spill counts for every format/target/policy. Confirm spill-free claims from actual compiler reports; evaluate general-layout variants by numerical correctness and measured latency rather than declaring them spill-free.
 - [x] Initialize the actual kernel, local-memory backing and operator requirements before fitting. Validate bounded runtime admission and CUDA-graph instantiation without hiding late allocations in an additional arbitrary reserve; preserve the established once-applied 16 MiB graph reserve. G7.4d distinguishes fitted boundaries from full-history and image-capacity qualification.
 - [x] Preserve qualified SM120a Gemma performance and Qwen D256 correctness/performance across target-only, MTP3, DFlash7 and DFlash7/K4V with Q8V8/Q8V4/Q4V4. G7.4g covers all 12 Qwen format/mode pairs at two 8K histories; it is not a new full-context parity grid. Sparse Gemma continuations, cache restoration and unchanged context/arena placement have their separate model/reader controls.
-- [ ] Pass relevant CPU Release/ASAN/UBSAN, CUDA build/factory, source/style and public server tests. Record supported-toolchain and Windows qualification separately from local Linux results.
+- [x] Pass relevant CPU Release/ASAN/UBSAN, CUDA build/factory, source/style and public server tests. G7.2b/G7.3b record the native test groups; G7.4c/e/f/g record model controls; G7.5 records source and public harness checks. Record supported-toolchain and Windows qualification separately from local Linux results.
 
 ##### G7.4a - Matched available-card production-weight guards
 
@@ -1348,10 +1348,14 @@ Evidence: [Qwen all-format guards](../../benchmarks/blackwell-grouped-decode/gem
 
 #### G7.5 - Document and close the tested portability scope
 
-- [ ] Publish the architecture/format/geometry matrix, actual page/fallback behavior, compiler requirements and precise spill claims. Keep portable C8 and additional format combinations outside the recorded scope until separately qualified.
-- [ ] Provide clean-clone build, numerical-regression and benchmark commands using the existing repository tools. Preserve source/compiler/library hashes, raw failures, intended REDs, successful dispatch receipts and before/after measurements.
-- [ ] Check completed subphases only after repository implementation and their evidence are reviewable together. Follow the existing title-only subphase commit contract; do not relabel standalone experiments as production implementation.
-- [ ] Reconcile G7 with the G0-G6 closure without rewriting historical measurements. Keep unavailable physical GPU, platform or full-model checks explicitly deferred; state the scope of any local implementation closure.
+- [x] Publish the architecture/format/geometry matrix, actual page/fallback behavior, compiler requirements and precise spill claims. Keep portable C8 and additional format combinations outside the recorded scope until separately qualified.
+- [x] Provide clean-clone build, numerical-regression and benchmark commands using the existing repository tools. Preserve source/compiler/library hashes, raw failures, intended REDs, successful dispatch receipts and before/after measurements.
+- [x] Check completed subphases only after repository implementation and their evidence are reviewable together. Follow the existing title-only subphase commit contract; do not relabel standalone experiments as production implementation.
+- [x] Reconcile G7 with the G0-G6 closure without rewriting historical measurements. Keep unavailable physical GPU, platform or full-model checks explicitly deferred; state the scope of any local implementation closure.
+
+Evidence: [local G7 closure and source checks](../../benchmarks/blackwell-grouped-decode/gemma4-g7-closure-20261219.json). The [reproduction guide](gemma4-portable-page-qualification.md) contains the architecture/format matrix, clean-build tests, independent corrected-native capture and public SWE benchmark commands. All seven changed inference sources match the qualified implementation commit; later commits add tests, measurements and documentation.
+
+G7 is complete at the recorded local scope: actual SM120a operator/model execution, older-target factory/compiler checks and target PTX execution on SM120. Physical older-GPU throughput, Windows/full legacy-backend builds, portable C8 and the Q3_K_M Q8V8 MTP3 two-selection capacity profile remain explicitly unqualified. Bounded fits, single-geometry images and finite model sessions retain their stated limits. Earlier pending-status wording is chronological; this closure does not rewrite historical measurements or convert unavailable checks into passes. The original production container is restored; no new-image deployment is included.
 
 **Exit:** portable C1/C2/C4 support for Q8V8/Q8V4/Q4V4 is reviewable and reproducible at the recorded qualification scope, with no unsupported acceleration or zero-spill claims. Deployment remains a separate explicit action.
 
@@ -1370,7 +1374,7 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-e complete at recorded scopes | Committed/capacity tests,long-history decision,many-source units,cached replay,final-host vision and sparse admission/cancellation; final count-8 lifecycle sentinels pass; larger-context limits remain explicit |
 | G5 performance/regression gates | Complete at recorded component scope | Cold-feedback and immutable-read reuse pass target136K/MTP128K controls; both 192-point component parity grids pass with actual runtime identities |
 | G6 product qualification | Finalized at qualified local scope | Compiler stubs,format operators,cohort planner,Q8V4 measurements and figures; local final-source release gates pass; unavailable platform/hardware qualification is deferred |
-| G7 portable C1/C2/C4 pages | In progress; G7.1a complete, integrated format/state/performance gates pending | Q8V8/Q8V4/Q4V4 target; [scoped research receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json); production integration and qualification pending |
+| G7 portable C1/C2/C4 pages | Complete at the recorded local scope | All three formats; corrected shared-output retirement, typed factories, readiness/admission, exact operator/reader/model tests, resources, fits and matched throughput guards; [closure](../../benchmarks/blackwell-grouped-decode/gemma4-g7-closure-20261219.json) preserves platform/hardware and capacity limits |
 
 The production G1/G2/G4.0 receipts supersede the private prototype at their stated scope. Later G3-G6 receipts close the local implementation, parity and release gates. Deferred hardware/platform qualification and measurement limits remain explicit below.
 
