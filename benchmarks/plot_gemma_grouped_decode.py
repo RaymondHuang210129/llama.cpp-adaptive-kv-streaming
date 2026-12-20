@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Redraw the archived Gemma grouped-decode views from their committed CSV."""
+"""Redraw the archived Gemma grouped-decode views from a saved CSV."""
 
 import argparse
 import csv
@@ -14,9 +14,8 @@ from matplotlib.layout_engine import ConstrainedLayoutEngine
 matplotlib.use("Agg")
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--data", type=Path, default=ROOT / "benchmarks/blackwell-grouped-decode/gemma4-g6-release-scaling-20261215.csv")
+parser.add_argument("--data", type=Path, required=True, help="Path to the archived measurement CSV")
 parser.add_argument("--output", type=Path, default=Path("gemma-plots"))
 args = parser.parse_args()
 with args.data.open(newline="") as source:

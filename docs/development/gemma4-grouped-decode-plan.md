@@ -34,7 +34,7 @@ Matched Gemma Q3_K_S + Q8 MTP3 controls use Q8V4, the loaded Q8 projector, four 
 
 The fresh three-slot format-only control measured 27.43 tokens/s; the larger kernel adds 11.81% over that control. Every token and both draft counters match V3. All 32 native-output/checkpoint profiles pass; a separate production-conversion-policy profile is exact against frozen V3 with the same policy. Both policies pass CUDA memory, race and synchronization checks. These are single matched measurements, not a full context sweep.
 
-[Measured comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-zero-spill-20261207.csv) and [source/resource/audit record](../../benchmarks/blackwell-grouped-decode/gemma4-reuse-audit-20261208.json) preserve the scope. Raw prototype sources, build manifests, failures and receipts remain in `/home/raymond/LLM/gemma4-zero-spill-20261207/`. Its private header macros and CUDA launch interceptor must be replaced by ordinary backend dispatch before product use. The prototype is not a clone-and-run repository feature yet.
+[Measured comparisons](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-zero-spill-20261207.csv) and [source/resource/audit record](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-reuse-audit-20261208.json) preserve the scope. Raw prototype sources, build manifests, failures and receipts remain in `/home/raymond/LLM/gemma4-zero-spill-20261207/`. Its private header macros and CUDA launch interceptor must be replaced by ordinary backend dispatch before product use. The prototype is not a clone-and-run repository feature yet.
 
 ## Completed D512 page experiment
 
@@ -62,7 +62,7 @@ At about 64K aggregate history, three/four-slot combined throughput is 1.54x/2.2
 
 The frozen reference retains the old page opt-in and Q8V4-only page support. Its Gemma shapes were excluded regardless; the extension changes the D512 path and delegates D256 to that reference. Q8V8/Q4V4 page admission is unchanged there, and those newer main-branch paths are not numerically qualified by this experiment. The first page prototype failed full-workspace equality despite exact output; initializing the native state-ID table fixed it without weakening the oracle. The first forwarding run exposed the older reference's unsupported formats; logs are retained.
 
-[Fresh measurements](../../benchmarks/blackwell-grouped-decode/gemma4-page-combined-20261208.csv) and [qualification record](../../benchmarks/blackwell-grouped-decode/gemma4-page-combined-20261208.json) summarize the experiment. Sources, module hashes, raw failures, successful receipts and report remain in `/home/raymond/LLM/gemma4-page-combined-20261208/`. This remains a private SM120a/Q8V4/MTP3 text prototype with projector loaded; full context/feature/architecture qualification and the SWA port remain open. Production was restored using its original image/configuration; the prototype was not deployed.
+[Fresh measurements](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-page-combined-20261208.csv) and [qualification record](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-page-combined-20261208.json) summarize the experiment. Sources, module hashes, raw failures, successful receipts and report remain in `/home/raymond/LLM/gemma4-page-combined-20261208/`. This remains a private SM120a/Q8V4/MTP3 text prototype with projector loaded; full context/feature/architecture qualification and the SWA port remain open. Production was restored using its original image/configuration; the prototype was not deployed.
 
 ## Qwen strategies to reuse
 
@@ -144,7 +144,7 @@ Implement G0 -> G1 -> G2 first and repeat the measured controls before expanding
 - [x] Freeze a clean, optimized repository baseline at the implementation start. Verify relevant native sources against the old reference and list every difference; do not label the complete runtimes identical from an attention-only comparison.
 - [x] Preserve SWE A/B/C/D instance/token-bank identifiers, tokenizer/model/projector/draft identities, command lines and source/build hashes in a portable experiment manifest.
 
-G0.1 evidence: [portable reference manifest](../../benchmarks/blackwell-grouped-decode/gemma4-production-reference-20261209.json). The clean Release build and six CPU controls pass (101,505 counted assertions plus page-plan assertions). GPU numerical/resource qualification remains in G0.2. Headless qualification disables both UI build and prebuilt provisioning after an incompatible downloaded UI bundle was rejected; CUDA sources and optimizer flags are unchanged.
+G0.1 evidence: [portable reference manifest](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-production-reference-20261209.json). The clean Release build and six CPU controls pass (101,505 counted assertions plus page-plan assertions). GPU numerical/resource qualification remains in G0.2. Headless qualification disables both UI build and prebuilt provisioning after an incompatible downloaded UI bundle was rejected; CUDA sources and optimizer flags are unchanged.
 
 #### G0.2 - Add the independent RED matrix
 
@@ -153,7 +153,7 @@ G0.1 evidence: [portable reference manifest](../../benchmarks/blackwell-grouped-
 - [x] Cover D512 native C1/C2/C4/C8, query counts 1/2/3/4/8/12/16/256, dense/compact masks, both conversion policies, holes, tails, shared rows and independently strided K/V storage.
 - [x] Add invalid shape/count/type, alignment/extent, aliased grant, stale generation and preparation-failure checks. Rejection must preserve public output, receipt and caller-owned state.
 
-G0.2 evidence: [operator qualification record](../../benchmarks/blackwell-grouped-decode/gemma4-g0-operators-20261209.json). The 52 native profiles produce 156 independent byte oracles (3.56 GB), and separate parent replays match all bytes. Positive initialization/operator checks pass 2,542 counted assertions plus CPU page-plan checks. Four intended RED witnesses reject missing pages/resources/preparation and the archived checkpoint-map defect. These are fixture receipts; optimized runtime paths and throughput are still pending.
+G0.2 evidence: [operator qualification record](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g0-operators-20261209.json). The 52 native profiles produce 156 independent byte oracles (3.56 GB), and separate parent replays match all bytes. Positive initialization/operator checks pass 2,542 counted assertions plus CPU page-plan checks. Four intended RED witnesses reject missing pages/resources/preparation and the archived checkpoint-map defect. These are fixture receipts; optimized runtime paths and throughput are still pending.
 
 #### G0.3 - Locate remaining work by layer role
 
@@ -164,9 +164,9 @@ G0.2 evidence: [operator qualification record](../../benchmarks/blackwell-groupe
 
 **Exit:** checked-in fixtures reproduce the intended parent failures, fresh native controls pass, and a role/geometry table identifies which operations each later phase can accelerate. Deliver the manifest, test registrations and a short profile report; do not score instrumented rates as model throughput.
 
-G0.3a evidence: [workspace regression qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g0-workspace-20261209.json). A smaller full-attention mask moved an inplace activation into the middle of the 3,090,432-byte graph grant, stranding the final 2,097,152-byte logits tensor. A metadata-only retry places inputs and scheduler copies from the range end; it preserves the original placement whenever it fits. The two-slot case completes at the original 2,464 MiB arena. All allocator cases pass without skips, including 80 new shape/offset/input combinations and exact CPU results with guard bytes. One-slot target/MTP controls retain all 256 output tokens and MTP counts. This host-allocation correction changes no attention kernel and is not a throughput claim.
+G0.3a evidence: [workspace regression qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g0-workspace-20261209.json). A smaller full-attention mask moved an inplace activation into the middle of the 3,090,432-byte graph grant, stranding the final 2,097,152-byte logits tensor. A metadata-only retry places inputs and scheduler copies from the range end; it preserves the original placement whenever it fits. The two-slot case completes at the original 2,464 MiB arena. All allocator cases pass without skips, including 80 new shape/offset/input combinations and exact CPU results with guard bytes. One-slot target/MTP controls retain all 256 output tokens and MTP counts. This host-allocation correction changes no attention kernel and is not a throughput claim.
 
-G0.3 evidence: [fresh profiling record](../../benchmarks/blackwell-grouped-decode/gemma4-g0-profiles-20261209.json). Fourteen valid decode-only Nsight captures cover target/MTP, one through four selected slots, 64K aggregate streaming, asymmetry, cached single-source continuation and a 1,408 MiB arena. Callback metadata covers the whole request; unavailable plan fields are not classified as vector kernels. CUDA copy bytes and gather launch/time measurements are distinct from a representative decode-gated gather counter, which preserves all 256 output tokens per slot. Unattributed device gaps are not automatically CPU bottlenecks, and register counts alone do not prove spilling. This completes baseline diagnosis, not optimized throughput qualification.
+G0.3 evidence: [fresh profiling record](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g0-profiles-20261209.json). Fourteen valid decode-only Nsight captures cover target/MTP, one through four selected slots, 64K aggregate streaming, asymmetry, cached single-source continuation and a 1,408 MiB arena. Callback metadata covers the whole request; unavailable plan fields are not classified as vector kernels. CUDA copy bytes and gather launch/time measurements are distinct from a representative decode-gated gather counter, which preserves all 256 output tokens per slot. Unattributed device gaps are not automatically CPU bottlenecks, and register counts alone do not prove spilling. This completes baseline diagnosis, not optimized throughput qualification.
 
 ### G1 - Productize the selected D512 span kernel
 
@@ -179,7 +179,7 @@ G0.3 evidence: [fresh profiling record](../../benchmarks/blackwell-grouped-decod
 - [x] Preserve the measured paired publication/retirement barriers. Add a failing synchronization case for early staging reuse or barrier-generation lapping; retain the uniform initialization barrier.
 - [x] Keep native C1/C2/C4 and unsupported C8 executions valid. Select by actual shape, conversion policy, resources and compiled capabilities, without a model-name or slot-count shortcut. Retain the selected prototype's Q8V4 C1/C4 format specializations as well as its C8 role kernel; omitting the companion changes would not reproduce the measured zero-only control.
 
-G1.1 evidence: [normal span qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-qualification-20261209.json). The complete dependency-tracked build needs no private header macros, kernel overlay or launch interception. All six new specializations have zero compiler spills; the 16-byte automatic frame remains. All 92 native-byte profiles, 22 positive sanitizer processes, model controls and existing D256/page/resource regressions pass. An isolated shared-bank reuse defect produces explicit racecheck errors through normal dispatch. Standard Nsight observes 400 production role launches with 512 threads, 128 entry registers and 16 KiB static shared storage. Speed retention remains open in G1.3.
+G1.1 evidence: [normal span qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g1-span-qualification-20261209.json). The complete dependency-tracked build needs no private header macros, kernel overlay or launch interception. All six new specializations have zero compiler spills; the 16-byte automatic frame remains. All 92 native-byte profiles, 22 positive sanitizer processes, model controls and existing D256/page/resource regressions pass. An isolated shared-bank reuse defect produces explicit racecheck errors through normal dispatch. Standard Nsight observes 400 production role launches with 512 threads, 128 entry registers and 16 KiB static shared storage. Speed retention remains open in G1.3.
 
 #### G1.2 - Quote and prepare the complete kernel
 
@@ -187,7 +187,7 @@ G1.1 evidence: [normal span qualification](../../benchmarks/blackwell-grouped-de
 - [x] Prepare general/dense and guarded/unaligned variants, first/last speculative batch widths and fallback kernels before arena admission. Inject partial preparation failure and verify retry without publishing incomplete readiness.
 - [x] Add resource-boundary checks, including one-byte-short shared-memory rejection. Record the remaining automatic stack separately from compiler spill stores/loads.
 
-G1.2 evidence: [resource admission qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g1-resources-20261209.json). The normal application quotes 100,136 total shared bytes for encoded C8 spans. A 100,135-byte limit rejects preparation/execution without changing requirements, output or scratch; restoring exactly 100,136 permits an identical output/state replay. All 15 assertions pass without skips. The independent native parent fails the named missing-bank quote assertion. G1.1's complete variant preparation, logical-state proof and zero-spill resource reports remain applicable; the kernel library is unchanged.
+G1.2 evidence: [resource admission qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g1-resources-20261209.json). The normal application quotes 100,136 total shared bytes for encoded C8 spans. A 100,135-byte limit rejects preparation/execution without changing requirements, output or scratch; restoring exactly 100,136 permits an identical output/state replay. All 15 assertions pass without skips. The independent native parent fails the named missing-bank quote assertion. G1.1's complete variant preparation, logical-state proof and zero-spill resource reports remain applicable; the kernel library is unchanged.
 - [x] Build unsupported compiled targets through existing guards/fallbacks. Do not emit SM120a-only instructions into generic or older kernels.
 
 #### G1.3 - Reproduce the span controls
@@ -198,7 +198,7 @@ G1.2 evidence: [resource admission qualification](../../benchmarks/blackwell-gro
 
 **Exit:** no private header macros, `LD_PRELOAD` or launch interception is required for this path; both C8 policies retain zero compiler spills; all state and sanitizer checks pass. At the frozen points, target retention within 3% of the matched selected prototype and investigate any miss. Keep an explicit native fallback for every unsupported case.
 
-G1.3 evidence: [matched controls](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-performance-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g1-span-performance-20261209.csv). All four points retain at least 97% of both references with exact 512-token outputs and draft counters. Normal throughput is 69.43/37.56 tokens/s for single 8K/64K, 31.76 aggregate for three 21,845-token histories and 48.35 for four 16K histories. The multi-slot improvements are 19.57%/19.21% over native and 2.58%/2.53% over the retained prototype. These are span-only attribution controls with temperature 1; complete aggregate-scaling claims remain G2-G6.
+G1.3 evidence: [matched controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g1-span-performance-20261209.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g1-span-performance-20261209.csv). All four points retain at least 97% of both references with exact 512-token outputs and draft counters. Normal throughput is 69.43/37.56 tokens/s for single 8K/64K, 31.76 aggregate for three 21,845-token histories and 48.35 for four 16K histories. The multi-slot improvements are 19.57%/19.21% over native and 2.58%/2.53% over the retained prototype. These are span-only attribution controls with temperature 1; complete aggregate-scaling claims remain G2-G6.
 
 ### G2 - Integrate D512/GQA8 direct-page attention
 
@@ -211,7 +211,7 @@ G1.3 evidence: [matched controls](../../benchmarks/blackwell-grouped-decode/gemm
 - [x] Share the existing quote, plan and fixup helpers. Avoid a second host implementation of native scheduling/layout like the private experiment adapter used.
 - [x] Establish independent bit oracles for both D512 feature halves, quant conversion, zero rows, page crossings and independent K/V strides before attention tests. Preserve the selected feature order.
 
-G2.1 evidence: [normal page-factory qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g2-page-factory-20261209.json). The initial supported D512 family is actual GQA8/Q8V4 on the qualified SM120a build. All four column geometries and both policies prepare before atomic family publication; a second-attribute failure and retry prove D256 readiness cannot leak into D512. The 120 independent row-load bit pairs pass before integration. All 92 normal page/fallback profiles match 276 frozen native snapshots: 80 eligible whole-layer page calls must execute, while 196 bounded/prepared steps retain native execution. D256 GQA6/GQA8 page and G1 resource regressions pass. Compact masks retain physical validation separately from logical family selection. All eight page variants compile without spills; C8 uses 99,968 total shared bytes. Model dispatch and speed acceptance remain open.
+G2.1 evidence: [normal page-factory qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g2-page-factory-20261209.json). The initial supported D512 family is actual GQA8/Q8V4 on the qualified SM120a build. All four column geometries and both policies prepare before atomic family publication; a second-attribute failure and retry prove D256 readiness cannot leak into D512. The 120 independent row-load bit pairs pass before integration. All 92 normal page/fallback profiles match 276 frozen native snapshots: 80 eligible whole-layer page calls must execute, while 196 bounded/prepared steps retain native execution. D256 GQA6/GQA8 page and G1 resource regressions pass. Compact masks retain physical validation separately from logical family selection. All eight page variants compile without spills; C8 uses 99,968 total shared bytes. Model dispatch and speed acceptance remain open.
 
 #### G2.2 - Whole-layer reader integration and small queries
 
@@ -221,7 +221,7 @@ G2.1 evidence: [normal page-factory qualification](../../benchmarks/blackwell-gr
 - [x] Preserve original block partitions and ordered uniform/general fixups. Initialize native state-ID metadata exactly, including whole-layer calls that do not read checkpoints.
 - [x] Reject unsupported/unready views before mutation. Prove eligible calls execute a full native grid without an intermediate global KV gather, and that invalid/oversized maps retain native execution safely.
 
-G2.2 evidence: [reader/admission and real-model dispatch](../../benchmarks/blackwell-grouped-decode/gemma4-g2-reader-20261209.json). D512 two-slot, three/four-slot and sparse single-source reader profiles preserve native output, ownership and retirement, with positive full-grid/no-gather receipts. One-byte-short metadata rejects without mutation across the 92-profile frozen matrix. Qwen small queries retain vector geometry and existing multi-format reader controls pass. Valid unscored model traces confirm native C2 target-only and C4 cached verification; all generated tokens/draft counts, including three-slot MTP, match the independent parent. The three-slot Nsight trace has raw-event string processing errors, so its partial counts/timings are discarded pending recapture. C1 execution is fixture-qualified, not claimed from the cached model trace. Page sanitizers and throughput remain G2.3.
+G2.2 evidence: [reader/admission and real-model dispatch](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g2-reader-20261209.json). D512 two-slot, three/four-slot and sparse single-source reader profiles preserve native output, ownership and retirement, with positive full-grid/no-gather receipts. One-byte-short metadata rejects without mutation across the 92-profile frozen matrix. Qwen small queries retain vector geometry and existing multi-format reader controls pass. Valid unscored model traces confirm native C2 target-only and C4 cached verification; all generated tokens/draft counts, including three-slot MTP, match the independent parent. The three-slot Nsight trace has raw-event string processing errors, so its partial counts/timings are discarded pending recapture. C1 execution is fixture-qualified, not claimed from the cached model trace. Page sanitizers and throughput remain G2.3.
 
 #### G2.3 - Numerical and model acceptance
 
@@ -231,11 +231,11 @@ G2.2 evidence: [reader/admission and real-model dispatch](../../benchmarks/black
 - [x] G2.3c: run the four-way native/zero/page/combined attribution case at approximately 64K total history using production dispatch.
 - [x] Add fresh two-slot 32K+32K controls for target-only and MTP3. Repeat three/four-slot and single-active controls, with exact token IDs/draft counts and fixed arena.
 
-G2.3a evidence: [build capability regression](../../benchmarks/blackwell-grouped-decode/gemma4-g2-build-gates-20261209.json). Disabled-pair value 0 and FA-disabled profiles reproduce the parent failure and pass with corrected guards. The default CTest uses backend compile definitions and runs without a CUDA device. All 14 enabled variants preserve their exact SASS instructions/encodings. This build-only subphase does not complete G2.3 sanitizer/model/performance acceptance.
+G2.3a evidence: [build capability regression](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g2-build-gates-20261209.json). Disabled-pair value 0 and FA-disabled profiles reproduce the parent failure and pass with corrected guards. The default CTest uses backend compile definitions and runs without a CUDA device. All 14 enabled variants preserve their exact SASS instructions/encodings. This build-only subphase does not complete G2.3 sanitizer/model/performance acceptance.
 
-G2.3b evidence: [shared-row and device qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g2-device-qualification-20261209.json). Four new shared-row profiles produce 12 snapshots independently replayed by the unoptimized native backend. All 50 positive sanitizer processes pass. Lifecycle race/sync checks target attention and gather kernels while the deliberate producer-delay GEMMs run normally; unfiltered lifecycle memcheck and full numerical checks remain. A same-bank fault produces actual page-kernel race reports with those filters. The full-process instrumented model profile hit a graph-instantiation OOM; unprofiled fixed-arena controls and complete attribution remain G2.3c rather than being counted as a pass.
+G2.3b evidence: [shared-row and device qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g2-device-qualification-20261209.json). Four new shared-row profiles produce 12 snapshots independently replayed by the unoptimized native backend. All 50 positive sanitizer processes pass. Lifecycle race/sync checks target attention and gather kernels while the deliberate producer-delay GEMMs run normally; unfiltered lifecycle memcheck and full numerical checks remain. A same-bank fault produces actual page-kernel race reports with those filters. The full-process instrumented model profile hit a graph-instantiation OOM; unprofiled fixed-arena controls and complete attribution remain G2.3c rather than being counted as a pass.
 
-G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.csv), and separate [operator profiles](../../benchmarks/blackwell-grouped-decode/gemma4-g2-operator-profile-20261209.json). All 16 runs preserve every output ID/draft counter and pass the 97% floors. Three/four-slot throughput rises 26.56->58.51 and 40.59->86.10; two-slot target/MTP rises 14.32->51.83 and 16.96-> 35.46. Single 8K/64K stays within 1%. The original arena and CUDA graphs remain enabled for scoring. Graph-disabled diagnostic traces avoid the instrumentation OOM and preserve the graphs-on outputs, but do not establish graphs-on timing shares. They identify thousands of small D512 committed-read waves; G4 is prioritized within its existing G2 prerequisite. Complete context/cohort scaling remains G5/G6.
+G2.3c evidence: [graphs-on matched controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g2-performance-20261209.csv), and separate [operator profiles](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g2-operator-profile-20261209.json). All 16 runs preserve every output ID/draft counter and pass the 97% floors. Three/four-slot throughput rises 26.56->58.51 and 40.59->86.10; two-slot target/MTP rises 14.32->51.83 and 16.96-> 35.46. Single 8K/64K stays within 1%. The original arena and CUDA graphs remain enabled for scoring. Graph-disabled diagnostic traces avoid the instrumentation OOM and preserve the graphs-on outputs, but do not establish graphs-on timing shares. They identify thousands of small D512 committed-read waves; G4 is prioritized within its existing G2 prerequisite. Complete context/cohort scaling remains G5/G6.
 
 **Exit:** clone-built binaries reproduce the D512 page benefit with normal dispatch and the prepared resource set. Small-query Gemma and small-query Qwen follow their own native geometries. Performance retention at the recorded prototype points targets 97% or better under matched settings; a miss stays under investigation. D256 page numerical regressions remain blocking.
 
@@ -264,7 +264,7 @@ G2.3c evidence: [graphs-on matched controls](../../benchmarks/blackwell-grouped-
 - [x] Prepare all six C4/C8/C16 and conversion-policy variants before first use. The observed-only parent must fail; subsequent query/layout changes must not repeat initialization.
 - [x] Retain exact model IDs/draft counts and 97% throughput floors at all five matched controls. Preserve existing native/page machine code and disabled-build/CPU controls.
 
-Evidence: [resident SWA receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.csv). Direct bounded reads avoid unnecessary page metadata and whole-FP16 projections. Queries 1/2 and wider C32 remain native; no continuation quote/checkpoint geometry is widened. Additional visibility, shared-reader and asymmetric evidence is summarized by G3.2b and G3.3 below.
+Evidence: [resident SWA receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g3-resident-swa-20261209.csv). Direct bounded reads avoid unnecessary page metadata and whole-FP16 projections. Queries 1/2 and wider C32 remain native; no continuation quote/checkpoint geometry is widened. Additional visibility, shared-reader and asymmetric evidence is summarized by G3.2b and G3.3 below.
 
 #### G3.2b - Qualify bounded storage reuse and shared reads
 
@@ -273,7 +273,7 @@ Evidence: [resident SWA receipt](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Freeze independent native outputs and replay them before comparison. Require exact repeated output, no effect from invisible-row poisoning and a positive visible-value mutation witness.
 - [x] Pass all 32 profiles and all three CUDA sanitizers without kernel filters. Keep full host-cache pruning,real-image and changing-server-cohort qualification separate.
 
-Evidence: [bounded storage/shared-read receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g3-swa-lifecycle-20261209.json). All 384 shared-reader outputs across 192 logical states match the independent native bytes. The production CUDA backend is unchanged; no GQA2 continuation geometry is widened.
+Evidence: [bounded storage/shared-read receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g3-swa-lifecycle-20261209.json). All 384 shared-reader outputs across 192 logical states match the independent native bytes. The production CUDA backend is unchanged; no GQA2 continuation geometry is widened.
 
 #### G3.3 - Measure the complete cost
 
@@ -283,7 +283,7 @@ Evidence: [bounded storage/shared-read receipt](../../benchmarks/blackwell-group
 
 **Exit:** each observed SWA geometry has a tested native or accelerated choice and explicit visibility/storage ownership. Close the optimization only with measured benefit, or close the investigation with a documented native-retention decision. An unexplained SWA slowdown or numerical/layout mismatch remains open.
 
-G3.3 closure: [complete-cost and evidence audit](../../benchmarks/blackwell-grouped-decode/gemma4-g3-complete-cost-20261213.json), [historical component means](../../benchmarks/blackwell-grouped-decode/gemma4-g3-complete-cost-20261213.csv). The retained choice reads the existing bounded allocation directly for admitted 3-16-query ordinary operations; vectors, C32 and unsupported formats stay native. Five matched model controls retain exact IDs/counts and gain 1.05%-8.28% over the pre-SWA candidate. The page/direct component study includes cold first executions and graphs-OFF host work, so it is not promoted as steady production throughput. Checkpoint/live-window, shared-reader, real-vision and asymmetric receipts retain their original scopes. This closes the retained local-attention investigation; final G4-G6 integration/release gates remain open.
+G3.3 closure: [complete-cost and evidence audit](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g3-complete-cost-20261213.json), [historical component means](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g3-complete-cost-20261213.csv). The retained choice reads the existing bounded allocation directly for admitted 3-16-query ordinary operations; vectors, C32 and unsupported formats stay native. Five matched model controls retain exact IDs/counts and gain 1.05%-8.28% over the pre-SWA candidate. The page/direct component study includes cold first executions and graphs-OFF host work, so it is not promoted as steady production throughput. Checkpoint/live-window, shared-reader, real-vision and asymmetric receipts retain their original scopes. This closes the retained local-attention investigation; final G4-G6 integration/release gates remain open.
 
 ### G4 - Readiness, bounded waves and request lifecycle
 
@@ -299,7 +299,7 @@ G3.3 closure: [complete-cost and evidence audit](../../benchmarks/blackwell-grou
 
 The G2 diagnostic two-slot interval contained 23,130 D512 runtime launches at 4-8 blocks, versus 300 full-grid target page launches. At that baseline, `reader_admission` selected synchronous attention and pipeline initialization began only at layer 0. This measured issue justified G4.0 before completing the lower-cost SWA investigation. G3's remaining numerical/window/format coverage is retained.
 
-G4.0 evidence: [qualification/performance record](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.csv). The existing committed-read frame reuses placement and prepares only its owning layer. All focused source/lifetime/epoch/native-bit controls, six CUDA sanitizer processes and six CPU suites pass. Matched MTP3 throughput rises 35.46->72.68, 58.51-> 100.53 and 86.10-> 139.94 for two/three/four requests; single-active 8K/64K retains its floor. A valid separate operator trace replaces the 23,130 small waves with 90 original-grid C2 page launches. All outputs/draft counters remain exact; no new CUDA kernel or KV bank is introduced. Broader G4.1-G6 requirements remain open.
+G4.0 evidence: [qualification/performance record](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-committed-read-20261209.csv). The existing committed-read frame reuses placement and prepares only its owning layer. All focused source/lifetime/epoch/native-bit controls, six CUDA sanitizer processes and six CPU suites pass. Matched MTP3 throughput rises 35.46->72.68, 58.51-> 100.53 and 86.10-> 139.94 for two/three/four requests; single-active 8K/64K retains its floor. A valid separate operator trace replaces the 23,130 small waves with 90 original-grid C2 page launches. All outputs/draft counters remain exact; no new CUDA kernel or KV bank is introduced. Broader G4.1-G6 requirements remain open.
 
 #### G4.1 - Prove demand, capacity and ownership
 
@@ -308,7 +308,7 @@ G4.0 evidence: [qualification/performance record](../../benchmarks/blackwell-gro
 - [x] Verify producer completion before reads, all active readers before overwrite, shared-alias lifetime and next-layer prefetch. Exercise delayed host producers, multi-wrap reuse and mixed head dimensions.
 - [x] Trace native/gather/page fallback when the complete missing layer cannot fit. An unavailable live row must never be encoded as a zero row.
 
-Evidence reconciliation: [readiness audit](../../benchmarks/blackwell-grouped-decode/gemma4-g4-parent-audit-20261213.json). The delayed-producer, ownership and fallback proofs are in G2; G4.1a/b add the explicit capacity boundaries and G3 supplies resident SWA/window qualification. Each sanitizer and runtime scope is preserved. This closes these readiness requirements, not the final performance or release gates.
+Evidence reconciliation: [readiness audit](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-parent-audit-20261213.json). The delayed-producer, ownership and fallback proofs are in G2; G4.1a/b add the explicit capacity boundaries and G3 supplies resident SWA/window qualification. Each sanitizer and runtime scope is preserved. This closes these readiness requirements, not the final performance or release gates.
 
 #### G4.1a - Qualify the committed-reader capacity boundary
 
@@ -317,7 +317,7 @@ Evidence reconciliation: [readiness audit](../../benchmarks/blackwell-grouped-de
 - [x] Cover C2/C4/C8, ordinary/compact masks, interleaved/holey columns, policy invariants, retirement, canaries and mirror revocation.
 - [x] Pass normal execution and all three CUDA sanitizers on all 24 profiles. Keep the production backend unchanged and leave broader G4.1 requirements open.
 
-Evidence: [capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-capacity-20261209.json). Both boundaries pass 4,899 normal assertions and every device tool. This is qualification of existing behavior; no new intermediate-checkpoint golden corpus or performance gain is claimed.
+Evidence: [capacity receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-capacity-20261209.json). Both boundaries pass 4,899 normal assertions and every device tool. This is qualification of existing behavior; no new intermediate-checkpoint golden corpus or performance gain is claimed.
 
 #### G4.1b - Qualify the single-source boundary and C1
 
@@ -326,7 +326,7 @@ Evidence: [capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4
 - [x] Cover C1/C4/C8, compact/dense masks, leading gaps, scattered/permuted coordinates, final native bytes, policy invariants, canaries, retirement and mirror revocation.
 - [x] Pass all 36 profiles and all three CUDA sanitizers without changing the production backend. Keep broader G4.1 requirements open.
 
-Evidence: [single-source capacity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-single-capacity-20261209.json). All 3,044 normal assertions pass. Together with G4.1a this covers the admitted D512 C1/C2/C4/C8 capacity boundaries; resident-only SWA introduces no nonresident ring demand.
+Evidence: [single-source capacity receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-single-capacity-20261209.json). All 3,044 normal assertions pass. Together with G4.1a this covers the admitted D512 C1/C2/C4/C8 capacity boundaries; resident-only SWA introduces no nonresident ring demand.
 
 #### G4.2 - Add bounded pages only if needed
 
@@ -335,7 +335,7 @@ Evidence: [single-source capacity receipt](../../benchmarks/blackwell-grouped-de
 - [x] Retain the existing fail-before-write metadata/grant/range rejection and drain/retirement tests. Additional bounded-page acquisition fault tests remain conditional on a future kernel.
 - [x] Record the measured deferral and native coverage without waiving any failing long-context performance target.
 
-The [readiness audit](../../benchmarks/blackwell-grouped-decode/gemma4-g4-parent-audit-20261213.json) reconciles these conditional requirements with G4.2a. No bounded-page implementation or unrun page-wave test is claimed. Reopen this decision if later measurements identify a capacity bottleneck.
+The [readiness audit](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-parent-audit-20261213.json) reconciles these conditional requirements with G4.2a. No bounded-page implementation or unrun page-wave test is claimed. Reopen this decision if later measurements identify a capacity bottleneck.
 
 #### G4.2a - Qualify long-history host-wave behavior
 
@@ -344,7 +344,7 @@ The [readiness audit](../../benchmarks/blackwell-grouped-decode/gemma4-g4-parent
 - [x] Record actual full-grid page submissions and existing bounded-native fallback coverage. Defer new bounded D512 page waves when the measured later target operations already use one page submission each.
 - [x] Keep host callback counts separate from GPU timing/phase attribution and retain the final long-context throughput gate in G5/G6.
 
-Evidence: [long-history decision](../../benchmarks/blackwell-grouped-decode/gemma4-g4-long-decision-20261209.json). All 2,048 long-run tokens and draft counts match. Once history grows beyond 259,072 input tokens, all 1,850 observed 16-query full-attention operations use one original 70-block page submission each. Initial-extent native waves must not be averaged into a claimed steady-decode fragmentation rate. No bounded-page production change is justified by this profile; revisit only if subsequent measured performance or lifecycle evidence requires it.
+Evidence: [long-history decision](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-long-decision-20261209.json). All 2,048 long-run tokens and draft counts match. Once history grows beyond 259,072 input tokens, all 1,850 observed 16-query full-attention operations use one original 70-block page submission each. Initial-extent native waves must not be averaged into a claimed steady-decode fragmentation rate. No bounded-page production change is justified by this profile; revisit only if subsequent measured performance or lifecycle evidence requires it.
 
 #### G4.3 - Qualify changing requests and phases
 
@@ -353,7 +353,7 @@ Evidence: [long-history decision](../../benchmarks/blackwell-grouped-decode/gemm
 - [x] Test more than four selected sources with short synthetic histories and larger configured capacities. Query-tile packing and physical thread count must not become a logical slot limit; unsupported shapes use valid native fallback.
 - [x] Prove output, receipt, lease generation, arena canaries and original partial/checkpoint bytes through lifecycle tests and the existing sanitizer fixtures.
 
-Parent reconciliation: the cached, real-vision, checkpoint-prefix and final admission/cancellation subphases below supply the corresponding lifecycle checks. The [real nine-slot short-cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-short-nine-model-20261213.json) adds actual configured-nine scheduling with 576 exact candidate IDs, supplementing the independent five-/nine-source device fixtures. Preserve each receipt's model, sanitizer and hardware scope; full nine-request contexts and strict full-model profiles beyond available RAM are not claimed.
+Parent reconciliation: the cached, real-vision, checkpoint-prefix and final admission/cancellation subphases below supply the corresponding lifecycle checks. The [real nine-slot short-cohort receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-short-nine-model-20261213.json) adds actual configured-nine scheduling with 576 exact candidate IDs, supplementing the independent five-/nine-source device fixtures. Preserve each receipt's model, sanitizer and hardware scope; full nine-request contexts and strict full-model profiles beyond available RAM are not claimed.
 
 #### G4.3a - Qualify short source sets beyond four
 
@@ -362,7 +362,7 @@ Parent reconciliation: the cached, real-vision, checkpoint-prefix and final admi
 - [x] Pass all 16 profiles and all three CUDA sanitizers. Keep the production backend unchanged.
 - [x] Record the limit explicitly: this is a short resident-source unit qualification, not proof that nine full-model requests fit this card. Many-source streaming, changing cohorts/phases and larger configured servers remain open.
 
-Evidence: [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-many-sources-20261209.json). All 2,292 normal assertions pass; the original native grid handles up to 72 query rows without treating the 512 physical role threads as a logical slot limit.
+Evidence: [many-source receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-many-sources-20261209.json). All 2,292 normal assertions pass; the original native grid handles up to 72 query rows without treating the 512 physical role threads as a logical slot limit.
 
 #### G4.3b - Qualify a cached nonzero-slot model continuation
 
@@ -371,7 +371,7 @@ Evidence: [many-source receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Match all 2,048 output IDs, draft/integer counts and prompt hashes against an independent current-V3 execution,with CUDA graphs enabled.
 - [x] Keep configured-one parity,cancellation and broader lifecycle coverage separate from this unscored qualification.
 
-Evidence: [cached model receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-cached-model-20261209.json). The retained CUDA backend is unchanged.
+Evidence: [cached model receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-cached-model-20261209.json). The retained CUDA backend is unchanged.
 
 #### G4.3c - Qualify real vision and changing model cohorts
 
@@ -380,7 +380,7 @@ Evidence: [cached model receipt](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Require positive encoder weights/tokens and all vision grants returned. The 128px source image executes as 768px/256 image tokens; a literal text placeholder or loaded-only projector cannot pass.
 - [x] Retain the tested image geometry and API protocol. Keep cancellation,prefill-admission timing,maximum image capacity and the full performance matrix open.
 
-Evidence: [vision/cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-vision-cohorts-20261209.json). Six actual encoder phases per build return their grants, and both modes finish the 1/3/2/1 sequence with exact output trajectories.
+Evidence: [vision/cohort receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-vision-cohorts-20261209.json). Six actual encoder phases per build return their grants, and both modes finish the 1/3/2/1 sequence with exact output trajectories.
 
 #### G4.3d - Preserve paired checkpoint-prefix coordinates
 
@@ -389,7 +389,7 @@ Evidence: [vision/cohort receipt](../../benchmarks/blackwell-grouped-decode/gemm
 - [x] Cover configured-two and configured-four sparse slots 0/3 across Q8V4/Q8V8/Q4V4, and retain the existing single/sparse checkpoint continuation tests.
 - [x] Pass all twelve normal, CUDA memcheck and synccheck profiles. Record the full-model race instrumentation host OOM as unqualified; do not count its partial zero-hazard output as a pass.
 
-Evidence: [paired-prefix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-paired-prefix-20261212.json). The new paired oracle checks restored full-cache metadata, not full neural continuation or SWA serialization equivalence. Independent CUDA operator/ownership race tests remain separately qualified; no kernel, GPU allocation or checkpoint format changes here.
+Evidence: [paired-prefix receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-paired-prefix-20261212.json). The new paired oracle checks restored full-cache metadata, not full neural continuation or SWA serialization equivalence. Independent CUDA operator/ownership race tests remain separately qualified; no kernel, GPU allocation or checkpoint format changes here.
 
 #### G4.3e - Recheck final-host late admission and cancellation
 
@@ -398,7 +398,7 @@ Evidence: [paired-prefix receipt](../../benchmarks/blackwell-grouped-decode/gemm
 - [x] Compare the cancelled decode prefix and four 16-token retries. Retain timing-dependent cancellation work differences explicitly and make no matched-throughput claim for them.
 - [x] Correct the private comparison parser's progress-placeholder error by replaying saved raw output; preserve valid generated token zero and every original artifact.
 
-Evidence: [final-host lifecycle receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g4-final-lifecycle-20261213.json). These are short-history lifecycle checks, separate from large-context speed/parity and the final SWE curves.
+Evidence: [final-host lifecycle receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-final-lifecycle-20261213.json). These are short-history lifecycle checks, separate from large-context speed/parity and the final SWE curves.
 
 **Exit:** no stale read, early ring reuse, duplicate visibility or public mutation on rejection; adaptive capacity handles actual per-layer aggregate demand. Whole-ready and capacity-constrained paths both have numerical/lifetime receipts. No extra scheduler, authoritative host-history relocation or slot-specific ring policy is introduced.
 
@@ -408,7 +408,7 @@ Evidence: [final-host lifecycle receipt](../../benchmarks/blackwell-grouped-deco
 - [x] Match all 576 candidate IDs, sampler settings and integer work counts against the same-host native CUDA controls. Preserve clean teardown and finite probability checks.
 - [x] Keep the explicit short-context/text-only/common-arena scope separate from full-context performance or maximum capacity.
 
-Evidence: [nine-slot model cohort](../../benchmarks/blackwell-grouped-decode/gemma4-g4-short-nine-model-20261213.json). Both modes complete 32 outputs per request at a 4K combined budget. This closes the larger configured-server lifecycle check on this card without inferring that nine long contexts fit it.
+Evidence: [nine-slot model cohort](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g4-short-nine-model-20261213.json). Both modes complete 32 outputs per request at a 4K combined budget. This closes the larger configured-server lifecycle check on this card without inferring that nine long contexts fit it.
 
 ### G5 - Attribute gains and enforce regression limits
 
@@ -421,7 +421,7 @@ Evidence: [nine-slot model cohort](../../benchmarks/blackwell-grouped-decode/gem
 - [x] Record full/SWA attention time, total helper/metadata/fixup time, gathers, native blocks, page calls, transfers and host waits in separate attribution captures. Scored throughput stays uninstrumented.
 - [x] Report phase/arena activation time separately from fixed-plan decode time. Split intervals whenever selected slots, decode parallelism or the arena plan changes.
 
-The [final operator/phase capture](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-operator-attribution-20261214.json) and [table](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-operator-attribution-20261214.csv) qualify this attribution at two 32K histories on the recorded 5bb application. Both graph-disabled profiles preserve all 1,024 output IDs/settings/work counts. Actual committed layout snapshots remain stable throughout each sampled decode interval; no phase activation occurs inside it. Kernel/copy interval unions, inclusive CUDA waits and whole-request activation/park envelopes are reported separately. Generic row/rectangle and sampling gathers are not mislabeled as streamed-KV gathers. This capture is not a new production throughput measurement.
+The [final operator/phase capture](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-final-operator-attribution-20261214.json) and [table](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-final-operator-attribution-20261214.csv) qualify this attribution at two 32K histories on the recorded 5bb application. Both graph-disabled profiles preserve all 1,024 output IDs/settings/work counts. Actual committed layout snapshots remain stable throughout each sampled decode interval; no phase activation occurs inside it. Kernel/copy interval unions, inclusive CUDA waits and whole-request activation/park envelopes are reported separately. Generic row/rectangle and sampling gathers are not mislabeled as streamed-KV gathers. This capture is not a new production throughput measurement.
 
 #### G5.1a - Complete the two-slot kernel attribution table
 
@@ -430,7 +430,7 @@ The [final operator/phase capture](../../benchmarks/blackwell-grouped-decode/gem
 - [x] Report the G4 committed-reader and final G3 SWA additions separately from the four-way kernel ablation.
 - [x] Publish the source-only page ablation against its exact G2 base,with no private overlay or production toggle. Keep asymmetric/cohort scaling and the full attribution captures open.
 
-Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.csv) and [benchmark-only source ablation](../../benchmarks/blackwell-grouped-decode/gemma4-g2-page-only-ablation.patch).
+Evidence: [attribution receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-attribution-20261209.csv) and [benchmark-only source ablation](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g2-page-only-ablation.patch).
 
 #### G5.1b - Qualify asymmetric model histories
 
@@ -439,7 +439,7 @@ Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Publish aggregate rates plus whole-response acceptance counters,keeping implementation comparisons separate from serial cohort scaling and timed-window acceptance.
 - [x] Preserve all completed timings without warmups,retries or reverse-order passes. Keep the remaining full-grid gates open.
 
-Evidence: [asymmetric receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.csv).
+Evidence: [asymmetric receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.json) and [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-asymmetric-20261209.csv).
 
 #### G5.2 - Enforce single-active parity
 
@@ -455,7 +455,7 @@ Evidence: [asymmetric receipt](../../benchmarks/blackwell-grouped-decode/gemma4-
 - [x] Require each configured-two/three/four rate to retain at least 97% of configured-one. All six comparisons pass; the largest gap is 1.42%.
 - [x] Keep the remaining contexts, cached/sparse continuations, other feature/model combinations and each path's fitted maximum explicitly open.
 
-Evidence: [seed parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.csv). These are initial pointwise gates, not completion of G5.2's full matrix.
+Evidence: [seed parity receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-parity-seed-20261209.csv). These are initial pointwise gates, not completion of G5.2's full matrix.
 
 #### G5.2b - Reproduce selected/configured capacity independently
 
@@ -464,7 +464,7 @@ Evidence: [seed parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Document common-arena parity runs and per-dataset/context 97% checks, with configured capacity visible in figures and selected-arena metadata.
 - [x] Pass the parent RED/new GREEN tests and all 33 sweep/prefix tests. Keep actual full-grid GPU parity open.
 
-Evidence: [parity reproduction receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-reproduction-20261209.json) and [caller instructions](../../benchmarks/SWE-CONTEXT-SWEEP.md#check-one-active-request-in-a-larger-server).
+Evidence: [parity reproduction receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-parity-reproduction-20261209.json) and [caller instructions](../../benchmarks/SWE-CONTEXT-SWEEP.md#check-one-active-request-in-a-larger-server).
 
 #### G5.2c - Reduce configuration-parity failures against the original implementation
 
@@ -474,7 +474,7 @@ Evidence: [parity reproduction receipt](../../benchmarks/blackwell-grouped-decod
 - [x] Trace actual near-prompt checkpoint creation and restoration with unchanged binaries, outside scored measurements. Both paths save 7,936/8,188-token checkpoints, but their next 8,187-token common-prefix selection differs.
 - [x] Keep the full parity gate failed and the fix pending. Exact original-versus-retained agreement at these reduced controls does not qualify every context or speculative mode.
 
-Evidence: [parity and reduced-control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-parity-triage-20261209.json).
+Evidence: [parity and reduced-control receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-parity-triage-20261209.json).
 
 #### G5.2d - Qualify cached-prefix numerics and fix single-active overhead
 
@@ -491,7 +491,7 @@ Evidence: [parity and reduced-control receipt](../../benchmarks/blackwell-groupe
 - [x] Record the remaining 14.05% target-only and 10.88% MTP execution gaps as failed performance gates, rather than attributing the earlier 41% mixed-workload gap entirely to execution overhead.
 - [x] Compare these outputs with the original cached controls. Fresh configured-one matches cached configured-two at both points, so legacy cached output is not assumed to be the correct reference for a checkpoint-policy change.
 
-Evidence: [fresh-control receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.csv). This diagnostic completion is not a throughput fix or complete numerical-parity qualification.
+Evidence: [fresh-control receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.json) and [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-fresh-peak-controls-20261209.csv). This diagnostic completion is not a throughput fix or complete numerical-parity qualification.
 
 #### G5.2d.2 - Calibrate cached-prefix differences against unmodified upstream
 
@@ -500,7 +500,7 @@ Evidence: [fresh-control receipt](../../benchmarks/blackwell-grouped-decode/gemm
 - [x] Verify nine raw request records and six exact token/probability comparisons. Match both Oceanus fresh capacities to upstream fresh execution and Oceanus serial cached execution to upstream cached execution.
 - [x] Preserve the inherited cached/fresh divergence as an explicit limitation of this reduced protocol; do not call it a newly introduced kernel defect, an all-context guarantee or a passed cross-capacity determinism gate.
 
-Evidence: [unmodified-upstream control](../../benchmarks/blackwell-grouped-decode/gemma4-g5-upstream-prefix-control-20261209.json). The 32K native budget fits this card; all tested prompts and outputs fit without context shifting, and effective RoPE parameters match.
+Evidence: [unmodified-upstream control](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-upstream-prefix-control-20261209.json). The 32K native budget fits this card; all tested prompts and outputs fit without context shifting, and effective RoPE parameters match.
 
 #### G5.2d.3 - Measure earlier stable-history prefetch
 
@@ -509,7 +509,7 @@ Evidence: [unmodified-upstream control](../../benchmarks/blackwell-grouped-decod
 - [x] Measure fresh configured-two target-only 8K/136K and MTP3 128K controls with unchanged CUDA kernels, common arenas, 512 outputs and CUDA graphs enabled. Preserve all output IDs and draft counts.
 - [x] Reject the trial after only 0.44% target and 0.17% MTP observed changes, still below the 97% native floor. Preserve its patch/runtime/results and revert its source changes; do not claim race/synchronization qualification for the rejected trial.
 
-Evidence: [earlier-prefetch trial](../../benchmarks/blackwell-grouped-decode/gemma4-g5-eager-prefetch-trial-20261209.json). The retained production implementation is unchanged. Uninstrumented graph-mode controls are the next diagnostic; the full parity/performance gates remain open.
+Evidence: [earlier-prefetch trial](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-eager-prefetch-trial-20261209.json). The retained production implementation is unchanged. Uninstrumented graph-mode controls are the next diagnostic; the full parity/performance gates remain open.
 
 #### G5.2d.4 - Check graph-mode and profiler sensitivity
 
@@ -518,7 +518,7 @@ Evidence: [earlier-prefetch trial](../../benchmarks/blackwell-grouped-decode/gem
 - [x] Record 13.38 tok/s native and 11.48 tok/s grouped: 85.79% retention. Disabling graphs does not recover the gap; do not ship it as a workaround.
 - [x] Preserve the smaller-arena, instrumented timeline and prior transfer census as diagnostic evidence with explicit limits. Next count actual graph-enabled transfer bytes and submissions at the ordinary common arena.
 
-Evidence: [graph-mode controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-graph-mode-controls-20261209.json). No production source or graph policy changed; single-active and complete parity gates remain open.
+Evidence: [graph-mode controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-graph-mode-controls-20261209.json). No production source or graph policy changed; single-active and complete parity gates remain open.
 
 #### G5.2d.5 - Count ordinary graph-enabled transfer work
 
@@ -527,7 +527,7 @@ Evidence: [graph-mode controls](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Reconcile every copy-size histogram with its total. Record 15.67% more grouped host-to-device payload and 384.79 GiB additional device-to-device payload; keep batch direction and host-submission limits explicit.
 - [x] Compare graph capture/instantiation counts: grouped 35 versus native 896. Keep policy/relocation tracing and the original-V3 long-context control as subsequent diagnostics, rather than declaring the copy-volume difference a completed fix.
 
-Evidence: [CUDA API copy census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-copy-census-20261209.json). The observer is unscored; no production source changes or causal timing shares are claimed.
+Evidence: [CUDA API copy census](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-copy-census-20261209.json). The observer is unscored; no production source changes or causal timing shares are claimed.
 
 #### G5.2d.6 - Compare the original V3 capacity paths
 
@@ -536,7 +536,7 @@ Evidence: [CUDA API copy census](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Pass the 97% no-new-regression floor for each corresponding path: retained/original is 100.59% native and 99.98% grouped at this point.
 - [x] Record original native/grouped 13.32/11.52 tok/s, confirming an existing capacity gap. Keep the separate 97% capacity-parity target and the broader context matrix open.
 
-Evidence: [original long-context controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-original-long-controls-20261209.json). This baseline is not the unmodified upstream build used for numerical calibration.
+Evidence: [original long-context controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-original-long-controls-20261209.json). This baseline is not the unmodified upstream build used for numerical calibration.
 
 #### G5.2d.7 - Trace quota changes and resident relocation
 
@@ -545,7 +545,7 @@ Evidence: [original long-context controls](../../benchmarks/blackwell-grouped-de
 - [x] Prove the grouped resident quota drops 273 -> 161 pages per layer while the ring grows 369 -> 1,489 pages. Match all 112 successful relocation calls and their two-pass bytes exactly to the observed device-copy total.
 - [x] Preserve the effective per-forward CSV, allocation plot and feedback limits. Keep the specific persistent miss and its capacity sensitivity open; test startup telemetry separately before changing transport or policy.
 
-Evidence: [policy/relocation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.csv) and [allocation plot](../../benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.png). No production source changes in this diagnostic.
+Evidence: [policy/relocation receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.csv) and [allocation plot](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-policy-census-20261209.png). No production source changes in this diagnostic.
 
 #### G5.2d.8 - Isolate startup deadline telemetry
 
@@ -554,7 +554,7 @@ Evidence: [policy/relocation receipt](../../benchmarks/blackwell-grouped-decode/
 - [x] Confirm repartitions fall 112 -> 7, final resident capacity 161 -> 266 pages/layer, ring 1,489 -> 439 pages, and device copies 384.79 -> 29.88 GiB.
 - [x] Record observed diagnostic throughput 13.43 tok/s without calling it product qualification. Begin an explicit startup-state TDD fix that preserves later steady deadline training and all consumer guards.
 
-Evidence: [startup-feedback ablation](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-ablation-20261209.json). The diagnostic wrapper is not shipped; no-observer measurements and regression qualification remain required.
+Evidence: [startup-feedback ablation](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-ablation-20261209.json). The diagnostic wrapper is not shipped; no-observer measurements and regression qualification remain required.
 
 #### G5.2d.9 - Correct cold aggregate feedback eligibility
 
@@ -564,7 +564,7 @@ Evidence: [startup-feedback ablation](../../benchmarks/blackwell-grouped-decode/
 - [x] Measure the source implementation without hooks: target-only 136K improves 11.52 -> 13.44 tok/s and matches native 13.40 within 0.3%, with all 512 output IDs/counts exact.
 - [x] Preserve all 8,704 Qwen output IDs/counters across eight target/MTP3/DFlash7/K4V regressions; all pass the 97% floor. Gemma MTP3 remains unchanged at 22.01 tok/s, below native 24.70, so its separate bottleneck remains open.
 
-Evidence: [startup feedback source fix](../../benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-fix-20261209.json). The CUDA library is unchanged. This closes the reported source-fix controls, not broader parity, speculative-mode performance or final release qualification.
+Evidence: [startup feedback source fix](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-startup-feedback-fix-20261209.json). The CUDA library is unchanged. This closes the reported source-fix controls, not broader parity, speculative-mode performance or final release qualification.
 
 #### G5.2d.10 - Attribute remaining MTP3 KV traffic
 
@@ -573,7 +573,7 @@ Evidence: [startup feedback source fix](../../benchmarks/blackwell-grouped-decod
 - [x] Attribute every registered upload in the long window: 528 read-only operations access layer 9 in the same reader, with three identical committed-frontier reads per target round.
 - [x] Record 124.01 GiB of read-only KV uploads, of which 82.67 GiB repeats payload beyond the first read. Add no cache speedup claim before implementation and matched measurement.
 
-Evidence: [MTP read-only census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-readonly-census-20261209.json). Next qualify opt-in immutable read-only reuse in the existing ring, with generation, ownership, layout, frontier and admission invalidation tests.
+Evidence: [MTP read-only census](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-readonly-census-20261209.json). Next qualify opt-in immutable read-only reuse in the existing ring, with generation, ownership, layout, frontier and admission invalidation tests.
 
 #### G5.2d.11 - Reuse immutable borrowed history in the existing ring
 
@@ -584,7 +584,7 @@ Evidence: [MTP read-only census](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Measure fresh graphs-on MTP3 at 128K without observers: 22.01 -> 24.25 tok/s (+10.18%), 98.19% of native 24.70, with exact 512 IDs and 579/317 draft counts. Preserve target-only 8K/136K throughput and exact outputs.
 - [x] Pass all eight Qwen mode regressions against the frozen startup-fix implementation: 8,704 exact output IDs/counts, minimum throughput retention 99.67%. Keep complete context/parity/lifecycle/release gates open.
 
-Evidence: [immutable ring reuse](../../benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.json), [model controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.csv). This closes the scoped source-fix stage. The CUDA binary and VRAM allocation remain unchanged; full G5/G6 qualification is not complete.
+Evidence: [immutable ring reuse](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.json), [model controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-readonly-ring-reuse-20261209.csv). This closes the scoped source-fix stage. The CUDA binary and VRAM allocation remain unchanged; full G5/G6 qualification is not complete.
 
 #### G5.2d.12a - Qualify native bounded checkpoint prefix projection
 
@@ -593,7 +593,7 @@ Evidence: [immutable ring reuse](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Match all encoded output bytes against an independent native restore/remove/export control. Reject missing visible rows, invalid coordinates, oversized/truncated/trailing data and live device ownership; permit safe reuse after failure.
 - [x] Pass 6,840 fixture assertions and all three unfiltered CUDA sanitizers. Retain native GPU code and allocation; keep server integration and host sanitizers separate.
 
-Evidence: [prefix primitive](../../benchmarks/blackwell-grouped-decode/gemma4-g5-checkpoint-prefix-primitive-20261209.json). The helper alone does not change server checkpoint selection or close cached parity.
+Evidence: [prefix primitive](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-checkpoint-prefix-primitive-20261209.json). The helper alone does not change server checkpoint selection or close cached parity.
 
 #### G5.2d.12b - Integrate safe grouped prefix restoration
 
@@ -602,7 +602,7 @@ Evidence: [prefix primitive](../../benchmarks/blackwell-grouped-decode/gemma4-g5
 - [x] Pass the parent RED/new GREEN cached model control with exact output IDs and pre-sampling probabilities, plus native-state, failure and lifetime tests.
 - [x] Run matched cached/MTP/sparse and Qwen regressions before rerunning the complete configuration-parity grid.
 
-Evidence: [safe prefix restoration](../../benchmarks/blackwell-grouped-decode/gemma4-g5-checkpoint-prefix-restore-20261209.json). The 8K -> 16K control now matches native's 8,187 cached tokens, all 64 output IDs and every reported pre-sampling top-eight probability. Q8V4/Q8V8/Q4V4 prefix-replay fixtures preserve every native logit in slots 0/3, including under host ASAN/UBSAN; CUDA memory/synchronization checks pass. Cached Gemma MTP and all four Qwen modes retain exact IDs/counts. These are scoped numerical checks, not a full-grid speed pass.
+Evidence: [safe prefix restoration](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-checkpoint-prefix-restore-20261209.json). The 8K -> 16K control now matches native's 8,187 cached tokens, all 64 output IDs and every reported pre-sampling top-eight probability. Q8V4/Q8V8/Q4V4 prefix-replay fixtures preserve every native logit in slots 0/3, including under host ASAN/UBSAN; CUDA memory/synchronization checks pass. Cached Gemma MTP and all four Qwen modes retain exact IDs/counts. These are scoped numerical checks, not a full-grid speed pass.
 
 #### G5.2d.12c - Requalify the complete configured-capacity grid
 
@@ -621,7 +621,7 @@ Closure evidence for this parent grid is in G5.2d.14f and G5.2d.14g.7: each mode
 - [x] Match native live removal/replay logits for slots 0/3 and all three KV pairs, plus retry/extension token/probability controls. Verify canonical checkpoint compatibility and changing-cohort fallback.
 - [x] Measure serialized bytes and transition cost separately from fixed-plan decode; pass host/device safety checks and mode regressions before the final parity grid.
 
-Evidence: [live bounded headroom](../../benchmarks/blackwell-grouped-decode/gemma4-g5-live-bounded-headroom-20261209.json). All 19 replay/safety profiles pass; live, checkpoint and cohort-growth logits remain native-exact for Q8V4/Q8V8/Q4V4. Short and 512-token retry controls match native cache boundaries, IDs and probabilities. All cached Gemma MTP and Qwen mode regressions pass. Q8V4's parked RAM snapshot grows by about 81.25 MiB with zero added VRAM; one observed fresh-8K park/activation total rises 443 -> 523 ms. This transition cost is explicit and separate from the pending fixed-plan throughput grid.
+Evidence: [live bounded headroom](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-live-bounded-headroom-20261209.json). All 19 replay/safety profiles pass; live, checkpoint and cohort-growth logits remain native-exact for Q8V4/Q8V8/Q4V4. Short and 512-token retry controls match native cache boundaries, IDs and probabilities. All cached Gemma MTP and Qwen mode regressions pass. Q8V4's parked RAM snapshot grows by about 81.25 MiB with zero added VRAM; one observed fresh-8K park/activation total rises 443 -> 523 ms. This transition cost is explicit and separate from the pending fixed-plan throughput grid.
 
 #### G5.2d.13 - Attribute remaining cached MTP execution cost
 
@@ -631,7 +631,7 @@ Evidence: [live bounded headroom](../../benchmarks/blackwell-grouped-decode/gemm
 - [x] Distinguish bytes, host graph calls, actual attention kernels, relocation and interval overlap. Reject the initial inference that extra graph launches imply extra attention kernels.
 - [x] Record the configured-capacity staging discrepancy as the next reduced TDD investigation. Keep the complete A/B/configuration grid, performance fix and release gates open.
 
-Evidence: [cached MTP census](../../benchmarks/blackwell-grouped-decode/gemma4-g5-cached-mtp-census-20261212.json) and [pointwise CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-cached-mtp-census-20261212.csv). Both GPU captures execute 208 full-attention main kernels with effectively equal compute time. Grouped copying lasts longer, overlaps less compute and leaves larger activity gaps. No production implementation changes in this diagnostic subphase.
+Evidence: [cached MTP census](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-cached-mtp-census-20261212.json) and [pointwise CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-cached-mtp-census-20261212.csv). Both GPU captures execute 208 full-attention main kernels with effectively equal compute time. Grouped copying lasts longer, overlaps less compute and leaves larger activity gaps. No production implementation changes in this diagnostic subphase.
 
 #### G5.2d.14a - Size encoded staging from actual selected sources
 
@@ -640,7 +640,7 @@ Evidence: [cached MTP census](../../benchmarks/blackwell-grouped-decode/gemma4-g
 - [x] Preserve every native replay/cohort logit in slots 0/3 for Q8V4/Q8V8/Q4V4. Pass CPU defaults and the Q8V4 full-model cohort CUDA synchronization check.
 - [x] Freeze the complete CPU runtime and unchanged CUDA binary. Report freed internal arena space separately from total reserved VRAM and leave throughput qualification open.
 
-Evidence: [selected staging receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-selected-staging-20261212.json). One selected Gemma Q8V4 source returns 14.625 MiB to placement within the unchanged parent arena. No GPU kernel, stream, event or external CUDA allocation is added.
+Evidence: [selected staging receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-selected-staging-20261212.json). One selected Gemma Q8V4 source returns 14.625 MiB to placement within the unchanged parent arena. No GPU kernel, stream, event or external CUDA allocation is added.
 
 #### G5.2d.14b - Measure the selected-staging candidate
 
@@ -656,7 +656,7 @@ Evidence: [selected staging receipt](../../benchmarks/blackwell-grouped-decode/g
 - [x] Sample the same native/grouped cached trajectory with a locally extracted CPU profiler. Separate shared slot-search cost from extra batched-submission and reader-setup work, without treating inclusive samples as exclusive timing.
 - [x] Verify the retained many-registration path across Q8V4/Q8V8/Q4V4 under normal execution and all three CUDA sanitizers. Keep the full speed target and the next source-readiness implementation open.
 
-Evidence: [copy-submission triage](../../benchmarks/blackwell-grouped-decode/gemma4-g5-copy-submission-triage-20261212.json). Both CUDA trials are reverted. Neither is a release optimization or a complete throughput pass.
+Evidence: [copy-submission triage](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-copy-submission-triage-20261212.json). Both CUDA trials are reverted. Neither is a release optimization or a complete throughput pass.
 
 #### G5.2d.14c - Test explicit host-source access ordering
 
@@ -666,7 +666,7 @@ Evidence: [copy-submission triage](../../benchmarks/blackwell-grouped-decode/gem
 - [x] Run native canaries and all 14 cached points through 112K. Preserve exact IDs/counts, reject the candidate below the 97% floor and restore the retained interfaces.
 - [x] Extract first-layer transfer timing from the existing matched GPU traces. Keep the scheduling opportunity separate from a measured improvement.
 
-Evidence: [first-layer scheduling and rejected source-access trial](../../benchmarks/blackwell-grouped-decode/gemma4-g5-first-layer-scheduling-20261212.json). The candidate reaches about 45.88 tok/s at 112K versus native's 49.04. Its API extension and source-order change are not retained.
+Evidence: [first-layer scheduling and rejected source-access trial](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-first-layer-scheduling-20261212.json). The candidate reaches about 45.88 tok/s at 112K versus native's 49.04. Its API extension and source-order change are not retained.
 
 #### G5.2d.14d - Move the first historical transfer ahead of leading layers
 
@@ -678,7 +678,7 @@ Evidence: [first-layer scheduling and rejected source-access trial](../../benchm
 - [x] Measure the guarded 14-point cached prefix. All 7,168 IDs/counts match, but 112K remains at 93.91% of native throughput. Preserve the miss and investigate before extending the grid.
 - [x] Complete the remaining Qwen, D512-format, lifecycle, full-race and context/release gates on the final candidate; this subphase does not close them.
 
-Evidence: [earlier-transfer implementation and measurements](../../benchmarks/blackwell-grouped-decode/gemma4-g5-first-layer-prefetch-20261212.json). At cached 112K, all 16 target forwards adopt early transfers and 32 of 48 borrowed reads reuse cache. The first target attention now starts at native-like timing, but the first borrowed copy starts 5.10 ms after the target's final full-attention kernel, versus 0.14 ms in native execution. The 97% aggregate gate remains open.
+Evidence: [earlier-transfer implementation and measurements](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-first-layer-prefetch-20261212.json). At cached 112K, all 16 target forwards adopt early transfers and 32 of 48 borrowed reads reuse cache. The first target attention now starts at native-like timing, but the first borrowed copy starts 5.10 ms after the target's final full-attention kernel, versus 0.14 ms in native execution. The 97% aggregate gate remains open.
 
 #### G5.2d.14e - Reuse the completed target layer for the first borrowed read
 
@@ -690,7 +690,7 @@ Evidence: [earlier-transfer implementation and measurements](../../benchmarks/bl
 
 The two parent admission failures are followed by native-exact handoff tests for all three KV pairs and both head dimensions. The 12-case device matrix passes all three unfiltered CUDA sanitizers; the expanded 14-case host ASAN/UBSAN matrix also checks empty/extra confirmation vectors. All 1,506 prefetch-metadata assertions pass. An actual 800 MiB weighted pilot confirms 16 append publications and all 48 borrowed reads without historical reuploads in its streamed interval. The original 32-96 observation window was fully resident at the borrowed layer; outputs 320-384 exercise streaming. No guard or implementation was relaxed for that observation.
 
-All 64 configured-two single-active A/B points pass through the near-256K endpoint, preserving 32,768 output IDs and integer counts. Worst throughput retention is 98.50%; the previously failing 112K point reaches 48.34 tok/s versus native's 49.04 (98.58%), up from 46.05 before handoff. Eight compact Qwen controls and six additional RAM/full-VRAM placement comparisons preserve 11,776 candidate output IDs and counts, with at least 99.70% baseline throughput. The remaining configured capacities and target-only grid have resumed. [Handoff receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-published-target-handoff-20261212.json) / [configured-two CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-published-target-handoff-20261212.csv).
+All 64 configured-two single-active A/B points pass through the near-256K endpoint, preserving 32,768 output IDs and integer counts. Worst throughput retention is 98.50%; the previously failing 112K point reaches 48.34 tok/s versus native's 49.04 (98.58%), up from 46.05 before handoff. Eight compact Qwen controls and six additional RAM/full-VRAM placement comparisons preserve 11,776 candidate output IDs and counts, with at least 99.70% baseline throughput. The remaining configured capacities and target-only grid have resumed. [Handoff receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-published-target-handoff-20261212.json) / [configured-two CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-published-target-handoff-20261212.csv).
 
 #### G5.2d.14f - Complete the cached MTP3 single-active grid
 
@@ -698,7 +698,7 @@ All 64 configured-two single-active A/B points pass through the near-256K endpoi
 - [x] Require all 98,304 candidate output IDs, prompt/sampler identities and every reported integer work counter to match; preserve every successful original raw sample and runtime provenance.
 - [x] Pass the 97% throughput floor at every one of 192 comparisons. Retain separate target-only, sparse/cohort, format and final release gates.
 
-Evidence: [MTP3 parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.json), [all points](../../benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.csv). Worst retention is 98.23% at B88K/configured-four. The first 128 comparisons retain the unchanged d8 single-source component; the final 64 use f685, whose cursor-aggregation change affects multiple state records. This closes the MTP3 matrix, not the remaining target-only or parallel-throughput gates.
+Evidence: [MTP3 parity receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.json), [all points](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-mtp-single-parity-20261213.csv). Worst retention is 98.23% at B88K/configured-four. The first 128 comparisons retain the unchanged d8 single-source component; the final 64 use f685, whose cursor-aggregation change affects multiple state records. This closes the MTP3 matrix, not the remaining target-only or parallel-throughput gates.
 
 #### G5.2d.14g - Resolve the residual cached target-only speed miss
 
@@ -707,7 +707,7 @@ Evidence: [MTP3 parity receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Reproduce the proven mechanism with a functional test before changing implementation. Preserve native arithmetic, ownership, original serial behavior and the completed MTP3 component qualification.
 - [x] Recheck changed failing paths and finish the remaining target/configuration context gates. Keep every original accepted and failed sample; do not use a successful timing retry to hide the RED.
 
-Evidence: [target-only RED](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-red-20261213.json). The next128K point passes; the speed miss has no output or reported-work mismatch. MTP3's completed192comparisons remain separately qualified.
+Evidence: [target-only RED](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-red-20261213.json). The next128K point passes; the speed miss has no output or reported-work mismatch. MTP3's completed192comparisons remain separately qualified.
 
 #### G5.2d.14g.1 - Attribute the target-only miss before selecting a fix
 
@@ -716,7 +716,7 @@ Evidence: [target-only RED](../../benchmarks/blackwell-grouped-decode/gemma4-g5-
 - [x] Record that the instrumented replay does not reproduce the original speed loss. Preserve its RED and test the confirmed missing serial span adaptation as an experiment, without claiming sole causality.
 - [x] Reproduce the missing bounded consumer trial functionally: three expected failures across KV formats, while the other 2,661 assertions, native bytes and MTP/wider-query exclusions pass.
 
-Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-attribution-20261213.json). No new implementation or performance acceptance is closed by this subphase; the tuner experiment and its broader gates remain open.
+Evidence: [attribution receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-target120k-attribution-20261213.json). No new implementation or performance acceptance is closed by this subphase; the tuner experiment and its broader gates remain open.
 
 #### G5.2d.14g.2 - Reject the bounded-span experiment
 
@@ -724,7 +724,7 @@ Evidence: [attribution receipt](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Measure a new implementation variant across the fifteen cached SWE-A prefixes through 120K, preserving exact output IDs and integer work counters.
 - [x] Reject the variant after four pointwise speed misses, archive its patch/test receipts and restore the retained source. Keep G5.2d.14g open.
 
-Evidence: [span experiment rejection](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-span-rejection-20261213.json). Retention falls to 94.30%, 90.85%, 87.65% and 87.87% at 96K, 104K, 112K and 120K. All 7,680 output IDs and integer counters match native. Functional and sanitizer passes do not justify retaining this regression; the checked-in engine does not contain this experiment. The original retained implementation's separate 120K miss remains unresolved.
+Evidence: [span experiment rejection](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-target-span-rejection-20261213.json). Retention falls to 94.30%, 90.85%, 87.65% and 87.87% at 96K, 104K, 112K and 120K. All 7,680 output IDs and integer counters match native. Functional and sanitizer passes do not justify retaining this regression; the checked-in engine does not contain this experiment. The original retained implementation's separate 120K miss remains unresolved.
 
 #### G5.2d.14g.3 - Reject consumer-only slicing
 
@@ -732,7 +732,7 @@ Evidence: [span experiment rejection](../../benchmarks/blackwell-grouped-decode/
 - [x] Keep the existing DMA planning/preseed limits and cap only eligible consumers. Pass all-format normal/memory/synchronization checks and scoped changed-path race checks: 8,869 assertions, no errors or hazards.
 - [x] Measure the new variant once through fifteen cached prefixes. Reject its 104K/112K/120K misses, preserve all 7,680 exact output IDs/counters and restore the retained source.
 
-Evidence: [consumer-slicing rejection](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-slice-rejection-20261213.json). Retention is 73.59%, 81.07% and 88.03% at those points. Correctness does not justify retaining the slowdown. Minimal policy/placement attribution follows before another implementation choice; the original retained 120K gate stays open.
+Evidence: [consumer-slicing rejection](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-slice-rejection-20261213.json). Retention is 73.59%, 81.07% and 88.03% at those points. Correctness does not justify retaining the slowdown. Minimal policy/placement attribution follows before another implementation choice; the original retained 120K gate stays open.
 
 #### G5.2d.14g.4 - Attribute the consumer-slicing loss
 
@@ -740,7 +740,7 @@ Evidence: [consumer-slicing rejection](../../benchmarks/blackwell-grouped-decode
 - [x] Rule out ring growth at 104K: both sampled windows hold 298 resident pages/layer and a 137-page ring, with no moves or layer-deadline misses.
 - [x] Trace matched small operators and all CUDA APIs. Attribute the partial-launch cost without treating instrumented rates or resource counters as a new speed/spill qualification.
 
-Evidence: [consumer cost attribution](../../benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-cost-20261213.json). The changed 36 whole calls take22.48ms; their72sliced replacements take42.14ms. The12-block tail still takes0.570ms versus0.625ms for the140-block whole grid. Preserve whole-ready attention. The original retained120Kmiss remains separate; next-append lookahead is a new testable hypothesis.
+Evidence: [consumer cost attribution](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-consumer-cost-20261213.json). The changed 36 whole calls take22.48ms; their72sliced replacements take42.14ms. The12-block tail still takes0.570ms versus0.625ms for the140-block whole grid. Preserve whole-ready attention. The original retained120Kmiss remains separate; next-append lookahead is a new testable hypothesis.
 
 #### G5.2d.14g.5 - Reject next-append prefetch as a standalone fix
 
@@ -749,7 +749,7 @@ Evidence: [consumer cost attribution](../../benchmarks/blackwell-grouped-decode/
 - [x] Complete all-format normal/memory/synchronization and scoped changed-path race checks. Verify cancellation, duplicate-copy avoidance, capacity/page boundaries, mode changes and drain-before-retirement.
 - [x] Measure fifteen cached prefixes once, preserve all 7,680 exact IDs/counts and reject the 120K miss without rounding or retrying it. Archive/revert the prototype; keep the parent target-only and final Qwen gates open.
 
-Evidence: [next-append experiment](../../benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.csv). All 15,284 functional/device assertions pass, but 120K measures 16.901 versus native 17.430 tokens/s: 96.963%, below the 97% floor. The other fourteen points pass. This is higher than the original retained 16.423 tokens/s measurement, but does not establish sole causality or close its RED. The prototype is archived and reverted; the retained source has no next-append API, state or behavior from this experiment.
+Evidence: [next-append experiment](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-next-append-rejection-20261213.csv). All 15,284 functional/device assertions pass, but 120K measures 16.901 versus native 17.430 tokens/s: 96.963%, below the 97% floor. The other fourteen points pass. This is higher than the original retained 16.423 tokens/s measurement, but does not establish sole causality or close its RED. The prototype is archived and reverted; the retained source has no next-append API, state or behavior from this experiment.
 
 #### G5.2d.14g.6 - Qualify ordinary single-target pages
 
@@ -758,17 +758,17 @@ Evidence: [next-append experiment](../../benchmarks/blackwell-grouped-decode/gem
 - [x] Pass 10,538 functional/device assertions: both dimensions and all three formats under normal/memory/synchronization checks, plus scoped Q8V4 stable/provisional/growing race checks. Keep CUDA code and allocation sizes unchanged.
 - [x] Pass fifteen matched SWE-A prefixes through 120K with all 7,680 IDs/counts exact and every throughput point above 97% of native. Keep the full matrix and release gates separate.
 
-Evidence: [single-target page pilot](../../benchmarks/blackwell-grouped-decode/gemma4-g5-single-target-pages-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-single-target-pages-20261213.csv). The 120K point reaches 17.526 versus 17.430 tokens/s (100.55%); the worst sampled retention is 98.94%. This qualifies the stated operator and pilot scopes. The original native path can also issue whole-span calls; no real-model launch reduction is inferred from this dispatch change. The previous next-append experiment remains reverted.
+Evidence: [single-target page pilot](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-single-target-pages-20261213.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-single-target-pages-20261213.csv). The 120K point reaches 17.526 versus 17.430 tokens/s (100.55%); the worst sampled retention is 98.94%. This qualifies the stated operator and pilot scopes. The original native path can also issue whole-span calls; no real-model launch reduction is inferred from this dispatch change. The previous next-append experiment remains reverted.
 
 #### G5.2d.14g.7 - Complete the target-only matrix after page admission
 
-- [x] Complete configured-two A/B at every 8K step through the natural near-256K endpoint, with one active request, a common 2,950 MiB arena and 512 outputs. All 64 points and 32,768 IDs/counts pass; [receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-two-parity-20261213.json).
-- [x] Complete the corresponding configured-three A/B matrix: all 64 points and 32,768 IDs/counts pass. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-three-parity-20261213.json).
-- [x] Complete the corresponding configured-four A/B matrix: all 64 points and 32,768 IDs/counts pass. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-four-parity-20261213.json).
+- [x] Complete configured-two A/B at every 8K step through the natural near-256K endpoint, with one active request, a common 2,950 MiB arena and 512 outputs. All 64 points and 32,768 IDs/counts pass; [receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-target-two-parity-20261213.json).
+- [x] Complete the corresponding configured-three A/B matrix: all 64 points and 32,768 IDs/counts pass. [Receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-target-three-parity-20261213.json).
+- [x] Complete the corresponding configured-four A/B matrix: all 64 points and 32,768 IDs/counts pass. [Receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-target-four-parity-20261213.json).
 - [x] Preserve every accepted and failed timing and require exact IDs/work counts plus the 97% floor at each point. Reuse completed MTP component records only with their original runtime identities and scopes.
 - [x] Resolve every remaining pointwise target-grid miss. Keep changed fresh-context, post-parallel/sparse, Qwen/build/lifecycle and final parallel-sweep gates separate from this completed matrix.
 
-Full-grid evidence: [192 new target comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.csv). All 98,304 new candidate IDs/counts match and every point retains at least 98.48% of configured-one speed. The completed MTP component is linked with its original runtime identities; it is not relabeled as new measurement. This closes the grid, not G5 or release qualification.
+Full-grid evidence: [192 new target comparisons](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-target-single-parity-20261213.csv). All 98,304 new candidate IDs/counts match and every point retains at least 98.48% of configured-one speed. The completed MTP component is linked with its original runtime identities; it is not relabeled as new measurement. This closes the grid, not G5 or release qualification.
 
 #### G5.2d.14g.8 - Recheck the changed fresh long-context target
 
@@ -776,25 +776,25 @@ Full-grid evidence: [192 new target comparisons](../../benchmarks/blackwell-grou
 - [x] Match all 512 IDs, sampler settings and integer work counts against the preserved configured-one fresh reference; pass the 97% floor without rewriting that reference.
 - [x] Keep post-parallel/sparse and the other final regression/release gates separate.
 
-Evidence: [fresh target control](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-fresh-target-20261213.json). The new page-admission implementation reaches 13.745 versus 13.400 tokens/s (102.58%), with `cache_n=0`. This qualifies the changed fresh path, not all lifecycle or release work.
+Evidence: [fresh target control](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-final-fresh-target-20261213.json). The new page-admission implementation reaches 13.745 versus 13.400 tokens/s (102.58%), with `cache_n=0`. This qualifies the changed fresh path, not all lifecycle or release work.
 
 #### G5.2e - Attribute the post-parallel sparse-single comparison
 
 - [x] Preserve the new sparse slot-3 episode: three 8K requests, then cached A at 16K. The serial-reference token comparison fails from generated index 32 even though counts/settings match and speed retains 97.24%.
 - [x] Compare the same episode with the older native CUDA backend and the identical host. Require all 2,048 setup/continuation IDs and integer work/sampler settings to match; retain the unscored diagnostic separately.
 - [x] Check that A already diverges from the serial reference during the parallel setup (index 39), before the transition under investigation. Do not attribute that difference to the new attention kernels.
-- [x] Complete the explicit canonical-prefix diagnostic and source-isolation check. Preserve distinct same-episode and matched-prefix scopes; fresh cross-batch bit invariance remains unclaimed. [Evidence](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-prefix-isolation-20261213.json).
+- [x] Complete the explicit canonical-prefix diagnostic and source-isolation check. Preserve distinct same-episode and matched-prefix scopes; fresh cross-batch bit invariance remains unclaimed. [Evidence](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-prefix-isolation-20261213.json).
 
-Evidence: [post-parallel native triage](../../benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-native-triage-20261213.json). Both backends match the same episode exactly. The failed cross-trajectory comparison is preserved and is not silently relabeled as a serial numerical pass; unmodified-stock behavior and remaining host/state attribution are not established by this control.
+Evidence: [post-parallel native triage](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-postparallel-native-triage-20261213.json). Both backends match the same episode exactly. The failed cross-trajectory comparison is preserved and is not silently relabeled as a serial numerical pass; unmodified-stock behavior and remaining host/state attribution are not established by this control.
 
 #### G5.2f - Qualify canonical-prefix sparse continuation
 
 - [x] Preserve the original unprimed mismatch and native-CUDA triage; define the additional canonical-prefix setup explicitly, using natural model output rather than forced tokens.
 - [x] After a genuine three-request episode, continue A in nonzero slot 3 with one selected request. Match all 8,192 target continuation IDs/settings/work counts through 136K.
 - [x] Pass all 15 new target performance points (24K-136K). Keep the completed 16K diagnostic's deterministic reconstruction unscored, without replacing or promoting its timing.
-- [x] Complete all 16 MTP points through 136K with 8,192 exact IDs/settings/draft/work counts and the 97% floor. Retain other lifecycle/format/platform and release scopes. [Receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-mtp-20261213.json).
+- [x] Complete all 16 MTP points through 136K with 8,192 exact IDs/settings/draft/work counts and the 97% floor. Retain other lifecycle/format/platform and release scopes. [Receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-mtp-20261213.json).
 
-Evidence: [canonical-prefix target continuation](../../benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-target-20261213.json). This isolates the phase/cache transition from different initial prefix-evaluation histories. It does not assert universal bit-invariance across fresh serial and batched prefill, or relabel the preserved unprimed comparison as a pass.
+Evidence: [canonical-prefix target continuation](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-canonical-postparallel-target-20261213.json). This isolates the phase/cache transition from different initial prefix-evaluation histories. It does not assert universal bit-invariance across fresh serial and batched prefill, or relabel the preserved unprimed comparison as a pass.
 
 #### G5.3 - Protect Qwen and the memory budget
 
@@ -810,7 +810,7 @@ Evidence: [canonical-prefix target continuation](../../benchmarks/blackwell-grou
 - [x] Prove both K4V copying and neural fallback execute. Accepted copied-token counts and neural-forward counts must match before/after.
 - [x] Pass current-build D256 GQA6/GQA8 page/native/checkpoint and single/group-reader controls for Q8V4, Q8V8 and Q4V4. Keep real-model cached/sparse, vision, resource-ceiling and complete-format/context qualification open.
 
-Evidence: [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-qwen-regressions-20261209.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-qwen-regressions-20261209.csv). Observed throughput changes range from -0.03% to +3.60%; these are matched before/after controls, not an upstream engine comparison.
+Evidence: [Qwen regression receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-qwen-regressions-20261209.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-qwen-regressions-20261209.csv). Observed throughput changes range from -0.03% to +3.60%; these are matched before/after controls, not an upstream engine comparison.
 
 **Exit:** all measured correctness pairs are exact; single-active parity passes point by point; Qwen has no unexplained numerical, allocation or throughput regression. Retain the measured Gemma gains through production dispatch. Any failure gets a reduced reproducer and fix before claiming G5 complete.
 
@@ -820,7 +820,7 @@ Evidence: [Qwen regression receipt](../../benchmarks/blackwell-grouped-decode/ge
 - [x] Preserve all 8,704 output IDs, draft/integer counts and prompt/sampler identity. Pass the 97% floor at every point with no warmups, successful timing retries or compiler/profiler/GPU co-tenant.
 - [x] Retain this sampled-control scope separately from full-context, real-image and other rollback-mode qualification.
 
-Evidence: [final-host Qwen receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-20261213.json). Worst retention is 98.55%; all modes pass. These controls use temperature 1 and a common 2,292 MiB arena, distinct from the greedy Gemma prefix/parity sweeps.
+Evidence: [final-host Qwen receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-20261213.json). Worst retention is 98.55%; all modes pass. These controls use temperature 1 and a common 2,292 MiB arena, distinct from the greedy Gemma prefix/parity sweeps.
 
 #### G5.3c - Recheck Qwen after single-target Gemma admission
 
@@ -828,7 +828,7 @@ Evidence: [final-host Qwen receipt](../../benchmarks/blackwell-grouped-decode/ge
 - [x] Preserve all 8,704 candidate IDs, sampler/input identity and draft/integer work counts. Pass every 97% floor without warmups, retries, observers or compiler/profiler/GPU co-tenants.
 - [x] Keep sampled-control, full-context, rollback-placement and real-image scopes distinct; the new D512-only admission excludes Qwen D256.
 
-Evidence: [final Qwen identity controls](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-identity-20261213.json), [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-identity-20261213.csv). Worst retention is 98.31%; all four modes pass. This is separate from the greedy Gemma context and parallel sweeps.
+Evidence: [final Qwen identity controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-identity-20261213.json), [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g5-final-qwen-identity-20261213.csv). Worst retention is 98.31%; all four modes pass. This is separate from the greedy Gemma context and parallel sweeps.
 
 ### G6 - Formats, architectures, sweeps and release qualification
 
@@ -848,7 +848,7 @@ Evidence: [final Qwen identity controls](../../benchmarks/blackwell-grouped-deco
 - [x] Verify that host fallback getters remain defined while no new SWA device kernel or operator attribute initialization is emitted.
 - [x] Keep compile-only evidence separate from older physical-GPU, Windows and older-toolchain qualification; retain those outstanding items above.
 
-The [five-target compilation receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swa-fallback-compilation-20261209.json) completes this narrow subphase without changing production code or broadening acceleration admission.
+The [five-target compilation receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-swa-fallback-compilation-20261209.json) completes this narrow subphase without changing production code or broadening acceleration admission.
 
 #### G6.1b - Qualify all three KV-format operator paths
 
@@ -858,14 +858,14 @@ The [five-target compilation receipt](../../benchmarks/blackwell-grouped-decode/
 - [x] Pass all three sanitizers,with explicit full-attention subsets,all reader/SWA profiles and actual-scale page witnesses. Publish a helper-free independent-reference compile/link recipe.
 - [x] Retain full-model format, platform, context and release limits; operator passes alone do not qualify those dimensions.
 
-Evidence: [format/operator receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json). No production CUDA or policy code changes are introduced by this qualification.
+Evidence: [format/operator receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-format-qualification-20261209.json). No production CUDA or policy code changes are introduced by this qualification.
 
 #### G6.1c - Preserve CPU-only builds
 
 - [x] Build a fresh CUDA-disabled Release server and run all 17 adjacent memory/KV-stream CTest suites.
 - [x] Repeat the build and 17 suites with Debug ASAN/UBSAN, halting on sanitizer errors. Keep GPU, Windows and other compiler gates separate.
 
-Evidence: [CPU build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cpu-builds-20261213.json). Both builds and all 34 suite executions pass. Leak detection is disabled; memory and undefined-behavior errors remain fatal. This checks the retained host engine after the rejected span-tuner experiment was reverted.
+Evidence: [CPU build receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-cpu-builds-20261213.json). Both builds and all 34 suite executions pass. Leak detection is disabled; memory and undefined-behavior errors remain fatal. This checks the retained host engine after the rejected span-tuner experiment was reverted.
 
 #### G6.1d - Preserve older CUDA fallback factories
 
@@ -873,7 +873,7 @@ Evidence: [CPU build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g
 - [x] Use an isolated official CUDA 12.6.85 toolchain to compile the five affected translation units on SM60/70, preserving P100/V100 build compatibility.
 - [x] Run all seven factory executables without a visible GPU; require unavailable acceleration and no operator-attribute initialization in the fallback objects.
 
-Evidence: [seven-target fallback build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-fallback-builds-20261213.json). These are targeted compilation and CPU factory checks. Complete backend builds, Windows and physical older-GPU numerical/performance qualification remain separate.
+Evidence: [seven-target fallback build receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-fallback-builds-20261213.json). These are targeted compilation and CPU factory checks. Complete backend builds, Windows and physical older-GPU numerical/performance qualification remain separate.
 
 #### G6.1e - Preserve a complete Flash-Attention-disabled build
 
@@ -881,7 +881,7 @@ Evidence: [seven-target fallback build receipt](../../benchmarks/blackwell-group
 - [x] Link cuBLAS and the CUDA driver explicitly, following adjacent CUDA test targets. Keep inference and kernels unchanged.
 - [x] Complete the fresh CUDA backend/server build with Flash Attention disabled; pass the 42-assertion unavailable-factory check and registered CTest without a visible GPU.
 
-Evidence: [no-Flash-Attention build receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-no-fa-build-20261213.json). This is a complete Linux/CUDA13/SM120a build, not a model-throughput or Windows qualification.
+Evidence: [no-Flash-Attention build receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-no-fa-build-20261213.json). This is a complete Linux/CUDA13/SM120a build, not a model-throughput or Windows qualification.
 
 #### G6.1g - Register the qualified single-target identity tests
 
@@ -890,7 +890,7 @@ Evidence: [no-Flash-Attention build receipt](../../benchmarks/blackwell-grouped-
 - [x] Return 77 on CPU/unqualified builds or unavailable/unsupported devices, while qualified missing factories remain hard failures. Pass all four skip controls and both physical GPU CTests without skips.
 - [x] Retain the build scope: normal CMake-generated C++ command, unchanged independent native reference object and frozen qualified CUDA runtime. Do not imply a new full backend rebuild.
 
-Evidence: [test-registration receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-identity-test-registration-20261213.json). Both registered tests pass on the qualified card. Inference, CUDA instructions and arena sizes are unchanged; final release gates remain separate.
+Evidence: [test-registration receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-identity-test-registration-20261213.json). Both registered tests pass on the qualified card. Inference, CUDA instructions and arena sizes are unchanged; final release gates remain separate.
 
 #### G6.1h - Rebuild the final host without CUDA
 
@@ -898,7 +898,7 @@ Evidence: [test-registration receipt](../../benchmarks/blackwell-grouped-decode/
 - [x] Pass all 17 adjacent memory/KV-stream suites in each build, without a visible GPU. Halt on memory/undefined-behavior errors; retain the disabled leak-check scope.
 - [x] Keep CUDA backend, Windows, physical-device and lifecycle qualification separate.
 
-Evidence: [final CPU builds](../../benchmarks/blackwell-grouped-decode/gemma4-g6-final-cpu-builds-20261213.json). Both fresh builds and all 34 suite executions pass. This checks the changed host/test source without adding a CUDA dependency to CPU-only builds.
+Evidence: [final CPU builds](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-final-cpu-builds-20261213.json). Both fresh builds and all 34 suite executions pass. This checks the changed host/test source without adding a CUDA dependency to CPU-only builds.
 
 #### G6.2 - Define the workload and feature matrix
 
@@ -924,7 +924,7 @@ There is no advertised Gemma DFlash7 pairing in this plan. Unsupported combinati
 - [x] Exercise sparse single, sparse pair, asymmetric triple, four selected requests and paired cached 8K-to-16K continuations with the vision projector loaded.
 - [x] Match all 14,336 candidate output IDs, prompts/settings and reported integer work counts; verify actual selected parallelism and overlapping decode windows.
 
-Evidence: [Q8V4 real-model cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q8v4-cohorts-20261213.json). This unscored matrix compares attention implementations under the same host engine. It does not close Q8V8/Q4V4, actual image processing, lifecycle cancellation or target-only throughput gates.
+Evidence: [Q8V4 real-model cohort receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-q8v4-cohorts-20261213.json). This unscored matrix compares attention implementations under the same host engine. It does not close Q8V8/Q4V4, actual image processing, lifecycle cancellation or target-only throughput gates.
 
 #### G6.2b - Qualify Q8V8 real-model cohorts
 
@@ -932,7 +932,7 @@ Evidence: [Q8V4 real-model cohort receipt](../../benchmarks/blackwell-grouped-de
 - [x] Match all 14,336 candidate output IDs and reported integer work counts across sparse single/pair, asymmetric triple, four selected requests and paired cached 8K-to-16K continuations.
 - [x] Verify actual selected parallelism and overlapping decode windows with the vision projector loaded. Preserve native fallback for unqualified accelerated formats.
 
-Evidence: [Q8V8 real-model cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q8v8-cohorts-20261213.json). These text-only correctness checks do not qualify model throughput, actual image processing or lifecycle cancellation.
+Evidence: [Q8V8 real-model cohort receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-q8v8-cohorts-20261213.json). These text-only correctness checks do not qualify model throughput, actual image processing or lifecycle cancellation.
 
 #### G6.2c - Qualify Q4V4 real-model cohorts
 
@@ -940,7 +940,7 @@ Evidence: [Q8V8 real-model cohort receipt](../../benchmarks/blackwell-grouped-de
 - [x] Match all 14,336 candidate output IDs and reported integer work counts across sparse single/pair, asymmetric triple, four selected requests and paired cached 8K-to-16K continuations.
 - [x] Verify actual selected parallelism and overlapping decode windows with the vision projector loaded. Preserve native fallback for unqualified accelerated formats.
 
-Evidence: [Q4V4 real-model cohort receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-q4v4-cohorts-20261213.json). These text-only correctness checks do not qualify model throughput, actual image processing or lifecycle cancellation.
+Evidence: [Q4V4 real-model cohort receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-q4v4-cohorts-20261213.json). These text-only correctness checks do not qualify model throughput, actual image processing or lifecycle cancellation.
 
 #### G6.2d - Recheck final-host real vision and changing cohorts
 
@@ -948,7 +948,7 @@ Evidence: [Q4V4 real-model cohort receipt](../../benchmarks/blackwell-grouped-de
 - [x] Match all 7,168 candidate output IDs, generation settings and every reported integer timing count against the original native-attention CUDA reference under the same retained host engine.
 - [x] Verify six retained encoder executions, positive weights/image tokens and all vision grants returned. Preserve the source and actual encoder geometry.
 
-Evidence: [final-host vision receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-final-vision-20261213.json). The 128px source image encodes at 768px/256 image tokens. These are unscored checks at one image geometry; maximum image capacity, cancellation/admission and throughput remain separate.
+Evidence: [final-host vision receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-final-vision-20261213.json). The 128px source image encodes at 768px/256 image tokens. These are unscored checks at one image geometry; maximum image capacity, cancellation/admission and throughput remain separate.
 
 #### G6.3 - Run reproducible SWE sweeps
 
@@ -969,7 +969,7 @@ Evidence: [final-host vision receipt](../../benchmarks/blackwell-grouped-decode/
 - [x] Publish exact case IDs and arithmetic means only after all required measurements exist; retain the original A/B single curve.
 - [x] Pass parent RED/new GREEN tests and the tracked-only checkout/prefix/fitting regressions. Keep real sweeps, additional figures and release qualification open.
 
-Evidence: [cohort planner receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plan-20261209.json) and [usage](../../benchmarks/SWE-CONTEXT-SWEEP.md#compare-matching-serial-cohorts). This subphase does not claim a new GPU performance result.
+Evidence: [cohort planner receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plan-20261209.json) and [usage](../../benchmarks/SWE-CONTEXT-SWEEP.md#compare-matching-serial-cohorts). This subphase does not claim a new GPU performance result.
 
 #### G6.3b - Plot aligned cohort throughput and acceptance
 
@@ -978,7 +978,7 @@ Evidence: [cohort planner receipt](../../benchmarks/blackwell-grouped-decode/gem
 - [x] Retain raw acceptance/reference IDs, progress labels, actual contexts and measurement settings. Preserve the original default A/B figure behavior.
 - [x] Pass the acceptance/figure RED-GREEN test, tracked-only four-mode figure generation and all 30 sweep/prefix tests. Inspect a clearly labeled synthetic layout; do not publish it as measured performance.
 
-Evidence: [figure/output receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plots-20261209.json). These checks qualify the reproduction script, not the remaining real GPU sweep/release matrix.
+Evidence: [figure/output receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-cohort-plots-20261209.json). These checks qualify the reproduction script, not the remaining real GPU sweep/release matrix.
 
 #### G6.3c - Share target-only serial references
 
@@ -986,7 +986,7 @@ Evidence: [figure/output receipt](../../benchmarks/blackwell-grouped-decode/gemm
 - [x] Record the policy and actual reference IDs in plans, figures and comparisons. Preserve individual sample identities and completed historical records when resuming.
 - [x] Pass both parent RED/new GREEN tests and all 35 sweep/prefix tests; leave GPU parity and release gates open.
 
-Evidence: [shared-reference receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-shared-target-reference-20261209.json).
+Evidence: [shared-reference receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-shared-target-reference-20261209.json).
 
 #### G6.3d - Record the completed Q8V4 context sweeps
 
@@ -995,7 +995,7 @@ Evidence: [shared-reference receipt](../../benchmarks/blackwell-grouped-decode/g
 - [x] Verify every raw stream checksum, recompute all 245 scores and all 132 matching-context comparisons, and publish measured points/reference IDs as CSV.
 - [x] Keep numerical equivalence, common-arena configuration parity, other KV formats/features and final README promotion separate. Current target-only parity has output differences and throughput misses; this measurement subphase does not waive them.
 
-Evidence: [sweep receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209.json), [matching comparisons](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-comparisons.csv) and [plot points](../../benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-points.csv).
+Evidence: [sweep receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209.json), [matching comparisons](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-comparisons.csv) and [plot points](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-swe-q8v4-20261209-points.csv).
 
 #### G6.3e - Preserve the cached trajectory when resuming an interrupted sweep
 
@@ -1005,7 +1005,7 @@ Evidence: [sweep receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-sw
 - [x] Reuse a wholly completed group without launching a server. Preserve raw-receipt recovery and the existing once-per-configuration arena-fit cache.
 - [x] Pass CPU unit tests and a small real-model interruption/resume control. Fresh sweeps retain one measured request per point; reconstruction work occurs only after server state is lost.
 
-Evidence: [interrupted-prefix receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-prefix-resume-20261213.json). All 38 CPU tests and the real Gemma MTP3 interruption after the A-to-B switch pass. Seven requests produce four accepted points and three separate unscored reconstructions; all original accepted hashes remain unchanged.
+Evidence: [interrupted-prefix receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-prefix-resume-20261213.json). All 38 CPU tests and the real Gemma MTP3 interruption after the A-to-B switch pass. Seven requests produce four accepted points and three separate unscored reconstructions; all original accepted hashes remain unchanged.
 
 #### G6.3f - Attribute the four-slot host-memory failure
 
@@ -1014,7 +1014,7 @@ Evidence: [interrupted-prefix receipt](../../benchmarks/blackwell-grouped-decode
 - [x] Match all 6,144 diagnostic IDs and record checkpoint counts, payload and process RSS separately. Verify restoration of the original production image/configuration.
 - [x] Identify the global-microbatch/per-slot checkpoint mismatch and export-before-eviction peak. Keep checkpoint reduction, byte-aware retention and final sweep completion open pending TDD.
 
-Evidence: [host-memory attribution](../../benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.json), [measurements](../../benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.csv). The 256-token global microbatch is divided into roughly 64 tokens per slot, but near-end checkpoint eligibility still uses 256. Each request creates five overlapping 325 MiB SWA snapshots per slot; minimum checkpoint spacing is bypassed near the end. The three-point trajectory retains 20/40/60 checkpoints and consumes 10.43/18.10/25.81 GiB RSS. Canonical full KV is referenced rather than copied by these snapshots. Count-based retention permits up to 32 per slot, and new snapshots are exported before old entries are pruned. This explains the dominant RAM growth; it is not a memory fix or new throughput qualification.
+Evidence: [host-memory attribution](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.json), [measurements](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-host-memory-review-20261214.csv). The 256-token global microbatch is divided into roughly 64 tokens per slot, but near-end checkpoint eligibility still uses 256. Each request creates five overlapping 325 MiB SWA snapshots per slot; minimum checkpoint spacing is bypassed near the end. The three-point trajectory retains 20/40/60 checkpoints and consumes 10.43/18.10/25.81 GiB RSS. Canonical full KV is referenced rather than copied by these snapshots. Count-based retention permits up to 32 per slot, and new snapshots are exported before old entries are pruned. This explains the dominant RAM growth; it is not a memory fix or new throughput qualification.
 
 #### G6.3g - Remove redundant tail snapshots in the shared server path
 
@@ -1029,9 +1029,9 @@ This is shared server work. Gemma checkpoints contain bounded SWA KV; Qwen check
 - [x] Cover short prompts, cached suffixes, retries, checkpoint limits zero/one/two/default, minimum spacing and image boundaries. Preserve required user-message checkpoints and rejection of unsupported restore positions.
 - [x] Freeze native restore/logit/state references for Gemma SWA and Qwen recurrent checkpoints. A lower count alone cannot establish correctness; do not disable checkpointing to make the RAM test pass.
 
-The [tail-count RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-red-20261214.json) records 66 intended assertion failures and zero exceptions in the normal CPU-only build. The mechanically extracted legacy condition still produces five four-slot and eleven nine-slot snapshots. No compilation failure is counted as RED. Broader lifecycle/model qualification remains open.
+The [tail-count RED receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-red-20261214.json) records 66 intended assertion failures and zero exceptions in the normal CPU-only build. The mechanically extracted legacy condition still produces five four-slot and eleven nine-slot snapshots. No compilation failure is counted as RED. Broader lifecycle/model qualification remains open.
 
-The [changing-cohort extension](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-changing-cohorts-20261215.json) adds 108 native-reference trace scenarios and 216 assertions. Per-slot quotas vary through 1/2/3/4/9-slot shares and nondivisible remainders across uncached/cached histories, three prompt totals and spacing values 0/64/8192. Tail-only requests retain two new records; user-message traces and required recovery points match. All 18 tests/37,362 assertions and the updated ASAN/UBSAN queue suite pass. Sparse model IDs, byte/format and image/lifecycle components retain their separately recorded scopes; no nine-long-context weight-loaded claim is added.
+The [changing-cohort extension](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-changing-cohorts-20261215.json) adds 108 native-reference trace scenarios and 216 assertions. Per-slot quotas vary through 1/2/3/4/9-slot shares and nondivisible remainders across uncached/cached histories, three prompt totals and spacing values 0/64/8192. Tail-only requests retain two new records; user-message traces and required recovery points match. All 18 tests/37,362 assertions and the updated ASAN/UBSAN queue suite pass. Sparse model IDs, byte/format and image/lifecycle components retain their separately recorded scopes; no nine-long-context weight-loaded claim is added.
 
 ##### G6.3g.2 - Select only the required per-request tail snapshots
 
@@ -1041,7 +1041,7 @@ The [changing-cohort extension](../../benchmarks/blackwell-grouped-decode/gemma4
 - [x] Preserve canonical host histories, SWA pruning/live headroom, Qwen recurrent materialization, speculative state capture and the existing checkpoint serialization/replay contracts. Do not alter arena sizing, rollback representations or CUDA kernels.
 - [x] Pass the RED/GREEN count tests and independent restored state/logit comparisons. Commit this completed subphase with a title-only message and retain parent/raw failure evidence.
 
-The [functional GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-unit-green-20261214.json) records all 393 assertions passing through the normal CPU CTest. Request-local scheduling state suppresses intermediate near-end exports after the first successful tail snapshot, while the final batch remains eligible. This is implementation and CPU qualification; fresh model/resource, restore and lifecycle gates remain open below.
+The [functional GREEN receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-tail-snapshot-unit-green-20261214.json) records all 393 assertions passing through the normal CPU CTest. Request-local scheduling state suppresses intermediate near-end exports after the first successful tail snapshot, while the final batch remains eligible. This is implementation and CPU qualification; fresh model/resource, restore and lifecycle gates remain open below.
 
 ##### G6.3g.2a - Preserve checkpoint-dependent prefill batch boundaries
 
@@ -1049,11 +1049,11 @@ The [functional GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-
 - [x] Keep scheduling-frontier metadata separate from retained recovery payloads. Preserve cancellation/clone/cache behavior and reset invalid metadata on checkpoint invalidation/load.
 - [x] Pass the independent 432-case boundary matrix, adjacent ASAN/UBSAN suites and focused model controls on the final application.
 
-The [batch-boundary RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-red-20261214.json) records 15 intended failures among 37,142 assertions. With a 64-token slot quota and 64-token checkpoint spacing, the original batch runs from token 8,010 to 8,074, while using only retained snapshots cuts it at 8,060. This is a scheduling regression even when the saved snapshot contents remain correct.
+The [batch-boundary RED](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-red-20261214.json) records 15 intended failures among 37,142 assertions. With a 64-token slot quota and 64-token checkpoint spacing, the original batch runs from token 8,010 to 8,074, while using only retained snapshots cuts it at 8,060. This is a scheduling regression even when the saved snapshot contents remain correct.
 
-The [CPU GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-green-20261214.json) passes all 37,142 assertions and the three adjacent ASAN/UBSAN suites. One scalar records a scheduled frontier without a KV copy. Normal CMake also builds the final server against the unchanged native and CUDA libraries. Model controls on this server revision remain separate from the earlier resource measurements.
+The [CPU GREEN](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-green-20261214.json) passes all 37,142 assertions and the three adjacent ASAN/UBSAN suites. One scalar records a scheduled frontier without a KV copy. Normal CMake also builds the final server against the unchanged native and CUDA libraries. Model controls on this server revision remain separate from the earlier resource measurements.
 
-The [final-server controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-models-20261214.json) preserve 8,192 exact IDs/settings/work counts across six Qwen/Gemma cases, with every throughput floor passing. These temperature-1 controls exercise the final scheduling metadata; the 432-case CPU trace matrix supplies the custom-spacing/user-boundary coverage. A full weight-loaded custom-boundary matrix is not claimed. The controller exits successfully and restores the original production identity and health.
+The [final-server controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-batching-models-20261214.json) preserve 8,192 exact IDs/settings/work counts across six Qwen/Gemma cases, with every throughput floor passing. These temperature-1 controls exercise the final scheduling metadata; the 432-case CPU trace matrix supplies the custom-spacing/user-boundary coverage. A full weight-loaded custom-boundary matrix is not claimed. The controller exits successfully and restores the original production identity and health.
 
 ##### G6.3g.2b - Invalidate virtual frontiers after a cancelled-prefix rewind
 
@@ -1061,11 +1061,11 @@ The [final-server controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-
 - [x] Reset scheduling metadata beyond the retained token count before filling a new request. Keep equal/older frontiers, recovery payloads and serialization unchanged.
 - [x] Pass the native batch-trace regression and adjacent sanitizer suites. Keep the running atomic sweep's original application identity; its default growing-prefix episode is separate from this cancellation edge.
 
-The [rewind RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-red-20261214.json) records two intended failures among 37,146 assertions. The request is cancelled inside the tail, rewound to 8,020 tokens and extended; a removed virtual frontier must not suppress the original cut at 8,090.
+The [rewind RED](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-red-20261214.json) records two intended failures among 37,146 assertions. The request is cancelled inside the tail, rewound to 8,020 tokens and extended; a removed virtual frontier must not suppress the original cut at 8,090.
 
-The [rewind CPU GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-green-20261214.json) passes all 37,146 assertions and three adjacent ASAN/UBSAN suites. Before refilling, a marker beyond the retained token count is reset; a marker at the retained frontier stays valid. Recovery data and serialization are unchanged. The rebuilt application has the same native/CUDA libraries; its focused model replay and performance controls are recorded below.
+The [rewind CPU GREEN](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-frontier-rewind-green-20261214.json) passes all 37,146 assertions and three adjacent ASAN/UBSAN suites. Before refilling, a marker beyond the retained token count is reset; a marker at the retained frontier stays valid. Recovery data and serialization are unchanged. The rebuilt application has the same native/CUDA libraries; its focused model replay and performance controls are recorded below.
 
-The [final guard model controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-final-guard-models-20261215.json) preserve all 7,296 candidate IDs/settings/integer work counts. Both edited-prefix replays match the earlier tail-deduplicated reference with no additional prefill; the new Qwen K4V/Gemma MTP3 performance controls retain 100.48%/101.43% of their historical references. These new timings run after the stale profiler session is shut down. The historical-reference isolation audit remains explicit. The controller exits successfully and restores the original production configuration and health.
+The [final guard model controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-final-guard-models-20261215.json) preserve all 7,296 candidate IDs/settings/integer work counts. Both edited-prefix replays match the earlier tail-deduplicated reference with no additional prefill; the new Qwen K4V/Gemma MTP3 performance controls retain 100.48%/101.43% of their historical references. These new timings run after the stale profiler session is shut down. The historical-reference isolation audit remains explicit. The controller exits successfully and restores the original production configuration and health.
 
 ##### G6.3g.3 - Qualify both models and measure memory/phase costs
 
@@ -1076,11 +1076,11 @@ The [final guard model controls](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Publish measured results for each model with unchanged protocol/runtime provenance. Five-to-two tail copies imply 60% less tail-snapshot payload for the same retained requests; treat that as a payload estimate, not a promised 60% RSS reduction or a measured Qwen speedup.
 - [x] Commit the completed scoped model/resource qualification separately with a title-only message. Leave missing hardware or memory-limited profiles explicitly unqualified.
 
-Scoped evidence: [Gemma memory and outputs](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-memory-models-20261214.json), [Qwen matched speed controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-qwen-performance-20261214.json), [placement/replay controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-qwen-placements-20261214.json), [retirement model controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-models-20261214.json) and [edited-tail recovery](../../benchmarks/blackwell-grouped-decode/gemma4-g6-tail-edited-replay-20261214.json). Target and MTP resource profiles retain their actual application/admission identities. Qwen's four-slot K4V control creates 20 -> 8 snapshots and reports 3,337.22 -> 1,334.89 MiB checkpoint payload; its eight unchanged-work speed controls retain 99.47%-100.76%. Fourteen scoped placement profiles match 3,352 candidate IDs/settings/work counts. RAM/DFlash sparse-pair fitting measures maximum 2,280 MiB and launch 2,264 MiB after the existing 16 MiB reserve, rather than borrowing compact's 2,292 MiB arena.
+Scoped evidence: [Gemma memory and outputs](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-tail-memory-models-20261214.json), [Qwen matched speed controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-tail-qwen-performance-20261214.json), [placement/replay controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-tail-qwen-placements-20261214.json), [retirement model controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-models-20261214.json) and [edited-tail recovery](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-tail-edited-replay-20261214.json). Target and MTP resource profiles retain their actual application/admission identities. Qwen's four-slot K4V control creates 20 -> 8 snapshots and reports 3,337.22 -> 1,334.89 MiB checkpoint payload; its eight unchanged-work speed controls retain 99.47%-100.76%. Fourteen scoped placement profiles match 3,352 candidate IDs/settings/work counts. RAM/DFlash sparse-pair fitting measures maximum 2,280 MiB and launch 2,264 MiB after the existing 16 MiB reserve, rather than borrowing compact's 2,292 MiB arena.
 
 An edit whose common prefix falls inside a removed intermediate frontier can need extra native prefill. Both recorded target-only models preserve all 64 edited output IDs but re-evaluate 128 additional tokens. This is a cache-granularity tradeoff, not a matched-work speed comparison; unchanged/growing-prefix cases retain their exact-work gates. Native forward-batch splitting at user boundaries with custom checkpoint spacing remains a separate audit/test gate before closure.
 
-The [archival export-envelope measurements](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-export-envelopes-20261215.json) and [CSV](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-export-envelopes-20261215.csv) separate checkpoint work from the forward/decode measurements without another GPU run. At four 24K histories, target/MTP inclusive export envelopes total 3.741/3.885 s for five cohorts before deduplication and 1.463/1.452 s for two afterward. These intervals include native capture, quiescence/synchronization, allocation/serialization and record publication. Previously queued GPU work may contribute to the wait; only the current forward batch is known to be submitted afterward. They are unscored archival observations with uncontrolled CPU/environment effects, not pure DMA times or a statistically established latency speedup. G5 records phase activation/park separately; the matched decode controls retain their own sampling/runtime identities and profiler-isolation caveat.
+The [archival export-envelope measurements](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-export-envelopes-20261215.json) and [CSV](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-export-envelopes-20261215.csv) separate checkpoint work from the forward/decode measurements without another GPU run. At four 24K histories, target/MTP inclusive export envelopes total 3.741/3.885 s for five cohorts before deduplication and 1.463/1.452 s for two afterward. These intervals include native capture, quiescence/synchronization, allocation/serialization and record publication. Previously queued GPU work may contribute to the wait; only the current forward batch is known to be submitted afterward. They are unscored archival observations with uncontrolled CPU/environment effects, not pure DMA times or a statistically established latency speedup. G5 records phase activation/park separately; the matched decode controls retain their own sampling/runtime identities and profiler-isolation caveat.
 
 #### G6.3h - Bound checkpoint export peaks and finish the interrupted sweep
 
@@ -1094,13 +1094,13 @@ This follows the tail-selection fix. Eliminating redundant copies reduces the ob
 - [x] Complete the new atomic-admission target-only/MTP3 grid from 8K through near 64K each (16 points total), with genuine four-slot prefill/decode, unchanged slot mapping, 512 outputs per slot and the aggregate-context speed target. Preserve exact reconstruction gates within this new protocol and label imported historical serial references.
 - [x] Update the figures and qualification receipts after the scoped RAM/restore gates and missing context points pass. Record the selected count-8 resource configuration separately from the original throughput observations. Make title-only stage commits and retain the broader G5/G6 release limits.
 
-The [retention RED receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-red-20261214.json) preserves three intended payload-lifetime failures among 36,696 assertions. All 36,288 independent parent-policy cases pass, as do latest-recovery, capacity-one and duplicate-frontier safety controls. This establishes the export-peak defect without allocating model-sized buffers or counting build errors as RED.
+The [retention RED receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-red-20261214.json) preserves three intended payload-lifetime failures among 36,696 assertions. All 36,288 independent parent-policy cases pass, as do latest-recovery, capacity-one and duplicate-frontier safety controls. This establishes the export-peak defect without allocating model-sized buffers or counting build errors as RED.
 
-The [functional retention GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-unit-green-20261214.json) passes all 36,696 assertions and the three adjacent CPU ASAN/UBSAN suites. Metadata planning selects the existing policy's victims, retains the latest recovery while exporting and completes retirement only after success. Duplicate replacements conservatively retain post-export trimming so coalescing order stays unchanged. No byte budget or new snapshot format is introduced. Actual model peaks, failed-export/cohort lifecycle and final sweep completion remain required above.
+The [functional retention GREEN](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-retention-unit-green-20261214.json) passes all 36,696 assertions and the three adjacent CPU ASAN/UBSAN suites. Metadata planning selects the existing policy's victims, retains the latest recovery while exporting and completes retirement only after success. Duplicate replacements conservatively retain post-export trimming so coalescing order stays unchanged. No byte budget or new snapshot format is introduced. Actual model peaks, failed-export/cohort lifecycle and final sweep completion remain required above.
 
-The [atomic-admission TDD receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-admission-tdd-20261214.json) records the legacy-transport failures and all 43 passing public sweep/prefix tests. The new protocol submits a complete vector-prompt cohort and has distinct run/fit identities. It leaves the default pinned protocol and all historical scores unchanged. The final model sweep remains open.
+The [atomic-admission TDD receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-admission-tdd-20261214.json) records the legacy-transport failures and all 43 passing public sweep/prefix tests. The new protocol submits a complete vector-prompt cohort and has distinct run/fit identities. It leaves the default pinned protocol and all historical scores unchanged. The final model sweep remains open.
 
-The [completed atomic16 sweep](../../benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.json) passes every aggregate-context floor and both former four-slot 56K host-OOM endpoints through near-64K. Sampled process RSS peaks are 33.69/34.14 GiB for target/MTP3. The new episode delivers 32,768 tokens without replacing any historical sample; its frozen application remains `a8`. The final rewind-guard revision and broader lifecycle/byte-budget/release limits keep their own qualification.
+The [completed atomic16 sweep](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-atomic-four-slot-sweep-20261215.json) passes every aggregate-context floor and both former four-slot 56K host-OOM endpoints through near-64K. Sampled process RSS peaks are 33.69/34.14 GiB for target/MTP3. The new episode delivers 32,768 tokens without replacing any historical sample; its frozen application remains `a8`. The final rewind-guard revision and broader lifecycle/byte-budget/release limits keep their own qualification.
 
 ##### G6.3h.1 - Make checkpoint cohort publication failure-safe
 
@@ -1108,11 +1108,11 @@ The [completed atomic16 sweep](../../benchmarks/blackwell-grouped-decode/gemma4-
 - [x] Prepare every snapshot/speculative payload, list node and retirement plan before publishing a cohort. Commit through nonallocating list operations; preserve the native final retention policy and scheduling markers.
 - [x] Pass normal and ASAN/UBSAN failure/success/retention tests, then focused real-model and performance controls on the new source. Retain prior measurements with their actual source identities.
 
-The [publication RED](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-red-20261215.json) records 638 intended failures among 39,214 assertions, with zero exceptions or skips. The earlier 37,362 assertions remain passing. A later preparation failure can currently leave earlier slots published, and capacity one can lose the old recovery before payload preparation succeeds.
+The [publication RED](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-red-20261215.json) records 638 intended failures among 39,214 assertions, with zero exceptions or skips. The earlier 37,362 assertions remain passing. A later preparation failure can currently leave earlier slots published, and capacity one can lose the old recovery before payload preparation succeeds.
 
-The [functional publication GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-green-20261215.json) passes all 40,967 assertions and the adjacent ASAN/UBSAN suites, including successful retry after failure and failed preparation after real early retirement. Every payload, list node and retirement mask is staged before commit. The serial path also protects its latest recovery before capture. No CUDA code or snapshot format changes; weighted controls on this new source remain open.
+The [functional publication GREEN](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-green-20261215.json) passes all 40,967 assertions and the adjacent ASAN/UBSAN suites, including successful retry after failure and failed preparation after real early retirement. Every payload, list node and retirement mask is staged before commit. The serial path also protects its latest recovery before capture. No CUDA code or snapshot format changes; weighted controls on this new source remain open.
 
-The [publication model controls](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-models-20261215.json) preserve all 5,504 candidate IDs/settings/work counts across serial capacity-one, four-slot capacity-four and normal speculative profiles. Clean matched Qwen K4V/Gemma MTP3 controls retain 99.62%/99.78% of their immediate references. Native/CUDA libraries are unchanged. The controller exits successfully and restores the original production configuration; this does not close the separate long-session RAM decision.
+The [publication model controls](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-publication-models-20261215.json) preserve all 5,504 candidate IDs/settings/work counts across serial capacity-one, four-slot capacity-four and normal speculative profiles. Clean matched Qwen K4V/Gemma MTP3 controls retain 99.62%/99.78% of their immediate references. Native/CUDA libraries are unchanged. The controller exits successfully and restores the original production configuration; this does not close the separate long-session RAM decision.
 
 ##### G6.3h.2 - Qualify sustained retention and choose the host-memory policy
 
@@ -1120,9 +1120,9 @@ The [publication model controls](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Choose the finalization target: qualify and document the existing `--ctx-checkpoints 8` configuration, as selected by the user. Preserve the server default and per-slot count semantics; no global byte-budget feature is added.
 - [x] Reflect the selected configuration in user commands/reproduction metadata and complete the retention-configuration ledger. Do not present a count limit as a process-wide byte guarantee.
 
-The [sustained-retention probe](../../benchmarks/blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json) compares the same new publication build with per-slot limits 32 and 8. Limit 32 completes nine requests and reaches the 30 GiB diagnostic guard during request ten. Limit 8 completes all 40 requests, settles at seven retained records per slot, ends at 13.42 GiB RSS and has a sampled peak of 14.82 GiB. This is an unscored resource comparison at 8K-10,688 tokens per slot with 64 outputs per request; it is not a full near-64K, throughput, cross-policy numerical or arbitrary-session bound. The [chart](../../media/gemma4-checkpoint-retention-count-limits.png) preserves the guarded incomplete request explicitly. The user selected qualifying the existing count of 8. The arena finder and SWE reproduction script now forward and record that value, with default identities preserved when the option is omitted; a separate MTP3 sustained-retention run completes its mode scope.
+The [sustained-retention probe](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-long-session-retention-20261215.json) compares the same new publication build with per-slot limits 32 and 8. Limit 32 completes nine requests and reaches the 30 GiB diagnostic guard during request ten. Limit 8 completes all 40 requests, settles at seven retained records per slot, ends at 13.42 GiB RSS and has a sampled peak of 14.82 GiB. This is an unscored resource comparison at 8K-10,688 tokens per slot with 64 outputs per request; it is not a full near-64K, throughput, cross-policy numerical or arbitrary-session bound. The [chart](../../media/gemma4-checkpoint-retention-count-limits.png) preserves the guarded incomplete request explicitly. The user selected qualifying the existing count of 8. The arena finder and SWE reproduction script now forward and record that value, with default identities preserved when the option is omitted; a separate MTP3 sustained-retention run completes its mode scope.
 
-The [selected count-8 qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-count8-qualified-20261215.json) completes 40 short-append requests per slot for both target-only and MTP3 (20,480 delivered tokens total), with stable seven-record retention and final RSS 13.42/13.84 GiB. Command/report propagation and configuration-identity checks pass independent RED/GREEN tests, full typing, 120 Python tests and clean editorconfig. The server default remains unchanged. The user-selected existing-count path closes this configuration decision; a global byte budget is deferred. This does not requalify old throughput observations as count-8 measurements or close unsupported platform/full-matrix limits.
+The [selected count-8 qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-count8-qualified-20261215.json) completes 40 short-append requests per slot for both target-only and MTP3 (20,480 delivered tokens total), with stable seven-record retention and final RSS 13.42/13.84 GiB. Command/report propagation and configuration-identity checks pass independent RED/GREEN tests, full typing, 120 Python tests and clean editorconfig. The server default remains unchanged. The user-selected existing-count path closes this configuration decision; a global byte budget is deferred. This does not requalify old throughput observations as count-8 measurements or close unsupported platform/full-matrix limits.
 
 #### G6.4 - Close the phase and prepare release
 
@@ -1149,7 +1149,7 @@ The README update describes the currently qualified code and measured controls; 
 - [x] Pass full Python typing and all 38 sweep, 5 prefill-harness and 46 Gemma-harness unit tests.
 - [x] Resolve historical CSV line-ending failures without changing parsed values, pass editorconfig and validate all 155 model mappings.
 
-Evidence: [clean-source check receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g6-source-checks-20261213.json). Allowed unused-ignore typing warnings remain. No hosted Windows, GPU or throughput acceptance is implied.
+Evidence: [clean-source check receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-source-checks-20261213.json). Allowed unused-ignore typing warnings remain. No hosted Windows, GPU or throughput acceptance is implied.
 
 ### G7 - Portable C1/C2/C4 direct-page decode
 
@@ -1176,7 +1176,7 @@ Each requested format must execute actual C1/C2/C4 page kernels in eligible, rea
 - [x] Record per-target/per-policy spill counts, four packaged compiler/SASS checks, source hashes and the existing numerical/sanitizer evidence.
 - [x] Separate compiler checks, older-target PTX execution on the RTX 5070 Ti and physical older-GPU qualification. The 32 C8 profiles per Ampere/Ada target do not qualify C1/C2/C4.
 
-Evidence: [portable-page research receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json). Raw sources, commands, rejected candidates and measurements remain in `/home/raymond/LLM/gemma4-portable-pages-20261219/`. The dense Q8V4 small tiles compile without spills; this does not establish the same property for general layouts or other formats. Implementation and qualification are tracked below.
+Evidence: [portable-page research receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-portable-pages-prototype-20261219.json). Raw sources, commands, rejected candidates and measurements remain in `/home/raymond/LLM/gemma4-portable-pages-20261219/`. The dense Q8V4 small tiles compile without spills; this does not establish the same property for general layouts or other formats. Implementation and qualification are tracked below.
 
 #### G7.1 - Productize the D512 shared-output retirement fix
 
@@ -1195,7 +1195,7 @@ The prototype found 144 race errors in the old native/page C4 layout. The correc
 - [x] Pass exact output, memory/race/synchronization, existing conversion tests and registered CTest targets. Register explicit unavailable-device/build skip handling.
 - [x] Compile independent parent/fixed Qwen D256 and qualified SM120a page families. All 12 D256 and eight SM120a function instruction sequences are identical.
 
-Evidence: [focused retirement RED/GREEN](../../benchmarks/blackwell-grouped-decode/gemma4-g7-output-retirement-20261219.json). The new fixture compares 36,700,160 output words; every word matches after the fix. Full-model gates remain G7.4. This completes the focused subphase, not the integrated state/mask matrix.
+Evidence: [focused retirement RED/GREEN](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-output-retirement-20261219.json). The new fixture compares 36,700,160 output words; every word matches after the fix. Full-model gates remain G7.4. This completes the focused subphase, not the integrated state/mask matrix.
 
 ##### G7.1b - Complete integrated continuation and mask controls
 
@@ -1217,7 +1217,7 @@ Evidence: [focused retirement RED/GREEN](../../benchmarks/blackwell-grouped-deco
 - [x] Reproduce missing portable geometry and format factories against the unchanged parent: 96 failures in 349 assertions. Preserve the Q8V4 wrapper while adding a format-aware factory.
 - [x] Pass all 349 host assertions using the actual changed production CUDA factory objects, with CUDA devices hidden. This focused executable links unchanged dependencies from the frozen application; it is not yet a full candidate-backend runtime pass.
 - [x] Verify all eight pre-existing SM120a Q8V4 C1/C2/C4/C8 function instruction sequences remain identical. The new object adds 12 Q8V8/Q4V4 functions; the Qwen D256 kernel bodies are unchanged.
-Evidence: [typed factory RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-factories-20261219.json). This completes the focused factory subphase. The actual SM80 object also compiles 18 portable functions with no register redistribution; other target compilation, device execution, memory fit and performance remain separate gates.
+Evidence: [typed factory RED/GREEN receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-portable-factories-20261219.json). This completes the focused factory subphase. The actual SM80 object also compiles 18 portable functions with no register redistribution; other target compilation, device execution, memory fit and performance remain separate gates.
 
 ##### G7.2a.1 - Keep host factory tests compatible with CUDA 12
 
@@ -1225,14 +1225,14 @@ Evidence: [typed factory RED/GREEN receipt](../../benchmarks/blackwell-grouped-d
 - [x] Use typed arrays for the same format cases; preserve every assertion and leave production code unchanged.
 - [x] Compile the current factory sources and fixture for SM60 and SM70 with CUDA 12.6. Both host runs pass 349 assertions with devices hidden and no D512 page device kernels. This is legacy fallback evidence, not physical P100/V100 execution or portable-kernel qualification on CUDA 12.
 
-Evidence: [CUDA 12 fixture RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-cuda12-fixture-20261219.json).
+Evidence: [CUDA 12 fixture RED/GREEN receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-cuda12-fixture-20261219.json).
 
 ##### G7.2b - Preparation, query-tile admission and reader integration
 
 - [x] Prepare exactly the eligible family, publish readiness only after every member succeeds, retry failures and keep formats and head dimensions independent.
 - [x] Admit only requested native tiles with actual factories; larger unqualified tiles retain native fallback. Exercise actual page receipts through the existing reader, including one streamed target and resident-only/readonly fallback.
 
-Evidence: [integrated admission RED/GREEN receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-admission-20261219.json). The full current backend passes 349 host factory assertions, 114 preparation assertions, 132 new operator profiles and 21 single-reader format/lifecycle scenarios. The independent parent rejects Q8V8 preparation; the corrected implementation initializes six kernels per new format without requiring C8. Existing Qwen, Gemma C8 and dimension-isolation checks also pass. Multi-source expansion, remaining tool checks, full-model and performance gates remain in G7.3/G7.4.
+Evidence: [integrated admission RED/GREEN receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-admission-20261219.json). The full current backend passes 349 host factory assertions, 114 preparation assertions, 132 new operator profiles and 21 single-reader format/lifecycle scenarios. The independent parent rejects Q8V8 preparation; the corrected implementation initializes six kernels per new format without requiring C8. Existing Qwen, Gemma C8 and dimension-isolation checks also pass. Multi-source expansion, remaining tool checks, full-model and performance gates remain in G7.3/G7.4.
 
 **Exit:** all three formats can dispatch their actual portable C1/C2/C4 kernels where admitted, while incompatible views and larger native tiles preserve correct fallback.
 
@@ -1252,7 +1252,7 @@ Evidence: [integrated admission RED/GREEN receipt](../../benchmarks/blackwell-gr
 - [x] Pass the real FA-disabled and Q8V4-disabled build variants, 350 host assertions each. The latter retains actual Q8V8/Q4V4 factories. Keep the CUDA 12 SM60/SM70 fallback receipt separate.
 - [x] Record all 72 compiler resource rows. Every dense variant has zero spill stores/loads; general variants that spill number four on SM75, five on SM80, and three each on SM86/SM89. Automatic stack frames remain nonzero and are not register spills.
 
-Evidence: [compiler/build-gate receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-build-resources-20261219.json) and [resource table](../../benchmarks/blackwell-grouped-decode/gemma4-g7-portable-resources-20261219.csv). Independent compiler checks can complete alongside G7.2b; GPU numerical, full-model, fit and throughput gates remain open. No physical older-GPU or Windows qualification is implied.
+Evidence: [compiler/build-gate receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-build-resources-20261219.json) and [resource table](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-portable-resources-20261219.csv). Independent compiler checks can complete alongside G7.2b; GPU numerical, full-model, fit and throughput gates remain open. No physical older-GPU or Windows qualification is implied.
 
 ##### G7.3b - Compiled-target numerical, tool and multi-source controls
 
@@ -1262,14 +1262,14 @@ Evidence: [compiler/build-gate receipt](../../benchmarks/blackwell-grouped-decod
 - [x] Pass memory, race and synchronization tools over all 27 smoke profiles for both representative SM75 and SM80 page families. Every normal run has zero errors; racecheck has zero hazards/warnings. The intentional fault is not included in these passes.
 - [x] Register the multi-source mode with unavailable-device/compiled-target skips. Rebuild and pass its CPU host code in Release and ASAN/UBSAN; retain the earlier complete six-suite runs.
 
-Evidence: [numerical/lifecycle/tool receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-numerical-tools-20261219.json). Weighted model, actual server sparse-slot/cached/vision/cohort transitions, exact memory admission and throughput checks remain separate G7.4 work. Physical older GPUs and Windows remain unqualified.
+Evidence: [numerical/lifecycle/tool receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-numerical-tools-20261219.json). Weighted model, actual server sparse-slot/cached/vision/cohort transitions, exact memory admission and throughput checks remain separate G7.4 work. Physical older GPUs and Windows remain unqualified.
 
 ##### G7.3c - Record the qualified Blackwell format resources
 
 - [x] Parse the accepted production-object compiler log for all 18 SM120a C1/C2/C4 variants: three formats, general/dense layouts. Every variant has zero compiler spill stores/loads and a 16-byte automatic frame.
 - [x] Match the object hash with the earlier typed-factory instruction-identity receipt and preserve the separate 72-row older-target table, including its general-layout spills. No inference source, object or successful timing sample changes.
 
-Evidence: [Blackwell resource receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-blackwell-resources-20261219.json) and [18 compiler rows](../../benchmarks/blackwell-grouped-decode/gemma4-g7-blackwell-resources-20261219.csv). This records existing compiler output; it does not equate an automatic frame with a register spill or infer performance on other GPUs.
+Evidence: [Blackwell resource receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-blackwell-resources-20261219.json) and [18 compiler rows](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-blackwell-resources-20261219.csv). This records existing compiler output; it does not equate an automatic frame with a register spill or infer performance on other GPUs.
 
 **Exit:** coverage is explicit per architecture, format and loader policy. Compiler-only and PTX-on-SM120 checks remain distinct from physical older-GPU and full-model results.
 
@@ -1290,7 +1290,7 @@ Evidence: [Blackwell resource receipt](../../benchmarks/blackwell-grouped-decode
 - [x] Pass the existing Q8V4 MTP3 two-32K guard with exact 1,024 outputs and draft/work counts. Its aggregate throughput changes from 79.142 to 78.939 tokens/s (-0.26%).
 - [x] Enforce the 97% floor per matched point. Target-only changes range from -0.25% to +6.46%; the improvement is the Q4V4 96K case, 17.536 to 18.669 tokens/s. This is a single matched observation, not a universal acceleration claim.
 
-Evidence: [weighted throughput guards](../../benchmarks/blackwell-grouped-decode/gemma4-g7-weighted-guards-20261219.json) and [paired rates](../../benchmarks/blackwell-grouped-decode/gemma4-g7-weighted-guards-20261219.csv). These text requests load the projector but do not qualify image execution. They compare the old and new implementations with the same configured capacity; they do not repeat the entire historical configured-one-versus-four sweep.
+Evidence: [weighted throughput guards](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-weighted-guards-20261219.json) and [paired rates](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-weighted-guards-20261219.csv). These text requests load the projector but do not qualify image execution. They compare the old and new implementations with the same configured capacity; they do not repeat the entire historical configured-one-versus-four sweep.
 
 The unchanged Q3_K_M/Q8V8 MTP3 baseline at the same 1016 MiB arena selects one request, not the requested simultaneous pair. That profile is unqualified for two-way performance and is not counted as a regression or successful parallel sample. Broader mode/cohort checks use the distinct previously qualified Q3_K_S configuration; exact arena and image qualification remain separate.
 
@@ -1301,7 +1301,7 @@ The unchanged Q3_K_M/Q8V8 MTP3 baseline at the same 1016 MiB arena selects one r
 - [x] Keep observer cost controlled: disable per-wave callbacks for the complete-reader measurement and use the same outer callback/device synchronization on both paths. Preserve the earlier per-wave-instrumented diagnostics separately.
 - [x] Keep component diagnostics separate from scored model guards. Q4V4 has a clear attention-component improvement in these samples; individual other-format cases can be slower than ideal packed native input. No component ratio is presented as a model speedup or a physical older-GPU result.
 
-Evidence: [component-cost receipt](../../benchmarks/blackwell-grouped-decode/gemma4-g7-component-cost-20261219.json). Complete-reader mean latency in the ready fixture decreases by roughly 28-36% across the nine format/query buckets. The artificial device synchronization changes overlap, so these are diagnostic per-call latencies rather than normal server throughput.
+Evidence: [component-cost receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-component-cost-20261219.json). Complete-reader mean latency in the ready fixture decreases by roughly 28-36% across the nine format/query buckets. The artificial device synchronization changes overlap, so these are diagnostic per-call latencies rather than normal server throughput.
 
 Synthetic ready-KV attention timings exclude model weights, prefill, H2D transfers and gather copies. Their component speedups cannot be reported as full-model decode gains or performance on physical older GPUs.
 
@@ -1311,7 +1311,7 @@ Synthetic ready-KV attention timings exclude model weights, prefill, H2D transfe
 - [x] Compare all 43,008 candidate output IDs, sampler settings and integer work with the frozen production application. Keep this greedy, unscored qualification separate from Q3_K_M production-weight throughput guards.
 - [x] Pass Qwen IQ4_XS/Q8V4 two-8K performance guards for target-only, MTP3, DFlash7 and DFlash7/K4V. All 4,096 IDs, settings and integer work match; changes range from -0.22% to +0.07%, within the 97% floor. Preserve the earlier all-format D256 operator and instruction-identity controls; these four model timings do not qualify every Qwen format/mode combination.
 
-Evidence: [model/cohort and Qwen guards](../../benchmarks/blackwell-grouped-decode/gemma4-g7-model-cohorts-qwen-20261219.json). The control application already contains the qualified SM120a Q8V4 paths; it is not stock native attention for every case. Larger native tiles retain their specialization or fallback. Actual portable small-tile adoption is checked independently by the operator/reader fixtures. Real images, arena fitting and late-arrival/cancellation remain separate checks.
+Evidence: [model/cohort and Qwen guards](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-model-cohorts-qwen-20261219.json). The control application already contains the qualified SM120a Q8V4 paths; it is not stock native attention for every case. Larger native tiles retain their specialization or fallback. Actual portable small-tile adoption is checked independently by the operator/reader fixtures. Real images, arena fitting and late-arrival/cancellation remain separate checks.
 
 ##### G7.4d - Qualify bounded runtime memory admission
 
@@ -1319,7 +1319,7 @@ Evidence: [model/cohort and Qwen guards](../../benchmarks/blackwell-grouped-deco
 - [x] Reject the next 1 MiB at each measured physical boundary and validate the launch arena after subtracting the existing 16 MiB graph reserve exactly once. No additional reserve is introduced.
 - [x] Preserve the Q8V8 MTP3 two-selection capacity limit: its requested fitter profile has a 1295 MiB mandatory lower bound above the measured physical upper bound of 1023 MiB. The unchanged-parent 1016 MiB two-8K sample also lacked joint decode. Neither is counted as a parallel pass; the distinct Q3_K_S all-format cohort matrix remains valid.
 
-Evidence: [arena-fit boundaries and capacity limit](../../benchmarks/blackwell-grouped-decode/gemma4-g7-arena-fits-20261219.json). Preflight uses bounded text histories and 16 outputs with the requested context budget; it does not certify full 256K histories, every possible two-request workload or maximum image capacity. Separate matched long-history and real-image checks retain their own scopes. These numbers do not change production configuration.
+Evidence: [arena-fit boundaries and capacity limit](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-arena-fits-20261219.json). Preflight uses bounded text histories and 16 outputs with the requested context budget; it does not certify full 256K histories, every possible two-request workload or maximum image capacity. Separate matched long-history and real-image checks retain their own scopes. These numbers do not change production configuration.
 
 ##### G7.4e - Match real image execution in all three KV formats
 
@@ -1327,7 +1327,7 @@ Evidence: [arena-fit boundaries and capacity limit](../../benchmarks/blackwell-g
 - [x] Exercise one text request, three real image requests, two text requests after vision and reuse of sparse slot 3. All six pairs pass with 21,504 exact output IDs, settings and integer work/draft counts.
 - [x] Require actual vision phase receipts, released phase grants and encoder execution. The synthetic 128x128 source is encoded at 768x768 with 256 image tokens per request. Keep the single-geometry, finite-cohort and unscored limitations explicit.
 
-Evidence: [all-format vision/cohort qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g7-vision-formats-20261219.json). This closes real image execution for the recorded profile, not maximum image capacity or arbitrary image shape/fault qualification.
+Evidence: [all-format vision/cohort qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-vision-formats-20261219.json). This closes real image execution for the recorded profile, not maximum image capacity or arbitrary image shape/fault qualification.
 
 ##### G7.4f - Match sparse arrivals, cancellation and slot recovery
 
@@ -1335,7 +1335,7 @@ Evidence: [all-format vision/cohort qualification](../../benchmarks/blackwell-gr
 - [x] Cancel during prefill and after at least 32 decode outputs. Require finite completed-request probabilities, exact sibling outputs/settings, matching cancelled prefixes and exact 16-token reuse of the cancelled slot.
 - [x] Pass all eight pairs with 9,344 compared output IDs. Match every reported integer work count for uncancelled cases; keep timing-dependent cancellation work unscored.
 
-Evidence: [arrival/cancellation/recovery qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g7-lifecycle-20261219.json). This is the representative Q8V4 model lifecycle sentinel. All-format sparse/cached/cohort, image and operator checks retain their separate scope; arbitrary fault injection and maximum-context native allocations are not claimed.
+Evidence: [arrival/cancellation/recovery qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-lifecycle-20261219.json). This is the representative Q8V4 model lifecycle sentinel. All-format sparse/cached/cohort, image and operator checks retain their separate scope; arbitrary fault injection and maximum-context native allocations are not claimed.
 
 ##### G7.4g - Complete the Qwen format/mode throughput guards
 
@@ -1343,7 +1343,7 @@ Evidence: [arrival/cancellation/recovery qualification](../../benchmarks/blackwe
 - [x] Require 512 outputs each, checkpoint limit 8, temperature 1/seed 1234, identical settings/work and the 97% floor per pair. All 12 pairs pass with 12,288 exact candidate IDs; no warmups, reverse-order runs, successful timing retries or profiler/compiler co-tenants.
 - [x] Keep the short-context, common-arena before/after scope explicit. Preserve the existing all-format D256 operator tests and instruction-identity controls independently; no full-context or physical older-GPU speedup is inferred.
 
-Evidence: [Qwen all-format guards](../../benchmarks/blackwell-grouped-decode/gemma4-g7-qwen-format-guards-20261219.json) and [paired rates](../../benchmarks/blackwell-grouped-decode/gemma4-g7-qwen-format-guards-20261219.csv).
+Evidence: [Qwen all-format guards](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-qwen-format-guards-20261219.json) and [paired rates](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-qwen-format-guards-20261219.csv).
 
 **Exit:** each retained fast path satisfies its numerical, memory and matched performance gates. Preserve native fallback for resource-limited cases and retain explicit unqualified platform/hardware rows.
 
@@ -1354,7 +1354,7 @@ Evidence: [Qwen all-format guards](../../benchmarks/blackwell-grouped-decode/gem
 - [x] Check completed subphases only after repository implementation and their evidence are reviewable together. Follow the existing title-only subphase commit contract; do not relabel standalone experiments as production implementation.
 - [x] Reconcile G7 with the G0-G6 closure without rewriting historical measurements. Keep unavailable physical GPU, platform or full-model checks explicitly deferred; state the scope of any local implementation closure.
 
-Evidence: [local G7 closure and source checks](../../benchmarks/blackwell-grouped-decode/gemma4-g7-closure-20261219.json). The [reproduction guide](gemma4-portable-page-qualification.md) contains the architecture/format matrix, clean-build tests, independent corrected-native capture and public SWE benchmark commands. All seven changed inference sources match the qualified implementation commit; later commits add tests, measurements and documentation.
+Evidence: [local G7 closure and source checks](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-closure-20261219.json). The [reproduction guide](gemma4-portable-page-qualification.md) contains the architecture/format matrix, clean-build tests, independent corrected-native capture and public SWE benchmark commands. All seven changed inference sources match the qualified implementation commit; later commits add tests, measurements and documentation.
 
 G7 is complete at the recorded local scope: actual SM120a operator/model execution, older-target factory/compiler checks and target PTX execution on SM120. Physical older-GPU throughput, Windows/full legacy-backend builds, portable C8 and the Q3_K_M Q8V8 MTP3 two-selection capacity profile remain explicitly unqualified. Bounded fits, single-geometry images and finite model sessions retain their stated limits. Earlier pending-status wording is chronological; this closure does not rewrite historical measurements or convert unavailable checks into passes. The original production container is restored; no new-image deployment is included.
 
@@ -1375,8 +1375,8 @@ For each subphase, add a row with its implementation commit, independent parent/
 | G4 reader/lifecycle qualification | G4.0/G4.1a-b/G4.2a/G4.3a-e complete at recorded scopes | Committed/capacity tests,long-history decision,many-source units,cached replay,final-host vision and sparse admission/cancellation; final count-8 lifecycle sentinels pass; larger-context limits remain explicit |
 | G5 performance/regression gates | Complete at recorded component scope | Cold-feedback and immutable-read reuse pass target136K/MTP128K controls; both 192-point component parity grids pass with actual runtime identities |
 | G6 product qualification | Finalized at qualified local scope | Compiler stubs,format operators,cohort planner,Q8V4 measurements and figures; local final-source release gates pass; unavailable platform/hardware qualification is deferred |
-| G7 portable C1/C2/C4 pages | Complete at the recorded local scope | All three formats; corrected shared-output retirement, typed factories, readiness/admission, exact operator/reader/model tests, resources, fits and matched throughput guards; [closure](../../benchmarks/blackwell-grouped-decode/gemma4-g7-closure-20261219.json) preserves platform/hardware and capacity limits |
-| G8 Blackwell C8 format extension | Complete at the recorded local scope | All three formats; zero-spill C8 span/page variants, 216 exact operator and 90 reader profiles, 28 matched throughput pairs, four real-image pairs and original production restoration; [closure](../../benchmarks/blackwell-grouped-decode/gemma4-g8-closure-20261220.json) preserves compiler, hardware and capacity limits |
+| G7 portable C1/C2/C4 pages | Complete at the recorded local scope | All three formats; corrected shared-output retirement, typed factories, readiness/admission, exact operator/reader/model tests, resources, fits and matched throughput guards; [closure](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g7-closure-20261219.json) preserves platform/hardware and capacity limits |
+| G8 Blackwell C8 format extension | Complete at the recorded local scope | All three formats; zero-spill C8 span/page variants, 216 exact operator and 90 reader profiles, 28 matched throughput pairs, four real-image pairs and original production restoration; [closure](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g8-closure-20261220.json) preserves compiler, hardware and capacity limits |
 
 The production G1/G2/G4.0 receipts supersede the private prototype at their stated scope. Later G3-G6 receipts close the local implementation, parity and release gates. Deferred hardware/platform qualification and measurement limits remain explicit below.
 
@@ -1386,7 +1386,7 @@ The production G1/G2/G4.0 receipts supersede the private prototype at their stat
 - [x] Expose the selected count in the public Gemma lifecycle harness. Preserve its count-4/startup defaults and make no-warmup explicit in both controls.
 - [x] Require actual forwarding assertion REDs, all 49 Python harness tests and 19 Release plus 19 ASAN/UBSAN suites.
 
-Evidence: [final boundary tests](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-boundary-tests-20261215.json). The 24 C++ tests pass 44,831 assertions. This test/tool change leaves inference code and frozen CUDA/native libraries unchanged. Final weight-loaded persistence and image/cohort sentinels remain separate.
+Evidence: [final boundary tests](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-release-boundary-tests-20261215.json). The 24 C++ tests pass 44,831 assertions. This test/tool change leaves inference code and frozen CUDA/native libraries unchanged. Final weight-loaded persistence and image/cohort sentinels remain separate.
 
 #### G6.4d - Audit recorded performance and publish all slot-count views
 
@@ -1395,7 +1395,7 @@ Evidence: [final boundary tests](../../benchmarks/blackwell-grouped-decode/gemma
 - [x] Publish aggregate-context and per-request-context views for target-only and MTP3, with matching cohort serial means, aligned acceptance and raw CSV. Preserve runtime, arena, protocol and checkpoint-count provenance.
 - [x] Retain profiler-isolation limits and keep the count-8 resource qualification separate. Do not repeat or relabel accepted timing samples.
 
-Evidence: [pointwise performance audit](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-performance-audit-20261215.json). The historical and atomic four-slot episodes remain distinct. This closes the recorded performance/plot audit, not a claim of new full-grid timings on the checkpoint-publication source.
+Evidence: [pointwise performance audit](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-release-performance-audit-20261215.json). The historical and atomic four-slot episodes remain distinct. This closes the recorded performance/plot audit, not a claim of new full-grid timings on the checkpoint-publication source.
 
 #### G6.4e - Qualify final-source count-8 persistence and vision
 
@@ -1404,7 +1404,7 @@ Evidence: [pointwise performance audit](../../benchmarks/blackwell-grouped-decod
 - [x] Preserve the SIGTERM-interrupted attempt and completed observations. Reconstruct all three saved native vision cases exactly before completing the missing case; do not score reconstruction as throughput.
 - [x] Pass clean-checkout typing, 123 related Python tests, editorconfig and all 155 model mappings.
 
-Evidence: [final persistence/vision](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-persistence-vision-20261215.json) and [source checks](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-source-checks-20261215.json). All 8,448 candidate IDs match. The one-slot 16K persistence and four-slot one-image-geometry vision scopes are explicit; source/native/CUDA identities are unchanged. Final sparse admission/cancellation remains separate.
+Evidence: [final persistence/vision](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-release-persistence-vision-20261215.json) and [source checks](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-release-source-checks-20261215.json). All 8,448 candidate IDs match. The one-slot 16K persistence and four-slot one-image-geometry vision scopes are explicit; source/native/CUDA identities are unchanged. Final sparse admission/cancellation remains separate.
 
 #### G6.4f - Qualify final-source sparse admission and cancellation
 
@@ -1412,7 +1412,7 @@ Evidence: [final persistence/vision](../../benchmarks/blackwell-grouped-decode/g
 - [x] Cancel during prefill and after at least 32 real decode outputs. Require finite probabilities, exact completed sibling IDs, matching cancelled prefixes and exact 16-token retries.
 - [x] Match all integer work for uncancelled profiles; record cancellation workload differences without scoring throughput. Preserve every run and restore original production.
 
-Evidence: [final admission/cancellation](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-admission-cancellation-20261215.json). All 16 native/retained runs pass, with 9,344 compared candidate IDs. This closes the selected final-host lifecycle sentinel; full vocabulary/fault/maximum-context profiles retain their explicit scope limits.
+Evidence: [final admission/cancellation](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-release-admission-cancellation-20261215.json). All 16 native/retained runs pass, with 9,344 compared candidate IDs. This closes the selected final-host lifecycle sentinel; full vocabulary/fault/maximum-context profiles retain their explicit scope limits.
 
 #### G6.4g - Reconcile evidence and close the qualified release scope
 
@@ -1422,7 +1422,7 @@ Evidence: [final admission/cancellation](../../benchmarks/blackwell-grouped-deco
 - [x] Preserve server defaults and qualify explicit count 8. Leave global byte-budget design deferred by the user's configuration choice.
 - [x] Record unavailable qualification separately and restore original production. No push, merge or deployment is part of this closure.
 
-Evidence: [release closure](../../benchmarks/blackwell-grouped-decode/gemma4-g6-release-closure-20261215.json). Earlier paragraphs and receipts are chronological; this final audit supersedes their historical open-status wording without rewriting their measurements.
+Evidence: [release closure](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-release-closure-20261215.json). Earlier paragraphs and receipts are chronological; this final audit supersedes their historical open-status wording without rewriting their measurements.
 
 ## Deferred qualification beyond the tested release profile
 

@@ -54,19 +54,22 @@ cmake --build build-gemma --parallel 4 --target llama-server
 
 Use `./build-gemma/bin/llama-server` in the commands below. The build selects the qualified kernels automatically; it needs no experiment loader or runtime opt-in. Other compiler/target configurations retain their native paths. Fit your own arena with your selected model, projector, mode, slot count, KV format and checkpoint limit; the published arena values are measurements on the original card.
 
-To redraw the committed historical figures without loading a model or downloading data:
+To redraw the historical figures without loading a model, download the archived measurement CSV once or use a saved local copy:
 
 ```bash
-python benchmarks/plot_gemma_grouped_decode.py --output ./gemma-plots
+curl -fL 'https://raw.githubusercontent.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-release-scaling-20261215.csv' \
+  -o ./gemma4-recorded-scaling.csv
+python benchmarks/plot_gemma_grouped_decode.py \
+  --data ./gemma4-recorded-scaling.csv --output ./gemma-plots
 ```
 
-This writes target-only/MTP3 aggregate-context and per-request-context views as PNG/SVG, using the committed 132-row CSV. It preserves the recorded count-32 identities and separate pinned/atomic episodes. The [reproduction check](blackwell-grouped-decode/gemma4-g6-release-plot-reproduction-20261215.json) verifies all four PNGs against the published files. Use the sweep commands to measure a new hardware/configuration profile; redrawing old data is separate from benchmarking.
+This writes target-only/MTP3 aggregate-context and per-request-context views as PNG/SVG, using the archived 132-row CSV. It preserves the recorded count-32 identities and separate pinned/atomic episodes. The [reproduction check](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-release-plot-reproduction-20261215.json) verifies all four PNGs against the published files. Use the sweep commands to measure a new hardware/configuration profile; redrawing old data is separate from benchmarking.
 
 ### Set the checkpoint count for Gemma multi-slot runs
 
 For the qualified Gemma multi-slot configuration, append `--ctx-checkpoints 8`. The same count reaches arena probes, persistent servers and emitted launch commands. It is part of sample identity and prefix-fit fingerprints; fits from a different count are rejected. Use a new output directory when changing it. Omitting the option keeps the server default and earlier identities.
 
-The [qualified count-8 resource profiles](blackwell-grouped-decode/gemma4-g6-checkpoint-count8-qualified-20261215.json) with Q3_K_S/Q8V4 complete 40 four-slot requests for both target-only and MTP3 and settle at seven retained records per slot. Final process RSS is 13.42/13.84 GiB. These are short-append resource observations; the published atomic16 throughput curves retain their original count of 32. Context snapshots consume host RAM separately from the prompt cache controlled by `--cache-ram`. Lowering the count can increase prefill after an older-prefix edit. This setting preserves per-slot count semantics; total process memory remains dependent on the workload and model.
+The [qualified count-8 resource profiles](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/gemma4-g6-checkpoint-count8-qualified-20261215.json) with Q3_K_S/Q8V4 complete 40 four-slot requests for both target-only and MTP3 and settle at seven retained records per slot. Final process RSS is 13.42/13.84 GiB. These are short-append resource observations; the published atomic16 throughput curves retain their original count of 32. Context snapshots consume host RAM separately from the prompt cache controlled by `--cache-ram`. Lowering the count can increase prefill after an older-prefix edit. This setting preserves per-slot count semantics; total process memory remains dependent on the workload and model.
 
 Example for the same Gemma target/assistant family, using your own paths:
 

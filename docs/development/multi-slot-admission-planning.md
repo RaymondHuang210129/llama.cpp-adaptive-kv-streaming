@@ -27,7 +27,7 @@ Clear all rejections when any request launches or releases and when the model is
 - [x] Match Gemma target-only/MTP3 and Qwen target-only/MTP3/DFlash7/DFlash7+K4V on four-request, asymmetric-tail and single-active controls. Include parallel temperature-1 Gemma MTP3 and Qwen MTP3/DFlash7+K4V controls.
 - [x] Audit exact IDs, generation settings and all integer work for 30 matched model cases: 13,888 candidate output IDs, with no warmup or successful timing retry.
 
-Evidence: [admission-cache qualification receipt](../../benchmarks/blackwell-grouped-decode/multi-slot-admission-cache-20261218.json). This records package/source hashes, raw-stream fingerprints, test results and individual observations. The format is Q8V4 throughout; the projector is loaded, but these are text requests rather than a new vision qualification. Hosted Windows and a new full-context sweep were not run.
+Evidence: [admission-cache qualification receipt](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/multi-slot-admission-cache-20261218.json). This records package/source hashes, raw-stream fingerprints, test results and individual observations. The format is Q8V4 throughout; the projector is loaded, but these are text requests rather than a new vision qualification. Hosted Windows and a new full-context sweep were not run.
 
 The first matched production-verbosity Gemma run uses Q3_K_M, MTP3, Q8V4, compact rollback, the vision projector loaded, a 256K combined context, four configured slots, a 1016 MiB arena, eight checkpoints and 512 outputs per request. Both runs use greedy sampling for the four-request case, with no warmup or timing retry. Only the server implementation library differs; the model, CUDA and other packaged libraries are byte-identical.
 
@@ -55,7 +55,7 @@ A separate DEBUG5 diagnostic uses Qwen3.8-27B IQ4_XS, four 1K requests, 64 outpu
 
 All four sources fit batched prefill immediately. Every mode records zero capacity rejections and zero cache hits, so these observations demonstrate no cache-driven selection gain for this Qwen configuration. Repeated-round medians are already approximately 0.01-0.11 ms; initial and changed-shape graph measurement accounts for most selection time and is still performed. Treat the small timing differences as individual diagnostic observations, rather than a measured kernel speedup or regression.
 
-Evidence: [Qwen selection timing](../../benchmarks/blackwell-grouped-decode/qwen-selection-timing-20261218.json). All 12 matched full/tail/single-active cases pass exact IDs, generation settings and integer work, comparing 1792 candidate output IDs. The original production-verbosity controls and these DEBUG5 timings are separate observations; no warmup or successful timing retry was used.
+Evidence: [Qwen selection timing](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/qwen-selection-timing-20261218.json). All 12 matched full/tail/single-active cases pass exact IDs, generation settings and integer work, comparing 1792 candidate output IDs. The original production-verbosity controls and these DEBUG5 timings are separate observations; no warmup or successful timing retry was used.
 
 ## Retaining prefill cohorts
 
@@ -82,4 +82,4 @@ Both observations reduce prefill bindings from 67 to 15. These are complete-coho
 - [x] Verify every main request's prefill-completion setup precedes the first main decode binding; the request-group unit test also covers arrivals extending the prefill barrier.
 - [x] Preserve the original production configuration and restore its deployed commit after isolated qualification.
 
-Evidence: [prefill-cohort qualification](../../benchmarks/blackwell-grouped-decode/prefill-cohort-retention-20261219.json). The executed scope is Linux/CUDA on the RTX 5070 Ti with Q8V4 and finite model controls, rather than a new full-context sweep or Windows qualification. Rejected prototypes and unmatched native debug probes remain separate from the accepted final-binary measurements.
+Evidence: [prefill-cohort qualification](https://github.com/RaymondHuang210129/llama.cpp-adaptive-kv-streaming/blob/8a93ad68ba1cf0efaa0d903b1e97848ddfd58eda/benchmarks/blackwell-grouped-decode/prefill-cohort-retention-20261219.json). The executed scope is Linux/CUDA on the RTX 5070 Ti with Q8V4 and finite model controls, rather than a new full-context sweep or Windows qualification. Rejected prototypes and unmatched native debug probes remain separate from the accepted final-binary measurements.
