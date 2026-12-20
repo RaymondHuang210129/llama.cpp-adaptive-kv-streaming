@@ -98,6 +98,13 @@ Evidence: [K4V4 MTP3 controls](../../benchmarks/blackwell-grouped-decode/gemma4-
 
 Evidence: [target-only guards](../../benchmarks/blackwell-grouped-decode/gemma4-g8-target-guards-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-target-guards-20261220.csv). Changes range from -0.22% to +1.09%; the K8V8 96K rate is 13.63->13.63 tokens/s and K4V4 is 24.88->24.83. This protects the recorded smaller-query decode paths; it is not a new complete parity grid.
 
+#### G8.3e - Protect the existing K8V4 specialization
+
+- [x] Compare the original K8V4 MTP3 path at one 8K request and three 21845-token histories using the same Q3_K_S/projector/common-arena protocol.
+- [x] Preserve all 2048 IDs/settings/integer work and pass both 97% floors. Keep the independent prior-instruction identity controls alongside these model observations.
+
+Evidence: [K8V4 guards](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v4-guards-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v4-guards-20261220.csv). Single-active throughput changes 70.52->70.40 (-0.17%); three-slot aggregate throughput changes 101.19->101.43 (+0.24%). All 16 Gemma matched pairs are now complete at their stated scopes; Qwen and images remain open.
+
 ### G8.4 - Document the qualified result
 
 - [ ] Update architecture/format coverage, native fallback, measured gains and clean-clone commands. Distinguish compiler feasibility, real numerical execution and weighted throughput.
