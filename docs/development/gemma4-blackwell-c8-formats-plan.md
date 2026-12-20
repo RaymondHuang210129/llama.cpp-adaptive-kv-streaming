@@ -65,7 +65,7 @@ Evidence: [prefill-width and verification-tail qualification](../../benchmarks/b
 ### G8.3 - Measure weighted correctness and performance
 
 - [x] Run matched G7/candidate Gemma MTP3 controls for both new KV formats with genuine two/three/four selected slots, symmetric and asymmetric histories and 512 outputs per slot. Use the Q3_K_S/projector-loaded common-arena profile when production Q3_K_M cannot admit the cohort.
-- [ ] Protect single-active and target-only behavior, existing K8V4 and all supported Qwen draft modes/formats. Require exact output IDs/settings/integer work and the existing 97% per-point floor.
+- [x] Protect single-active and target-only behavior, existing K8V4 and all supported Qwen draft modes/formats. Require exact output IDs/settings/integer work and the existing 97% per-point floor.
 - [ ] Qualify real image/phase/cohort transitions at the recorded geometry. Refit relevant memory profiles with actual initialization/graphs and the existing once-applied 16 MiB reserve; keep capacity-limited profiles explicit.
 - [ ] Preserve failures and accepted scores. No warmups, reverse-order runs, successful timing retries or profiler/compiler co-tenants. Component diagnostics and model throughput remain separate.
 - [ ] Restore the exact original production container/image/configuration and CPU affinity after isolated GPU work. Commit completed evidence separately.
@@ -104,6 +104,13 @@ Evidence: [target-only guards](../../benchmarks/blackwell-grouped-decode/gemma4-
 - [x] Preserve all 2048 IDs/settings/integer work and pass both 97% floors. Keep the independent prior-instruction identity controls alongside these model observations.
 
 Evidence: [K8V4 guards](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v4-guards-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q8v4-guards-20261220.csv). Single-active throughput changes 70.52->70.40 (-0.17%); three-slot aggregate throughput changes 101.19->101.43 (+0.24%). All 16 Gemma matched pairs are now complete at their stated scopes; Qwen and images remain open.
+
+#### G8.3f - Protect Qwen across modes and formats
+
+- [x] Complete all 12 Qwen IQ4_XS/projector-loaded format/mode guards: K8V4/K8V8/K4V4 with target-only, MTP3, DFlash7 and DFlash7/K4V, configured slots 4 and two 8K requests at a common 2292 MiB arena.
+- [x] Match all 12288 candidate IDs/settings/integer work and pass every 97% floor with the same seeded 512-output protocol, compact rollback and no warmups/reverse order/successful timing retries.
+
+Evidence: [Qwen regressions](../../benchmarks/blackwell-grouped-decode/gemma4-g8-qwen-guards-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-qwen-guards-20261220.csv). This completes all 28 weighted pairs: 16 Gemma and 12 Qwen, with 32768 exact candidate IDs. The finite before/after scope is not a new full-context, rollback or image matrix; real-image checks remain separate.
 
 ### G8.4 - Document the qualified result
 
