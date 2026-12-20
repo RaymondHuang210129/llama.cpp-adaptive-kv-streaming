@@ -1,0 +1,77 @@
+{
+  "phase": "G8.1b",
+  "status": "complete_linked_backend_and_atomic_preparation_pass",
+  "qualified_inference_source_commit": "6ac7c884b",
+  "full_backend_factory_assertions": 519,
+  "preparation_assertions": 130,
+  "prepared_family_members_each": 8,
+  "formats": [
+    "K8V4",
+    "K8V8",
+    "K4V4"
+  ],
+  "checks": [
+    {
+      "label": "c8-full-preparation",
+      "assertions": 130,
+      "returncode": 0,
+      "log_sha256": "8084dbc00ae29639cab9fca3f530da0d248d964d98355998ae87b8dd2f738f2b"
+    },
+    {
+      "label": "c8-shared-quota",
+      "assertions": 41,
+      "returncode": 0,
+      "log_sha256": "1a73ecc53defb1498c56b1babdcdde4c158bb308ab11c03232eccc0d804bc124"
+    },
+    {
+      "label": "g7-copy-init-regression",
+      "assertions": 356,
+      "returncode": 0,
+      "log_sha256": "54b8a52bbddc28bc31e777f65317ce28cda0e865708204cf94449f516caafe7b"
+    },
+    {
+      "label": "g7-small-pages-regression",
+      "assertions": 4086,
+      "returncode": 0,
+      "log_sha256": "3d2afa8cda6240f95dbf808fd063b378bde1e11fa46725eb5d63990db41431b3"
+    },
+    {
+      "label": "qwen-D256-pages-regression",
+      "assertions": 1054,
+      "returncode": 0,
+      "log_sha256": "f84a2c63331d74842fc8415c091a4621e09130d6aaff1a13b5c9520dff61590f"
+    },
+    {
+      "label": "c8-resource-final-fixture",
+      "assertions": 41,
+      "returncode": 0,
+      "log_sha256": "98295856a56f0741213bc56f95bde7d787619ebed73ac31a7ce2e6e2bbf30c86"
+    }
+  ],
+  "actual_shared_quota_bytes_each": 100136,
+  "one_byte_short_rejected_without_output_or_scratch_mutation": true,
+  "candidate_library_sha256": "88144bf89254c96bac52df5495086e5d221ef04eaf9881c331afc69f8a2dd3dc",
+  "candidate_manifest_sha256": "e688923832a81d434b9aee67471917c8e4a9275d6835caec9aa7ec2e1f3b9691",
+  "production_source_sha256": {
+    "ggml/src/ggml-cuda/kv-stream-mma-role.cu": "b733e141c2a22901c20724fceed91021410e4ccf6f5cd24fcb1d2c136ba3d924",
+    "ggml/src/ggml-cuda/kv-stream-pages-d512.cu": "47d2b948fbb976321e5d62d22272e46cfebb8a99c997549b1b07aba407f81a78",
+    "ggml/src/ggml-cuda/kv-stream-runtime.cu": "78c48f5f016ba9e98449d98f86ddb0fa41ffb421cdea972731765cd7a92cc75e",
+    "ggml/src/ggml-cuda/kv-stream-runtime.cuh": "6cc4a1906429d7438d1ef0455c71c6dd36a79b91aafe969dda53855d9f043d43",
+    "ggml/src/ggml-cuda/kv-stream-partial.cu": "c8ee5b2d49800017ca47ea92968bfdf660047ba91becf829afb19c2332e11e94"
+  },
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g8-c8-implementation-20261220",
+  "unavailable_CTest": {
+    "passed": true,
+    "skipped": 7,
+    "returncode": 0,
+    "fixture": "/home/raymond/LLM/gemma4-g7-implementation-20261219/build/bin/test-kv-stream-vector-spans",
+    "source_sha256": "9487486787ae9340d321edd6ae54c308880db3f80a04f4e7bce13691d0257aa3",
+    "scope": "Public final-source CTest unavailable-device handling; skips are not GPU numerical passes. Adds only a resource-mode availability guard after frozen numerical fixture capture."
+  },
+  "limits": [
+    "Preparation and focused regressions are complete; full numerical/reader/tool and weighted acceptance are recorded separately.",
+    "The immutable numerical fixture predates the later test-only unavailable-device resource guard. Its positive resource test and the final rebuilt resource fixture both pass using the identical candidate backend.",
+    "Some initial unit commands set an empty backend plugin hint and emitted a harmless load-backend-init diagnostic. The linked current backend executed all required new C8 paths; later commands omit the hint.",
+    "No new image deployment or source/arena workaround is applied."
+  ]
+}

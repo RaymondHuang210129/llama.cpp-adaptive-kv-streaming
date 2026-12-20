@@ -23,9 +23,9 @@ Evidence: [factory RED](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-f
 ### G8.1 - Integrate typed C8 factories and preparation
 
 - [x] Generalize the actual role span/page bodies over the existing quant loaders, preserving the old K8V4 entry points. Keep independent per-format compile gates.
-- [ ] Extend native runtime selection and page preparation together; prepare both C8 layouts before readiness publication. Keep format/dimension isolation, failed-member rollback and retry.
+- [x] Extend native runtime selection and page preparation together; prepare both C8 layouts before readiness publication. Keep format/dimension isolation, failed-member rollback and retry.
 - [x] Pass targeted host factory gates, disabled-format/no-FA/unsupported-target source builds and compiler resource checks. Require zero spills for both new C8 layouts and preserve K8V4 instruction controls. The complete linked backend remains G8.1b.
-- [ ] Commit the completed implementation and evidence with a title-only message.
+- [x] Commit the completed implementation and evidence with a title-only message.
 
 #### G8.1a - Typed factories and compiler gates
 
@@ -37,9 +37,11 @@ Evidence: [factory/compiler GREEN](../../benchmarks/blackwell-grouped-decode/gem
 
 #### G8.1b - Complete backend and atomic preparation
 
-- [ ] Finish the complete current backend, repeat the host gate through its actual shared library and preserve its source/library manifest.
-- [ ] Pass the eight-member preparation/retry/output-preservation tests for each format and C8 native-plan/page thread matching. Keep G7 small-query, invalid/unsupported and unavailable-build controls passing.
-- [ ] Commit the completed linked-backend qualification separately before scoring model throughput.
+- [x] Finish the complete current backend, repeat the host gate through its actual shared library and preserve its source/library manifest.
+- [x] Pass the eight-member preparation/retry/output-preservation tests for each format and C8 native-plan/page thread matching. Keep G7 small-query, invalid/unsupported and unavailable-build controls passing.
+- [x] Commit the completed linked-backend qualification separately before scoring model throughput.
+
+Evidence: [complete backend and preparation](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-preparation-20261220.json). The actual shared backend passes all 519 factory assertions and 130 preparation assertions, including failure/retry of all eight members per format. Each format admits an exact 100136-byte C8 shared quota and rejects one byte less without changing output/scratch. Existing copy/init, G7 small-page and Qwen D256 tests pass; all seven new unavailable-device CTests skip explicitly. Full numerical/tool and weighted results remain separate stages.
 
 ### G8.2 - Qualify exact operator and reader behavior
 
