@@ -53,6 +53,15 @@ Evidence: [complete backend and preparation](../../benchmarks/blackwell-grouped-
 
 Evidence: [numerical/reader/tool matrix](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-numerical-tools-20261220.json). All 72 operator profiles compare current native spans and direct pages with 216 preserved G7 reference files, including shared-prefix and compact masks. Both 45-profile reader matrices require real C8 pages without gathers. Six instrumented runs pass; an intentionally invalid used map produces 138 real C8 page memcheck errors and validates the filter. Racecheck's different success-summary text is interpreted explicitly; original zero-return/zero-hazard logs are preserved without rerunning. The resource-mode unavailable-device assertion regression is fixed with explicit skip handling; all seven new CTests skip without a device. Weighted correctness/performance remains G8.3.
 
+#### G8.2a - Cover streamed prefill and uneven verification tails
+
+- [x] Audit streamed prefill: its resumable native spans can select C8, so the format extension also affects large prefill query batches. Keep the reader's page admission decode-only.
+- [x] Add independent frozen G7 comparisons at 256 queries with 257/8193/65537 KV rows, all formats, both conversion policies and ordinary/compact masks: 36 additional profiles.
+- [x] Cover native C8 partial tiles at 5/6/7/9/10/11/13/14/15 queries under both masks/policies: 108 additional profiles. Require exact span/page partials, fixups, checkpoints and final output; do not change tile selection.
+- [x] Pass focused wide-query memory/race/synchronization checks and final-source CPU Release/ASAN/UBSAN. Preserve original successful observations and commit the extension separately.
+
+Evidence: [prefill-width and verification-tail qualification](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-prefill-tails-20261220.json). Combined coverage is 216 operator profiles, 90 reader profiles and 648 frozen native files. Wide-query tools cover repeated output-tile handoffs; the earlier compact-mask tool subsets retain their own scope. No inference source changed after `6ac7c884b`.
+
 ### G8.3 - Measure weighted correctness and performance
 
 - [ ] Run matched G7/candidate Gemma MTP3 controls for both new KV formats with genuine two/three/four selected slots, symmetric and asymmetric histories and 512 outputs per slot. Use the Q3_K_S/projector-loaded common-arena profile when production Q3_K_M cannot admit the cohort.

@@ -2929,13 +2929,19 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     turing_only=kv_stream_test_compiled_cc(backend.get())==750;
     role_pages=kv_stream_test_runtime_role_available();
 #endif
-    const std::vector<std::pair<size_t,uint32_t>> cases=all_gemma_formats ?
+    std::vector<std::pair<size_t,uint32_t>> cases=all_gemma_formats ?
         std::vector<std::pair<size_t,uint32_t>>{{529,1},{529,2},{529,3},{529,4},{529,8},{529,12},{529,16},
             {8193,1},{8193,2},{8193,4},{8193,12},{65537,1},{65537,2},{65537,4},{65537,12}} : dimension == 512 ?
         std::vector<std::pair<size_t,uint32_t>>{{529,1},{529,2},{529,3},{529,4},{529,8},{529,12},{529,16},
             {529,20},{529,32},{529,256},{8193,1},{8193,2},{8193,4},{8193,12},{8193,256},
             {65537,1},{65537,2},{65537,4},{65537,12},{65537,256}} :
         std::vector<std::pair<size_t,uint32_t>>{{529,3},{529,4},{8192,16},{8192,32},{16641,24}};
+    if (blackwell_c8_pages) {
+        cases.push_back({257,256});
+        cases.push_back({8193,256});
+        cases.push_back({65537,256});
+        for (uint32_t queries:{5u,6u,7u,9u,10u,11u,13u,14u,15u}) cases.push_back({529,queries});
+    }
     const std::vector<std::pair<ggml_type,ggml_type>> formats=all_gemma_formats ?
         std::vector<std::pair<ggml_type,ggml_type>>{{GGML_TYPE_Q8_0,GGML_TYPE_Q4_0},{GGML_TYPE_Q8_0,GGML_TYPE_Q8_0},
             {GGML_TYPE_Q4_0,GGML_TYPE_Q4_0}} : dimension == 512 ?
@@ -3184,7 +3190,7 @@ static void check_page_backend(testing & t, bool native_only, const char * evide
     }
     t.assert_true("requested page profiles execute",profiles > 0);
     if (all_gemma_formats && !shared_rows && !std::getenv("GGML_TEST_KV_PAGE_ROWS") && !std::getenv("GGML_TEST_KV_PAGE_QUERIES"))
-        t.assert_equal(blackwell_c8_pages ? size_t(30) : portable_small_pages && !turing_only ? size_t(60) : size_t(90),profiles);
+        t.assert_equal(blackwell_c8_pages ? size_t(102) : portable_small_pages && !turing_only ? size_t(60) : size_t(90),profiles);
     if (all_gemma_formats && !native_only) {
         t.assert_equal("qualified actual-scale page profiles must execute",page_profiles,page_calls);
     }
