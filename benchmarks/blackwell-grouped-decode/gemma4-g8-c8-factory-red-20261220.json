@@ -1,0 +1,26 @@
+{
+  "phase": "G8.0",
+  "status": "intended_factory_assertion_RED_captured",
+  "baseline_commit": "1e57596c97e8b6390910f23e5783cb3e16392847",
+  "baseline_application": "Immutable G7 integration package; inference contents match G7 while its build identifier predates later test/documentation commits.",
+  "device_initialized": false,
+  "host_assertions": 519,
+  "preserved_G7_assertions": 349,
+  "new_C8_assertions": 170,
+  "intended_failures": 8,
+  "exceptions": 0,
+  "skips": 0,
+  "failure_scope": "K8V8/K4V4, dense/general, actual span and page selectors lack the requested matched512-thread C8 fast paths. Other shape/target/resume/small-geometry assertions pass.",
+  "raw_artifacts": "/home/raymond/LLM/gemma4-g8-c8-implementation-20261220/host-red",
+  "red_log_sha256": "e1289d12aea575578d0afc3ac5d45cc65252bdd2761b9be007698b393c86ba6e",
+  "build_result_sha256": "dee9a66132fb3e5f66bde8c441508d2d78f65fec7aedf33e3e64238eeac39659",
+  "baseline_manifest_sha256": "9c3138f7cce5fbad797c5fb01a923deb455538506bd1ce079c2d283485b92460",
+  "test_source_sha256": "590e30fec93ca28aabcf96a812d98cbf1acfd08e3820301cf922e0c95c49489e",
+  "CMake_source_sha256": "113d1349abb10e23bcc4bb744e8257531fd29e3ea14fb887e57fbcc73b7d3d82",
+  "feasibility_report_sha256": "5d0e2c63c3e3859fe74298d71ce1b903676cc068e60bce3e69476f8c53ed605f",
+  "limits": [
+    "Device-free factory assertion RED, not numerical GPU execution or performance qualification.",
+    "Production remained running and idle during this host test.",
+    "No missing-symbol error, intercepted factory or modified backend is used."
+  ]
+}

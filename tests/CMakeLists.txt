@@ -429,7 +429,8 @@ if (GGML_CUDA)
         target_link_libraries(test-kv-stream-kernel-gates PRIVATE ggml-cuda CUDA::cudart CUDA::cublas CUDA::cuda_driver)
         target_compile_options(test-kv-stream-kernel-gates PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--extended-lambda>)
         target_compile_definitions(test-kv-stream-kernel-gates PRIVATE
-            $<$<COMPILE_LANGUAGE:CUDA>:$<TARGET_PROPERTY:ggml-cuda,COMPILE_DEFINITIONS>>)
+            $<$<COMPILE_LANGUAGE:CUDA>:$<TARGET_PROPERTY:ggml-cuda,COMPILE_DEFINITIONS>>
+            KV_STREAM_GEMMA_ROLE_TEST=$<BOOL:$<TARGET_PROPERTY:ggml-cuda,GGML_CUDA_GEMMA_SM120_QUALIFIED>>)
         get_target_property(KV_GATE_ARCHITECTURES ggml-cuda CUDA_ARCHITECTURES)
         set_target_properties(test-kv-stream-kernel-gates PROPERTIES
             CUDA_ARCHITECTURES "${KV_GATE_ARCHITECTURES}" CUDA_STANDARD 17 CUDA_STANDARD_REQUIRED ON)

@@ -14,9 +14,11 @@ Compile-only feasibility in `/home/raymond/LLM/gemma4-c8-formats-feasibility-202
 
 ### G8.0 - Freeze controls and record intended failures
 
-- [ ] Freeze the G7 application/source/library identities, existing feasibility records and accepted measurements without changing protected references.
-- [ ] Add device-free assertions to the existing factory fixture: every enabled format selects matching C8 span/page kernels with 512 physical threads only on the qualified build. Unsupported pairs, non-resumable operations, other GQA/groups and other targets retain native fallback.
-- [ ] Capture assertion RED against the actual unchanged G7 backend, not a missing-symbol/build failure.
+- [x] Freeze the G7 application/source/library identities, existing feasibility records and accepted measurements without changing protected references.
+- [x] Add device-free assertions to the existing factory fixture: every enabled format selects matching C8 span/page kernels with 512 physical threads only on the qualified build. Unsupported pairs, non-resumable operations, other GQA/groups and other targets retain native fallback.
+- [x] Capture assertion RED against the actual unchanged G7 backend, not a missing-symbol/build failure.
+
+Evidence: [factory RED](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-factory-red-20261220.json). The actual G7 backend fails eight intended new assertions among 519, with zero exceptions/skips and all 349 earlier assertions passing. CUDA devices are hidden; production remains running. This closes the host factory regression stage, not GPU numerical qualification.
 
 ### G8.1 - Integrate typed C8 factories and preparation
 
