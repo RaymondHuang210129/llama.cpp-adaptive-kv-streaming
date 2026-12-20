@@ -84,6 +84,13 @@ Evidence: [K8V8 MTP3 controls](../../benchmarks/blackwell-grouped-decode/gemma4-
 
 Evidence: [C8 arena fits](../../benchmarks/blackwell-grouped-decode/gemma4-g8-c8-arena-fits-20261220.json). These are bounded text-runtime fits with 16 outputs each, not full 256K-history or image-capacity qualification. The distinct production Q3_K_M capacity limit retains its earlier scope; no additional reserve or deployment change is introduced.
 
+#### G8.3c - Match K4V4 MTP3 decode controls
+
+- [x] Complete the same five matched MTP3 profiles for K4V4, preserving weights, selected/configured counts, common arena, checkpoint limit, sampler and output budget.
+- [x] Match all 6656 candidate IDs/settings/integer work and pass every 97% floor without warmups, reverse-order runs or successful timing retries.
+
+Evidence: [K4V4 MTP3 controls](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q4v4-mtp-performance-20261220.json) and [rates](../../benchmarks/blackwell-grouped-decode/gemma4-g8-q4v4-mtp-performance-20261220.csv). Two 32K histories rise 33.62->97.62 tokens/s, three 21845-token histories 34.50->112.94, four 16K histories 40.53->125.44, and asymmetric 32K+32K+64K histories 18.82->65.93. The single-active guard is 66.62->66.85 (+0.34%). Other guards and real-image execution remain separate.
+
 ### G8.4 - Document the qualified result
 
 - [ ] Update architecture/format coverage, native fallback, measured gains and clean-clone commands. Distinguish compiler feasibility, real numerical execution and weighted throughput.
