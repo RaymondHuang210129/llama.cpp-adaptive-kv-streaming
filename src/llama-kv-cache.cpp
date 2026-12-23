@@ -485,7 +485,7 @@ llama_kv_cache::llama_kv_cache(
     if (stream && !measure_only && !full_pending && !grouped && !mtp_host && !bounded_lease && !bounded_pending) {
         if (model.arch == LLM_ARCH_GEMMA4 && stream->kv_stream_auxiliary_layers)
             throw std::runtime_error("Gemma shared-KV drafting does not allocate auxiliary KV histories");
-        if ((model.arch != LLM_ARCH_QWEN35 && model.arch != LLM_ARCH_GEMMA4) || hparams.no_alloc || v_trans ||
+        if ((model.arch != LLM_ARCH_QWEN35 && model.arch != LLM_ARCH_QWEN35MOE && model.arch != LLM_ARCH_GEMMA4) || hparams.no_alloc || v_trans ||
                 !offload || n_seq_max != 1 || n_swa || other || share || !stream->kv_stream_backend ||
                 kv_size > UINT32_MAX-255) {
             throw std::runtime_error("KV streaming requires an allocated serial CUDA target with supported architecture, Flash Attention and unshared full-attention storage");

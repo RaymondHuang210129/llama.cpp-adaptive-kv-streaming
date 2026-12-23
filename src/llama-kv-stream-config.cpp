@@ -15,7 +15,7 @@ llama_kv_stream_config_result llama_kv_stream_config_validate(
         output = {};
         return {};
     }
-    if (config.arch != LLM_ARCH_QWEN35) return {status::unsupported_model, no_layer, {}};
+    if (config.arch != LLM_ARCH_QWEN35 && config.arch != LLM_ARCH_QWEN35MOE) return {status::unsupported_model, no_layer, {}};
     if (!config.target_context || config.sequences != 1) return {status::unsupported_context, no_layer, {}};
     if (!config.cuda_backend || config.devices != 1 || !config.kv_offload) return {status::unsupported_device, no_layer, {}};
     if (!config.flash_attention) return {status::unsupported_attention, no_layer, {}};

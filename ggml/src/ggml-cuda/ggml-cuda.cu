@@ -6697,7 +6697,7 @@ static ggml_backend_operator_workspace_status ggml_cuda_operator_workspace_query
             case GGML_OP_SCALE:case GGML_OP_IM2COL:case GGML_OP_CONT:case GGML_OP_ADD:case GGML_OP_UPSCALE:
             case GGML_OP_NORM:case GGML_OP_RMS_NORM:case GGML_OP_MUL:case GGML_OP_ROPE:case GGML_OP_CPY:
             case GGML_OP_UNARY:case GGML_OP_CLAMP:case GGML_OP_GET_ROWS:case GGML_OP_GLU:case GGML_OP_POOL_2D:
-            case GGML_OP_SUB:case GGML_OP_PAD:case GGML_OP_CONCAT:break;
+            case GGML_OP_SUB:case GGML_OP_DIV:case GGML_OP_PAD:case GGML_OP_CONCAT:case GGML_OP_SUM_ROWS:break;
             case GGML_OP_REPEAT:case GGML_OP_SET:case GGML_OP_SET_ROWS:case GGML_OP_L2_NORM:
             case GGML_OP_FILL:
             case GGML_OP_SSM_CONV:case GGML_OP_GATED_DELTA_NET:case GGML_OP_GATED_DELTA_NET_CAPTURE:
